@@ -1,6 +1,6 @@
 "use strict";
 
-require("dotenv").config();
+require("dotenv").config({ path: require("path").join(__dirname, ".env") });
 const fs = require("fs");
 const { WebSocketServer } = require("ws");
 const logger = require("./server/logger");
