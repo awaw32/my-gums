@@ -506,25 +506,31 @@ function renderLandsBuildings(ui) {
     const pct = isBuilt ? Math.min(100, Math.round((b.level / b.maxLevel) * 100)) : 0;
 
     let art;
-    if (isLocked) {
-      art = `<div class="dk-b-locked">🔒</div>`;
-    } else if (isBuilt) {
+    const isConstructing = st.state === "building" || b.state === "building";
+    if (isBuilt && !isConstructing) {
       art = imgSet.built
         ? `<img src="${imgSet.built}" alt="${b.name}" loading="lazy" onerror="this.style.display='none'">`
         : `<div class="dk-b-empty">${b.icon || "🏛️"}</div>`;
-    } else if (st.state === "building") {
-      art = imgSet.building
-        ? `<img src="${imgSet.building}" alt="${b.name}" loading="lazy" onerror="this.style.display='none'">`
-        : `<div class="dk-b-empty">🏗️</div>`;
+    } else if (isConstructing) {
+      const secs = Math.max(1, Math.ceil(b.constructTimer || 10));
+      art = `
+        <img class="dk-b-construct-img" src="assets/images/building-construction.png" alt="${b.name}" loading="lazy" onerror="this.style.display='none'">
+        <div class="dk-b-dust" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <span class="dk-b-timer">⏱️ ${secs}ث</span>`;
     } else {
-      art = `<div class="dk-b-empty">＋</div>`;
+      // مبنى مهدوم مع زر «بناء» واضح بدل المربع الأسود والقفل
+      art = `
+        <img class="dk-b-ruin-img" src="assets/images/building-ruins.png" alt="${b.name}" loading="lazy" onerror="this.style.display='none'">
+        <span class="dk-b-build-pill">بناء</span>`;
     }
 
     const villagePlots = VILLAGE_PLOT_GEOM[ui.village.currentVillageId] || {};
     const g = villagePlots[b.id] || { x: 100 - (b.x ?? 50), y: b.y ?? 50, w: 34, h: 13 };
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "dk-building" + (isLocked ? " dk-building-locked" : "");
+    btn.className = "dk-building"
+      + (isLocked ? " dk-building-ruin" : "")
+      + (isConstructing ? " dk-building-constructing" : "");
     btn.style.left = g.x + "%";
     btn.style.top = g.y + "%";
     btn.style.width = g.w + "%";

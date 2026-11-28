@@ -800,6 +800,85 @@
   filter: grayscale(0.3);
 }
 
+/* مبنى مهدوم + شارة «بناء» الذهبية */
+.dk-building .dk-b-ruin-img {
+  opacity: 0.92;
+  filter: drop-shadow(0 4px 6px rgba(28, 14, 4, 0.55)) sepia(0.12);
+}
+
+.dk-building .dk-b-build-pill {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  padding: 2px 12px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 900;
+  color: #3d2204;
+  background: linear-gradient(180deg, #ffe694 0%, #f0b634 100%);
+  border: 1.5px solid #8a5406;
+  box-shadow: 0 2px 0 #7a4805, 0 4px 10px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* مرحلة البناء: سقالة + عدّاد + غبار متحرك */
+.dk-building .dk-b-construct-img {
+  animation: dkConstructPulse 1.4s ease-in-out infinite;
+}
+
+.dk-building .dk-b-timer {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  transform: translate(-50%, -50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 900;
+  color: #fff5d8;
+  background: rgba(42, 23, 8, 0.88);
+  border: 1px solid #d4a03a;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+  z-index: 4;
+}
+
+.dk-b-dust {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 3;
+}
+
+.dk-b-dust span {
+  position: absolute;
+  bottom: 14%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(242, 214, 162, 0.85) 0%, rgba(205, 165, 102, 0.45) 55%, transparent 75%);
+  animation: dkDustFloat 1.5s ease-out infinite;
+}
+
+.dk-b-dust span:nth-child(1) { left: 24%; animation-delay: 0s; }
+.dk-b-dust span:nth-child(2) { left: 46%; width: 22px; height: 22px; animation-delay: 0.35s; }
+.dk-b-dust span:nth-child(3) { left: 62%; animation-delay: 0.7s; }
+.dk-b-dust span:nth-child(4) { left: 36%; width: 14px; height: 14px; animation-delay: 1.05s; }
+
+@keyframes dkDustFloat {
+  0% { transform: translateY(4px) scale(0.5); opacity: 0; }
+  25% { opacity: 0.88; }
+  100% { transform: translate(-8px, -26px) scale(1.5); opacity: 0; }
+}
+
+@keyframes dkConstructPulse {
+  0%, 100% { filter: drop-shadow(0 4px 6px rgba(30, 15, 4, 0.5)) brightness(1); }
+  50% { filter: drop-shadow(0 4px 10px rgba(240, 182, 52, 0.5)) brightness(1.06); }
+}
+
 /* حلقة تقدّم حول المبنى (نمط ملك البحر) */
 .dk-b-ring {
   position: absolute;

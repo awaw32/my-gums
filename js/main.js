@@ -299,11 +299,11 @@ async function loadFromDatabase(economy, army, village, username) {
       window._loadedLandsState = data.landsState || null;
       // تخزين مؤقت لبيانات التحالف والترقيات والواحات لاستخدامها لاحقاً
       window._loadedAllianceLevel = data.allianceLevel ?? 0;
-  window._loadedUpgrades = data.upgrades || {};
-  window._loadedResearch = data.researchTree || null;
-  window._loadedOases = data.oases || [];
-  window._loadedAchievements = data.achievements || null;
-  window._loadedQuests = data.allianceMissions || null;
+      window._loadedUpgrades = data.upgrades || {};
+      window._loadedResearch = data.researchTree || null;
+      window._loadedOases = data.oases || [];
+      window._loadedAchievements = data.achievements || null;
+      window._loadedQuests = data.allianceMissions || null;
       window._loadedDailyLogin = data.dailyLogin || null;
       window._loadedPrestige = data.prestigeLevel ?? 0;
       window._loadedIsNewPlayer = data.isNewPlayer !== false;
@@ -356,11 +356,11 @@ async function init() {
   setProgress(10);
   const PLAYER_USERNAME = await getOrPromptUsername();
   setProgress(15);
-  
+
   networkManager.apiBase = API_BASE;
-  
+
   setProgress(20);
-  
+
   const economy = new GameEconomy();
   const village = new GameVillage(economy);
   const army = new GameArmy(economy);
@@ -370,9 +370,9 @@ async function init() {
 
   // ثم تحميل من قاعدة البيانات (الرسمية) — يلغي بيانات localStorage
   await loadFromDatabase(economy, army, village, PLAYER_USERNAME);
-  
+
   const hasSavedData = economy.level > 1 || economy.xp > 0 ||
-                       (economy.buildings && Object.keys(economy.buildings).length > 0);
+    (economy.buildings && Object.keys(economy.buildings).length > 0);
   window._isNewPlayer = window._loadedIsNewPlayer !== false;
 
   const oasisManager = new OasisManager(economy);
@@ -452,7 +452,7 @@ async function init() {
       }
     }
   };
-  
+
   // 🎒 نظام الشنطة (Loadout)
   const loadoutManager = new LoadoutManager(economy, inventory, army);
   window._loadoutManager = loadoutManager;
@@ -468,7 +468,7 @@ async function init() {
   // 🏜️ برستيج "تاجر" (مستوى 2+): خصم إضافي على أسعار السوق فوق تأثير السمعة
   tradeMarket._priceModifier = () => reputation.tradeModifier * prestige.marketPriceModifier;
   window._reputation = reputation;
-  
+
   setProgress(80);
 
   // استعادة بيانات التحالف والترقيات والواحات من التخزين المؤقت
@@ -498,10 +498,11 @@ async function init() {
   }
   if (window._loadedEvents) events.loadState(window._loadedEvents);
   // 🔥 حدث الأسبوع — يبدأ تلقائياً (نفس الحدث للجميع، يتغير كل أسبوع)
+  let ui = null;
   const newWeeklyEvent = events.ensureWeeklyEvent();
   if (newWeeklyEvent) {
     setTimeout(async () => {
-      ui.showNotification(`🔥 حدث الأسبوع بدأ: ${newWeeklyEvent.title} — ${newWeeklyEvent.desc}!`);
+      if (ui) ui.showNotification(`🔥 حدث الأسبوع بدأ: ${newWeeklyEvent.title} — ${newWeeklyEvent.desc}!`);
       const { confettiBurst } = await import("./celebrations.js");
       confettiBurst(16);
     }, 2500);
@@ -529,7 +530,7 @@ async function init() {
   delete window._loadedTutorial;
   delete window._loadedStory;
   delete window._loadedHero;
-  
+
   // 🆕 استعادة السلاح المجهز من قاعدة البيانات
   if (window._loadedEquippedWeapon) {
     world._equippedWeapon = window._loadedEquippedWeapon;
@@ -540,7 +541,7 @@ async function init() {
     window._pendingLandsState = window._loadedLandsState;
     delete window._loadedLandsState;
   }
-  
+
   // 🎁 بونص ترحيبي للاعب الجديد — مقياس اقتصادي متوازن (كان 1000×6: يلغي أول
   // ساعات اللعب، ويجعل المطرقة/الجوهرة/المخطوطة «مجانية» فلا قيمة لها)
   if (!hasSavedData) {
@@ -556,12 +557,12 @@ async function init() {
       cash: economy.cash, gems: economy.gems, gold: economy.gold,
       hammers: economy.hammers, scrolls: economy.scrolls, food: economy.food,
       army_power: economy.power, unitLevel: 1, weapons: [], last_active: Date.now()
-    }, { timeout: 5000, retries: 1 }).catch(() => {});
+    }, { timeout: 5000, retries: 1 }).catch(() => { });
   } else {
     // حفظ حالة الدخول
     networkManager.post(`/api/players/${encodeURIComponent(PLAYER_USERNAME)}`, {
       last_active: Date.now()
-    }, { timeout: 5000, retries: 1 }).catch(() => {});
+    }, { timeout: 5000, retries: 1 }).catch(() => { });
   }
 
   // حساب المكافآت غير المتصلة (Offline Rewards)
@@ -630,44 +631,14 @@ async function init() {
   if (loadingScreen) loadingScreen.classList.add("fade-out");
   if (appShell) appShell.classList.remove("hidden");
 
-  // 🏜️ قصة البداية FTUE — للاعب الجديد فقط (isNewPlayer محفوظ، وليس hasSavedData وحدها)
-  if (!hasSavedData && window._isNewPlayer) {
-    // 🛡️ يمنع GameUI.initStory() من تشغيل مشهد قصة ثانٍ متزامن (كان يسبب تراكب نافذتين)
-    window._newPlayerStoryPending = true;
-    setTimeout(() => {
-      storyManager.playFTUEIntro().then(() => {
-        window._newPlayerStoryPending = false;
-        const canvas = document.getElementById("gameCanvas");
-        if (canvas) canvas.classList.remove("hidden");
-        const worldButtons = document.getElementById("world-buttons");
-        if (worldButtons) worldButtons.classList.remove("hidden");
-        world.enterWorldMap();
-        world._ftue = new FTUEManager(world, village);
-        world._ftue._onStepChanged = (step) => {
-          const stepText = {
-            move: "🏃 تحرّك في الصحراء 30 ثانية لتعتاد الحركة",
-            kill: "⚔️ اقتل اللص القريب منك!",
-            build: "🏠 ابنِ خيمة لتأوي قومك",
-            survive: "🛡️ اصمد أمام هجوم اللصوص الثلاثة!",
-            done: "🎉 أثبتّ جدارتك! العالم كله أمامك الآن",
-          };
-          if (stepText[step]) ui.showNotification(stepText[step]);
-        };
-        world._ftue._onComplete = () => {
-          markPlayerNotNew();
-          ui.initTutorial();
-        };
-        world._ftue.start();
-      });
-    }, 1000);
-  }
+  // 🏜️ الدخول المباشر إلى صفحة «أراضي» بدون شاشة فارغة أو قفز تلقائي لخريطة الوحوش
+  window._newPlayerStoryPending = false;
   // 🛡️ لا مشهد ترحيب ثانٍ هنا — GameUI.initStory() (بعد إنشاء ui أدناه) يعرض
   // مشاهد الفصل الأول (wadi_intro) بنفسها، وهي المحفوظة فعلياً عبر currentScene
   // على الخادم. كان استدعاء storyManager.playChapterIntro() هنا يعرض نصاً
   // مطابقاً تقريباً ("سافرت لأيام عبر الصحراء...") لكن بلا أي علم "شوهد" — يتكرر
   // في كل دخول لأي لاعب لا يزال بالمستوى 1.
 
-  let ui;
   try {
     const notificationManager = new NotificationManager();
     ui = new GameUI(village, army, economy, world, oasisManager, upgradeTree, researchTree, allianceManager, achievements, dailyLogin, prestige, inventory, events, tutorial, store, quests, warManager, notificationManager, reputation);
@@ -690,1175 +661,1178 @@ async function init() {
       ui.updateQuickUpgrades();
     }
   };
-    world.onExit = () => ui.exitWorldMap();
-    world._onBeforeExit = () => { saveToDB(); persistGameSession(economy, village, army); };
+  world.onExit = () => ui.exitWorldMap();
+  world._onBeforeExit = () => { saveToDB(); persistGameSession(economy, village, army); };
 
-    // ربط العالم بأنظمة الترقيات والتحالف
-    world._allianceManager = allianceManager;
-    world._upgradeTree = upgradeTree;
-    world._reputation = reputation;
-    world._prestige = prestige;
-    // 🎨 مظاهر بصرية بحتة — تُحمَّل من حفظ السيرفر، وتُحدَّث لاحقاً عبر cosmetic_purchase/equip
-    world._myCosmetics = window._loadedCosmetics || { swordSkin: "", camelSkin: "", titleColor: "", owned: [] };
+  // ربط العالم بأنظمة الترقيات والتحالف
+  world._allianceManager = allianceManager;
+  world._upgradeTree = upgradeTree;
+  world._reputation = reputation;
+  world._prestige = prestige;
+  // 🎨 مظاهر بصرية بحتة — تُحمَّل من حفظ السيرفر، وتُحدَّث لاحقاً عبر cosmetic_purchase/equip
+  world._myCosmetics = window._loadedCosmetics || { swordSkin: "", camelSkin: "", titleColor: "", owned: [] };
 
-    // 💪 القوة الموحدة (UPS) — مصدر واحد: power-score.js. كانت هناك خمسة مصادر
-    // متفرقة بمقاييس متضاربة لا تتجاوز ≈4,200 في نهاية اللعبة، بينما بوابات
-    // الواحات/الغارات/الزعماء على مقياس أكبر بكثير.
-    economy.powerSources.push(() => computePowerRaw({ economy, village, army, hero, allianceManager, upgradeTree, researchTree, prestige, equippedWeapon: world._equippedWeapon }));
-    // 🏛️ مباني المملكة (خادم) — مستوياتها من الحفظ، وتُحدَّث عبر upgrade_building_ack
-    const kingdomBuildings = new KingdomBuildings({ economy, networkSync: null });
-    kingdomBuildings.sync(economy.buildings);
-    kingdomBuildings.networkSync = { send: (msg) => netSync.send(msg) };
-    window._kingdomBuildings = kingdomBuildings;
-    economy.powerSources.push(() => kingdomBuildings.getPower());
+  // 💪 القوة الموحدة (UPS) — مصدر واحد: power-score.js. كانت هناك خمسة مصادر
+  // متفرقة بمقاييس متضاربة لا تتجاوز ≈4,200 في نهاية اللعبة، بينما بوابات
+  // الواحات/الغارات/الزعماء على مقياس أكبر بكثير.
+  economy.powerSources.push(() => computePowerRaw({ economy, village, army, hero, allianceManager, upgradeTree, researchTree, prestige, equippedWeapon: world._equippedWeapon }));
+  // 🏛️ مباني المملكة (خادم) — مستوياتها من الحفظ، وتُحدَّث عبر upgrade_building_ack
+  const kingdomBuildings = new KingdomBuildings({ economy, networkSync: null });
+  kingdomBuildings.sync(economy.buildings);
+  kingdomBuildings.networkSync = { send: (msg) => netSync.send(msg) };
+  window._kingdomBuildings = kingdomBuildings;
+  economy.powerSources.push(() => kingdomBuildings.getPower());
 
-    // 💪 تفصيل القوة («من أين قوتك») داخل المحفظة + إشعار عند نمو القوة
-    const _origUpdateTopBar = ui.updateTopBar.bind(ui);
-    let _lastPowerSeen = 0;
-    ui.updateTopBar = () => {
-      _origUpdateTopBar();
-      try {
-        const bd = computePowerBreakdown({ economy, village, army, hero, allianceManager, upgradeTree, researchTree, prestige, equippedWeapon: world._equippedWeapon });
-        const points = bd.components.map((c) => ({ label: c.label, icon: c.icon, points: Math.floor(c.value * POWER_SCALE_K) }));
-        window._powerBreakdown = {
-          components: points,
-          total: economy.power,
-          multiplier: Math.min(1, Number(economy.pvpPenalty) || 1),
-        };
-        const now = economy.power;
-        // 📈 إشعار نمو القوة عند تجاوز 2% فقط — التعافي التدريجي من عقوبة PvP
-        // (+1%/ثانية) كان يولّد عشرات الإشعارات المتلاحقة
-        if (_lastPowerSeen > 0 && now > _lastPowerSeen * 1.02) {
-          ui.showNotification(`💪 قوتك ${formatNumber(now)} (+${formatNumber(now - _lastPowerSeen)})`);
-        }
-        _lastPowerSeen = now;
-        // 🔄 إعادة رسم لوحة «من أين قوتك» إن كانت المحفظة مفتوحة
-        if (document.querySelector("#dk-wallet-sheet.is-open") && window._refreshWalletPower) {
-          window._refreshWalletPower(ui);
-        }
-      } catch (e) {
-        if (import.meta.env?.DEV) console.warn("[power] تعذّر بناء تفصيل القوة", e);
+  // 💪 تفصيل القوة («من أين قوتك») داخل المحفظة + إشعار عند نمو القوة
+  const _origUpdateTopBar = ui.updateTopBar.bind(ui);
+  let _lastPowerSeen = 0;
+  ui.updateTopBar = () => {
+    _origUpdateTopBar();
+    try {
+      const bd = computePowerBreakdown({ economy, village, army, hero, allianceManager, upgradeTree, researchTree, prestige, equippedWeapon: world._equippedWeapon });
+      const points = bd.components.map((c) => ({ label: c.label, icon: c.icon, points: Math.floor(c.value * POWER_SCALE_K) }));
+      window._powerBreakdown = {
+        components: points,
+        total: economy.power,
+        multiplier: Math.min(1, Number(economy.pvpPenalty) || 1),
+      };
+      const now = economy.power;
+      // 📈 إشعار نمو القوة عند تجاوز 2% فقط — التعافي التدريجي من عقوبة PvP
+      // (+1%/ثانية) كان يولّد عشرات الإشعارات المتلاحقة
+      if (_lastPowerSeen > 0 && now > _lastPowerSeen * 1.02) {
+        ui.showNotification(`💪 قوتك ${formatNumber(now)} (+${formatNumber(now - _lastPowerSeen)})`);
       }
-    };
-
-    // تشغيل الخريطة المصغرة
-    ui.startMiniMapLoop();
-
-    // ربط إنجازات المباني
-    village.setBuildingCallbacks(
-      () => {
-        achievements.updateProgress('builds', 1); audio.playSound('build'); hero.addXp(10);
-        if (world._ftue?.active) world._ftue.onBuildingBuilt();
-      },
-      () => { achievements.updateProgress('upgrades', 1); audio.playSound('upgrade'); hero.addXp(8); }
-    );
-
-    // ربط إنجازات الواحات
-    const _oasisOrig = oasisManager._onOasesChanged;
-    oasisManager._onOasesChanged = (state) => {
-      if (_oasisOrig) _oasisOrig(state);
-      const captured = state.filter(o => o.captured).length;
-      achievements.updateProgress('oases', captured);
-    };
-
-    // ربط army_level + مهام التدريب
-    const origArmyUpgrade = army.upgradeUnits.bind(army);
-    army.upgradeUnits = function() {
-      const result = origArmyUpgrade();
-      if (result) {
-        achievements.updateProgress('army_level', this.unitLevel);
-        window._firstSteps?.notify('train');
+      _lastPowerSeen = now;
+      // 🔄 إعادة رسم لوحة «من أين قوتك» إن كانت المحفظة مفتوحة
+      if (document.querySelector("#dk-wallet-sheet.is-open") && window._refreshWalletPower) {
+        window._refreshWalletPower(ui);
       }
-      return result;
-    };
+    } catch (e) {
+      if (import.meta.env?.DEV) console.warn("[power] تعذّر بناء تفصيل القوة", e);
+    }
+  };
 
-    // ربط alliance_level — التحديث الفعلي يصل من الخادم (alliance_roster_updated/
-    // alliance_get_mine) بعد نجاح الترقية فعلياً، وليس فوراً عند الإرسال
-    const origAllianceOnChanged = allianceManager._onChanged;
-    allianceManager._onChanged = (level) => {
-      if (origAllianceOnChanged) origAllianceOnChanged(level);
-      achievements.setProgress('alliance_level', level);
-    };
+  // تشغيل الخريطة المصغرة
+  ui.startMiniMapLoop();
 
-    // ربط ترقيات الجيش/المعرفة/الدفاع/التجارة بالإنجازات
-    const _upgradeOrig = upgradeTree._onChanged;
-    upgradeTree._onChanged = (pathId, level) => {
-      if (_upgradeOrig) _upgradeOrig(pathId, level);
-      // مستويات المسارات مطلقة (سقف 5) — التراكم كان يُنجزها عند 5 ترقيات متفرقة
-      if (pathId === 'army') achievements.setProgress('upgrade_damage', level);
-      else if (pathId === 'defense') achievements.setProgress('upgrade_defense', level);
-      else if (pathId === 'trade') achievements.setProgress('upgrade_capacity', level);
-      else if (pathId === 'knowledge') achievements.setProgress('upgrade_speed', level);
-      if (world.sessionStats) world.sessionStats.upgradesToday++;
-    };
+  // ربط إنجازات المباني
+  village.setBuildingCallbacks(
+    () => {
+      achievements.updateProgress('builds', 1); audio.playSound('build'); hero.addXp(10);
+      if (world._ftue?.active) world._ftue.onBuildingBuilt();
+    },
+    () => { achievements.updateProgress('upgrades', 1); audio.playSound('upgrade'); hero.addXp(8); }
+  );
 
-    // ربط cash_earned (من قتل الوحوش + دخل المباني)
-    world._onCashEarned = (amount) => {
-      achievements.updateProgress('cash_earned', amount);
-    };
-    economy._onCashEarned = (amount) => {
-      achievements.updateProgress('cash_earned', amount);
-    };
+  // ربط إنجازات الواحات
+  const _oasisOrig = oasisManager._onOasesChanged;
+  oasisManager._onOasesChanged = (state) => {
+    if (_oasisOrig) _oasisOrig(state);
+    const captured = state.filter(o => o.captured).length;
+    achievements.updateProgress('oases', captured);
+  };
 
-    // ربط الإنجازات اليومية (كل استلام = +1 بغض النظر عن streak)
-    // 🛡️ مُسلسَل (chained) وليس استبدالاً — شاشات الواجهة (ui-core/ui-promotion)
-    // تضيف معالجها الخاص فوق هذا لاحقاً بنفس الأسلوب، فلا يُفقد أي منهما
-    dailyLogin._onClaim = ((orig) => (day, reward, premiumReward) => {
-      if (orig) orig(day, reward, premiumReward);
-      achievements.updateProgress('login_days', 1);
-      ui.showNotification(`📅 يوم ${day}: حصلت على ${reward.label}`);
-      if (premiumReward) {
-        ui.showNotification(`🏛️ رحلة الشيخ: ${premiumReward.label}${premiumReward.wisdom ? ` — «${premiumReward.wisdom}»` : ''}`);
-      }
-    })(dailyLogin._onClaim);
-    // 🏛️ رحلة الشيخ — مزامنة حالة الموسم من الخادم عند الاتصال، وتأكيد الفتح بعد الشراء
-    world._onSeasonPassState = (seasonKey, premiumUnlocked) => {
-      dailyLogin.syncSeasonState(seasonKey, premiumUnlocked);
-    };
-    // 🏛️ مجلس الشيوخ — مزامنة lastClaimDate/streak الموثوقة سيرفرياً عند الاتصال
-    // (تتجاوز أي حالة محلية قديمة محمَّلة من localStorage/الحفظ القديم)
-    world._onDailyLoginStateSync = (state) => {
-      dailyLogin.syncServerState(state);
+  // ربط army_level + مهام التدريب
+  const origArmyUpgrade = army.upgradeUnits.bind(army);
+  army.upgradeUnits = function () {
+    const result = origArmyUpgrade();
+    if (result) {
+      achievements.updateProgress('army_level', this.unitLevel);
+      window._firstSteps?.notify('train');
+    }
+    return result;
+  };
+
+  // ربط alliance_level — التحديث الفعلي يصل من الخادم (alliance_roster_updated/
+  // alliance_get_mine) بعد نجاح الترقية فعلياً، وليس فوراً عند الإرسال
+  const origAllianceOnChanged = allianceManager._onChanged;
+  allianceManager._onChanged = (level) => {
+    if (origAllianceOnChanged) origAllianceOnChanged(level);
+    achievements.setProgress('alliance_level', level);
+  };
+
+  // ربط ترقيات الجيش/المعرفة/الدفاع/التجارة بالإنجازات
+  const _upgradeOrig = upgradeTree._onChanged;
+  upgradeTree._onChanged = (pathId, level) => {
+    if (_upgradeOrig) _upgradeOrig(pathId, level);
+    // مستويات المسارات مطلقة (سقف 5) — التراكم كان يُنجزها عند 5 ترقيات متفرقة
+    if (pathId === 'army') achievements.setProgress('upgrade_damage', level);
+    else if (pathId === 'defense') achievements.setProgress('upgrade_defense', level);
+    else if (pathId === 'trade') achievements.setProgress('upgrade_capacity', level);
+    else if (pathId === 'knowledge') achievements.setProgress('upgrade_speed', level);
+    if (world.sessionStats) world.sessionStats.upgradesToday++;
+  };
+
+  // ربط cash_earned (من قتل الوحوش + دخل المباني)
+  world._onCashEarned = (amount) => {
+    achievements.updateProgress('cash_earned', amount);
+  };
+  economy._onCashEarned = (amount) => {
+    achievements.updateProgress('cash_earned', amount);
+  };
+
+  // ربط الإنجازات اليومية (كل استلام = +1 بغض النظر عن streak)
+  // 🛡️ مُسلسَل (chained) وليس استبدالاً — شاشات الواجهة (ui-core/ui-promotion)
+  // تضيف معالجها الخاص فوق هذا لاحقاً بنفس الأسلوب، فلا يُفقد أي منهما
+  dailyLogin._onClaim = ((orig) => (day, reward, premiumReward) => {
+    if (orig) orig(day, reward, premiumReward);
+    achievements.updateProgress('login_days', 1);
+    ui.showNotification(`📅 يوم ${day}: حصلت على ${reward.label}`);
+    if (premiumReward) {
+      ui.showNotification(`🏛️ رحلة الشيخ: ${premiumReward.label}${premiumReward.wisdom ? ` — «${premiumReward.wisdom}»` : ''}`);
+    }
+  })(dailyLogin._onClaim);
+  // 🏛️ رحلة الشيخ — مزامنة حالة الموسم من الخادم عند الاتصال، وتأكيد الفتح بعد الشراء
+  world._onSeasonPassState = (seasonKey, premiumUnlocked) => {
+    dailyLogin.syncSeasonState(seasonKey, premiumUnlocked);
+  };
+  // 🏛️ مجلس الشيوخ — مزامنة lastClaimDate/streak الموثوقة سيرفرياً عند الاتصال
+  // (تتجاوز أي حالة محلية قديمة محمَّلة من localStorage/الحفظ القديم)
+  world._onDailyLoginStateSync = (state) => {
+    dailyLogin.syncServerState(state);
+    if (ui.currentScreen === 'daily') ui.renderDailyLogin();
+  };
+  world._onSeasonPassUnlockResponse = (res) => {
+    if (res.ok) {
+      economy.gems = res.gemsRemaining;
+      dailyLogin.confirmPremiumUnlocked(res.seasonKey);
+      ui.showNotification('🏛️ فُتح المسار المميز لهذا الموسم!');
+      ui.updateTopBar();
       if (ui.currentScreen === 'daily') ui.renderDailyLogin();
-    };
-    world._onSeasonPassUnlockResponse = (res) => {
-      if (res.ok) {
-        economy.gems = res.gemsRemaining;
-        dailyLogin.confirmPremiumUnlocked(res.seasonKey);
-        ui.showNotification('🏛️ فُتح المسار المميز لهذا الموسم!');
-        ui.updateTopBar();
-        if (ui.currentScreen === 'daily') ui.renderDailyLogin();
-      } else if (res.reason === 'insufficient_gems') {
-        ui.showNotification('❌ جواهر غير كافية');
-      } else if (res.reason === 'already_unlocked') {
-        ui.showNotification('❌ المسار المميز مفتوح بالفعل لهذا الموسم');
-      } else {
-        ui.showNotification('❌ تعذّر فتح المسار المميز');
-      }
-    };
+    } else if (res.reason === 'insufficient_gems') {
+      ui.showNotification('❌ جواهر غير كافية');
+    } else if (res.reason === 'already_unlocked') {
+      ui.showNotification('❌ المسار المميز مفتوح بالفعل لهذا الموسم');
+    } else {
+      ui.showNotification('❌ تعذّر فتح المسار المميز');
+    }
+  };
 
-    // 🔥 تحسين: dirty flag — نحفظ فقط عندما يكون هناك تغيير حقيقي
-    let _saveDirty = false;
-    const markDirty = () => { _saveDirty = true; };
+  // 🔥 تحسين: dirty flag — نحفظ فقط عندما يكون هناك تغيير حقيقي
+  let _saveDirty = false;
+  const markDirty = () => { _saveDirty = true; };
 
-    const saveToDB = () => {
-      if (!_saveDirty) return; // ما في تغيير — لا نحفظ
-      _saveDirty = false;
+  const saveToDB = () => {
+    if (!_saveDirty) return; // ما في تغيير — لا نحفظ
+    _saveDirty = false;
 
-      const landsState = ui._landsState || {};
-      // نسخة احتياطية محلية دائماً
-      saveGame(economy, village, army);
-      networkManager.saveToDatabase(PLAYER_USERNAME, {
-        cash: economy.cash,
-        gems: economy.gems,
-        gold: economy.gold,
-        hammers: economy.hammers,
-        scrolls: economy.scrolls,
-        food: economy.food,
-        artifacts: economy.resources.artifacts || 0,
-        desertGem: economy.resources.desertGem || 0,
-        water: economy.resources.water || 0,
-        salt: economy.resources.salt || 0,
-        leather: economy.resources.leather || 0,
-        copper: economy.resources.copper || 0,
-        herbs: economy.resources.herbs || 0,
-        lastFoodDecayCheck: economy.lastFoodDecayCheck,
-        army_power: economy.power,
-        unitLevel: army.unitLevel,
-        trainingLevel: army.trainingLevel,
-        // 🛡️ نرسل الأسلحة المملوكة فعلياً فقط — army.weapons يحتوي كل تعريفات
-        // الأسلحة (owned:false افتراضياً)، وإرسالها كلها يجعل الخادم يظنّها
-        // أسلحة جديدة ظهرت دفعة واحدة، فيرفض الحفظ بالكامل (anti-cheat).
-        weapons: army.weapons.filter(w => w.owned).map(w => ({ id: w.id, level: w.level || 0, upgradeLevel: w.upgradeLevel || 0, starLevel: w.starLevel || 1, gemLevel: w.gemLevel || 1 })),
-        equippedWeapon: world._equippedWeapon || "",
-        armyYardLevel: economy.armyYardLevel || 1,
-        knowledgeLevel: economy.knowledgeLevel || 1,
-        knowledgeType: economy.knowledgeType || "economic",
-        buildings: economy.buildings || {},
-        research: economy.research || {},
-        x_position: world.leader ? Math.floor(world.leader.x) : 0,
-        y_position: world.leader ? Math.floor(world.leader.y) : 0,
-        multiplier: economy.multiplier,
-        xp: economy.xp,
-        level: economy.level,
-        allianceLevel: allianceManager.level,
-        upgrades: upgradeTree.levels,
-        researchTree: researchTree ? researchTree.getSaveData() : {},
-        oases: oasisManager.getState().map(o => ({ id: o.id, captured: o.captured })),
-        prestigeLevel: prestige.level,
-        achievements: achievements.getSaveData(),
-        allianceMissions: quests.getSaveData(),
-        dailyLogin: dailyLogin.getSaveData(),
-        inventory: inventory.getSaveData(),
-        events: events.getSaveData(),
-        tutorial: tutorial.getSaveData(),
-        story: storyManager.getSaveData(),
-        brWins: window._brWinsGlobal || 0,
-        brKills: window._brKillsGlobal || 0,
-        landsState: landsState,
-        hero: hero.getSaveData(),
-        loadout: loadoutManager.getSaveData(),
-        market: tradeMarket.getSaveData(),
-        reputation: reputation.getSaveData(),
-        completedVillages: village.completedVillages,
-        currentChapter: village.currentChapter,
-        isNewPlayer: window._isNewPlayer !== false,
-        cosmetics: world._myCosmetics || undefined,
-        last_active: Date.now()
-      }).catch(e => errorLogger.logWarning("saveToDB", "فشل حفظ بيانات اللاعب", { error: e.message }));
-    };
+    const landsState = ui._landsState || {};
+    // نسخة احتياطية محلية دائماً
+    saveGame(economy, village, army);
+    networkManager.saveToDatabase(PLAYER_USERNAME, {
+      cash: economy.cash,
+      gems: economy.gems,
+      gold: economy.gold,
+      hammers: economy.hammers,
+      scrolls: economy.scrolls,
+      food: economy.food,
+      artifacts: economy.resources.artifacts || 0,
+      desertGem: economy.resources.desertGem || 0,
+      water: economy.resources.water || 0,
+      salt: economy.resources.salt || 0,
+      leather: economy.resources.leather || 0,
+      copper: economy.resources.copper || 0,
+      herbs: economy.resources.herbs || 0,
+      lastFoodDecayCheck: economy.lastFoodDecayCheck,
+      army_power: economy.power,
+      unitLevel: army.unitLevel,
+      trainingLevel: army.trainingLevel,
+      // 🛡️ نرسل الأسلحة المملوكة فعلياً فقط — army.weapons يحتوي كل تعريفات
+      // الأسلحة (owned:false افتراضياً)، وإرسالها كلها يجعل الخادم يظنّها
+      // أسلحة جديدة ظهرت دفعة واحدة، فيرفض الحفظ بالكامل (anti-cheat).
+      weapons: army.weapons.filter(w => w.owned).map(w => ({ id: w.id, level: w.level || 0, upgradeLevel: w.upgradeLevel || 0, starLevel: w.starLevel || 1, gemLevel: w.gemLevel || 1 })),
+      equippedWeapon: world._equippedWeapon || "",
+      armyYardLevel: economy.armyYardLevel || 1,
+      knowledgeLevel: economy.knowledgeLevel || 1,
+      knowledgeType: economy.knowledgeType || "economic",
+      buildings: economy.buildings || {},
+      research: economy.research || {},
+      x_position: world.leader ? Math.floor(world.leader.x) : 0,
+      y_position: world.leader ? Math.floor(world.leader.y) : 0,
+      multiplier: economy.multiplier,
+      xp: economy.xp,
+      level: economy.level,
+      allianceLevel: allianceManager.level,
+      upgrades: upgradeTree.levels,
+      researchTree: researchTree ? researchTree.getSaveData() : {},
+      oases: oasisManager.getState().map(o => ({ id: o.id, captured: o.captured })),
+      prestigeLevel: prestige.level,
+      achievements: achievements.getSaveData(),
+      allianceMissions: quests.getSaveData(),
+      dailyLogin: dailyLogin.getSaveData(),
+      inventory: inventory.getSaveData(),
+      events: events.getSaveData(),
+      tutorial: tutorial.getSaveData(),
+      story: storyManager.getSaveData(),
+      brWins: window._brWinsGlobal || 0,
+      brKills: window._brKillsGlobal || 0,
+      landsState: landsState,
+      hero: hero.getSaveData(),
+      loadout: loadoutManager.getSaveData(),
+      market: tradeMarket.getSaveData(),
+      reputation: reputation.getSaveData(),
+      completedVillages: village.completedVillages,
+      currentChapter: village.currentChapter,
+      isNewPlayer: window._isNewPlayer !== false,
+      cosmetics: world._myCosmetics || undefined,
+      last_active: Date.now()
+    }).catch(e => errorLogger.logWarning("saveToDB", "فشل حفظ بيانات اللاعب", { error: e.message }));
+  };
 
-    // 🏜️ يُستدعى مرة واحدة عند اكتمال FTUE — يحفظ isNewPlayer=false فوراً (محلياً وسيرفرياً)
-    const markPlayerNotNew = () => {
-      window._isNewPlayer = false;
-      markDirty();
-      saveToDB();
-    };
+  // 🏜️ يُستدعى مرة واحدة عند اكتمال FTUE — يحفظ isNewPlayer=false فوراً (محلياً وسيرفرياً)
+  const markPlayerNotNew = () => {
+    window._isNewPlayer = false;
+    markDirty();
+    saveToDB();
+  };
+  if (!hasSavedData && window._isNewPlayer) {
+    markPlayerNotNew();
+  }
 
-    // أي تغيير في الاقتصاد أو الجيش أو القرية = علامة متسخ + حفظ خلفي
-    const _origAddRaw = economy.addRaw.bind(economy);
-    economy.addRaw = function(...args) {
-      _origAddRaw(...args);
-      markDirty();
-      persistGameSession(economy, village, army);
-    };
-    const _origSpend = economy.spend.bind(economy);
-    economy.spend = function(...args) {
-      const ok = _origSpend(...args);
-      if (ok) markDirty();
-      if (ok) persistGameSession(economy, village, army);
-      return ok;
-    };
-    const _origAddXp = economy.addXp.bind(economy);
-    economy.addXp = function(...args) {
-      _origAddXp(...args);
-      markDirty();
-      persistGameSession(economy, village, army);
-    };
+  // أي تغيير في الاقتصاد أو الجيش أو القرية = علامة متسخ + حفظ خلفي
+  const _origAddRaw = economy.addRaw.bind(economy);
+  economy.addRaw = function (...args) {
+    _origAddRaw(...args);
+    markDirty();
+    persistGameSession(economy, village, army);
+  };
+  const _origSpend = economy.spend.bind(economy);
+  economy.spend = function (...args) {
+    const ok = _origSpend(...args);
+    if (ok) markDirty();
+    if (ok) persistGameSession(economy, village, army);
+    return ok;
+  };
+  const _origAddXp = economy.addXp.bind(economy);
+  economy.addXp = function (...args) {
+    _origAddXp(...args);
+    markDirty();
+    persistGameSession(economy, village, army);
+  };
 
-    ui._onSave = saveToDB;
-    ui._markDirty = markDirty;
-    ui.setShopBuyCallback(function shopBuy(item) {
-      // 🆕 شراء سلاح جديد بالكاش
-      if (item.startsWith('buy_')) {
-        const wid = item.replace('buy_', '');
-        const weapon = army.weapons.find(w => w.id === wid);
-        if (weapon && !weapon.owned) {
-          if (weapon.buy(economy)) {
-            audio.playSound('buy');
-            world._equippedWeapon = wid;
-            world.syncWeaponVisuals();
-            audio.playWeaponSound(wid, 'equip');
-            ui.showNotification(`🔓 تم شراء ${weapon.name}! 🗡️ مجهز تلقائياً`);
-            saveToDB(); persistGameSession(economy, village, army);
-            ui.updateTopBar();
-          } else {
-            ui.showNotification(`❌ المال غير كافٍ لشراء ${weapon.name}`);
-          }
-        }
-        return;
-      }
-
-      // 🆕 تجهيز سلاح
-      if (item.startsWith('equip_')) {
-        const wid = item.replace('equip_', '');
-        const weapon = army.weapons.find(w => w.id === wid);
-        if (weapon && weapon.owned) {
+  ui._onSave = saveToDB;
+  ui._markDirty = markDirty;
+  ui.setShopBuyCallback(function shopBuy(item) {
+    // 🆕 شراء سلاح جديد بالكاش
+    if (item.startsWith('buy_')) {
+      const wid = item.replace('buy_', '');
+      const weapon = army.weapons.find(w => w.id === wid);
+      if (weapon && !weapon.owned) {
+        if (weapon.buy(economy)) {
+          audio.playSound('buy');
           world._equippedWeapon = wid;
           world.syncWeaponVisuals();
           audio.playWeaponSound(wid, 'equip');
-          ui.showNotification(`🗡️ تم تجهيز ${weapon.name}`);
-          window._firstSteps?.notify('equip');
+          ui.showNotification(`🔓 تم شراء ${weapon.name}! 🗡️ مجهز تلقائياً`);
+          saveToDB(); persistGameSession(economy, village, army);
+          ui.updateTopBar();
+        } else {
+          ui.showNotification(`❌ المال غير كافٍ لشراء ${weapon.name}`);
+        }
+      }
+      return;
+    }
+
+    // 🆕 تجهيز سلاح
+    if (item.startsWith('equip_')) {
+      const wid = item.replace('equip_', '');
+      const weapon = army.weapons.find(w => w.id === wid);
+      if (weapon && weapon.owned) {
+        world._equippedWeapon = wid;
+        world.syncWeaponVisuals();
+        audio.playWeaponSound(wid, 'equip');
+        ui.showNotification(`🗡️ تم تجهيز ${weapon.name}`);
+        window._firstSteps?.notify('equip');
+        saveToDB(); persistGameSession(economy, village, army);
+        ui.updateTopBar();
+      }
+      return;
+    }
+
+    // 🆕 إلغاء تجهيز السلاح
+    if (item === 'unequip') {
+      world._equippedWeapon = '';
+      world.syncWeaponVisuals();
+      audio.playSound('click');
+      ui.showNotification('✕ تم إلغاء تجهيز السلاح');
+      saveToDB(); persistGameSession(economy, village, army);
+      ui.updateTopBar();
+      return;
+    }
+
+    switch (item) {
+      case "unit":
+        if (army.upgradeUnits(economy)) {
+          audio.playSound('upgrade');
           saveToDB(); persistGameSession(economy, village, army);
           ui.updateTopBar();
         }
-        return;
-      }
+        break;
 
-      // 🆕 إلغاء تجهيز السلاح
-      if (item === 'unequip') {
-        world._equippedWeapon = '';
-        world.syncWeaponVisuals();
-        audio.playSound('click');
-        ui.showNotification('✕ تم إلغاء تجهيز السلاح');
-        saveToDB(); persistGameSession(economy, village, army);
-        ui.updateTopBar();
-        return;
-      }
-
-      switch (item) {
-        case "unit":
-            if (army.upgradeUnits(economy)) {
-              audio.playSound('upgrade');
-              saveToDB(); persistGameSession(economy, village, army);
-              ui.updateTopBar();
-            }
-          break;
-
-        case "heal":
-          if (economy.spend("cash", 20)) {
-            if (world.leader) {
-              world.leader.hp = Math.min(world.leader.maxHp, world.leader.hp + 30);
-            }
-            audio.playSound('heal');
-            saveToDB(); persistGameSession(economy, village, army);
-            ui.updateTopBar();
+      case "heal":
+        if (economy.spend("cash", 20)) {
+          if (world.leader) {
+            world.leader.hp = Math.min(world.leader.maxHp, world.leader.hp + 30);
           }
-          break;
+          audio.playSound('heal');
+          saveToDB(); persistGameSession(economy, village, army);
+          ui.updateTopBar();
+        }
+        break;
 
-        default: {
-          const weapon = army.weapons.find(w => w.id === item);
-          if (!weapon) break;
-          const houseLevel = ui._landsState?.['b1']?.level || 1;
-          // 🛡️ فحص محلي للتغذية الراجعة الفورية فقط (لا يخصم شيئاً) — الترقية
-          // الفعلية سيرفر-موثوقة بالكامل عبر weapon_upgrade، لتفادي خصم مزدوج
-          // (كان الخصم يحدث محلياً هنا ثم مرة أخرى على الخادم)، ولتفادي حقول
-          // upgradeLevel/starLevel المتضاربة التي كانت تمنع أي حفظ لاحق للاعب.
-          if (!weapon.canUpgrade(economy, houseLevel)) {
-            ui.showNotification(`❌ مجوهرات غير كافية أو مستوى بيت الزعيم منخفض`);
-            break;
-          }
-          if (!world.netSync || !world.netSync.isConnected) {
-            ui.showNotification(`❌ لا يوجد اتصال بالخادم — حاول مجدداً`);
-            break;
-          }
-          world.netSync._onWeaponUpgraded = (msg) => {
-            if (msg.weaponId !== weapon.id) return;
-            // ⭐ مطلقة لا تراكمية: نجمة 5 تُنجز عند الوصول إليها فعلًا
-            achievements.setProgress('weapon_max', weapon.level);
-            audio.playSound('upgrade');
-            world.syncWeaponVisuals();
-            saveToDB(); persistGameSession(economy, village, army);
-            ui.updateTopBar();
-            ui.showNotification(`⬆️ ${weapon.name} → المستوى ${weapon.level}/5 ⭐`);
-          };
-          world.netSync.send({ type: "weapon_upgrade", weaponId: weapon.id });
+      default: {
+        const weapon = army.weapons.find(w => w.id === item);
+        if (!weapon) break;
+        const houseLevel = ui._landsState?.['b1']?.level || 1;
+        // 🛡️ فحص محلي للتغذية الراجعة الفورية فقط (لا يخصم شيئاً) — الترقية
+        // الفعلية سيرفر-موثوقة بالكامل عبر weapon_upgrade، لتفادي خصم مزدوج
+        // (كان الخصم يحدث محلياً هنا ثم مرة أخرى على الخادم)، ولتفادي حقول
+        // upgradeLevel/starLevel المتضاربة التي كانت تمنع أي حفظ لاحق للاعب.
+        if (!weapon.canUpgrade(economy, houseLevel)) {
+          ui.showNotification(`❌ مجوهرات غير كافية أو مستوى بيت الزعيم منخفض`);
           break;
         }
+        if (!world.netSync || !world.netSync.isConnected) {
+          ui.showNotification(`❌ لا يوجد اتصال بالخادم — حاول مجدداً`);
+          break;
+        }
+        world.netSync._onWeaponUpgraded = (msg) => {
+          if (msg.weaponId !== weapon.id) return;
+          // ⭐ مطلقة لا تراكمية: نجمة 5 تُنجز عند الوصول إليها فعلًا
+          achievements.setProgress('weapon_max', weapon.level);
+          audio.playSound('upgrade');
+          world.syncWeaponVisuals();
+          saveToDB(); persistGameSession(economy, village, army);
+          ui.updateTopBar();
+          ui.showNotification(`⬆️ ${weapon.name} → المستوى ${weapon.level}/5 ⭐`);
+        };
+        world.netSync.send({ type: "weapon_upgrade", weaponId: weapon.id });
+        break;
       }
+    }
+  });
+
+  // ربط أحداث الإنجازات الأخرى
+  economy._onLevelUp = (lvl) => {
+    ui.showNotification(`🎉 ترقيت إلى المستوى ${lvl}!`);
+    celebrate('level_up', `المستوى ${lvl} 🏅`);
+    spawnLevelUp(window.innerWidth / 2, window.innerHeight / 2);
+    ui.updateTopBar();
+    achievements.setProgress('player_level', lvl);
+    hero.addXp(30);
+    ui.checkBuildingUnlocks(lvl);
+  };
+
+  world._onMonsterKilled = (_monster) => {
+    if (world._equippedWeapon) {
+      audio.playWeaponSound(world._equippedWeapon, 'attack');
+    } else {
+      audio.playSound('kill');
+    }
+    achievements.updateProgress('kills', 1);
+    // 📈 خبرة القتل على مقياس تقدّم (computeKillXp) بدل 15/10 الثابتة
+    const isBoss = !!_monster?.isBoss || String(_monster?.enemyId || '').endsWith('_boss');
+    const killXp = computeKillXp({
+      playerLevel: economy.level,
+      isBoss,
+      researchEffects: researchTree ? researchTree.getEffects() : null
     });
+    hero.addXp(Math.round(killXp * 0.6));
+    economy.addXp(killXp);
+    window._firstSteps?.notify('kill');
+    // 🎁 غنائم الصيد + الجواهر/المخطوطات (loot.js) — كانت مواد بلا أي مصدر
+    const huntLoot = rollHuntLoot(_monster?.enemyId);
+    const gemScrolls = rollGemScrollDrops(_monster?.enemyId, researchTree ? researchTree.getEffects() : null);
+    applyLootToEconomy(economy, { ...huntLoot, ...gemScrolls });
+    if (gemScrolls.gems || gemScrolls.scrolls) {
+      ui.showNotification(`🎁 ${formatLootText(gemScrolls)}`);
+    }
+    // 🐉 زعيم حملة محلي: غنائمه من جدول الزعماء + تسجيل هزيمته للفصل
+    if (isBoss && _monster?.enemyId) {
+      const bossLoot = rollBossLoot(_monster.enemyId);
+      applyLootToEconomy(economy, bossLoot);
+      ui.showNotification(`🏆 هزمت ${_monster.name}! ${formatLootText(bossLoot)}`);
+      audio.playSound('levelup');
+      const chapter = storyManager.markBossDefeated(_monster.enemyId);
+      if (chapter) ui.showNotification(`📖 الفصل ${chapter.id} صار قابلًا للإكمال — افتح المهام واضغط «أكمل الفصل»`);
+    }
+    // 💠 فرصة جوهرة الصحراء من بحوث crystalProduction
+    const crystalPct = researchTree ? (researchTree.getEffects().crystalProduction || 0) : 0;
+    if (crystalPct > 0 && Math.random() * 100 < crystalPct) {
+      economy.addRaw('desertGem', 1);
+      ui.showNotification('💠 جوهرة صحراوية!');
+    }
 
-    // ربط أحداث الإنجازات الأخرى
-    economy._onLevelUp = (lvl) => {
-      ui.showNotification(`🎉 ترقيت إلى المستوى ${lvl}!`);
-      celebrate('level_up', `المستوى ${lvl} 🏅`);
-      spawnLevelUp(window.innerWidth / 2, window.innerHeight / 2);
-      ui.updateTopBar();
-      achievements.setProgress('player_level', lvl);
-      hero.addXp(30);
-      ui.checkBuildingUnlocks(lvl);
-    };
-
-    world._onMonsterKilled = (_monster) => {
-      if (world._equippedWeapon) {
-        audio.playWeaponSound(world._equippedWeapon, 'attack');
-      } else {
-        audio.playSound('kill');
-      }
-      achievements.updateProgress('kills', 1);
-      // 📈 خبرة القتل على مقياس تقدّم (computeKillXp) بدل 15/10 الثابتة
-      const isBoss = !!_monster?.isBoss || String(_monster?.enemyId || '').endsWith('_boss');
-      const killXp = computeKillXp({
-        playerLevel: economy.level,
-        isBoss,
-        researchEffects: researchTree ? researchTree.getEffects() : null
-      });
-      hero.addXp(Math.round(killXp * 0.6));
-      economy.addXp(killXp);
-      window._firstSteps?.notify('kill');
-      // 🎁 غنائم الصيد + الجواهر/المخطوطات (loot.js) — كانت مواد بلا أي مصدر
-      const huntLoot = rollHuntLoot(_monster?.enemyId);
-      const gemScrolls = rollGemScrollDrops(_monster?.enemyId, researchTree ? researchTree.getEffects() : null);
-      applyLootToEconomy(economy, { ...huntLoot, ...gemScrolls });
-      if (gemScrolls.gems || gemScrolls.scrolls) {
-        ui.showNotification(`🎁 ${formatLootText(gemScrolls)}`);
-      }
-      // 🐉 زعيم حملة محلي: غنائمه من جدول الزعماء + تسجيل هزيمته للفصل
-      if (isBoss && _monster?.enemyId) {
-        const bossLoot = rollBossLoot(_monster.enemyId);
-        applyLootToEconomy(economy, bossLoot);
-        ui.showNotification(`🏆 هزمت ${_monster.name}! ${formatLootText(bossLoot)}`);
-        audio.playSound('levelup');
-        const chapter = storyManager.markBossDefeated(_monster.enemyId);
-        if (chapter) ui.showNotification(`📖 الفصل ${chapter.id} صار قابلًا للإكمال — افتح المهام واضغط «أكمل الفصل»`);
-      }
-      // 💠 فرصة جوهرة الصحراء من بحوث crystalProduction
-      const crystalPct = researchTree ? (researchTree.getEffects().crystalProduction || 0) : 0;
-      if (crystalPct > 0 && Math.random() * 100 < crystalPct) {
-        economy.addRaw('desertGem', 1);
-        ui.showNotification('💠 جوهرة صحراوية!');
-      }
-
-      // 🎁 إسقاط عناصر عشوائية من الوحوش (فرصة 15%)
-      if (Math.random() < 0.15) {
-        const dropTable = [
-          { id: "bandage", chance: 0.40, name: "باندج" },
-          { id: "heal_potion", chance: 0.25, name: "جرعة علاج" },
-          { id: "xp_scroll", chance: 0.15, name: "لفافة خبرة" },
-          { id: "fire_sword", chance: 0.08, name: "سيف ناري" },
-          { id: "desert_shield", chance: 0.06, name: "درع صحراوي" },
-          { id: "arena_ticket", chance: 0.04, name: "تذكرة ساحة" },
-          { id: "iron_sword", chance: 0.02, name: "سيف حديدي" },
-        ];
-        const roll = Math.random();
-        let cumulative = 0;
-        for (const item of dropTable) {
-          cumulative += item.chance;
-          if (roll <= cumulative) {
-            if (inventory.canCarry(item.id, 1)) {
-              inventory._addItem(item.id, 1);
-              ui.showNotification(`🎁 حصلت على ${item.name}!`);
-              audio.playSound('collect');
-            }
-            break;
+    // 🎁 إسقاط عناصر عشوائية من الوحوش (فرصة 15%)
+    if (Math.random() < 0.15) {
+      const dropTable = [
+        { id: "bandage", chance: 0.40, name: "باندج" },
+        { id: "heal_potion", chance: 0.25, name: "جرعة علاج" },
+        { id: "xp_scroll", chance: 0.15, name: "لفافة خبرة" },
+        { id: "fire_sword", chance: 0.08, name: "سيف ناري" },
+        { id: "desert_shield", chance: 0.06, name: "درع صحراوي" },
+        { id: "arena_ticket", chance: 0.04, name: "تذكرة ساحة" },
+        { id: "iron_sword", chance: 0.02, name: "سيف حديدي" },
+      ];
+      const roll = Math.random();
+      let cumulative = 0;
+      for (const item of dropTable) {
+        cumulative += item.chance;
+        if (roll <= cumulative) {
+          if (inventory.canCarry(item.id, 1)) {
+            inventory._addItem(item.id, 1);
+            ui.showNotification(`🎁 حصلت على ${item.name}!`);
+            audio.playSound('collect');
           }
+          break;
         }
       }
-    };
-    // 🌐 قتل وحش على الخادم: خبرة + إنجازات + تسجيل زعيم الفصل.
-    // الغنائم المادية يحسمها الخادم (network-sync)، أما الخبرة والزعيم فمحليان —
-    // وكانت الوحوش الشبكية لا تمنح أي خبرة ولا تُحسب في قصة الفصل.
-    world._onServerMonsterKilled = (mon) => {
-      if (!mon) return;
-      const isBoss = !!mon.isBoss || String(mon.enemyId || '').endsWith('_boss');
-      const killXp = computeKillXp({
-        playerLevel: economy.level,
-        isBoss,
-        researchEffects: researchTree ? researchTree.getEffects() : null
-      });
-      economy.addXp(killXp);
-      if (hero) hero.addXp(Math.round(killXp * 0.6));
-      achievements.updateProgress('kills', 1);
-      if (isBoss) {
-        const chapter = storyManager.markBossDefeated(mon.enemyId);
-        if (chapter) {
-          ui.showNotification(`🏆 هزمت ${mon.name}! الفصل ${chapter.id} صار قابلًا للإكمال`);
-          audio.playSound('levelup');
-        }
+    }
+  };
+  // 🌐 قتل وحش على الخادم: خبرة + إنجازات + تسجيل زعيم الفصل.
+  // الغنائم المادية يحسمها الخادم (network-sync)، أما الخبرة والزعيم فمحليان —
+  // وكانت الوحوش الشبكية لا تمنح أي خبرة ولا تُحسب في قصة الفصل.
+  world._onServerMonsterKilled = (mon) => {
+    if (!mon) return;
+    const isBoss = !!mon.isBoss || String(mon.enemyId || '').endsWith('_boss');
+    const killXp = computeKillXp({
+      playerLevel: economy.level,
+      isBoss,
+      researchEffects: researchTree ? researchTree.getEffects() : null
+    });
+    economy.addXp(killXp);
+    if (hero) hero.addXp(Math.round(killXp * 0.6));
+    achievements.updateProgress('kills', 1);
+    if (isBoss) {
+      const chapter = storyManager.markBossDefeated(mon.enemyId);
+      if (chapter) {
+        ui.showNotification(`🏆 هزمت ${mon.name}! الفصل ${chapter.id} صار قابلًا للإكمال`);
+        audio.playSound('levelup');
       }
-    };
+    }
+  };
 
-    world._onDropCollected = () => {
-      audio.playSound('collect');
-      spawnXpGain(window.innerWidth / 2, window.innerHeight / 2);
-      economy.addXp(3);
-    };
-    world._onTreasureOpened = (reward) => {
-      audio.playSound('treasure');
-      spawnGoldBurst(window.innerWidth / 2, window.innerHeight / 2);
-      const gemText = reward.desertGem > 0 ? ` 💠x${reward.desertGem}` : '';
-      ui.showNotification(`🎁 صندوق كنز! +${reward.artifacts} 🏺 +${reward.cash} 💵 +${reward.gold} 🪙${gemText}`);
-      saveToDB(); persistGameSession(economy, village, army);
-    };
-    world._onPvPWin = () => {
-      audio.playSound('levelup');
-      spawnGoldBurst(window.innerWidth / 2, window.innerHeight / 2, 8);
-      if (world._equippedWeapon) {
-        audio.playWeaponSound(world._equippedWeapon, 'attack');
-      }
-      achievements.updateProgress('pvp_wins', 1);
-      hero.addXp(50);
-      economy.addXp(25);
-    };
-    world._onPvPLose = () => audio.playSound('hit');
-    // 🏪 بِعت عنصراً من عروضك في السوق — المال أُضيف فعلياً على الخادم بالفعل قبل هذا الإشعار
-    tradeMarket._onSaleEarned = (msg) => {
-      ui.showNotification(`💰 باع ${msg.buyer} عنصرك "${msg.itemName}" × ${msg.quantity}! حصلت على ${msg.sellerEarnings} 💵`);
+  world._onDropCollected = () => {
+    audio.playSound('collect');
+    spawnXpGain(window.innerWidth / 2, window.innerHeight / 2);
+    economy.addXp(3);
+  };
+  world._onTreasureOpened = (reward) => {
+    audio.playSound('treasure');
+    spawnGoldBurst(window.innerWidth / 2, window.innerHeight / 2);
+    const gemText = reward.desertGem > 0 ? ` 💠x${reward.desertGem}` : '';
+    ui.showNotification(`🎁 صندوق كنز! +${reward.artifacts} 🏺 +${reward.cash} 💵 +${reward.gold} 🪙${gemText}`);
+    saveToDB(); persistGameSession(economy, village, army);
+  };
+  world._onPvPWin = () => {
+    audio.playSound('levelup');
+    spawnGoldBurst(window.innerWidth / 2, window.innerHeight / 2, 8);
+    if (world._equippedWeapon) {
+      audio.playWeaponSound(world._equippedWeapon, 'attack');
+    }
+    achievements.updateProgress('pvp_wins', 1);
+    hero.addXp(50);
+    economy.addXp(25);
+  };
+  world._onPvPLose = () => audio.playSound('hit');
+  // 🏪 بِعت عنصراً من عروضك في السوق — المال أُضيف فعلياً على الخادم بالفعل قبل هذا الإشعار
+  tradeMarket._onSaleEarned = (msg) => {
+    ui.showNotification(`💰 باع ${msg.buyer} عنصرك "${msg.itemName}" × ${msg.quantity}! حصلت على ${msg.sellerEarnings} 💵`);
+    audio.playSound('collect');
+    ui.updateTopBar();
+  };
+  // 💰 استجابة استلام صندوق الموت — الذهب يُضاف فقط بعد تأكيد الخادم فعلياً
+  world._onDeathCrateClaimResponse = (res) => {
+    if (res.ok) {
+      economy.addRaw('gold', res.goldGained);
+      ui.showNotification(`💰 استلمت ${res.goldGained} 🪙 من الصندوق!`);
       audio.playSound('collect');
       ui.updateTopBar();
-    };
-    // 💰 استجابة استلام صندوق الموت — الذهب يُضاف فقط بعد تأكيد الخادم فعلياً
-    world._onDeathCrateClaimResponse = (res) => {
-      if (res.ok) {
-        economy.addRaw('gold', res.goldGained);
-        ui.showNotification(`💰 استلمت ${res.goldGained} 🪙 من الصندوق!`);
-        audio.playSound('collect');
-        ui.updateTopBar();
-      } else if (res.reason === 'too_far') {
-        // إعادة السماح بمحاولة استلام لاحقة إذا فشل بسبب البعد الفعلي
-        for (const crate of world._activeCrates?.values() || []) crate._claimRequested = false;
-      }
-    };
-    world._onPvPReturn = async () => {
-      await world.exitWorldMap();
-    };
-    // 🎫 تذكرة المزاد: دخول تلقائي لواجهة المزاد قبل بدايته بـ5 دقائق — راحة فقط
-    world._onAuctionTicketAutoOpen = () => {
-      ui.showNotification('🏆 مزاد الجمعة بدأ! فُتحت لك المزايدة تلقائياً بفضل تذكرتك');
-      ui.openMarket();
-    };
-    // 🛡️ تأمين الصندوق — 50 ذهب عادي (ليس جواهر)، يخفي الصندوق عن البقية فقط
-    world._onPlayerDiedResponse = (res) => {
-      if (!res.penalized || !res.crateId) return;
-      ui.showConfirmDialog({
-        icon: "🛡️",
-        title: "تأمين صندوق الذهب؟",
-        desc: `سقط صندوق فيه ${res.goldLost} 🪙 في مكان موتك. يمكنك إخفاءه عن بقية اللاعبين مقابل 50 ذهب من ذهبك العادي (لن يُطيل مدته الثلاث دقائق).`,
-        cost: "🛡️ 50 🪙",
-        okLabel: "🛡️ أمّن الصندوق",
-        onConfirm: () => {
-          world._sendWS({ type: 'crate_insure', crateId: res.crateId });
-          world._onCrateInsureResponse = (insureRes) => {
-            if (insureRes.ok) {
-              economy.gold -= 50;
-              ui.showNotification('🛡️ تم تأمين صندوقك — أصبح مخفياً عن الجميع سواك');
-              ui.updateTopBar();
-            } else if (insureRes.reason === 'insufficient_gold') {
-              ui.showNotification('❌ ذهب غير كافٍ للتأمين');
-            } else {
-              ui.showNotification('❌ تعذّر تأمين الصندوق');
-            }
-          };
-        },
-      });
-    };
-
-    // توصيل الإنجازات والمهام
-    economy._onGoldEarned = (amount) => {
-      achievements.updateProgress('gold_earned', amount);
-    };
-    inventory._onCrafted = () => {
-      achievements.updateProgress('crafts', 1);
-    };
-
-    // ربط نظام الإسقاط مع المخزون
-    inventory._onItemDropped = (dropped) => {
-      droppedItems.add(dropped);
-      // بث الإسقاط للاعبين الآخرين
-      if (netSync && netSync._ws && netSync._ws.readyState === 1) {
-        netSync._ws.send(JSON.stringify({
-          type: "item_dropped",
-          item: dropped,
-        }));
-      }
-    };
-
-    inventory._onItemUsed = (_itemId) => {
-      achievements.updateProgress('items_used', 1);
-    };
-
-    // تخزين مؤقت لتنظيف الفواصل لاحقاً
-    const _gameIntervals = [];
-
-    // تنظيف الأدوات القديمة + السوق كل دقيقة (وفحص فساد الطعام — مُقيَّد داخلياً بـ24 ساعة)
-    _gameIntervals.push(setInterval(() => {
-      droppedItems.cleanup();
-      tradeMarket.cleanup();
-      const houseLevel = ui._landsState?.['b1']?.level || 1;
-      if (economy.checkFoodSpoilage(houseLevel)) {
-        ui.showNotification("🌾 فسد جزء من طعامك المتراكم — احفظه في مخزن القلعة أو أنفقه!");
-      }
-    }, 60000));
-    achievements._onUnlock = (a) => {
-      ui.showNotification(`🏆 إنجاز: ${a.title} — ${a.desc}`);
-      audio.playSound('levelup');
-      spawnGoldBurst(window.innerWidth / 2, window.innerHeight / 2);
-    };
-
-
-    // توصيل القصة — عرض مشاهد الفصل التالي بعد إكمال الفصل الحالي
-    storyManager._onChapterComplete = (chapter) => {
-      // مكافآت إضافية: Hero XP, Army Levels, Knowledge, Training
-      if (chapter.reward.heroXp) hero.addXp(chapter.reward.heroXp);
-      if (chapter.reward.unitLevels) {
-        for (let i = 0; i < chapter.reward.unitLevels; i++) {
-          if (army.unitLevel < army.maxUnitLevel) army.unitLevel++;
-        }
-      }
-      if (chapter.reward.trainingLevel) {
-        for (let i = 0; i < chapter.reward.trainingLevel; i++) {
-          if (army.trainingLevel < army.maxTrainingLevel) army.trainingLevel++;
-        }
-      }
-      if (chapter.reward.knowledgeLevel && economy.knowledgeLevel < chapter.reward.knowledgeLevel) {
-        economy.knowledgeLevel = chapter.reward.knowledgeLevel;
-      }
-      saveToDB(); persistGameSession(economy, village, army);
-      
-      // تشغيل مشهد النصر
-      storyManager.playVictoryScene().then(() => {
-        if (storyManager.hasMoreScenes()) {
-          setTimeout(() => {
-            ui.showStoryScene(() => {});
-          }, 1500);
-        }
-      });
-    };
-
-    storyManager._onVillageUnlocked = (village) => {
-      ui.showNotification(`🗺️ تم فتح قرية جديدة: ${village.name}`);
-    };
-
-    storyManager._onChapterScenesShow = (callback) => {
-      ui.showStoryScene(callback);
-    };
-
-    storyManager._onSceneWatched = (_sceneId) => {
-      achievements.updateProgress('story_scenes', 1);
-    };
-
-    // 🦅 ربط مشاهد الـ Boss — تحويل القصة إلى وضع قتال الزعيم
-    storyManager._onBossFight = (bossId) => {
-      // لا تقاطع أوضاع اللعب الخاصة (استخراج، حشد، كهف)
-      if (world._activeMode) { return; }
-      // تشغيل حوار الزعيم أولاً
-      storyManager.playBossDialogue().then(() => {
-        ui.showNotification(`⚔️ معركة الزعيم: ${bossId}!`);
-        const chapter = storyManager.currentChapterData;
-        if (chapter && chapter.village) {
-          const includeBoss = true;
-          world.spawnCampaignMonsters(chapter.village, includeBoss);
-          const canvas = document.getElementById("gameCanvas");
-          if (canvas) canvas.classList.remove("hidden");
-          const worldButtons = document.getElementById("world-buttons");
-          if (worldButtons) worldButtons.classList.remove("hidden");
-          world.enterWorldMap();
-        }
-      });
-    };
-
-    hero._onLevelUp = (lvl) => {
-      ui.showNotification(`🦸 البطل وصل المستوى ${lvl}!`);
-      audio.playSound('hero_levelup');
-      hero.maxHp = 120 + (lvl - 1) * 10;
-      hero.hp = hero.maxHp;
-    };
-
-    hero._onAbilityUnlock = (key) => {
-      ui.showNotification(`🔓 قدرة جديدة: ${key} متاحة!`);
-      audio.playSound('ability');
-    };
-
-
-
-    // ربط الأحداث (EventManager) بالاقتصاد والعالم والواحات للمضاعفات
-    economy._events = events;
-    world._events = events;
-    oasisManager._events = events;
-
-    // ربط بونص XP من Prestige
-    economy._prestige = prestige;
-
-    // توصيل Prestige
-    prestige._onPrestige = (lvl) => {
-      ui.showNotification(`🔄 Prestige ${lvl}! القوة تتضاعف!`);
-      achievements.updateProgress('prestige', 1);
-      saveToDB(); persistGameSession(economy, village, army);
-      if (world.leader) world.leader.maxHp = 100 + lvl * 20;
-      if (world.leader) world.leader.hp = world.leader.maxHp;
-    };
-
-    // توصيل Tutorial
-    tutorial._onComplete = () => {
-      ui.showNotification('🎉 أكملت البرنامج التعليمي!');
-      const tutEl = document.getElementById('tutorial-overlay');
-      if (tutEl) tutEl.style.display = 'none';
-    };
-
-    // زر كتم الصوت
-    const muteBtn = document.getElementById('mute-btn');
-    if (muteBtn) {
-      const muteIcon = document.getElementById('mute-icon') || muteBtn;
-      const muteLabel = document.getElementById('mute-label');
-      muteBtn.onclick = () => {
-        audio.toggleMute();
-        if (muteIcon !== muteBtn) muteIcon.textContent = audio.muted ? '🔇' : '🔊';
-        else muteBtn.textContent = audio.muted ? '🔇' : '🔊';
-        if (muteLabel) muteLabel.textContent = audio.muted ? 'تشغيل الصوت' : 'كتم الصوت';
-        audio.playSound('click');
-      };
+    } else if (res.reason === 'too_far') {
+      // إعادة السماح بمحاولة استلام لاحقة إذا فشل بسبب البعد الفعلي
+      for (const crate of world._activeCrates?.values() || []) crate._claimRequested = false;
     }
-
-    // لوحة البطل
-    const heroPanel = document.getElementById('hero-panel');
-    const heroCloseBtn = document.getElementById('hero-close-btn');
-    const heroToggleBtn = document.getElementById('hero-toggle-btn');
-    if (heroCloseBtn) {
-      heroCloseBtn.onclick = () => {
-        if (heroPanel) heroPanel.classList.add('hidden');
-      };
-    }
-    if (heroToggleBtn) {
-      heroToggleBtn.onclick = () => {
-        if (heroPanel) heroPanel.classList.toggle('hidden');
-        audio.playSound('click');
-      };
-    }
-
-    // أزرار قدرات البطل (لوحة البطل الكاملة + شريط سريع عائم أثناء القتال)
-    const heroAbilityBtns = {
-      'hero-ability-1': 'heal',
-      'hero-ability-2': 'powerStrike',
-      'hero-ability-3': 'shield',
-      'hero-ability-4': 'rally',
-      'hero-quick-1': 'heal',
-      'hero-quick-2': 'powerStrike',
-      'hero-quick-3': 'shield',
-      'hero-quick-4': 'rally',
-    };
-
-    for (const [btnId, abilityKey] of Object.entries(heroAbilityBtns)) {
-      const btn = document.getElementById(btnId);
-      if (btn) {
-        btn.onclick = () => {
-          if (hero.useAbility(abilityKey)) {
-            audio.playSound('ability');
-            const abilityNames = {
-              heal: '💚 علاج البطل',
-              powerStrike: '⚡ ضربة قوية',
-              shield: '🛡️ درع الحماية',
-              rally: '📯 نداء الحرب'
-            };
-            const abilityDescs = {
-              heal: `+${Math.floor(hero.maxHp * 0.4)} HP`,
-              powerStrike: `ضرر ×1.8 لمدة 20 ث`,
-              shield: `دفاع +15 لمدة 8 ث`,
-              rally: `قوة الجيش +30% لمدة 10 ث`
-            };
-            ui.showNotification(`${abilityNames[abilityKey] || '⚡ قدرة'} — ${abilityDescs[abilityKey] || ''}`);
-            if (btn) {
-              btn.classList.add('ability-flash');
-              setTimeout(() => btn.classList.remove('ability-flash'), 600);
-            }
+  };
+  world._onPvPReturn = async () => {
+    await world.exitWorldMap();
+  };
+  // 🎫 تذكرة المزاد: دخول تلقائي لواجهة المزاد قبل بدايته بـ5 دقائق — راحة فقط
+  world._onAuctionTicketAutoOpen = () => {
+    ui.showNotification('🏆 مزاد الجمعة بدأ! فُتحت لك المزايدة تلقائياً بفضل تذكرتك');
+    ui.openMarket();
+  };
+  // 🛡️ تأمين الصندوق — 50 ذهب عادي (ليس جواهر)، يخفي الصندوق عن البقية فقط
+  world._onPlayerDiedResponse = (res) => {
+    if (!res.penalized || !res.crateId) return;
+    ui.showConfirmDialog({
+      icon: "🛡️",
+      title: "تأمين صندوق الذهب؟",
+      desc: `سقط صندوق فيه ${res.goldLost} 🪙 في مكان موتك. يمكنك إخفاءه عن بقية اللاعبين مقابل 50 ذهب من ذهبك العادي (لن يُطيل مدته الثلاث دقائق).`,
+      cost: "🛡️ 50 🪙",
+      okLabel: "🛡️ أمّن الصندوق",
+      onConfirm: () => {
+        world._sendWS({ type: 'crate_insure', crateId: res.crateId });
+        world._onCrateInsureResponse = (insureRes) => {
+          if (insureRes.ok) {
+            economy.gold -= 50;
+            ui.showNotification('🛡️ تم تأمين صندوقك — أصبح مخفياً عن الجميع سواك');
+            ui.updateTopBar();
+          } else if (insureRes.reason === 'insufficient_gold') {
+            ui.showNotification('❌ ذهب غير كافٍ للتأمين');
           } else {
-            audio.playSound('error');
+            ui.showNotification('❌ تعذّر تأمين الصندوق');
           }
         };
+      },
+    });
+  };
+
+  // توصيل الإنجازات والمهام
+  economy._onGoldEarned = (amount) => {
+    achievements.updateProgress('gold_earned', amount);
+  };
+  inventory._onCrafted = () => {
+    achievements.updateProgress('crafts', 1);
+  };
+
+  // ربط نظام الإسقاط مع المخزون
+  inventory._onItemDropped = (dropped) => {
+    droppedItems.add(dropped);
+    // بث الإسقاط للاعبين الآخرين
+    if (netSync && netSync._ws && netSync._ws.readyState === 1) {
+      netSync._ws.send(JSON.stringify({
+        type: "item_dropped",
+        item: dropped,
+      }));
+    }
+  };
+
+  inventory._onItemUsed = (_itemId) => {
+    achievements.updateProgress('items_used', 1);
+  };
+
+  // تخزين مؤقت لتنظيف الفواصل لاحقاً
+  const _gameIntervals = [];
+
+  // تنظيف الأدوات القديمة + السوق كل دقيقة (وفحص فساد الطعام — مُقيَّد داخلياً بـ24 ساعة)
+  _gameIntervals.push(setInterval(() => {
+    droppedItems.cleanup();
+    tradeMarket.cleanup();
+    const houseLevel = ui._landsState?.['b1']?.level || 1;
+    if (economy.checkFoodSpoilage(houseLevel)) {
+      ui.showNotification("🌾 فسد جزء من طعامك المتراكم — احفظه في مخزن القلعة أو أنفقه!");
+    }
+  }, 60000));
+  achievements._onUnlock = (a) => {
+    ui.showNotification(`🏆 إنجاز: ${a.title} — ${a.desc}`);
+    audio.playSound('levelup');
+    spawnGoldBurst(window.innerWidth / 2, window.innerHeight / 2);
+  };
+
+
+  // توصيل القصة — عرض مشاهد الفصل التالي بعد إكمال الفصل الحالي
+  storyManager._onChapterComplete = (chapter) => {
+    // مكافآت إضافية: Hero XP, Army Levels, Knowledge, Training
+    if (chapter.reward.heroXp) hero.addXp(chapter.reward.heroXp);
+    if (chapter.reward.unitLevels) {
+      for (let i = 0; i < chapter.reward.unitLevels; i++) {
+        if (army.unitLevel < army.maxUnitLevel) army.unitLevel++;
       }
     }
-
-    // تحديث واجهة البطل كل ثانية
-    const heroInterval = setInterval(() => {
-      const levelLabel = document.getElementById('hero-level-label');
-      const xpFill = document.getElementById('hero-xp-fill');
-      const xpText = document.getElementById('hero-xp-text');
-      const hpEl = document.getElementById('hero-hp');
-      const dmgEl = document.getElementById('hero-dmg');
-      const defEl = document.getElementById('hero-def');
-
-      if (levelLabel) levelLabel.textContent = `المستوى ${hero.level}`;
-      if (xpFill) xpFill.style.width = `${Math.min(100, (hero.xp / hero.xpToNext) * 100)}%`;
-      if (xpText) xpText.textContent = `${hero.xp}/${hero.xpToNext}`;
-      if (hpEl) hpEl.textContent = hero.hp;
-      if (dmgEl) dmgEl.textContent = hero.damage;
-      if (defEl) defEl.textContent = hero.defense;
-
-      let anyUnlocked = false;
-      for (const [btnId, abilityKey] of Object.entries(heroAbilityBtns)) {
-        const btn = document.getElementById(btnId);
-        const ab = hero.abilities[abilityKey];
-        if (btn && ab) {
-          if (ab.unlocked) anyUnlocked = true;
-          btn.disabled = !ab.unlocked || ab.cooldown > 0;
-          btn.classList.toggle('active-ability', ab.active);
-          const descEl = btn.querySelector('.hero-ab-desc');
-          if (descEl) {
-            if (!ab.unlocked) descEl.textContent = `Lv.${ab.levelReq}`;
-            else if (ab.cooldown > 0) descEl.textContent = `${Math.ceil(ab.cooldown)}s`;
-            else descEl.textContent = 'جاهز';
-          }
-          const cdEl = btn.querySelector('.hero-quick-cd');
-          if (cdEl) cdEl.textContent = ab.unlocked && ab.cooldown > 0 ? Math.ceil(ab.cooldown) : '';
-        }
+    if (chapter.reward.trainingLevel) {
+      for (let i = 0; i < chapter.reward.trainingLevel; i++) {
+        if (army.trainingLevel < army.maxTrainingLevel) army.trainingLevel++;
       }
-      const quickbar = document.getElementById('hero-quickbar');
-      if (quickbar) quickbar.classList.toggle('hidden', !anyUnlocked);
-    }, 1000);
-    _gameIntervals.push(heroInterval);
-
-    // ====== Battle Royale ======
-    const brBtn = document.getElementById('br-enter-btn');
-
-    // 👥 زر "العب مع صديق" — في القائمة وفي أزرار الخريطة
-    const openParty = async () => {
-      const { openPartyModal } = await import('./ui/party-ui.js');
-      openPartyModal(world);
-    };
-    document.getElementById('play-friend-btn')?.addEventListener('click', openParty);
-    document.getElementById('party-world-btn')?.addEventListener('click', openParty);
-
-    // 🎯 أهداف PvP مقترحة
-    document.getElementById('pvp-targets-btn')?.addEventListener('click', async () => {
-      const { openPvPTargetsPanel } = await import('./ui/pvp-targets.js');
-      openPvPTargetsPanel(world);
-    });
-
-    // 🆘 زر النجدة! — يرسل موقع اللاعب لكل أعضاء قبيلته
-    document.getElementById('tribe-help-btn')?.addEventListener('click', () => {
-      world._sendWS({ type: 'tribe_help', x: world.leader.x, y: world.leader.y });
-      ui.showNotification('🆘 أرسلت نداء النجدة إلى قبيلتك!');
-    });
-    world._onTribeHelp = (x, y, playerName) => {
-      if (playerName !== world.username) {
-        ui.showNotification(`🆘 ${playerName} يطلب النجدة! اذهب لمساعدته على الخريطة`);
-        audio.playSound('levelup');
-      }
-    };
-    const brVictoryBtn = document.getElementById('br-victory-btn');
-    const brDefeatBtn = document.getElementById('br-defeat-btn');
-    const brZoneWarningEl = document.getElementById('br-zone-warning');
-    const brKillFeedEl = document.getElementById('br-kill-feed');
-    const brVictoryScreen = document.getElementById('br-victory-screen');
-    const brDefeatScreen = document.getElementById('br-defeat-screen');
-    const brAliveCount = document.getElementById('br-alive-count');
-    const brTotalCount = document.getElementById('br-total-count');
-    const brVictoryStats = document.getElementById('br-victory-stats');
-    const brDefeatStats = document.getElementById('br-defeat-stats');
-    const brEvacuateBtn = document.getElementById('br-evacuate-btn');
-
-    if (brEvacuateBtn) {
-      brEvacuateBtn.addEventListener('click', () => {
-        if (world && world._doBRExtraction) world._doBRExtraction();
-      });
     }
+    if (chapter.reward.knowledgeLevel && economy.knowledgeLevel < chapter.reward.knowledgeLevel) {
+      economy.knowledgeLevel = chapter.reward.knowledgeLevel;
+    }
+    saveToDB(); persistGameSession(economy, village, army);
 
-    if (brBtn) {
-      brBtn.addEventListener('click', () => {
-        // إخفاء واجهة القائمة وإظهار Canvas
-        document.getElementById("gameCanvas")?.classList.remove("hidden");
-        const topBar = document.getElementById("top-bar");
-        const bottomBar = document.getElementById("bottom-bar");
-        const subBar = document.getElementById("sub-bar");
-        const content = document.getElementById("screen-content");
+    // تشغيل مشهد النصر
+    storyManager.playVictoryScene().then(() => {
+      if (storyManager.hasMoreScenes()) {
+        setTimeout(() => {
+          ui.showStoryScene(() => { });
+        }, 1500);
+      }
+    });
+  };
+
+  storyManager._onVillageUnlocked = (village) => {
+    ui.showNotification(`🗺️ تم فتح قرية جديدة: ${village.name}`);
+  };
+
+  storyManager._onChapterScenesShow = (callback) => {
+    ui.showStoryScene(callback);
+  };
+
+  storyManager._onSceneWatched = (_sceneId) => {
+    achievements.updateProgress('story_scenes', 1);
+  };
+
+  // 🦅 ربط مشاهد الـ Boss — تحويل القصة إلى وضع قتال الزعيم
+  storyManager._onBossFight = (bossId) => {
+    // لا تقاطع أوضاع اللعب الخاصة (استخراج، حشد، كهف)
+    if (world._activeMode) { return; }
+    // تشغيل حوار الزعيم أولاً
+    storyManager.playBossDialogue().then(() => {
+      ui.showNotification(`⚔️ معركة الزعيم: ${bossId}!`);
+      const chapter = storyManager.currentChapterData;
+      if (chapter && chapter.village) {
+        const includeBoss = true;
+        world.spawnCampaignMonsters(chapter.village, includeBoss);
+        const canvas = document.getElementById("gameCanvas");
+        if (canvas) canvas.classList.remove("hidden");
         const worldButtons = document.getElementById("world-buttons");
-        const quickPanel = document.getElementById("quick-panel");
-        if (topBar) topBar.style.display = "none";
-        if (subBar) subBar.style.display = "none";
-        if (quickPanel) quickPanel.style.display = "none";
-        if (bottomBar) bottomBar.style.display = "none";
-        if (content) content.style.display = "none";
         if (worldButtons) worldButtons.classList.remove("hidden");
-        world.initBR();
-        world.startBRMatch();
-        ui.showNotification('🚀 بدأت المعركة الملكية! كن آخر من يبقى!');
-      });
-    }
-
-    let brWins = window._brWins || 0;
-    let brKillsTotal = window._brKills || 0;
-    window._brWinsGlobal = brWins;
-    window._brKillsGlobal = brKillsTotal;
-    delete window._brWins;
-    delete window._brKills;
-
-    const onBRMatchEnd = (result) => {
-      if (result.winner) {
-        brWins++;
-        brKillsTotal += result.kills || 0;
-        if (brVictoryScreen) brVictoryScreen.classList.remove('hidden');
-        const isExtraction = result.reason === "extraction";
-        celebrate(isExtraction ? 'extraction' : 'br_win', `${result.kills || 0} قتل ⚔️`);
-        const icon = isExtraction ? "🚁" : "👑";
-        const titleText = isExtraction ? "إخلاء ناجح!" : "أنت الفائز!";
-        const bonusDisplay = result.bonusGems ? ` +${result.bonusGems} 💎` : '';
-        const bonusDisplay2 = result.bonusGold ? ` +${result.bonusGold} 🪙` : '';
-        if (brVictoryStats) {
-          brVictoryStats.textContent = isExtraction
-            ? `🚁 هربت مع ${result.kills || 0} قتل!${bonusDisplay}${bonusDisplay2}`
-            : `🏆 قضيت على ${result.kills || 0} أعداء`;
-        }
-        const titleEl = brVictoryScreen?.querySelector('h2');
-        if (titleEl) titleEl.textContent = titleText;
-        const iconEl = brVictoryScreen?.querySelector('.victory-icon');
-        if (iconEl) iconEl.textContent = icon;
-        // 🛡️ مسار الإخلاء (extraction) يطلب مكافأته بالفعل في world.js._doBRExtraction() —
-        // لا نكررها هنا؛ فقط "آخر لاعب صامد" يطلب المكافأة الثابتة من هذا المسار.
-        // المكافأة تُطلب من الخادم (حد أقصى يومي) بدل تطبيقها محلياً مباشرة —
-        // انظر server/logic/battleRoyaleRewards.js
-        if (result.reason !== "extraction" && world._requestBRReward) {
-          world._requestBRReward(
-            (result.bonusGems || 0) + 100 + (result.kills || 0) * 10,
-            (result.bonusGold || 0) + 50 + (result.kills || 0) * 5,
-          );
-        }
-        if (reputation) {
-          const r = reputation.addScore(10 + (result.kills || 0) * 2, "br_win");
-          if (r.changed) ui.showNotification(`${reputation.getTitle().icon} أصبحت ${r.newTitle}!`);
-        }
-        saveToDB(); persistGameSession(economy, village, army);
-        networkManager.post(`/api/players/${encodeURIComponent(PLAYER_USERNAME)}`, {
-          brWins, brKills: brKillsTotal, last_active: Date.now()
-        }, { timeout: 5000, retries: 1 }).catch(() => {});
-        ui.updateTopBar();
-      } else {
-        if (brDefeatScreen) brDefeatScreen.classList.remove('hidden');
-        if (brDefeatStats) brDefeatStats.textContent = `💀 قُتلت — قتلت ${result.kills || 0} أعداء`;
-        saveToDB(); persistGameSession(economy, village, army);
-      }
-    };
-    world._onBRMatchEnd = onBRMatchEnd;
-    netSync.onBRMatchEnd = onBRMatchEnd;
-    // ربط شاشة الخسارة
-    world._onWipe = () => {
-      audio.playSound('hit');
-    };
-
-    store.on('notification', (data) => {
-      if (!data || !data.text) return;
-      ui.notifier.show(data.text);
-      if (data.text.includes('المنطقة تتصغر') && brZoneWarningEl) {
-        brZoneWarningEl.classList.remove('hidden');
-        clearTimeout(brZoneWarningEl._hideTimer);
-        brZoneWarningEl._hideTimer = setTimeout(() => {
-          if (brZoneWarningEl) brZoneWarningEl.classList.add('hidden');
-        }, 2500);
+        world.enterWorldMap();
       }
     });
+  };
 
-    if (brVictoryBtn) {
-      brVictoryBtn.addEventListener('click', async () => {
-        if (brVictoryScreen) brVictoryScreen.classList.add('hidden');
-        await world.exitWorldMap();
-      });
-    }
+  hero._onLevelUp = (lvl) => {
+    ui.showNotification(`🦸 البطل وصل المستوى ${lvl}!`);
+    audio.playSound('hero_levelup');
+    hero.maxHp = 120 + (lvl - 1) * 10;
+    hero.hp = hero.maxHp;
+  };
 
-    if (brDefeatBtn) {
-      brDefeatBtn.addEventListener('click', async () => {
-        if (brDefeatScreen) brDefeatScreen.classList.add('hidden');
-        await world.exitWorldMap();
-      });
-    }
+  hero._onAbilityUnlock = (key) => {
+    ui.showNotification(`🔓 قدرة جديدة: ${key} متاحة!`);
+    audio.playSound('ability');
+  };
 
-    let brLastFeedLen = 0;
-    world._onBRKillFeed = (feed) => {
-      if (!brKillFeedEl) return;
-      if (feed.length === brLastFeedLen) return;
-      brLastFeedLen = feed.length;
-      brKillFeedEl.textContent = '';
-      for (const k of feed) {
-        if (k.time > 0) {
-          const div = document.createElement('div');
-          div.className = 'kill-msg';
-          div.textContent = k.text;
-          brKillFeedEl.appendChild(div);
-        }
-      }
+
+
+  // ربط الأحداث (EventManager) بالاقتصاد والعالم والواحات للمضاعفات
+  economy._events = events;
+  world._events = events;
+  oasisManager._events = events;
+
+  // ربط بونص XP من Prestige
+  economy._prestige = prestige;
+
+  // توصيل Prestige
+  prestige._onPrestige = (lvl) => {
+    ui.showNotification(`🔄 Prestige ${lvl}! القوة تتضاعف!`);
+    achievements.updateProgress('prestige', 1);
+    saveToDB(); persistGameSession(economy, village, army);
+    if (world.leader) world.leader.maxHp = 100 + lvl * 20;
+    if (world.leader) world.leader.hp = world.leader.maxHp;
+  };
+
+  // توصيل Tutorial
+  tutorial._onComplete = () => {
+    ui.showNotification('🎉 أكملت البرنامج التعليمي!');
+    const tutEl = document.getElementById('tutorial-overlay');
+    if (tutEl) tutEl.style.display = 'none';
+  };
+
+  // زر كتم الصوت
+  const muteBtn = document.getElementById('mute-btn');
+  if (muteBtn) {
+    const muteIcon = document.getElementById('mute-icon') || muteBtn;
+    const muteLabel = document.getElementById('mute-label');
+    muteBtn.onclick = () => {
+      audio.toggleMute();
+      if (muteIcon !== muteBtn) muteIcon.textContent = audio.muted ? '🔇' : '🔊';
+      else muteBtn.textContent = audio.muted ? '🔇' : '🔊';
+      if (muteLabel) muteLabel.textContent = audio.muted ? 'تشغيل الصوت' : 'كتم الصوت';
+      audio.playSound('click');
     };
+  }
 
-    store.on('players', (list) => {
-      ui._lastPlayerList = list;
-      ui.updatePlayerPanel(list);
-      if (world.mode !== 'battle_royale') return;
-      if (brAliveCount && brTotalCount) {
-        const alive = list.filter(p => p.br_alive !== false).length + 1;
-        brAliveCount.textContent = alive;
-        brTotalCount.textContent = list.length + 1;
-      }
-    });
+  // لوحة البطل
+  const heroPanel = document.getElementById('hero-panel');
+  const heroCloseBtn = document.getElementById('hero-close-btn');
+  const heroToggleBtn = document.getElementById('hero-toggle-btn');
+  if (heroCloseBtn) {
+    heroCloseBtn.onclick = () => {
+      if (heroPanel) heroPanel.classList.add('hidden');
+    };
+  }
+  if (heroToggleBtn) {
+    heroToggleBtn.onclick = () => {
+      if (heroPanel) heroPanel.classList.toggle('hidden');
+      audio.playSound('click');
+    };
+  }
 
-    // تشغيل الأحداث الدورية
-    const TICK_INTERVAL = 15000; // 15 ثانية لكل tick
-    // 🏜️ معدلات تعافي العطش/الحرارة داخل الواحة (أسرع من الاستنزاف لتشجيع العودة)
-    const THIRST_RECOVERY_PER_SEC = 3;
-    const HEAT_COOLDOWN_PER_SEC = 2;
-    let eventTimer = 0;
-    let lastPowerCheck = economy.power;
-    let lastTickTime = performance.now();
-    
-    // Self-correcting tick loop — يعوّض الـ drift تلقائياً
-    let tickTimer = null;
-    let expectedTickTime = performance.now();
-    
-    function scheduleNextTick() {
-      const now = performance.now();
-      const drift = now - expectedTickTime;
-      const nextDelay = Math.max(0, TICK_INTERVAL - drift);
-      expectedTickTime += TICK_INTERVAL;
-      tickTimer = setTimeout(runGameTick, nextDelay);
-    }
-    
-    function runGameTick() {
-      const now = performance.now();
-      // 🛡️ حد أقصى 60 ثانية لـ dt — التبويب المُعلَّق في الخلفية (background tab
-      // throttling) أو نوم الجهاز يمكن أن يجعل الفارق الحقيقي دقائق أو ساعات؛
-      // بدون هذا الحد كانت oasisManager.tick تضرب دخل الواحات بـdt ضخماً فتمنح
-      // كمية هائلة من الذهب دفعة واحدة (نفس علة دخل الغياب في نقطة الدخول).
-      const dt = Math.min((now - lastTickTime) / 1000, 60);
-      lastTickTime = now;
-      
-      // استرداد تدريجي لعقوبة PvP بعد الخسائر (pvpPenalty مستقلة عن مضاعف الدخل)
-      if (economy.pvpPenalty < 1) {
-        economy.pvpPenalty = Math.min(1, economy.pvpPenalty + 0.01);
-      }
-      
-      // 🔨 سرعة البناء من بحوث «التجارة» + ⛏️ إنتاج خزانة الموارد
-      if (researchTree) {
-        village.buildSpeedMult = 1 + (researchTree.getEffects().buildSpeed / 100);
-      }
-      if (kingdomBuildings) kingdomBuildings.tick(dt);
+  // أزرار قدرات البطل (لوحة البطل الكاملة + شريط سريع عائم أثناء القتال)
+  const heroAbilityBtns = {
+    'hero-ability-1': 'heal',
+    'hero-ability-2': 'powerStrike',
+    'hero-ability-3': 'shield',
+    'hero-ability-4': 'rally',
+    'hero-quick-1': 'heal',
+    'hero-quick-2': 'powerStrike',
+    'hero-quick-3': 'shield',
+    'hero-quick-4': 'rally',
+  };
 
-      // تحديث الاقتصاد والقرية والواحات
-      economy.tick();
-      village.update(dt);
-      economy.refreshIncome(village);
-      oasisManager.tick(dt);
-      allianceManager.tickRaidCooldown(dt);
-      if (warManager) warManager.tick(dt);
-      hero.tick(dt);
-
-      // 🏜️ العطش والحرارة يتعافيان فقط داخل الواحة (خارج شاشة الخريطة)
-      if (!world.running) {
-        economy.restoreThirst(THIRST_RECOVERY_PER_SEC * dt);
-        economy.coolDown(HEAT_COOLDOWN_PER_SEC * dt);
-      }
-      
-      // الأحداث
-      eventTimer += dt;
-      events.update(dt);
-      
-      // تتبع إنجازات القوة — قيمة مطلقة (setProgress) لا تراكمية: العتبات
-      // 10K/40K/250K/1M على مقياس UPS، والتراكم كان يبلغها بعدة ترقيات صغيرة
-      const curPower = economy.power;
-      achievements.setProgress('power', curPower);
-      lastPowerCheck = curPower;
-      
-      // بدء أحداث عشوائية كل 5 دقائق
-      if (eventTimer > 300) {
-        eventTimer = 0;
-        if (events.getActiveEvents().length === 0) {
-          const available = events.getAll().filter(e => !e.active);
-          if (available.length > 0) {
-            const pick = available[Math.floor(Math.random() * available.length)];
-            events.startEvent(pick.id);
-            ui.showNotification(`🎊 حدث جديد: ${pick.title} — ${pick.desc}`);
+  for (const [btnId, abilityKey] of Object.entries(heroAbilityBtns)) {
+    const btn = document.getElementById(btnId);
+    if (btn) {
+      btn.onclick = () => {
+        if (hero.useAbility(abilityKey)) {
+          audio.playSound('ability');
+          const abilityNames = {
+            heal: '💚 علاج البطل',
+            powerStrike: '⚡ ضربة قوية',
+            shield: '🛡️ درع الحماية',
+            rally: '📯 نداء الحرب'
+          };
+          const abilityDescs = {
+            heal: `+${Math.floor(hero.maxHp * 0.4)} HP`,
+            powerStrike: `ضرر ×1.8 لمدة 20 ث`,
+            shield: `دفاع +15 لمدة 8 ث`,
+            rally: `قوة الجيش +30% لمدة 10 ث`
+          };
+          ui.showNotification(`${abilityNames[abilityKey] || '⚡ قدرة'} — ${abilityDescs[abilityKey] || ''}`);
+          if (btn) {
+            btn.classList.add('ability-flash');
+            setTimeout(() => btn.classList.remove('ability-flash'), 600);
           }
-        }
-      }
-      
-      // إعادة تعيين عدادات التحديات اليومية عند تغيير اليوم
-      if (world.sessionStats && world._lastChallengeDate !== new Date().toDateString()) {
-        world.sessionStats.upgradesToday = 0;
-        world.sessionStats.pvpWins = 0;
-        world.sessionStats.kills = 0;
-        world.sessionStats.coinsEarned = 0;
-        world._lastChallengeDate = new Date().toDateString();
-      }
-      
-      // مزامنة مستوى مباني الأراضي مع أنظمة اللعبة
-      if (ui._landsState) {
-        const b1 = ui._landsState['b1'];
-        const b2 = ui._landsState['b2'];
-        const b3 = ui._landsState['b3'];
-        const b4 = ui._landsState['b4'];
-        if (b1 && b1.state === 'built') {
-          if (researchTree) researchTree.palaceLevel = b1.level || 1;
-        }
-        if (b2) {
-          army.barracksLevel = b2.level || 1;
-          army.unitsCount = army.getMaxUnits(b2.level || 1);
-        }
-        if (b3 && b3.state === 'built' && b3.level > 0) {
-          economy.b3GoldBonus = 1 + (b3.level - 1) * 0.10;
-        }
-        if (b4 && b4.state === 'built' && b4.level > 0) {
-          army.b4TrainingBonus = 1 + (b4.level - 1) * 0.05;
-          if (researchTree) researchTree.academyLevel = b4.level || 0;
-        }
-      }
-      // تطبيق تأثيرات البحوث على الاقتصاد
-      if (researchTree) {
-        const effects = researchTree.getEffects();
-        economy.researchGoldBonus = 1 + (effects.goldProduction / 100);
-        economy.researchDefenseBonus = effects.defensePercent;
-      }
-      // تطبيق تأثيرات شجرة الترقيات (المعرفة)
-      if (upgradeTree) {
-        economy.knowledgeGoldBonus = 1 + (upgradeTree.getEffect('knowledge') / 100);
-        economy.tradeIncomeBonus = 1 + (upgradeTree.getEffect('trade') / 100);
-      }
-      
-      // استهلاك الطعام للجيش — «التحمّل» (endurancePercent) يقلل صيانة الجيش (حتى 50%)
-      const endurancePercent = researchTree ? researchTree.getEffects().endurancePercent : 0;
-      if (world.leader && world.running) {
-        const aliveUnits = world.armyUnits.filter(u => u.hp > 0).length;
-        const foodCost = Math.ceil(aliveUnits * 0.5 * (1 - Math.min(0.5, endurancePercent / 100)));
-        if (economy.food >= foodCost) {
-          economy.addRaw("food", -foodCost);
         } else {
-          economy.food = 0;
-          for (const u of world.armyUnits) {
-            if (u.hp > 0) u.hp = Math.max(0, u.hp - 2);
-          }
-          if (world.leader) world.leader.hp = Math.max(0, world.leader.hp - 1);
+          audio.playSound('error');
+        }
+      };
+    }
+  }
+
+  // تحديث واجهة البطل كل ثانية
+  const heroInterval = setInterval(() => {
+    const levelLabel = document.getElementById('hero-level-label');
+    const xpFill = document.getElementById('hero-xp-fill');
+    const xpText = document.getElementById('hero-xp-text');
+    const hpEl = document.getElementById('hero-hp');
+    const dmgEl = document.getElementById('hero-dmg');
+    const defEl = document.getElementById('hero-def');
+
+    if (levelLabel) levelLabel.textContent = `المستوى ${hero.level}`;
+    if (xpFill) xpFill.style.width = `${Math.min(100, (hero.xp / hero.xpToNext) * 100)}%`;
+    if (xpText) xpText.textContent = `${hero.xp}/${hero.xpToNext}`;
+    if (hpEl) hpEl.textContent = hero.hp;
+    if (dmgEl) dmgEl.textContent = hero.damage;
+    if (defEl) defEl.textContent = hero.defense;
+
+    let anyUnlocked = false;
+    for (const [btnId, abilityKey] of Object.entries(heroAbilityBtns)) {
+      const btn = document.getElementById(btnId);
+      const ab = hero.abilities[abilityKey];
+      if (btn && ab) {
+        if (ab.unlocked) anyUnlocked = true;
+        btn.disabled = !ab.unlocked || ab.cooldown > 0;
+        btn.classList.toggle('active-ability', ab.active);
+        const descEl = btn.querySelector('.hero-ab-desc');
+        if (descEl) {
+          if (!ab.unlocked) descEl.textContent = `Lv.${ab.levelReq}`;
+          else if (ab.cooldown > 0) descEl.textContent = `${Math.ceil(ab.cooldown)}s`;
+          else descEl.textContent = 'جاهز';
+        }
+        const cdEl = btn.querySelector('.hero-quick-cd');
+        if (cdEl) cdEl.textContent = ab.unlocked && ab.cooldown > 0 ? Math.ceil(ab.cooldown) : '';
+      }
+    }
+    const quickbar = document.getElementById('hero-quickbar');
+    if (quickbar) quickbar.classList.toggle('hidden', !anyUnlocked);
+  }, 1000);
+  _gameIntervals.push(heroInterval);
+
+  // ====== Battle Royale ======
+  const brBtn = document.getElementById('br-enter-btn');
+
+  // 👥 زر "العب مع صديق" — في القائمة وفي أزرار الخريطة
+  const openParty = async () => {
+    const { openPartyModal } = await import('./ui/party-ui.js');
+    openPartyModal(world);
+  };
+  document.getElementById('play-friend-btn')?.addEventListener('click', openParty);
+  document.getElementById('party-world-btn')?.addEventListener('click', openParty);
+
+  // 🎯 أهداف PvP مقترحة
+  document.getElementById('pvp-targets-btn')?.addEventListener('click', async () => {
+    const { openPvPTargetsPanel } = await import('./ui/pvp-targets.js');
+    openPvPTargetsPanel(world);
+  });
+
+  // 🆘 زر النجدة! — يرسل موقع اللاعب لكل أعضاء قبيلته
+  document.getElementById('tribe-help-btn')?.addEventListener('click', () => {
+    world._sendWS({ type: 'tribe_help', x: world.leader.x, y: world.leader.y });
+    ui.showNotification('🆘 أرسلت نداء النجدة إلى قبيلتك!');
+  });
+  world._onTribeHelp = (x, y, playerName) => {
+    if (playerName !== world.username) {
+      ui.showNotification(`🆘 ${playerName} يطلب النجدة! اذهب لمساعدته على الخريطة`);
+      audio.playSound('levelup');
+    }
+  };
+  const brVictoryBtn = document.getElementById('br-victory-btn');
+  const brDefeatBtn = document.getElementById('br-defeat-btn');
+  const brZoneWarningEl = document.getElementById('br-zone-warning');
+  const brKillFeedEl = document.getElementById('br-kill-feed');
+  const brVictoryScreen = document.getElementById('br-victory-screen');
+  const brDefeatScreen = document.getElementById('br-defeat-screen');
+  const brAliveCount = document.getElementById('br-alive-count');
+  const brTotalCount = document.getElementById('br-total-count');
+  const brVictoryStats = document.getElementById('br-victory-stats');
+  const brDefeatStats = document.getElementById('br-defeat-stats');
+  const brEvacuateBtn = document.getElementById('br-evacuate-btn');
+
+  if (brEvacuateBtn) {
+    brEvacuateBtn.addEventListener('click', () => {
+      if (world && world._doBRExtraction) world._doBRExtraction();
+    });
+  }
+
+  if (brBtn) {
+    brBtn.addEventListener('click', () => {
+      // إخفاء واجهة القائمة وإظهار Canvas
+      document.getElementById("gameCanvas")?.classList.remove("hidden");
+      const topBar = document.getElementById("top-bar");
+      const bottomBar = document.getElementById("bottom-bar");
+      const subBar = document.getElementById("sub-bar");
+      const content = document.getElementById("screen-content");
+      const worldButtons = document.getElementById("world-buttons");
+      const quickPanel = document.getElementById("quick-panel");
+      if (topBar) topBar.style.display = "none";
+      if (subBar) subBar.style.display = "none";
+      if (quickPanel) quickPanel.style.display = "none";
+      if (bottomBar) bottomBar.style.display = "none";
+      if (content) content.style.display = "none";
+      if (worldButtons) worldButtons.classList.remove("hidden");
+      world.initBR();
+      world.startBRMatch();
+      ui.showNotification('🚀 بدأت المعركة الملكية! كن آخر من يبقى!');
+    });
+  }
+
+  let brWins = window._brWins || 0;
+  let brKillsTotal = window._brKills || 0;
+  window._brWinsGlobal = brWins;
+  window._brKillsGlobal = brKillsTotal;
+  delete window._brWins;
+  delete window._brKills;
+
+  const onBRMatchEnd = (result) => {
+    if (result.winner) {
+      brWins++;
+      brKillsTotal += result.kills || 0;
+      if (brVictoryScreen) brVictoryScreen.classList.remove('hidden');
+      const isExtraction = result.reason === "extraction";
+      celebrate(isExtraction ? 'extraction' : 'br_win', `${result.kills || 0} قتل ⚔️`);
+      const icon = isExtraction ? "🚁" : "👑";
+      const titleText = isExtraction ? "إخلاء ناجح!" : "أنت الفائز!";
+      const bonusDisplay = result.bonusGems ? ` +${result.bonusGems} 💎` : '';
+      const bonusDisplay2 = result.bonusGold ? ` +${result.bonusGold} 🪙` : '';
+      if (brVictoryStats) {
+        brVictoryStats.textContent = isExtraction
+          ? `🚁 هربت مع ${result.kills || 0} قتل!${bonusDisplay}${bonusDisplay2}`
+          : `🏆 قضيت على ${result.kills || 0} أعداء`;
+      }
+      const titleEl = brVictoryScreen?.querySelector('h2');
+      if (titleEl) titleEl.textContent = titleText;
+      const iconEl = brVictoryScreen?.querySelector('.victory-icon');
+      if (iconEl) iconEl.textContent = icon;
+      // 🛡️ مسار الإخلاء (extraction) يطلب مكافأته بالفعل في world.js._doBRExtraction() —
+      // لا نكررها هنا؛ فقط "آخر لاعب صامد" يطلب المكافأة الثابتة من هذا المسار.
+      // المكافأة تُطلب من الخادم (حد أقصى يومي) بدل تطبيقها محلياً مباشرة —
+      // انظر server/logic/battleRoyaleRewards.js
+      if (result.reason !== "extraction" && world._requestBRReward) {
+        world._requestBRReward(
+          (result.bonusGems || 0) + 100 + (result.kills || 0) * 10,
+          (result.bonusGold || 0) + 50 + (result.kills || 0) * 5,
+        );
+      }
+      if (reputation) {
+        const r = reputation.addScore(10 + (result.kills || 0) * 2, "br_win");
+        if (r.changed) ui.showNotification(`${reputation.getTitle().icon} أصبحت ${r.newTitle}!`);
+      }
+      saveToDB(); persistGameSession(economy, village, army);
+      networkManager.post(`/api/players/${encodeURIComponent(PLAYER_USERNAME)}`, {
+        brWins, brKills: brKillsTotal, last_active: Date.now()
+      }, { timeout: 5000, retries: 1 }).catch(() => { });
+      ui.updateTopBar();
+    } else {
+      if (brDefeatScreen) brDefeatScreen.classList.remove('hidden');
+      if (brDefeatStats) brDefeatStats.textContent = `💀 قُتلت — قتلت ${result.kills || 0} أعداء`;
+      saveToDB(); persistGameSession(economy, village, army);
+    }
+  };
+  world._onBRMatchEnd = onBRMatchEnd;
+  netSync.onBRMatchEnd = onBRMatchEnd;
+  // ربط شاشة الخسارة
+  world._onWipe = () => {
+    audio.playSound('hit');
+  };
+
+  store.on('notification', (data) => {
+    if (!data || !data.text) return;
+    ui.notifier.show(data.text);
+    if (data.text.includes('المنطقة تتصغر') && brZoneWarningEl) {
+      brZoneWarningEl.classList.remove('hidden');
+      clearTimeout(brZoneWarningEl._hideTimer);
+      brZoneWarningEl._hideTimer = setTimeout(() => {
+        if (brZoneWarningEl) brZoneWarningEl.classList.add('hidden');
+      }, 2500);
+    }
+  });
+
+  if (brVictoryBtn) {
+    brVictoryBtn.addEventListener('click', async () => {
+      if (brVictoryScreen) brVictoryScreen.classList.add('hidden');
+      await world.exitWorldMap();
+    });
+  }
+
+  if (brDefeatBtn) {
+    brDefeatBtn.addEventListener('click', async () => {
+      if (brDefeatScreen) brDefeatScreen.classList.add('hidden');
+      await world.exitWorldMap();
+    });
+  }
+
+  let brLastFeedLen = 0;
+  world._onBRKillFeed = (feed) => {
+    if (!brKillFeedEl) return;
+    if (feed.length === brLastFeedLen) return;
+    brLastFeedLen = feed.length;
+    brKillFeedEl.textContent = '';
+    for (const k of feed) {
+      if (k.time > 0) {
+        const div = document.createElement('div');
+        div.className = 'kill-msg';
+        div.textContent = k.text;
+        brKillFeedEl.appendChild(div);
+      }
+    }
+  };
+
+  store.on('players', (list) => {
+    ui._lastPlayerList = list;
+    ui.updatePlayerPanel(list);
+    if (world.mode !== 'battle_royale') return;
+    if (brAliveCount && brTotalCount) {
+      const alive = list.filter(p => p.br_alive !== false).length + 1;
+      brAliveCount.textContent = alive;
+      brTotalCount.textContent = list.length + 1;
+    }
+  });
+
+  // تشغيل الأحداث الدورية
+  const TICK_INTERVAL = 15000; // 15 ثانية لكل tick
+  // 🏜️ معدلات تعافي العطش/الحرارة داخل الواحة (أسرع من الاستنزاف لتشجيع العودة)
+  const THIRST_RECOVERY_PER_SEC = 3;
+  const HEAT_COOLDOWN_PER_SEC = 2;
+  let eventTimer = 0;
+  let lastPowerCheck = economy.power;
+  let lastTickTime = performance.now();
+
+  // Self-correcting tick loop — يعوّض الـ drift تلقائياً
+  let tickTimer = null;
+  let expectedTickTime = performance.now();
+
+  function scheduleNextTick() {
+    const now = performance.now();
+    const drift = now - expectedTickTime;
+    const nextDelay = Math.max(0, TICK_INTERVAL - drift);
+    expectedTickTime += TICK_INTERVAL;
+    tickTimer = setTimeout(runGameTick, nextDelay);
+  }
+
+  function runGameTick() {
+    const now = performance.now();
+    // 🛡️ حد أقصى 60 ثانية لـ dt — التبويب المُعلَّق في الخلفية (background tab
+    // throttling) أو نوم الجهاز يمكن أن يجعل الفارق الحقيقي دقائق أو ساعات؛
+    // بدون هذا الحد كانت oasisManager.tick تضرب دخل الواحات بـdt ضخماً فتمنح
+    // كمية هائلة من الذهب دفعة واحدة (نفس علة دخل الغياب في نقطة الدخول).
+    const dt = Math.min((now - lastTickTime) / 1000, 60);
+    lastTickTime = now;
+
+    // استرداد تدريجي لعقوبة PvP بعد الخسائر (pvpPenalty مستقلة عن مضاعف الدخل)
+    if (economy.pvpPenalty < 1) {
+      economy.pvpPenalty = Math.min(1, economy.pvpPenalty + 0.01);
+    }
+
+    // 🔨 سرعة البناء من بحوث «التجارة» + ⛏️ إنتاج خزانة الموارد
+    if (researchTree) {
+      village.buildSpeedMult = 1 + (researchTree.getEffects().buildSpeed / 100);
+    }
+    if (kingdomBuildings) kingdomBuildings.tick(dt);
+
+    // تحديث الاقتصاد والقرية والواحات
+    economy.tick();
+    village.update(dt);
+    economy.refreshIncome(village);
+    oasisManager.tick(dt);
+    allianceManager.tickRaidCooldown(dt);
+    if (warManager) warManager.tick(dt);
+    hero.tick(dt);
+
+    // 🏜️ العطش والحرارة يتعافيان فقط داخل الواحة (خارج شاشة الخريطة)
+    if (!world.running) {
+      economy.restoreThirst(THIRST_RECOVERY_PER_SEC * dt);
+      economy.coolDown(HEAT_COOLDOWN_PER_SEC * dt);
+    }
+
+    // الأحداث
+    eventTimer += dt;
+    events.update(dt);
+
+    // تتبع إنجازات القوة — قيمة مطلقة (setProgress) لا تراكمية: العتبات
+    // 10K/40K/250K/1M على مقياس UPS، والتراكم كان يبلغها بعدة ترقيات صغيرة
+    const curPower = economy.power;
+    achievements.setProgress('power', curPower);
+    lastPowerCheck = curPower;
+
+    // بدء أحداث عشوائية كل 5 دقائق
+    if (eventTimer > 300) {
+      eventTimer = 0;
+      if (events.getActiveEvents().length === 0) {
+        const available = events.getAll().filter(e => !e.active);
+        if (available.length > 0) {
+          const pick = available[Math.floor(Math.random() * available.length)];
+          events.startEvent(pick.id);
+          ui.showNotification(`🎊 حدث جديد: ${pick.title} — ${pick.desc}`);
         }
       }
-      
-      saveToDB(); persistGameSession(economy, village, army); // يحفظ فقط إذا كان هناك تغيير (dirty flag)
-      
-      // جدولة الـ tick التالي
-      scheduleNextTick();
     }
-    
-    // بدء الـ tick loop
-    scheduleNextTick();
 
-    // تشغيل حدث Gold Rush كبداية
-    setTimeout(() => {
-      events.startEvent('gold_rush');
-      ui.showNotification('🎊 🏆 انهيار الذهب! الذهب من الوحوش ×2!');
-    }, 60000);
+    // إعادة تعيين عدادات التحديات اليومية عند تغيير اليوم
+    if (world.sessionStats && world._lastChallengeDate !== new Date().toDateString()) {
+      world.sessionStats.upgradesToday = 0;
+      world.sessionStats.pvpWins = 0;
+      world.sessionStats.kills = 0;
+      world.sessionStats.coinsEarned = 0;
+      world._lastChallengeDate = new Date().toDateString();
+    }
 
-    // إتاحة تنظيف الفواصل من خارج الدالة
-    let _keydownHandler;
-    window._cleanupGameIntervals = () => {
-      for (const id of _gameIntervals) { clearInterval(id); }
-      _gameIntervals.length = 0;
-      if (tickTimer) { clearTimeout(tickTimer); tickTimer = null; }
-      if (_keydownHandler) { document.removeEventListener('keydown', _keydownHandler); _keydownHandler = null; }
-      const pvpModal = document.getElementById("pvp-defeat-modal");
-      if (pvpModal) {
-        const returnBtn = document.getElementById("pvp-defeat-return-btn");
-        if (returnBtn && returnBtn._pvpCountdown) { clearInterval(returnBtn._pvpCountdown); returnBtn._pvpCountdown = null; }
+    // مزامنة مستوى مباني الأراضي مع أنظمة اللعبة
+    if (ui._landsState) {
+      const b1 = ui._landsState['b1'];
+      const b2 = ui._landsState['b2'];
+      const b3 = ui._landsState['b3'];
+      const b4 = ui._landsState['b4'];
+      if (b1 && b1.state === 'built') {
+        if (researchTree) researchTree.palaceLevel = b1.level || 1;
       }
-    };
-
-    // اختصارات لوحة المفاتيح
-    _keydownHandler = (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-      switch (e.key) {
-        case 'm': case 'M': document.getElementById('mute-btn')?.click(); break;
-        case 'h': case 'H': document.getElementById('hero-toggle-btn')?.click(); break;
-        case 'b': case 'B': document.getElementById('br-enter-btn')?.click(); break;
-        case 'Escape': ui.closeQuickPanel(); if (world && world.exitWorldMap) world.exitWorldMap(); else ui.exitWorldMap?.(); break;
-        case 'i': case 'I': ui.showScreen('inventory'); break;
-        case 'q': case 'Q': ui.showScreen('quests'); break;
-        case 'a': case 'A': ui.showScreen('achievements'); break;
-        case 'p': case 'P': ui.showScreen('prestige_panel'); break;
-        case 'c': case 'C': ui.showScreen('challenges'); break;
-        case '1': document.getElementById('hero-ability-1')?.click(); break;
-        case '2': document.getElementById('hero-ability-2')?.click(); break;
-        case '3': document.getElementById('hero-ability-3')?.click(); break;
-        case '4': document.getElementById('hero-ability-4')?.click(); break;
-        case 'u': case 'U': document.getElementById('panel-toggle')?.click(); break;
-        case 'f': case 'F': document.getElementById('fullscreen-btn')?.click(); break;
-        case 'e': case 'E': document.getElementById('br-evacuate-btn')?.click(); break;
+      if (b2) {
+        army.barracksLevel = b2.level || 1;
+        army.unitsCount = army.getMaxUnits(b2.level || 1);
       }
-    };
-    document.addEventListener('keydown', _keydownHandler);
+      if (b3 && b3.state === 'built' && b3.level > 0) {
+        economy.b3GoldBonus = 1 + (b3.level - 1) * 0.10;
+      }
+      if (b4 && b4.state === 'built' && b4.level > 0) {
+        army.b4TrainingBonus = 1 + (b4.level - 1) * 0.05;
+        if (researchTree) researchTree.academyLevel = b4.level || 0;
+      }
+    }
+    // تطبيق تأثيرات البحوث على الاقتصاد
+    if (researchTree) {
+      const effects = researchTree.getEffects();
+      economy.researchGoldBonus = 1 + (effects.goldProduction / 100);
+      economy.researchDefenseBonus = effects.defensePercent;
+    }
+    // تطبيق تأثيرات شجرة الترقيات (المعرفة)
+    if (upgradeTree) {
+      economy.knowledgeGoldBonus = 1 + (upgradeTree.getEffect('knowledge') / 100);
+      economy.tradeIncomeBonus = 1 + (upgradeTree.getEffect('trade') / 100);
+    }
 
-    // تحقق من حالة قاعدة البيانات
-    networkManager.checkHealth().then(h => {
-      if (h?.mongo === "connected") {
-        if (import.meta.env?.DEV) { console.log("💾 [DB] قاعدة البيانات متصلة ✅"); }
-        ui.setDbStatus(true);
+    // استهلاك الطعام للجيش — «التحمّل» (endurancePercent) يقلل صيانة الجيش (حتى 50%)
+    const endurancePercent = researchTree ? researchTree.getEffects().endurancePercent : 0;
+    if (world.leader && world.running) {
+      const aliveUnits = world.armyUnits.filter(u => u.hp > 0).length;
+      const foodCost = Math.ceil(aliveUnits * 0.5 * (1 - Math.min(0.5, endurancePercent / 100)));
+      if (economy.food >= foodCost) {
+        economy.addRaw("food", -foodCost);
       } else {
-        errorLogger.logWarning("checkHealth", "قاعدة البيانات غير متصلة — الحفظ في الذاكرة مؤقتاً");
+        economy.food = 0;
+        for (const u of world.armyUnits) {
+          if (u.hp > 0) u.hp = Math.max(0, u.hp - 2);
+        }
+        if (world.leader) world.leader.hp = Math.max(0, world.leader.hp - 1);
       }
-    });
+    }
 
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden && world?.engine) {
-        world.engine.setTargetFPS(4);
-      } else if (world?.engine) {
-        world.engine.setTargetFPS(60);
-      }
-    });
+    saveToDB(); persistGameSession(economy, village, army); // يحفظ فقط إذا كان هناك تغيير (dirty flag)
 
-    document.getElementById('reload-btn')?.addEventListener('click', () => location.reload());
+    // جدولة الـ tick التالي
+    scheduleNextTick();
+  }
 
-    window.addEventListener("beforeunload", () => {
-      try { saveGame(economy, village, army); saveToDB(); persistGameSession(economy, village, army); } catch {}
-    });
+  // بدء الـ tick loop
+  scheduleNextTick();
+
+  // تشغيل حدث Gold Rush كبداية
+  setTimeout(() => {
+    events.startEvent('gold_rush');
+    ui.showNotification('🎊 🏆 انهيار الذهب! الذهب من الوحوش ×2!');
+  }, 60000);
+
+  // إتاحة تنظيف الفواصل من خارج الدالة
+  let _keydownHandler;
+  window._cleanupGameIntervals = () => {
+    for (const id of _gameIntervals) { clearInterval(id); }
+    _gameIntervals.length = 0;
+    if (tickTimer) { clearTimeout(tickTimer); tickTimer = null; }
+    if (_keydownHandler) { document.removeEventListener('keydown', _keydownHandler); _keydownHandler = null; }
+    const pvpModal = document.getElementById("pvp-defeat-modal");
+    if (pvpModal) {
+      const returnBtn = document.getElementById("pvp-defeat-return-btn");
+      if (returnBtn && returnBtn._pvpCountdown) { clearInterval(returnBtn._pvpCountdown); returnBtn._pvpCountdown = null; }
+    }
+  };
+
+  // اختصارات لوحة المفاتيح
+  _keydownHandler = (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    switch (e.key) {
+      case 'm': case 'M': document.getElementById('mute-btn')?.click(); break;
+      case 'h': case 'H': document.getElementById('hero-toggle-btn')?.click(); break;
+      case 'b': case 'B': document.getElementById('br-enter-btn')?.click(); break;
+      case 'Escape': ui.closeQuickPanel(); if (world && world.exitWorldMap) world.exitWorldMap(); else ui.exitWorldMap?.(); break;
+      case 'i': case 'I': ui.showScreen('inventory'); break;
+      case 'q': case 'Q': ui.showScreen('quests'); break;
+      case 'a': case 'A': ui.showScreen('achievements'); break;
+      case 'p': case 'P': ui.showScreen('prestige_panel'); break;
+      case 'c': case 'C': ui.showScreen('challenges'); break;
+      case '1': document.getElementById('hero-ability-1')?.click(); break;
+      case '2': document.getElementById('hero-ability-2')?.click(); break;
+      case '3': document.getElementById('hero-ability-3')?.click(); break;
+      case '4': document.getElementById('hero-ability-4')?.click(); break;
+      case 'u': case 'U': document.getElementById('panel-toggle')?.click(); break;
+      case 'f': case 'F': document.getElementById('fullscreen-btn')?.click(); break;
+      case 'e': case 'E': document.getElementById('br-evacuate-btn')?.click(); break;
+    }
+  };
+  document.addEventListener('keydown', _keydownHandler);
+
+  // تحقق من حالة قاعدة البيانات
+  networkManager.checkHealth().then(h => {
+    if (h?.mongo === "connected") {
+      if (import.meta.env?.DEV) { console.log("💾 [DB] قاعدة البيانات متصلة ✅"); }
+      ui.setDbStatus(true);
+    } else {
+      errorLogger.logWarning("checkHealth", "قاعدة البيانات غير متصلة — الحفظ في الذاكرة مؤقتاً");
+    }
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && world?.engine) {
+      world.engine.setTargetFPS(4);
+    } else if (world?.engine) {
+      world.engine.setTargetFPS(60);
+    }
+  });
+
+  document.getElementById('reload-btn')?.addEventListener('click', () => location.reload());
+
+  window.addEventListener("beforeunload", () => {
+    try { saveGame(economy, village, army); saveToDB(); persistGameSession(economy, village, army); } catch { }
+  });
 }
 
 

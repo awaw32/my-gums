@@ -1539,6 +1539,25 @@ GameUI.prototype._renderTrainingGroundModal = function() {
 
 GameUI.prototype.startBuildingTimerLoop = function() {
   this._buildingTimerInterval = setInterval(() => {
+    const dkConstructing = document.querySelectorAll('.dk-building.dk-building-constructing');
+    let needsRefresh = false;
+    for (const btn of dkConstructing) {
+      const id = btn.dataset.id;
+      const b = this.village?.buildings?.find(x => x.id === id);
+      if (!b) continue;
+      if (b.state === "building") {
+        const timerEl = btn.querySelector('.dk-b-timer');
+        if (timerEl) timerEl.textContent = `⏱️ ${Math.max(1, Math.ceil(b.constructTimer))}ث`;
+      } else if (b.state === "ready") {
+        if (this._landsState?.[b.id]) this._landsState[b.id].state = 'built';
+        needsRefresh = true;
+      }
+    }
+    if (needsRefresh) {
+      this._renderLandsBuildings();
+      this.updateTopBar();
+    }
+
     const cards = document.querySelectorAll('.map-building.state-building');
     for (const card of cards) {
       const id = card.dataset.buildingId;
