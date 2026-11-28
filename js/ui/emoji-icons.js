@@ -63,6 +63,23 @@ const EMOJI_ICON = {
   '🔄': BASE + 'refresh.png',
   '🎫': 'assets/images/items/arena_ticket.png',
   '📐': 'assets/images/items/tower_blueprint.png',
+  '🏺': 'assets/images/resources/artifacts_32.png',
+  '💠': 'assets/images/resources/desertgem_32.png',
+  '🍖': 'assets/images/resources/food_32.png',
+  '⛏': 'assets/images/resources/copper_32.png',
+  '🏰': BASE + 'castle.png',
+  '🌊': BASE + 'wave.png',
+  '🕯': BASE + 'candle.png',
+  '👹': BASE + 'monster.png',
+  '🐪': BASE + 'camel.png',
+  '🐺': BASE + 'wolf.png',
+  '🦂': BASE + 'scorpion.png',
+  '⏱': BASE + 'stopwatch.png',
+  '🛒': BASE + 'cart.png',
+  '🔒': BASE + 'lock.png',
+  '🔓': BASE + 'unlock.png',
+  '🔬': BASE + 'microscope.png',
+  '🐉': BASE + 'dragon.png',
 };
 
 /** هل لهذا الإيموجي صورة؟ */
@@ -107,7 +124,7 @@ export function renderEmojiIcons(root, opts = {}) {
   let replaced = 0;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
-      if (!node.nodeValue || !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(node.nodeValue)) {
+      if (!node.nodeValue || !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{231A}-\u{23FF}]/u.test(node.nodeValue)) {
         return NodeFilter.FILTER_REJECT;
       }
       const p = node.parentElement;
@@ -126,7 +143,7 @@ export function renderEmojiIcons(root, opts = {}) {
   for (const node of targets) {
     // نطابق أزواج الإيموجي (بعض الرموز يحتاج \uFE0F)
     const text = node.nodeValue;
-    const re = /([\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}])\u{FE0F}?/gu;
+    const re = /([\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{231A}-\u{23FF}])\u{FE0F}?/gu;
     if (!re.test(text)) continue;
     re.lastIndex = 0;
 

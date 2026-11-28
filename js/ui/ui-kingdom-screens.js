@@ -13,6 +13,7 @@
 
 import { escapeHtml } from "../dom-utils.js";
 import { itemIconSrc } from "./ui-item-icons.js";
+import { ITEM_DEFS } from "../inventory.js";
 
 /** أيقونة العنصر: صورة حقيقية إن توفّرت، وإلا إيموجي العنصر كخطة بديلة */
 function itemVisual(listing) {
@@ -204,6 +205,144 @@ export function injectKingdomScreens(GameUI) {
         this.openMarket?.();
       });
     });
+  };
+
+  /* ───────────────────────── المخزون والتصنيع ───────────────────────── */
+
+  const INV_CAT_GROUP = {
+    weapon: 'combat',
+    defense: 'combat',
+    healing: 'consumable',
+    buff: 'consumable',
+    resource: 'special',
+    special: 'special',
+  };
+
+  const RES_IMG_BY_KEY = {
+    cash: 'assets/images/resources/money_32.png',
+    gold: 'assets/images/resources/gold_32.png',
+    gems: 'assets/images/resources/gems_32.png',
+    food: 'assets/images/resources/food_32.png',
+    hammers: 'assets/images/resources/hammers_32.png',
+    scrolls: 'assets/images/resources/scrolls_32.png',
+    herbs: 'assets/images/resources/herbs_32.png',
+    salt: 'assets/images/resources/salt_32.png',
+    leather: 'assets/images/resources/leather_32.png',
+    copper: 'assets/images/resources/copper_32.png',
+    water: 'assets/images/resources/water_32.png',
+    artifacts: 'assets/images/resources/artifacts_32.png',
+    desertGem: 'assets/images/resources/desertgem_32.png',
+  };
+
+  GameUI.prototype.buildInventoryScreen = function () {
+    const div = shell({
+      title: '🎒 التصنيع والمخزون',
+      subtitle: 'إدارة الشنطة · الأدوات القتالية · ورشة التصنيع',
+      bannerKey: '',
+      chipId: 's10-inv-chip',
+      chipLabel: '0/20',
+    });
+    const toolbar = div.querySelector('#s10-toolbar');
+    toolbar.innerHTML = `
+      <span class="s10-stat">⚖️ السعة <b id="inv-weight-label">0/20</b></span>
+      <span class="s10-stat">📦 العناصر <b id="inv-count-label">0</b></span>
+      <span class="s10-spacer"></span>
+      <div class="s10-inv-tabs" id="s10-inv-tabs">
+        <button type="button" class="s10-inv-tab active" data-filter="all">الكل</button>
+        <button type="button" class="s10-inv-tab" data-filter="combat">⚔️ قتال</button>
+        <button type="button" class="s10-inv-tab" data-filter="consumable">🧪 علاج وتعزيز</button>
+        <button type="button" class="s10-inv-tab" data-filter="special">📜 موارد وخاص</button>
+      </div>
+    `;
+    const body = div.querySelector('#s10-body');
+    body.innerHTML = `
+      <div class="s10-section">محتويات الشنطة</div>
+      <div id="inventory-items" class="inventory-items s10-inv-grid"></div>
+      <div class="s10-section" style="margin-top:14px">🔨 ورشة التصنيع</div>
+      <div id="crafting-recipes" class="crafting-grid s10-craft-grid"></div>
+    `;
+
+    this._invCategoryFilter = 'all';
+    toolbar.querySelectorAll('.s10-inv-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this._invCategoryFilter = btn.dataset.filter || 'all';
+        toolbar.querySelectorAll('.s10-inv-tab').forEach(b => b.classList.toggle('active', b === btn));
+        this._applyInventoryFilter?.();
+      });
+    });
+
+    return div;
+  };
+
+  GameUI.prototype._applyInventoryFilter = function () {
+    const itemsEl = document.getElementById('inventory-items');
+    if (!itemsEl) return;
+    const filter = this._invCategoryFilter || 'all';
+    itemsEl.querySelectorAll('.inventory-item').forEach(card => {
+      const group = card.dataset.catGroup || 'special';
+      card.style.display = (filter === 'all' || group === filter) ? '' : 'none';
+    });
+  };
+
+  const originalRenderInventory = GameUI.prototype.renderInventory;
+  GameUI.prototype.renderInventory = function () {
+    if (originalRenderInventory) originalRenderInventory.call(this);
+    if (!this.inventory) return;
+
+    const state = this.inventory.getState();
+    const curW = this.inventory.currentWeight ?? 0;
+    const maxW = this.inventory.maxCapacity ?? 20;
+    const itemCount = Object.keys(state.items || {}).length;
+
+    const chip = document.getElementById('s10-inv-chip');
+    if (chip) chip.innerHTML = `<span dir="ltr">${curW}/${maxW}</span>`;
+    const wLabel = document.getElementById('inv-weight-label');
+    if (wLabel) wLabel.textContent = `${curW}/${maxW}`;
+    const cLabel = document.getElementById('inv-count-label');
+    if (cLabel) cLabel.textContent = String(itemCount);
+
+    // توحيد أيقونات العناصر الحقيقية + وسم الفئة للفلترة
+    const itemsEl = document.getElementById('inventory-items');
+    if (itemsEl) {
+      itemsEl.querySelectorAll('.inventory-item').forEach(card => {
+        const btn = card.querySelector('.use-item-btn');
+        const id = btn?.dataset?.item || card.dataset.itemId;
+        if (id) {
+          const def = ITEM_DEFS[id];
+          card.dataset.catGroup = INV_CAT_GROUP[def?.category] || 'special';
+          const ico = card.querySelector('.inv-item-icon');
+          const src = itemIconSrc(id);
+          if (ico && src && !ico.querySelector('img')) {
+            ico.innerHTML = `<img src="${src}" class="inv-item-img" alt="">`;
+          }
+        }
+      });
+      this._applyInventoryFilter?.();
+    }
+
+    // توحيد أيقونات الموارد الحقيقية داخل وصفات التصنيع (بما فيها الأعشاب والملح والجلود والنحاس)
+    const recipesEl = document.getElementById('crafting-recipes');
+    if (recipesEl) {
+      const recipes = this.inventory.getAllRecipes?.() || [];
+      recipesEl.querySelectorAll('.crafting-card').forEach((card, idx) => {
+        const r = recipes[idx];
+        if (!r) return;
+        const iconBox = card.querySelector('.craft-icon');
+        const prodSrc = r.product ? itemIconSrc(r.product) : null;
+        if (iconBox && prodSrc) {
+          iconBox.innerHTML = `<img src="${prodSrc}" class="s10-craft-prod-img" alt="${escapeHtml(r.name)}">`;
+        }
+        const costBox = card.querySelector('.craft-cost');
+        if (costBox && r.ingredients) {
+          costBox.innerHTML = Object.entries(r.ingredients).map(([res, amt]) => {
+            const img = RES_IMG_BY_KEY[res];
+            return img
+              ? `<span class="s10-craft-ing"><img src="${img}" class="craft-res-icon" alt=""> ${amt}</span>`
+              : `<span class="s10-craft-ing">${res} ${amt}</span>`;
+          }).join(' ');
+        }
+      });
+    }
   };
 }
 

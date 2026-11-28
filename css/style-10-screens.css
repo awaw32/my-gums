@@ -634,3 +634,60 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ─────────────── 9) طقم أيقونات الإيموجي الموحّد ─────────────── */
+.ui-emoji-icon {
+  width: 1em;
+  height: 1em;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+/* ─────────────── 10) شاشة المخزون والتصنيع الموحّدة ─────────────── */
+.s10-inv-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.s10-inv-tab {
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid #c9a24a;
+  background: #fff9ec;
+  color: #5a380c;
+  font-family: "Cairo", sans-serif;
+  font-size: 0.62rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.s10-inv-tab.active {
+  background: linear-gradient(135deg, #d97706, #f59e0b);
+  color: #fff;
+  border-color: #b45309;
+}
+
+.s10-inv-grid .inventory-item,
+.s10-craft-grid .crafting-card {
+  background: linear-gradient(180deg, #fffcf2, #f5e6c5);
+  border: 1.5px solid #c9a24a;
+  border-radius: 12px;
+  color: #3a230b;
+  box-shadow: 0 2px 6px rgba(60, 35, 8, 0.08);
+}
+
+.s10-craft-prod-img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+
+.s10-craft-ing {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-end: 6px;
+}
