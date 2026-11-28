@@ -52,6 +52,11 @@ export function saveGame(economy, village, army) {
     storyState: sm ? sm.getSaveData() : undefined,
     modeData: modeData,
     loadout: loadoutData, // 🆕 حفظ بيانات الشنطة
+    // 💰 الاستثمار في النسخة المحلية — شبكة أمان إن تعذّر الوصول للخادم
+    investments:
+      typeof window !== "undefined" && window._investments
+        ? window._investments.getSaveData()
+        : undefined,
     timestamp: Date.now(),
   };
   try {
@@ -112,6 +117,12 @@ export function loadGame(economy, village, army) {
     if (data.loadout) {
       const loadoutMgr = _getLoadoutManager();
       if (loadoutMgr) loadoutMgr.loadState(data.loadout);
+    }
+    // 💰 نظام الاستثمار يُنشأ في main.js بعد هذه الدالة — نخزّن الحالة الآن
+    // ويستخدمها main.js فقط إن لم يصل حفظ من الخادم (الأولوية للخادم دائمًا،
+    // لأن له lastTs الموثوق الذي يُحسب منه دخل الغياب بلا ازدواج).
+    if (data.investments) {
+      window._loadedInvestmentsLocal = data.investments;
     }
     if (data.currentVillageId && data.currentVillageId !== village.currentVillageId) {
       village.initVillage(data.currentVillageId);

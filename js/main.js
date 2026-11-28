@@ -35,7 +35,8 @@ import { networkManager } from "./network-manager.js";
 import { computePowerRaw, computePowerBreakdown } from "./power-score.js";
 import { formatNumber, POWER_SCALE_K } from "./economy.js";
 import { computeKillXp } from "./progression.js";
-import { KingdomBuildings } from "./kingdom-buildings.js";
+import { KingdomBuildings, KINGDOM_BUILDING_DEFS } from "./kingdom-buildings.js";
+import { Investments } from "./investments.js";
 import { rollHuntLoot, rollGemScrollDrops, rollBossLoot, applyLootToEconomy, formatLootText } from "./loot.js";
 
 const API_BASE = ""; // سيرفر اللعبة يخدم الـ API والواجهة من نفس المنفذ
@@ -321,6 +322,7 @@ async function loadFromDatabase(economy, army, village, username) {
       window._loadedMarket = data.market || null;
       window._loadedReputation = data.reputation || null;
       window._loadedEvents = data.events || null;
+      window._loadedInvestments = data.investments || null;
       window._loadedTutorial = data.tutorial || null;
       window._loadedStory = data.story || null;
       window._loadedEquippedWeapon = data.equippedWeapon || '';
@@ -689,7 +691,35 @@ async function init() {
   kingdomBuildings.sync(economy.buildings);
   kingdomBuildings.networkSync = { send: (msg) => netSync.send(msg) };
   window._kingdomBuildings = kingdomBuildings;
+  // ↩️ إشعار اللاعب عند ردّ المبلغ تلقائيًا (تأكيد خادم مفقود) — بلا هذا
+  // كان الردّ صامتًا فيظنّ اللاعب أن الترقية فشلت بلا سبب
+  kingdomBuildings.onAckTimeout = (buildingId, reason) => {
+    const nm = KINGDOM_BUILDING_DEFS[buildingId]?.name || buildingId;
+    ui.showNotification(`↩️ ${nm}: ${reason} — أُعيد لك المبلغ كاملًا`);
+  };
   economy.powerSources.push(() => kingdomBuildings.getPower());
+
+  // 💰 الاستثمار — المصدر الوحيد للنقد السلبي في اللعبة.
+  // يُنشأ قبل استعادة الحفظ فيُعاد احتساب فترة الغياب فيه (سقفها داخلي).
+  const investments = new Investments({
+    economy,
+    context: () => ({
+      palaceLevel: kingdomBuildings.getLevel("chiefPalace"),
+      playerLevel: economy.level,
+    }),
+  });
+  if (window._loadedInvestments) {
+    investments.loadState(window._loadedInvestments);
+    delete window._loadedInvestments;
+    delete window._loadedInvestmentsLocal;
+  } else if (window._loadedInvestmentsLocal) {
+    investments.loadState(window._loadedInvestmentsLocal);
+    delete window._loadedInvestmentsLocal;
+  }
+  // ⏳ دخل الغياب: يُحتسب مرة واحدة عند الإقلاع ثم يُعاد ضبط الطابع الزمني
+  const _offlineHours = investments.accrueOffline();
+  window._investments = investments;
+  economy.powerSources.push(() => investments.getPower());
 
   // 💪 تفصيل القوة («من أين قوتك») داخل المحفظة + إشعار عند نمو القوة
   const _origUpdateTopBar = ui.updateTopBar.bind(ui);
@@ -854,6 +884,7 @@ async function init() {
       knowledgeLevel: economy.knowledgeLevel || 1,
       knowledgeType: economy.knowledgeType || "economic",
       buildings: economy.buildings || {},
+      investments: investments.getSaveData(),
       research: economy.research || {},
       x_position: world.leader ? Math.floor(world.leader.x) : 0,
       y_position: world.leader ? Math.floor(world.leader.y) : 0,
@@ -1672,6 +1703,7 @@ async function init() {
       village.buildSpeedMult = 1 + (researchTree.getEffects().buildSpeed / 100);
     }
     if (kingdomBuildings) kingdomBuildings.tick(dt);
+    if (investments) investments.tick(dt);
 
     // تحديث الاقتصاد والقرية والواحات
     economy.tick();

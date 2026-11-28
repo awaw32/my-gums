@@ -957,6 +957,12 @@ function renderPromotionHub(ui) {
       badgeCls: "green",
     },
     {
+      id: "invest", icon: "💰", label: "الاستثمار",
+      note: "قوافل وآبار تُدرّ نقدًا كل ساعة",
+      badge: String(Object.values(ui.investments?.levels || {}).reduce((s, v) => s + (Number(v) || 0), 0)),
+      badgeCls: "green",
+    },
+    {
       id: "shop", icon: "🛒", label: "المتجر", note: "شراء بنود وموارد",
       badge: "", badgeCls: "",
     },
@@ -975,6 +981,7 @@ function renderPromotionHub(ui) {
       else if (c.id === "army-yard") ui._openArmyYard();
       else if (c.id === "shop") ui._openShop();
       else if (c.id === "kingdom") ui._openKingdomBuildings();
+      else if (c.id === "invest") ui._openInvestments();
       else {
         ui._promoSubPage = c.id;
         ui.renderPromotion();

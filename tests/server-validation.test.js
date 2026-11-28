@@ -35,4 +35,29 @@ describe('Player Data Validation', () => {
   it('should reject invalid knowledgeType', () => {
     expect(() => sanitizePlayerData({ knowledgeType: 'hacker' })).toThrow();
   });
+
+  // 💰 الاستثمار: المخطط .strict() يرفض أي مفتاح غير معروف، وأي مفتاح جديد
+  // يُرسَل من العميل بلا إضافته هنا يجعل **كل** عملية حفظ تفشل بصمت.
+  it('يقبل حالة الاستثمار كما يرسلها العميل', () => {
+    const payload = {
+      investments: {
+        levels: { caravan: 3, well: 1 },
+        pending: { caravan: { cash: 1240.5 } },
+        lastTs: Date.now(),
+        totalInvested: 2400,
+        collectedTotal: 980,
+      },
+    };
+    const result = sanitizePlayerData(payload);
+    expect(result.investments.levels.caravan).toBe(3);
+  });
+
+  it('يقبل الاستثمار الفارغ (لاعب جديد)', () => {
+    const result = sanitizePlayerData({ investments: { levels: {}, pending: {}, lastTs: 0 } });
+    expect(result.investments).toBeTruthy();
+  });
+
+  it('يرفض حالة استثمار ليست كائنًا', () => {
+    expect(() => sanitizePlayerData({ investments: "hacked" })).toThrow();
+  });
 });

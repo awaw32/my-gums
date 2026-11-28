@@ -18,6 +18,9 @@ export const KINGDOM_BUILDING_DEFS = {
 
 export const KINGDOM_BUILDING_IDS = Object.keys(KINGDOM_BUILDING_DEFS);
 
+/** مهلة انتظار تأكيد الخادم لترقية مبنى — بعدها يُردّ المبلغ (20 ثانية) */
+export const ACK_TIMEOUT_MS = 20000;
+
 /** تكلفة الترقية — نفس computeBuildingCost على الخادم */
 export function computeKingdomBuildingCost(buildingId, currentLevel) {
   const def = KINGDOM_BUILDING_DEFS[buildingId];
@@ -86,19 +89,24 @@ export class KingdomBuildings {
   /**
    * يرسل طلب ترقية للخادم (upgrade_building) ويخصم التكلفة محليًا فورًا
    * حتى لا يُرسل الطلب مرتين قبل وصول ack؛ الخادم يخصم من جديد ويعيد المستوى.
+   *
+   * ⏱️ كل طلب معلّق يُسجّل بطابعه الزمني: إن لم يصل ack خلال ACK_TIMEOUT_MS
+   * (انقطاع WS، خطأ خادم، أو فقدان الرسالة) يُردّ المبلغ كاملًا في tick —
+   * بدونه كان اللاعب يخسر المال بلا ترقية ولا استرداد (لا مسار آخر للاسترداد).
    */
   requestUpgrade(id) {
     const check = this.canUpgrade(id);
     if (!check.allowed) return check;
     // 🛡️ نحفظ التكلفة المخصومة: إن رفض الخادم الترقية (رصيده مختلف) تُردّ كاملة
     this._pending = this._pending || {};
-    this._pending[id] = check.cost;
+    this._pending[id] = { cost: check.cost, ts: Date.now() };
     for (const [res, val] of Object.entries(check.cost)) this.economy.spend(res, val);
     if (this.networkSync && this.networkSync.send) {
       this.networkSync.send({ type: "upgrade_building", buildingId: id });
     } else {
       // بلا اتصال: طبّق محليًا (للاختبارات/اللعب دون خادم)
       this.levels[id] = this.getLevel(id) + 1;
+      delete this._pending[id];
       if (this.onChanged) this.onChanged(id, this.levels[id]);
     }
     return { allowed: true, cost: check.cost };
@@ -106,7 +114,8 @@ export class KingdomBuildings {
 
   /** يُستدعى عند وصول upgrade_building_ack */
   onAck(msg) {
-    const pending = this._pending && this._pending[msg.buildingId];
+    const entry = this._pending && this._pending[msg.buildingId];
+    const pending = entry && (entry.cost || entry);
     if (msg.ok) {
       this.levels[msg.buildingId] = msg.newLevel;
       if (this._pending) delete this._pending[msg.buildingId];
@@ -117,11 +126,25 @@ export class KingdomBuildings {
     if (pending) {
       for (const [res, val] of Object.entries(pending)) this.economy.addRaw(res, val);
       delete this._pending[msg.buildingId];
+      if (this.onAckTimeout) this.onAckTimeout(msg.buildingId, msg.reason || "رفض الخادم");
     }
   }
 
   /** ⛏️ إنتاج خزانة الموارد: 5 ذهب/دقيقة لكل مستوى */
   tick(dt) {
+    // ⏱️ استرداد الطلبات المعلّقة التي لم يصل تأكيدها (انقطاع WS أو فقدان الرسالة)
+    if (this._pending) {
+      const now = Date.now();
+      for (const [id, entry] of Object.entries(this._pending)) {
+        const ts = entry && entry.ts ? entry.ts : 0;
+        const cost = entry && entry.cost ? entry.cost : entry;
+        if (!ts || now - ts < ACK_TIMEOUT_MS) continue;
+        for (const [res, val] of Object.entries(cost || {})) this.economy.addRaw(res, val);
+        delete this._pending[id];
+        if (this.onAckTimeout) this.onAckTimeout(id, "لم يصل تأكيد الخادم");
+      }
+    }
+
     const lvl = this.getLevel("resourceDepot");
     if (lvl <= 0 || !this.economy) return;
     this._accGold += (lvl * 5 / 60) * dt;

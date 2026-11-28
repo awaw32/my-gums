@@ -43,6 +43,10 @@ const PlayerSaveSchema = z.object({
   knowledgeLevel: z.number().int().min(1).max(100).optional(),
   knowledgeType: z.enum(["economic", "military"]).optional(),
   buildings: z.record(z.any()).optional(),
+  // 💰 حالة الاستثمار (js/investments.js). إلزامي إضافته هنا: المخطط .strict()
+  // يرفض أي مفتاح غير معروف — أي حفظ يحمل investments بلا هذا السطر يُرفض
+  // بالكامل، فيفقد اللاعب كل تقدمه بصمت.
+  investments: z.record(z.any()).optional(),
   research: z.record(z.any()).optional(),
   xp: z.number().min(0).optional(),
   level: z.number().int().min(1).max(200).optional(),

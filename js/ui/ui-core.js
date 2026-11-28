@@ -3,6 +3,7 @@ import { injectPromotionMethods } from "./ui-promotion.js";
 import { injectGameplayMethods } from "./ui-gameplay.js";
 import { injectMarketMethods } from "./ui-market.js";
 import { injectShopMethods } from "./ui-shop.js";
+import { injectInvestMethods } from "./ui-invest.js";
 import { injectDesertKingdomUI } from "./desert-kingdom-ui.js";
 import { ALLIANCE_RAIDS } from "../alliance-manager.js";
 import { isPushAvailable, enablePushNotifications } from "../push-subscribe.js";
@@ -20,6 +21,7 @@ export class GameUI {
     this.quests = quests;
     this.oasisManager = oasisManager;
     this.upgradeTree = upgradeTree;
+    this.investments = window._investments || null;
     this.researchTree = researchTree;
     this.allianceManager = allianceManager;
     this.warManager = warManager;
@@ -2090,5 +2092,6 @@ injectPromotionMethods(GameUI);
 injectGameplayMethods(GameUI);
 injectMarketMethods(GameUI);
 injectShopMethods(GameUI);
+injectInvestMethods(GameUI);
 // 🏛️ طبقة واجهات ملك الصحراء الكبرى — تُحقن أخيراً فتفوز في ترتيب prototype
 injectDesertKingdomUI(GameUI);
