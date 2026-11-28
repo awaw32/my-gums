@@ -376,10 +376,29 @@ export class CaveMode {
   }
 
   drawBackground(ctx) {
-    // رسم أرضية الكهف (داكنة مع برك حمم)
     const w = this.world;
-    ctx.fillStyle = "#1a1a2e";
+    // 🪨 أرضية دهاليز صخرية مجسمة
+    ctx.fillStyle = "#262330";
     ctx.fillRect(0, 0, w.W, w.H);
+
+    // بلاطات حجرية أرضية وتصدعات الكهف
+    ctx.save();
+    ctx.strokeStyle = "rgba(70, 60, 85, 0.4)";
+    ctx.lineWidth = 1.5;
+    const step = 120;
+    for (let x = 0; x < w.W; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, w.H);
+      ctx.stroke();
+    }
+    for (let y = 0; y < w.H; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w.W, y);
+      ctx.stroke();
+    }
+    ctx.restore();
 
     // برك الحمم
     for (const p of this._lavaPools) {
@@ -461,19 +480,20 @@ export class CaveMode {
       ctx.fillText("🏆 انتصار! المكافأة مضاعفة عند الخروج", 14, 106 + oy);
     }
 
-    // إرشاد الخروج — مرسوم على الخريطة أيضاً
+    // إرشاد الخروج — مرسوم بشكل منفصل أسفل اللوحة لتفادي أي تداخل
     if (this._caveExit && this._rareItemsCollected > 0) {
       const dist = Math.hypot(w.leader.x - this._caveExit.x, w.leader.y - this._caveExit.y);
+      const exitY = 125 + oy;
       if (dist > 100) {
-        ctx.fillStyle = "rgba(46, 204, 113, 0.7)";
-        ctx.font = "bold 10px Cairo, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("🚪 اذهب للخروج (أسفل الخريطة)", cw / 2, 30 + oy);
+        ctx.fillStyle = "rgba(39, 174, 96, 0.95)";
+        ctx.font = "bold 11px Cairo, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("🚪 بوابة الخروج مفتوحة (أسفل الخريطة)", 14, exitY);
       } else {
-        ctx.fillStyle = "rgba(46, 204, 113, 0.9)";
+        ctx.fillStyle = "rgba(46, 204, 113, 1)";
         ctx.font = "bold 12px Cairo, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("🚪 اختر الخروج!", cw / 2, 30 + oy);
+        ctx.textAlign = "left";
+        ctx.fillText("🚪 اضغط للخروج واستلام الكنوز!", 14, exitY);
       }
     }
 

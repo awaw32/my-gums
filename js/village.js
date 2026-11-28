@@ -194,8 +194,15 @@ export class GameVillage {
   /** يحفظ مستويات مباني القرية الحالية قبل مغادرتها */
   snapshotVillageLevels() {
     if (!this.buildings.length || !this.currentVillageId) return;
-    const snap = {};
-    for (const b of this.buildings) snap[b.id] = b.state === "ready" ? (b.level || 1) : 0;
+    const existing = this.villageLevels[this.currentVillageId] || {};
+    const snap = { ...existing };
+    for (const b of this.buildings) {
+      const lvl = b.state === "ready" ? (b.level || 1) : 0;
+      // لا نستبدل مستوى محفوظاً حقيقياً بصفر ناتج عن مبنى غير مهيأ بعد
+      if (lvl > 0 || snap[b.id] === undefined) {
+        snap[b.id] = lvl;
+      }
+    }
     this.villageLevels[this.currentVillageId] = snap;
   }
 
@@ -260,7 +267,9 @@ export class GameVillage {
   canMoveToNext() {
     const next = this.nextVillage;
     if (!next) return false;
-    if (!this.isVillageComplete() || this.economy.level < next.levelRequired) return false;
+    if (!this.isVillageComplete()) return false;
+    const allMaxed = this.buildings.length > 0 && this.buildings.every(b => b.level >= (b.maxLevel || 1));
+    if (!allMaxed && this.economy && this.economy.level < next.levelRequired) return false;
     const cost = next.moveCost || {};
     for (const [resource, amount] of Object.entries(cost)) {
       if (!this.economy.canAfford(resource, amount)) return false;

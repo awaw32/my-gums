@@ -73,7 +73,7 @@ setInterval(() => {
   }
 }, LIMITER_CLEANUP_INTERVAL_MS).unref();
 
-function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, markDirty, BUILDING_DEFS, TICK_MS, claimReward, analytics, onSessionRevoked }) {
+function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, markDirty, BUILDING_DEFS, TICK_MS, claimReward, analytics, achievementRewards, onSessionRevoked }) {
 
   return async function handleApiRequest(req, res) {
     if (req.headers.upgrade === "websocket") return false;
@@ -1007,6 +1007,57 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       }
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify(result));
+      return true;
+    }
+
+    const achClaimMatch = req.url.match(/^\/api\/players\/([a-zA-Z0-9_\-\.%\u0600-\u06FF]+)\/claim-achievement$/);
+    if (achClaimMatch && req.method === "POST") {
+      const uname = decodeURIComponent(achClaimMatch[1]);
+      const authHeader = req.headers["authorization"];
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Authentication required" }));
+        return true;
+      }
+      const { verifyToken } = require("../network/auth");
+      const tokenResult = verifyToken(authHeader.slice(7));
+      if (!tokenResult.valid || tokenResult.username !== uname) {
+        res.writeHead(403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Forbidden" }));
+        return true;
+      }
+      let body = "";
+      let size = 0;
+      req.on("data", (chunk) => {
+        size += chunk.length;
+        if (size > 8192) {
+          req.destroy();
+          return;
+        }
+        body += chunk;
+      });
+      req.on("end", async () => {
+        try {
+          const parsed = body ? JSON.parse(body) : {};
+          const achievementId = parsed.achievementId;
+          if (!achievementId) {
+            res.writeHead(400, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: "achievementId required" }));
+            return;
+          }
+          if (!achievementRewards) {
+            res.writeHead(500, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: "achievement system unavailable" }));
+            return;
+          }
+          const result = achievementRewards.claimAchievement(uname, achievementId);
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(result));
+        } catch {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "invalid json" }));
+        }
+      });
       return true;
     }
 

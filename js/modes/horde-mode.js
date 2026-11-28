@@ -249,6 +249,44 @@ export class HordeMode {
     return true;
   }
 
+  drawBackground(ctx) {
+    const w = this.world;
+    // 🏛️ أرضية ساحة معركة قديمة مجسمة (ألواح صخرية رملية)
+    ctx.fillStyle = "#E5D2B0";
+    ctx.fillRect(0, 0, w.W, w.H);
+
+    // شبكة الألواح الحجرية الكبيرة
+    const tileSize = 160;
+    ctx.save();
+    ctx.strokeStyle = "rgba(180, 145, 95, 0.25)";
+    ctx.lineWidth = 2;
+    for (let x = 0; x < w.W; x += tileSize) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, w.H);
+      ctx.stroke();
+    }
+    for (let y = 0; y < w.H; y += tileSize) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w.W, y);
+      ctx.stroke();
+    }
+
+    // دائرة الحلبة المركزية
+    const cx = w.W / 2;
+    const cy = w.H / 2;
+    ctx.strokeStyle = "rgba(185, 120, 60, 0.35)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 350, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, 700, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   drawUI(ctx) {
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);

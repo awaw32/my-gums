@@ -1,9 +1,7 @@
 import { GameEngine } from "./engine.js";
 import {
-  aStar,
   initCollisionGrid,
-  markObstacle,
-  simplifyPath
+  markObstacle
 } from "./pathfinding.js";
 import { spawnHitEffect, spawnMonsterDeathEffect, spawnComboEffect } from "./combat/combat-effects.js";
 import { showPvPDefeat } from "./ui/context-menu.js";
@@ -11,7 +9,7 @@ import { computeWeaponDamage, computePlayerMaxHp, computePlayerDamage, applyRage
 import { WeaponAbilityManager } from "./combat/weapon-abilities.js";
 import { computeKnowledgeBonuses } from "./economy.js";
 import { getVisualTroopCount, getTroopFormation } from "./combat/troop-visuals.js";
-import { drawWeaponGlow, drawWeaponStarIcons, drawWeaponOnHero } from "./combat/weapon-visuals.js";
+import { drawWeaponGlow, drawWeaponStarIcons } from "./combat/weapon-visuals.js";
 import { spriteFactory } from "./sprite-factory.js";
 import { IsometricSystem, DepthSorter } from "./isometric.js";
 import { SOLDIER_ROLES } from "./army.js";
@@ -1027,12 +1025,14 @@ export class WorldMap {
           if (wdist < 8) {
             h.pathIdx++;
           } else {
-            h.x += (wdx / wdist) * h.speed * dt * slowMult;
-            h.y += (wdy / wdist) * h.speed * dt * slowMult;
+            const vx = (wdx / wdist) * h.speed * dt * slowMult;
+            const vy = (wdy / wdist) * h.speed * dt * slowMult;
+            this._applyLeaderMovement(vx, vy);
           }
         } else {
-          h.x += (dx / dist) * h.speed * dt * slowMult;
-          h.y += (dy / dist) * h.speed * dt * slowMult;
+          const vx = (dx / dist) * h.speed * dt * slowMult;
+          const vy = (dy / dist) * h.speed * dt * slowMult;
+          this._applyLeaderMovement(vx, vy);
         }
       } else {
         h.attackCD -= dt;
@@ -1108,8 +1108,75 @@ export class WorldMap {
       h.pathIdx++;
     } else {
       const slowMult = (this._stompSlowTimer > 0 ? 0.5 : 1) * this._thirstSlowMult();
-      h.x += (dx / dist) * h.speed * dt * slowMult;
-      h.y += (dy / dist) * h.speed * dt * slowMult;
+      const vx = (dx / dist) * h.speed * dt * slowMult;
+      const vy = (dy / dist) * h.speed * dt * slowMult;
+      this._applyLeaderMovement(vx, vy);
+    }
+  }
+
+  /**
+   * 🏃 انزلاق ناعم حول العوائق وتفادي الالتصاق بالصخور
+   */
+  _applyLeaderMovement(vx, vy) {
+    const h = this.leader;
+    if (!h) return;
+    const hr = 16;
+    const obstacles = this.MAP_OBSTACLES || [];
+
+    const collides = (x, y) => {
+      for (let i = 0; i < obstacles.length; i++) {
+        const rock = obstacles[i];
+        const d = Math.hypot(x - rock.x, y - rock.y);
+        if (d < rock.r + hr) return rock;
+      }
+      return null;
+    };
+
+    let newX = h.x + vx;
+    let newY = h.y + vy;
+    const hit = collides(newX, newY);
+
+    if (!hit) {
+      h.x = newX;
+      h.y = newY;
+    } else {
+      let slid = false;
+      if (!collides(newX, h.y)) {
+        h.x = newX;
+        slid = true;
+      } else if (!collides(h.x, newY)) {
+        h.y = newY;
+        slid = true;
+      }
+
+      if (!slid && hit) {
+        const dx = h.x - hit.x;
+        const dy = h.y - hit.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const tx = -dy / dist;
+        const ty = dx / dist;
+        const dot = vx * tx + vy * ty;
+        const slideX = h.x + tx * dot;
+        const slideY = h.y + ty * dot;
+        if (!collides(slideX, slideY)) {
+          h.x = slideX;
+          h.y = slideY;
+        }
+      }
+    }
+
+    // 🚀 Unstuck: دفع القائد خارج أي صخرة إن كان متداخلاً معها
+    for (let i = 0; i < obstacles.length; i++) {
+      const rock = obstacles[i];
+      const dx = h.x - rock.x;
+      const dy = h.y - rock.y;
+      const dist = Math.hypot(dx, dy);
+      const minD = rock.r + hr;
+      if (dist < minD) {
+        const ang = dist > 0.001 ? Math.atan2(dy, dx) : 0;
+        h.x = rock.x + Math.cos(ang) * (minD + 1);
+        h.y = rock.y + Math.sin(ang) * (minD + 1);
+      }
     }
   }
 
@@ -1261,8 +1328,20 @@ export class WorldMap {
       if (dist > 3) {
         unit.facing = dx >= 0 ? 1 : -1;
         const step = Math.min(unit.speed * dt, dist);
-        unit.x += (dx / dist) * step;
-        unit.y += (dy / dist) * step;
+        let ux = unit.x + (dx / dist) * step;
+        let uy = unit.y + (dy / dist) * step;
+        const obstacles = this.MAP_OBSTACLES || [];
+        for (let j = 0; j < obstacles.length; j++) {
+          const rock = obstacles[j];
+          const rd = Math.hypot(ux - rock.x, uy - rock.y);
+          if (rd < rock.r + 12) {
+            const ang = rd > 0.001 ? Math.atan2(uy - rock.y, ux - rock.x) : 0;
+            ux = rock.x + Math.cos(ang) * (rock.r + 13);
+            uy = rock.y + Math.sin(ang) * (rock.r + 13);
+          }
+        }
+        unit.x = ux;
+        unit.y = uy;
       }
     }
   }
@@ -1298,25 +1377,55 @@ export class WorldMap {
         }
       }
 
+      // 🦁 تصنيف سلوك الوحش:
+      // - وحوش رد فعل (retaliatory): تتجول بسلام ولا تهاجم إلا إذا هوجمت (aggroTimer > 0 أو نقصت صحتها)
+      // - وحوش هجومية (aggressive): تكتشف اللاعب عند الاقتراب وتبادر بالمطاردة وتظهر مؤشراً تحذيرياً
+      const isRetaliatory = !!(m._peaceful || m.behavior === "retaliatory");
+      if (isRetaliatory && (!m._aggroTimer || m._aggroTimer <= 0) && (m.hp >= (m.maxHp || 100))) {
+        // دورية سلمية
+        if (!m._patrolTarget) {
+          m._patrolTarget = {
+            x: m.spawnX + (Math.random() - 0.5) * 120,
+            y: m.spawnY + (Math.random() - 0.5) * 120,
+          };
+          m._idleTimer = 0;
+        }
+        const pdx = m._patrolTarget.x - m.x;
+        const pdy = m._patrolTarget.y - m.y;
+        const pdist = Math.hypot(pdx, pdy);
+        if (pdist < 8) {
+          m._idleTimer = (m._idleTimer || 0) + dt;
+          if (m._idleTimer > 2) m._patrolTarget = null;
+        } else {
+          m.x += (pdx / pdist) * 14 * dt;
+          m.y += (pdy / pdist) * 14 * dt;
+        }
+        continue;
+      }
+      if (m._aggroTimer > 0) m._aggroTimer -= dt;
+
       // نطاق الرؤية (Chase range) — حسب نوع الوحش
-      let CHASE_RANGE = 300;
-      if (m._peaceful) CHASE_RANGE = 80;
-      else if (m._aggressiveRange) CHASE_RANGE = m._aggressiveRange;
+      let CHASE_RANGE = m._aggressiveRange || 280;
 
       if (minDist < CHASE_RANGE) {
         // ===== مطاردة سلسة (Chase) =====
-        // فحص التثبيت — الوحش المثبّت لا يتحرك ولا يهاجم
         if (m._stunTimer > 0) {
           m._stunTimer -= dt;
-          continue; // الوحش مثبّت — انتقل للوحش التالي
+          continue;
         }
 
-        // تطبيق التباطؤ من قدرات الأسلحة
         const slowMult = m._slowMult || 1;
+
+        // ⚠️ إظهار مؤشر تحذيري بصري قبل تنفيذ الهجوم
+        if (minDist < 50 && m.attackCD <= 0.4 && !m._telegraphActive) {
+          m._telegraphActive = true;
+          this.worldFx.push({ x: m.x, y: m.y - 20, text: "⚠️", color: "#e74c3c", life: 0.4, maxLife: 0.4, size: 16 });
+        }
 
         if (minDist < 30) {
           m.attackCD -= dt;
           if (m.attackCD <= 0) {
+            m._telegraphActive = false;
             // قدرة الوحش الخاصة
             if (m.ability && !this._applyMonsterAbility(m, target)) {
               // هجوم عادي
@@ -1411,6 +1520,7 @@ export class WorldMap {
     }
 
     monster.hp -= dmg;
+    monster._aggroTimer = 10; // رد فعل هجومي فوري للوحوش الدفاعية
     const finalDmg = dmg;
 
     // تحقق من مراحل الزعيم (Phases)

@@ -2074,6 +2074,27 @@ export class GameUI {
     ctx.lineWidth = 0.7;
     ctx.stroke();
 
+    // 🚪 بوابات الخروج ونقاط التسليم (الكهف / الاستخراج)
+    if (w._caveExit) {
+      ctx.fillStyle = "#2ecc71";
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(w._caveExit.x * scaleX, w._caveExit.y * scaleY, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    if (w._activeMode && w._activeMode._depositZone) {
+      const z = w._activeMode._depositZone;
+      ctx.fillStyle = "#27ae60";
+      ctx.strokeStyle = "#FFD700";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(z.x * scaleX, z.y * scaleY, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
     // 🖼️ نافذة الكاميرا الحالية
     const cam = w.engine?.camera;
     if (cam) {
@@ -2089,7 +2110,7 @@ export class GameUI {
   }
 
   startMiniMapLoop() {
-    this._mmInterval = setInterval(() => this.renderMiniMap(), 1000);
+    this._mmInterval = setInterval(() => this.renderMiniMap(), 250);
     this.renderMiniMap();
     // Click-to-navigate على الخريطة المصغرة
     const canvas = document.getElementById("mini-map");

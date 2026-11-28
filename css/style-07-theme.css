@@ -68,14 +68,14 @@ h3,
   color: var(--ui-ink);
 }
 
-/* ─────────────────────────  الشريط العلوي  ───────────────────────── */
+/* ─────────────────────────  الشريط العلوي الشفاف  ───────────────────────── */
 #top-bar {
-  background: linear-gradient(180deg, #6b4020 0%, #4a2913 55%, #3a1f0e 100%);
-  border-bottom: 2px solid var(--ui-gold-d);
-  box-shadow: 0 2px 0 rgba(255, 201, 60, 0.25), 0 6px 14px rgba(0, 0, 0, 0.35);
+  background: transparent !important;
+  border-bottom: none !important;
+  box-shadow: none !important;
   padding-inline: 6px;
   gap: 4px;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .top-avatar {

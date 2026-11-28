@@ -154,8 +154,8 @@ export function injectUpdateMethods(WorldMap) {
     ctx.save();
     ctx.translate(-cam.x, -cam.y);
 
-    // ── رسم الأرضية (isometric tiles أو flat) ──
-    if (this._activeMode && this._activeMode.modeName === "cave") {
+    // ── رسم الأرضية (الأوضاع الخاصة أو isometric tiles أو flat) ──
+    if (this._activeMode && typeof this._activeMode.drawBackground === "function") {
       this._activeMode.drawBackground(ctx);
     } else if (this._isometricEnabled && this._iso._generated) {
       this._iso.drawTiles(ctx);

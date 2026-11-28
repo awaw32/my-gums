@@ -143,12 +143,17 @@ export function aStar(startX, startY, endX, endY) {
 }
 
 export function hasLineOfSight(x1, y1, x2, y2) {
-  const dx = Math.abs(x2 - x1), dy = Math.abs(y2 - y1);
-  const steps = Math.max(Math.ceil(dx / GRID_CELL), Math.ceil(dy / GRID_CELL), 1);
+  const dist = Math.hypot(x2 - x1, y2 - y1);
+  const steps = Math.max(Math.ceil(dist / (GRID_CELL * 0.5)), 1);
+  const clearance = 16;
   for (let i = 1; i < steps; i++) {
     const t = i / steps;
     const px = x1 + (x2 - x1) * t, py = y1 + (y2 - y1) * t;
     if (!isWalkable(px, py)) return false;
+    if (!isWalkable(px - clearance, py) || !isWalkable(px + clearance, py) ||
+        !isWalkable(px, py - clearance) || !isWalkable(px, py + clearance)) {
+      return false;
+    }
   }
   return true;
 }

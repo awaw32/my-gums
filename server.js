@@ -307,7 +307,7 @@ function revokeUserWorldSockets(username) {
 const { createApiRoutes } = require("./server/routes/api");
 const handleApiRequest = createApiRoutes({
   databaseHelper, memStore, Player, getDefaultPlayer, markDirty,
-  BUILDING_DEFS, TICK_MS, claimReward, analytics,
+  BUILDING_DEFS, TICK_MS, claimReward, analytics, achievementRewards,
   onSessionRevoked: revokeUserWorldSockets,
 });
 

@@ -122,6 +122,7 @@ export class DailyLoginManager {
     if (!this.checkDaily()) return false;
     if (!this.netSync || !this.netSync.isConnected) return false;
     this._pendingClaim = true;
+    setTimeout(() => { this._pendingClaim = false; }, 4000);
     this.netSync.send({ type: "daily_login_claim" });
     return true;
   }

@@ -117,10 +117,43 @@ export class AchievementManager {
     const a = this.achievements.find(x => x.id === id);
     if (!a || !a.completed || a.claimed) return false;
     if (this._pendingClaims.has(id)) return false;
-    if (!this.netSync || !this.netSync.isConnected) return false;
     this._pendingClaims.add(id);
-    this.netSync.send({ type: "achievement_claim_reward", achievementId: id });
-    return true;
+
+    // ⏱️ مؤقت أمان لإلغاء القفل بعد 4 ثوانٍ في حال تأخر رد السيرفر
+    setTimeout(() => {
+      this._pendingClaims.delete(id);
+    }, 4000);
+
+    if (this.netSync && this.netSync.isConnected) {
+      this.netSync.send({ type: "achievement_claim_reward", achievementId: id });
+      return true;
+    }
+
+    // 🌐 بديل فوري عبر HTTP إن كان الـ WebSocket غير متصل
+    const username = (typeof window !== "undefined" && window._playerName) || "";
+    const token = typeof localStorage !== "undefined" ? localStorage.getItem("dk_access_token") : null;
+    if (username && token) {
+      fetch(`/api/players/${encodeURIComponent(username)}/claim-achievement`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({ achievementId: id })
+      })
+      .then(res => res.json())
+      .then(data => {
+        this._handleClaimResponse(data);
+      })
+      .catch(() => {
+        this._pendingClaims.delete(id);
+        if (this._onClaimResponse) this._onClaimResponse({ ok: false, reason: "network_error" });
+      });
+      return true;
+    }
+
+    this._pendingClaims.delete(id);
+    return false;
   }
 
   /** يُستدعى من handleNetMessage عند وصول achievement_claim_reward_response */
@@ -138,6 +171,9 @@ export class AchievementManager {
     if (granted.gems) eco.addRaw("gems", granted.gems);
     if (granted.cash) eco.addRaw("cash", granted.cash);
     if (this._onClaimResponse) this._onClaimResponse(msg);
+    if (typeof window !== "undefined" && window._onScreenSave) {
+      try { window._onScreenSave(); } catch {}
+    }
   }
 
   loadState(saved) {

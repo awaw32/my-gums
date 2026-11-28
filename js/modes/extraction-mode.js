@@ -107,6 +107,32 @@ export class ExtractionMode {
     }
   }
 
+  drawBackground(ctx) {
+    const w = this.world;
+    // 🏜️ أرضية صحراوية فاتحة ومجسمة مع تموجات الكثبان
+    const grad = ctx.createLinearGradient(0, 0, w.W, w.H);
+    grad.addColorStop(0, "#F2DFC2");
+    grad.addColorStop(0.5, "#E7CE9E");
+    grad.addColorStop(1, "#DCBE86");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w.W, w.H);
+
+    // خطوط وتموجات الكثبان الرملية
+    ctx.save();
+    ctx.strokeStyle = "rgba(195, 160, 105, 0.22)";
+    ctx.lineWidth = 18;
+    for (let y = 100; y < w.H; y += 220) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.bezierCurveTo(w.W * 0.3, y - 50, w.W * 0.7, y + 50, w.W, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // رسم منطقة التسليم
+    this.drawDepositZone(ctx);
+  }
+
   // رسم نقطة التسليم على الخريطة
   drawDepositZone(ctx) {
     const z = this._depositZone;

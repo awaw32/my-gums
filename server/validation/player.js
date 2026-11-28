@@ -88,6 +88,9 @@ const PlayerSaveSchema = z.object({
   brWins: z.number().int().min(0).optional(),
   brKills: z.number().int().min(0).optional(),
   landsState: safeObject(60).optional(),
+  currentVillageId: z.string().max(50).optional(),
+  villageLevels: safeObject(50).optional(),
+  maxUpgradeJump: z.number().int().min(1).max(15).optional(),
   hero: safeObject(40).optional(),
   loadout: safeObject(30).optional(),
   market: safeObject(50).optional(),
@@ -338,12 +341,13 @@ function validateLandsStateChange(existing, incoming) {
     if (newLevel > LANDS_BUILDING_MAX_LEVEL) {
       return { ok: false, reason: `landsState.${buildingId}.level exceeds max` };
     }
-    // 🛡️ +3 وليس +1: saveToDB يُستدعى فور كل economy.spend، لكن حفظات متعددة
-    // متتابعة بسرعة (شبكة بطيئة/إعادة محاولة) قد تتجمّع قبل وصول الأولى فعلياً
-    // — سقف صغير يمتص هذا بلا فتح ثغرة قفزة مستويات ضخمة دفعة واحدة.
-    const oldLevel = existingLands[buildingId]?.level || 0;
-    if (newLevel > oldLevel + 3) {
-      return { ok: false, reason: `landsState.${buildingId}.level jump rejected` };
+    const isNewVillage = incoming.currentVillageId && existing.currentVillageId && incoming.currentVillageId !== existing.currentVillageId;
+    if (!isNewVillage) {
+      const oldLevel = existingLands[buildingId]?.level || 0;
+      const maxJump = (typeof incoming.maxUpgradeJump === "number" && incoming.maxUpgradeJump <= 15) ? incoming.maxUpgradeJump : 3;
+      if (newLevel > oldLevel + maxJump) {
+        return { ok: false, reason: `landsState.${buildingId}.level jump rejected` };
+      }
     }
   }
   return { ok: true };

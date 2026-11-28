@@ -5,7 +5,6 @@ import { GameUI } from "./ui.js";
 import { WorldMap } from "./world.js";
 import { spawnLevelUp, spawnGoldBurst, spawnXpGain } from "./particles.js";
 import { celebrate } from "./celebrations.js";
-import { FTUEManager } from "./ftue-manager.js";
 import { AssetManager } from "./asset-manager.js";
 import { AudioManager } from "./audio.js";
 import { saveGame, loadGame, persistGameSession } from "./save.js";
@@ -299,8 +298,29 @@ async function loadFromDatabase(economy, army, village, username) {
       economy.level = data.level || 1;
       economy.xp = data.xp || 0;
       economy.xpToNext = getXpForLevel(economy.level);
+      if (data.villageLevels && typeof data.villageLevels === 'object') {
+        village.villageLevels = data.villageLevels;
+      }
+      if (data.completedVillages && Array.isArray(data.completedVillages)) {
+        village.completedVillages = data.completedVillages;
+      }
       if (data.currentVillageId && data.currentVillageId !== village.currentVillageId) {
         village.initVillage(data.currentVillageId);
+      }
+      if (data.landsState && typeof data.landsState === 'object') {
+        window._loadedLandsState = data.landsState;
+        for (const [bid, st] of Object.entries(data.landsState)) {
+          const vb = village.buildings.find(b => b.id === bid);
+          if (vb && st) {
+            if (st.state === 'built' || (st.level && st.level >= 1)) {
+              vb.state = 'ready';
+              vb.level = st.level || 1;
+            } else if (st.state === 'building') {
+              vb.state = 'building';
+            }
+          }
+        }
+        village.snapshotVillageLevels();
       }
       army.unitLevel = data.unitLevel || 1;
       army.trainingLevel = data.trainingLevel || 1;
@@ -1116,6 +1136,9 @@ async function init() {
       reputation: reputation.getSaveData(),
       completedVillages: village.completedVillages,
       currentChapter: village.currentChapter,
+      currentVillageId: village.currentVillageId,
+      villageLevels: village.villageLevels,
+      maxUpgradeJump: 10,
       isNewPlayer: window._isNewPlayer !== false,
       cosmetics: world._myCosmetics || undefined,
       saveVersion: window._playerSaveVersion || 0,
@@ -1917,7 +1940,6 @@ async function init() {
   const THIRST_RECOVERY_PER_SEC = 3;
   const HEAT_COOLDOWN_PER_SEC = 2;
   let eventTimer = 0;
-  let lastPowerCheck = economy.power;
   let lastTickTime = performance.now();
 
   // Self-correcting tick loop — يعوّض الـ drift تلقائياً
@@ -1976,7 +1998,6 @@ async function init() {
     // 10K/40K/250K/1M على مقياس UPS، والتراكم كان يبلغها بعدة ترقيات صغيرة
     const curPower = economy.power;
     achievements.setProgress('power', curPower);
-    lastPowerCheck = curPower;
 
     // بدء أحداث عشوائية كل 5 دقائق
     if (eventTimer > 300) {
