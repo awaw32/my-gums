@@ -193,7 +193,7 @@ GameUI.prototype.renderRanking = function() {
             <div class="rank-name">${isMe ? "⭐ " : ""}${escapeHtml(p.username)}${isMe ? " (أنت)" : ""}</div>
             <div class="rank-power">${mode === "weekly"
               ? `⚔️ ${formatNumber(p.weeklyKills || 0)} قتلة هذا الأسبوع`
-              : `👊 ${formatNumber(p.army_power || 0)} | 💵 ${formatNumber(p.cash || 0)}`}</div>
+              : `👊 ${formatNumber(p.army_power ?? p.power ?? 0)} | 💵 ${formatNumber(p.cash ?? 0)}`}</div>
           </div>
         `;
         list.appendChild(card);

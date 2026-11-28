@@ -262,6 +262,7 @@ const reqCounts = new Map();
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
+  "Strict-Transport-Security": "max-age=31536000",
   "X-XSS-Protection": "1; mode=block",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Content-Security-Policy": "default-src 'self' data: blob:; connect-src 'self' ws: wss: https://d-king.online https://www.d-king.online wss://d-king.online wss://www.d-king.online https://fonts.googleapis.com https://fonts.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com https://fonts.googleapis.com; img-src 'self' data: blob: https:; script-src 'self' 'unsafe-inline'; worker-src 'self' blob:; media-src 'self'",
@@ -293,6 +294,14 @@ const handleApiRequest = createApiRoutes({
 });
 
 server.on("request", async (req, res) => {
+  // www → النطاق الأساسي: كان www يخدم 200 بمحتوى مكرر بلا أي تحويل
+  const hostHeader = String(req.headers.host || "");
+  if (hostHeader.toLowerCase().startsWith("www.")) {
+    res.writeHead(301, { Location: `https://${hostHeader.slice(4)}${req.url}` });
+    res.end();
+    return;
+  }
+
   const ip = req.socket.remoteAddress || "unknown";
   if (!rateLimiter(ip)) {
     res.writeHead(429, { "Content-Type": "application/json" });

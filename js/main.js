@@ -54,9 +54,12 @@ function sanitizePassword(pw) {
 //  - الحسابات الجديدة تتطلب كلمة مرور (4 أحرف كحد أدنى)
 //  - يتم تخزين كلمة المرور في localStorage لإعادة الدخول التلقائي
 // ═══════════════════════════════════════════════════════════════════
-async function tryLogin(username, password, isGuest = false) {
+async function tryLogin(username, password, isGuest = false, mode = null) {
   try {
-    const data = await networkManager.post('/api/auth/login', { username, password, isGuest }, { timeout: 8000 });
+    const payload = { username, password, isGuest };
+    // mode: "login" | "register" — يمنع إنشاء حساب صامت عند خطأ إملائي في الاسم
+    if (mode) payload.mode = mode;
+    const data = await networkManager.post('/api/auth/login', payload, { timeout: 8000 });
     localStorage.setItem("player_token", data.token);
     return { ok: true, isNew: !!data.isNew, passwordUpgraded: !!data.passwordUpgraded, username: data.username };
   } catch (err) {
@@ -83,6 +86,7 @@ async function getOrPromptUsername() {
   }
 
   // ── إظهار واجهة تسجيل الدخول ──
+  window.__dkAwaitingLogin = true; // يمنع مؤقت الـ20 ثانية من إعلان فشل وهمي
   const loadingPctEl = document.getElementById("loading-pct");
   if (loadingPctEl) loadingPctEl.textContent = "👤 تسجيل الدخول";
 
@@ -154,7 +158,7 @@ async function getOrPromptUsername() {
 
     showError('⏳ جاري الاتصال...');
 
-    const result = await tryLogin(name, pass);
+    const result = await tryLogin(name, pass, false, isRegister ? "register" : "login");
 
     if (result.ok) {
       localStorage.setItem("player_username", name);
@@ -176,7 +180,11 @@ async function getOrPromptUsername() {
     }
 
     // معالجة الأخطاء
-    if (result.status === 401) {
+    if (result.status === 409) {
+      showError('⚠️ هذا الاسم مستخدم بالفعل — جرّب اسماً آخر، أو اضغط "تسجيل دخول"');
+    } else if (result.status === 404) {
+      showError('⚠️ لا يوجد حساب بهذا الاسم — اضغط "إنشاء حساب" لإنشائه');
+    } else if (result.status === 401) {
       showError('❌ ' + (result.error || 'كلمة المرور خاطئة'));
     } else if (result.status === 400) {
       showError('⚠️ ' + (result.error || 'بيانات غير صحيحة'));
@@ -1502,7 +1510,11 @@ async function init() {
       if (bottomBar) bottomBar.style.display = "none";
       if (content) content.style.display = "none";
       if (worldButtons) worldButtons.classList.remove("hidden");
+      // ⚠️ كان المحرك لا يبدأ هنا: initBR يغيّر الحالة فقط، فلا يُهيّأ الـcanvas
+      // (يبقى 300×150) ولا تعمل حلقة الرسم ولا يُربط زر الخروج — شاشة سوداء بلا مخرج.
+      if (!world.running) world.start();
       world.initBR();
+      world.recenterCamera?.();
       world.startBRMatch();
       ui.showNotification('🚀 بدأت المعركة الملكية! كن آخر من يبقى!');
     });
@@ -1837,6 +1849,9 @@ async function init() {
 
 
 const loadingTimer = setTimeout(() => {
+  // شاشة الدخول تنتظر تدخّل المستخدم — ليست فشلاً. كان المؤقت يعلن الخطأ
+  // بينما اللعبة تعمل، فيرى من لم يسجّل بعد "تعذر تحميل اللعبة".
+  if (window.__dkAwaitingLogin) return;
   errorLogger.logWarning("init", "تجاوز التحميل 20 ثانية — عرض شاشة الخطأ");
   showLoadingError();
 }, 20000);

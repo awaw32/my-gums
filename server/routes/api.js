@@ -61,6 +61,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
     res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Strict-Transport-Security", "max-age=31536000");
     res.setHeader("X-XSS-Protection", "0");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     if (req.method === "OPTIONS") {
@@ -99,7 +100,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       });
       req.on("end", async () => {
         try {
-          const { username, password, isGuest } = JSON.parse(body);
+          const { username, password, isGuest, mode } = JSON.parse(body);
           if (!username || typeof username !== "string" || username.length < 2 || username.length > 30 || /[\/:;<>"']/.test(username)) {
             res.writeHead(400, { "Content-Type": "application/json" });
             res.end(JSON.stringify({ error: "invalid username" }));
@@ -110,6 +111,12 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           const existing = memStore.get(sanitized);
 
           if (existing && existing.password) {
+            // طلب إنشاء حساب باسم موجود مسبقاً → رفض صريح بدل الدخول الصامت
+            if (mode === "register") {
+              res.writeHead(409, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "هذا الاسم مستخدم بالفعل" }));
+              return;
+            }
             // ── حساب موجود — تحقق من كلمة المرور ──
             let pwOk = false;
             let isLegacyEmpty = false;
@@ -165,6 +172,12 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           }
 
           // ── حساب جديد — يتطلب كلمة مرور ──
+          if (!existing && mode === "login") {
+            // طلب تسجيل دخول لحساب غير موجود (احتمال خطأ إملائي) — لا ننشئ له حساباً صامتاً
+            res.writeHead(404, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: "لا يوجد حساب بهذا الاسم", notFound: true }));
+            return;
+          }
           if (!existing) {
             if (!password || password.length < 4) {
               res.writeHead(400, { "Content-Type": "application/json" });
@@ -193,7 +206,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
     }
 
     // 🔐 التحقق من صلاحية التوكن المحفوظ محلياً (للدخول التلقائي الصامت عند إعادة فتح اللعبة)
-    if (req.url === "/api/auth/verify" && req.method === "GET") {
+    if (req.url.split("?")[0] === "/api/auth/verify" && req.method === "GET") {
       const authHeader = req.headers["authorization"];
       if (!authHeader || !authHeader.startsWith("Bearer ")) {
         res.writeHead(401, { "Content-Type": "application/json" });
@@ -207,31 +220,6 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       return true;
     }
 
-    if (req.url === "/api/players" || req.url.startsWith("/api/players?")) {
-      if (req.method === "GET") {
-        if (!databaseHelper.mongoConnected) {
-          const safe = Array.from(memStore.values()).map(p => ({
-            username: p.username,
-            army_power: p.army_power || 0,
-            level: p.level || 1,
-          }));
-          res.writeHead(200, { "Content-Type": "application/json" });
-          res.end(JSON.stringify(safe));
-          return true;
-        }
-        try {
-          const players = await Player.find({}, { _id: 0, username: 1, army_power: 1, level: 1 }).lean();
-          res.writeHead(200, { "Content-Type": "application/json" });
-          res.end(JSON.stringify(players));
-        } catch (err) {
-          logger.error({ err: err.message }, "API /api/players list query failed");
-          captureException(err, { tags: { where: "api.players.list" } });
-          res.writeHead(500, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ error: err.message }));
-        }
-        return true;
-      }
-    }
 
     const playerMatch = req.url.match(/^\/api\/players\/([a-zA-Z0-9_\-\.%\u0600-\u06FF]+)$/);
     if (playerMatch) {
@@ -403,6 +391,18 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       }
     }
 
+    // 📊 شكل موحّد لمدخل لوحة الترتيب. العميل يقرأ army_power و cash،
+    // لكن مسار الذاكرة كان يُرسل power فقط → كان الجميع يظهر بصفر.
+    const toLeaderboardEntry = (p) => ({
+      username: p.username,
+      power: p.army_power || 0,
+      army_power: p.army_power || 0,
+      cash: p.cash || 0,
+      kills: p.kills || 0,
+      level: p.level || 1,
+      oases: Array.isArray(p.oases) ? p.oases.length : (p.oases || 0),
+    });
+
     if (req.url.startsWith("/api/leaderboard") && req.method === "GET") {
       const urlObj = new URL(req.url, `http://${req.headers.host}`);
       const sortBy = urlObj.searchParams.get("sort") || "power";
@@ -428,20 +428,19 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
         const sorted = Array.from(memStore.values())
           .sort((a, b) => (b[sortField] || 0) - (a[sortField] || 0))
           .slice(0, 50)
-          .map(p => ({ username: p.username, [sortField === 'army_power' ? 'power' : sortField]: p[sortField] || 0 }));
+          .map(toLeaderboardEntry);
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify(sorted));
         return true;
       }
       try {
-        const projection = { username: 1, _id: 0 };
-        projection[sortField] = 1;
+        const projection = { username: 1, _id: 0, army_power: 1, cash: 1, kills: 1, level: 1, oases: 1 };
         const entries = await Player.find({}, projection)
           .sort({ [sortField]: -1 })
           .limit(50)
           .lean();
         res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(entries));
+        res.end(JSON.stringify(entries.map(toLeaderboardEntry)));
       } catch (err) {
         logger.error({ err: err.message }, "API /api/leaderboard query failed");
         captureException(err, { tags: { where: "api.leaderboard" } });

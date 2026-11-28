@@ -2,8 +2,28 @@
 
 const fs = require("fs/promises");
 const path = require("path");
+const zlib = require("zlib");
 const { STATIC_EXTS, BUILD_DIR } = require("../config");
 const rootDir = path.resolve(__dirname, "../../", BUILD_DIR);
+
+// ═══ الضغط ═══
+// الأنواع النصية فقط. الضغط يُنفَّذ مرة واحدة لكل ملف ويُخزَّن في الذاكرة،
+// فالتكلفة على 1 vCPU تدفع مرة واحدة لا في كل طلب.
+const COMPRESSIBLE_EXTS = new Set([".js", ".css", ".html", ".json", ".svg", ".txt", ".webmanifest", ".map"]);
+const GZIP_CACHE = new Map();
+const BR_CACHE = new Map();
+const MAX_CACHE_ENTRIES = 64;
+
+function encodeCached(cache, key, content, enc) {
+  let buf = cache.get(key);
+  if (buf) return buf;
+  buf = enc === "br"
+    ? zlib.brotliCompressSync(content, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } })
+    : zlib.gzipSync(content, { level: 6 });
+  if (cache.size >= MAX_CACHE_ENTRIES) cache.clear();
+  cache.set(key, buf);
+  return buf;
+}
 
 function cachePolicy(ext) {
   if (ext === ".html") return "no-cache, must-revalidate";
@@ -44,8 +64,17 @@ async function serveStatic(rawUrl, req, res) {
     if (!content) return false;
 
   }
-  const etag = await computeETag(filePath);
-  if (etag && req.headers["if-none-match"] === etag) {
+  const etagBase = await computeETag(filePath);
+  const acceptEncoding = String(req.headers["accept-encoding"] || "");
+  const canCompress = COMPRESSIBLE_EXTS.has(ext) && content.length > 1024;
+  const enc = !canCompress
+    ? null
+    : (/(^|,|\s)br(;|,|\s|$)/.test(acceptEncoding) ? "br"
+      : (/(^|,|\s)gzip(;|,|\s|$)/.test(acceptEncoding) ? "gzip" : null));
+  // ETag يختلف حسب الترميز — وإلا قد يُخدَم رد مضغوط لمن لا يقبله من كاش وسيط
+  const etag = etagBase ? etagBase.replace(/"$/, `-${enc || "id"}"`) : null;
+  const ifNoneMatch = String(req.headers["if-none-match"] || "").trim().replace(/^W\//, "").replace(/"/g, "");
+  if (etag && ifNoneMatch && ifNoneMatch === etag.replace(/"/g, "")) {
     res.writeHead(304);
     res.end();
     return true;
@@ -56,8 +85,15 @@ async function serveStatic(rawUrl, req, res) {
     "X-Content-Type-Options": "nosniff"
   };
   if (etag) headers["ETag"] = etag;
+  if (canCompress) headers["Vary"] = "Accept-Encoding";
+  let body = content;
+  if (enc) {
+    body = encodeCached(enc === "br" ? BR_CACHE : GZIP_CACHE, `${filePath}|${etagBase}`, content, enc);
+    headers["Content-Encoding"] = enc;
+  }
+  headers["Content-Length"] = body.length;
   res.writeHead(200, headers);
-  res.end(content);
+  res.end(body);
   return true;
 }
 
