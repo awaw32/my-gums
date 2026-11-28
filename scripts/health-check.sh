@@ -16,6 +16,20 @@ hdr()  { curl -s -D - -o /dev/null --max-time 15 "$@" 2>/dev/null | tr -d '\r'; 
 
 echo "═══ فحص الإنتاج: $BASE ═══"
 
+# انتظر خروج الخادم من نافذة إعادة التشغيل — بدونه تُسجَّل 502 كاذبة
+# (حدث فعليًا: فحص بعد pm2 restart مباشرةً أعطى 8 أسطر 502 والخدمة سليمة)
+WAITED=0
+for i in $(seq 1 30); do
+  if curl -s --max-time 3 "$BASE/health" 2>/dev/null | grep -q '"status":"ok"'; then
+    break
+  fi
+  WAITED=$((WAITED + 1))
+  sleep 1
+done
+if [ "$WAITED" -gt 0 ]; then
+  printf '  ⏳ انتظرت %s ثانية حتى استقرّ الخادم\n' "$WAITED"
+fi
+
 # 1) الصحة
 health="$(curl -s --max-time 15 "$BASE/health" 2>/dev/null)"
 case "$health" in
