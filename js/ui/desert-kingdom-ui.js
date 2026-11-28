@@ -1169,7 +1169,9 @@ function renderArmyYard(ui) {
   });
   c.querySelectorAll(".dk-ay-wpn").forEach(btn => {
     btn.addEventListener("click", () => {
-      if (typeof ui._renderWeaponsLibraryPage === "function") ui._renderWeaponsLibraryPage();
+      document.getElementById("army-yard-overlay")?.remove();
+      document.body.style.overflow = "";
+      if (typeof ui._openWeaponsLibrary === "function") ui._openWeaponsLibrary();
     });
   });
 }
