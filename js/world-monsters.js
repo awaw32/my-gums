@@ -79,29 +79,50 @@ export function injectMonstersMethods(WorldMap) {
     };
   };
 
+  // خريطة صريحة: كل معرّف عدو في server/data/enemies.js → مفتاح صورته.
+  //
+  // سبب إعادة الكتابة: الخريطة القديمة كانت تُسقط أي معرّف غير مذكور إلى
+  // "monster-1" — أي صورة الذئب. فكانت خمسة أعداء (bandit، fleet_knight،
+  // iron_knight، mountain_warrior، dark_sorcerer) تظهر بصور ذئاب لا تنتمي إليها.
+  //
+  // المفاتيح التي لا ملف لها بعد (تنتظر حزمة التوليد) غير مضغوطة في الكود:
+  // _drawSprite يرسم دائرة ملوّنة عند غياب الصورة، وهذا صادق أفضل من استعارة
+  // صورة مخلوق آخر. وبمجرد وصول الملف بنفس المفتاح يظهر تلقائيًا.
+  const MONSTER_IMAGE_KEYS = {
+    desert_wolf: "monster-1",
+    bandit: "bandit-br",
+    desert_scorpion: "desert-scorpion",
+    scorpion_elite: "scorpion-elite",
+    desert_thief: "desert-thief",
+    thief_assassin: "thief-assassin",
+    palace_ghost: "palace-ghost",
+    shadow_knight: "shadow-knight",
+    armored_knight: "armored-knight",
+    iron_knight: "iron-knight",
+    fleet_knight: "fleet-knight",
+    mountain_eagle: "mountain-eagle",
+    mountain_warrior: "mountain-warrior",
+    sand_sorcerer: "sand-sorcerer",
+    war_sorcerer: "war-sorcerer",
+    dark_sorcerer: "dark-sorcerer",
+    mystic_mage: "mystic-mage",
+    royal_rebel: "royal-rebel",
+    giant_sand: "giant-sand",
+    sand_dragon: "sand-dragon",
+    wadi_boss: "wadi-boss",
+    palace_boss: "palace-boss",
+    mountain_boss: "mountain-boss",
+    plains_boss: "plains-boss",
+    final_boss: "final-boss",
+  };
+
   WorldMap.prototype._getMonsterImageKey = function (enemyId) {
-    if (enemyId.includes("scorpion_elite")) return "scorpion-elite";
-    if (enemyId.includes("sand_dragon")) return "sand-dragon";
-    if (enemyId.includes("giant_sand")) return "giant-sand";
-    if (enemyId.includes("mystic_mage")) return "mystic-mage";
-    if (enemyId.includes("thief_assassin")) return "thief-assassin";
-    // الزعماء الـ 5 والأعداء الـ 8 المثبّتون في assets/images/{bosses,monsters}/
-    if (enemyId.includes("wadi_boss")) return "wadi-boss";
-    if (enemyId.includes("palace_boss")) return "palace-boss";
-    if (enemyId.includes("mountain_boss")) return "mountain-boss";
-    if (enemyId.includes("plains_boss")) return "plains-boss";
-    if (enemyId.includes("final_boss")) return "final-boss";
-    if (enemyId.includes("desert_scorpion")) return "desert-scorpion";
-    if (enemyId.includes("desert_thief")) return "desert-thief";
-    if (enemyId.includes("palace_ghost")) return "palace-ghost";
-    if (enemyId.includes("shadow_knight")) return "shadow-knight";
-    if (enemyId.includes("mountain_eagle")) return "mountain-eagle";
-    if (enemyId.includes("armored_knight")) return "armored-knight";
-    if (enemyId.includes("war_sorcerer")) return "war-sorcerer";
-    if (enemyId.includes("royal_rebel")) return "royal-rebel";
-    if (enemyId.includes("wolf") || enemyId.includes("scorpion") || enemyId.includes("thief")) return "monster-1";
-    if (enemyId.includes("ghost") || enemyId.includes("shadow") || enemyId.includes("sorcerer")) return "monster-2";
-    if (enemyId.includes("dragon") || enemyId.includes("boss") || enemyId.includes("eagle")) return "monster-3";
-    return "monster-1";
+    if (MONSTER_IMAGE_KEYS[enemyId]) return MONSTER_IMAGE_KEYS[enemyId];
+    // احتياط للمعرّفات المركّبة القديمة (مثل bandit_12 أو desert_wolf_elite)
+    for (const id of Object.keys(MONSTER_IMAGE_KEYS)) {
+      if (enemyId.includes(id)) return MONSTER_IMAGE_KEYS[id];
+    }
+    // مفتاح فريد بلا صورة → دائرة ملوّنة بدل صورة مخلوق آخر
+    return "monster-unknown-" + enemyId;
   };
 }
