@@ -51,3 +51,10 @@ data-test-mongo
 data-*-verify
 data-*/
 
+
+# لهذا المشروع — ملفات مؤقتة ومخرجات نسخ
+scratch/
+*.bak-*
+tmp-*
+*.orig
+.env.*.local

@@ -397,7 +397,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       username: p.username,
       power: p.army_power || 0,
       army_power: p.army_power || 0,
-      cash: p.cash || 0,
+      cash: Math.round(p.cash || 0),
       kills: p.kills || 0,
       level: p.level || 1,
       oases: Array.isArray(p.oases) ? p.oases.length : (p.oases || 0),
