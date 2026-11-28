@@ -950,12 +950,12 @@ function renderPromotionHub(ui) {
 
   const tiles = [
     {
-      id: "weapons", icon: topWeapon ? weaponArtImg(topWeapon.id, topWeapon.level, { className: "dk-wa-tile" }) : "🗡️",
+      id: "weapons", icon: weaponArtImg(topWeapon?.id || "w1", topWeapon?.level ?? 1, { className: "dk-wa-tile" }),
       label: "الأسلحة", note: "مكتبة الأسلحة الأسطورية",
       badge: String(ownedWeapons.length), badgeCls: "green",
     },
     {
-      id: "army-yard", icon: "💪", label: "ساحة الجيش", note: "تدريب وتطوير الجنود",
+      id: "army-yard", icon: `<img class="dk-tile-hero-img" src="assets/images/army/royal_guard_96.png" alt="ساحة الجيش" loading="lazy" draggable="false">`, label: "ساحة الجيش", note: "تدريب وتطوير الجنود",
       badge: String(unitLvl), badgeCls: "red",
     },
     {
@@ -1076,9 +1076,9 @@ export function weaponArtImg(weaponId, level = 0, opts = {}) {
  *  وتحافظ على أزرار الترقية الأصلية (upgradeUnits / upgradeTraining).
  */
 const SOLDIER_CARDS = [
-  { id: "warrior", name: "مقاتل", icon: "🗡️", dmg: 5, range: 25, hp: 40, tint: "#c0692f" },
-  { id: "archer", name: "قناص", icon: "🏹", dmg: 3, range: 60, hp: 25, tint: "#2e8f6f" },
-  { id: "shield", name: "درع", icon: "🛡️", dmg: 2, range: 20, hp: 70, tint: "#4a6fa5" },
+  { id: "warrior", name: "مقاتل", icon: "🗡️", img: "assets/images/army/warrior_scimitar_96.png", dmg: 5, range: 25, hp: 40, tint: "#c0692f" },
+  { id: "archer", name: "قناص", icon: "🏹", img: "assets/images/army/archer_desert_96.png", dmg: 3, range: 60, hp: 25, tint: "#2e8f6f" },
+  { id: "shield", name: "درع", icon: "🛡️", img: "assets/images/army/shield_bearer_96.png", dmg: 2, range: 20, hp: 70, tint: "#4a6fa5" },
 ];
 
 function bar(pct, tint) {
@@ -1133,7 +1133,7 @@ function renderArmyYard(ui) {
     <div class="dk-ay-units">
       ${SOLDIER_CARDS.map(u => `
         <div class="dk-ay-unit" style="--tint:${u.tint}">
-          <div class="dk-ay-unit-ic">${u.icon}</div>
+          <div class="dk-ay-unit-ic"><img src="${u.img}" alt="${u.name}" loading="lazy" draggable="false"></div>
           <div class="dk-ay-unit-name">${u.name}</div>
           <div class="dk-ay-unit-stats">
             <span>⚔ ${u.dmg}</span><span>🎯 ${u.range}</span><span>❤ ${u.hp}</span>
@@ -1409,6 +1409,7 @@ export function injectDesertKingdomUI(GameUI) {
     if (name !== "territories") closeBuildingSheet();
     closeWallet();
     closeProfileModal();
+    window._onScreenSave?.();
     // الخريطة تمتد خلف شريط التنقل (بلا فراغ أسفل الشاشة)
     document.body.classList.toggle("dk-lands-mode", name === "territories");
     const out = originalShowScreen.call(this, name);
@@ -1430,6 +1431,16 @@ const AVATAR_OPTIONS = {
 
 function escProfileHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c] || c));
+}
+
+function getPlayerDisplayId(username) {
+  const s = String(username || "guest");
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `DK-${(h >>> 0).toString(36).toUpperCase().padStart(6, "0").slice(0, 6)}`;
 }
 
 function getProfilePrefs() {
@@ -1480,6 +1491,7 @@ function closeProfileModal() {
 function renderProfileHtml(ui, prefs) {
   const eco = ui?.economy;
   const username = ui?.world?.username || localStorage.getItem("player_username") || "قائد الصحراء";
+  const playerId = getPlayerDisplayId(username);
   const level = eco?.level ?? 1;
   const xp = Math.floor(eco?.xp || 0);
   const nextXp = Math.max(1, Math.floor(eco?.nextLevelXp || 100));
@@ -1515,6 +1527,10 @@ function renderProfileHtml(ui, prefs) {
         <div class="dk-prof-avatar-lg">${prefs.avatar}</div>
         <div class="dk-prof-ident">
           <div class="dk-prof-name">${escProfileHtml(username)}</div>
+          <div class="dk-prof-id-row">
+            <span class="dk-prof-id" dir="ltr">#${playerId}</span>
+            <button type="button" class="dk-prof-copy-btn" id="dk-prof-copy-id" data-copy-id="${escProfileHtml(username)}" data-pid="${playerId}">📋 نسخ ID</button>
+          </div>
           <div class="dk-prof-sub">
             <span class="dk-prof-pill">المستوى ${level}</span>
             <span class="dk-prof-pill">${genderLabel}</span>
@@ -1568,6 +1584,16 @@ function openProfileModal(ui) {
     const prefs = getProfilePrefs();
     overlay.innerHTML = renderProfileHtml(ui, prefs);
     overlay.querySelector("#dk-prof-close-btn")?.addEventListener("click", closeProfileModal);
+    overlay.querySelector("#dk-prof-copy-id")?.addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      const usernameToCopy = btn.dataset.copyId || "";
+      const pid = btn.dataset.pid || "";
+      const copyVal = usernameToCopy ? `${usernameToCopy} (#${pid})` : `#${pid}`;
+      try {
+        await navigator.clipboard?.writeText(usernameToCopy || pid);
+      } catch { /* تجاهل */ }
+      ui?.showNotification?.(`📋 تم نسخ معرّف اللاعب: ${copyVal}`);
+    });
     overlay.querySelector("#dk-prof-open-ach")?.addEventListener("click", () => {
       closeProfileModal();
       ui?.showScreen?.("achievements");

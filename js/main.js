@@ -1175,6 +1175,16 @@ async function init() {
     persistGameSession(economy, village, army);
   };
 
+  // 💾 حفظ سريع عند التنقل بين الشاشات (مخفّف للخادم + فوري محلياً)
+  let lastNavSaveAt = 0;
+  window._onScreenSave = () => {
+    try { persistGameSession(economy, village, army); } catch { /* تجاهل */ }
+    const now = Date.now();
+    if (now - lastNavSaveAt >= 2500) {
+      lastNavSaveAt = now;
+      try { saveToDB(); } catch { /* تجاهل */ }
+    }
+  };
   ui._onSave = saveToDB;
   ui._markDirty = markDirty;
   ui.setShopBuyCallback(function shopBuy(item) {
