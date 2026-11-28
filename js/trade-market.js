@@ -323,6 +323,27 @@ export class TradeMarket {
   };
 
   /**
+   * 🏪 أسعار صرف المتجر (ui-promotion.js) — مشتقّة من السوق مع هامش تاجر 20%
+   * على الشراء؛ البيع دائمًا بسعر السوق أو أقل، فلا يمكن التحويل ذهابًا
+   * وإيابًا بربح. كانت المتجر: ذهب→10 💵 و50 💵→ذهب (شراء 5/بيع 10 = ربح
+   * مضاعف لكل دورة)، وجوهرة→200 💵 مقابل 80 في السوق.
+   */
+  static SHOP_RATES = {
+    gold_to_cash: 4,        // بيع ذهب = سعر السوق
+    cash_to_gold: 6,        // شراء ذهب = 5 (سعر السوق) × 1.2
+    gems_to_cash: 80,       // بيع جوهرة = سعر السوق
+    cash_to_gems: 125,      // شراء جوهرة = 100 × 1.25
+  };
+
+  /** وحدة شراء/بيع للمتجر: [يدفع من المصدر, يستلم من الهدف] */
+  static SHOP_UNITS = {
+    gold_to_cash: { pay: 1, get: 4, from: "gold", to: "cash" },
+    cash_to_gold: { pay: 6, get: 1, from: "cash", to: "gold" },
+    gems_to_cash: { pay: 1, get: 80, from: "gems", to: "cash" },
+    cash_to_gems: { pay: 125, get: 1, from: "cash", to: "gems" },
+  };
+
+  /**
    * صرف مورد مقابل مورد آخر — يرسل طلباً للخادم وينتظر تأكيده قبل تطبيق أي
    * تغيير على الموارد محلياً (نفس نمط listItem/buyListing/removeListing).
    */

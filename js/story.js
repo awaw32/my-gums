@@ -7,7 +7,7 @@
 
 // خلفيات القرى
 export const VILLAGE_BACKGROUNDS = {
-  wadi: 'assets/images/bg/bg-wadi.svg',
+  wadi: 'assets/images/village/wadi-bg.webp',
   palace_ruins: 'assets/images/bg/bg-palace_ruins.svg',
   mountain: 'assets/images/bg/bg-mountain.svg',
   plains: 'assets/images/bg/bg-plains.svg',
@@ -15,7 +15,15 @@ export const VILLAGE_BACKGROUNDS = {
 };
 
 // صور المباني حسب القرية والحالة
+// 🎨 القرى التي اكتملت لها أصول 2.5D جديدة (صور شفافة webp بدل SVG التجريبي)
+const VILLAGE_ART_25D = { wadi: true };
+
 export function getBuildingImages(villageId, buildingId) {
+  if (VILLAGE_ART_25D[villageId]) {
+    const built = `assets/images/buildings/${villageId}/${buildingId}.webp`;
+    // حالات «فارغ/قيد البناء» تُعالج بصريًا عبر CSS فوق نفس الأصل — لا صور مكررة
+    return { empty: '', building: built, built };
+  }
   return {
     empty: `assets/images/buildings/${villageId}/${buildingId}-empty.svg`,
     building: `assets/images/buildings/${villageId}/${buildingId}-building.svg`,
@@ -484,7 +492,7 @@ export const STORY_VILLAGES = [
         name: "خيمة القائد",
         description: "مقر القائد ومركز القرية",
         icon: "🏕️",
-        x: 72, y: 35,
+        x: 48.3, y: 49.8,
         img: BUILDING_IMAGES.b1,
         cost: { cash: 200, gold: 50 },
         production: { cash: 5 },
@@ -492,7 +500,7 @@ export const STORY_VILLAGES = [
         maxLevel: 10,
         power: 10,
         monsterName: "ذئب صحراوي",
-        monsterPower: 50
+        monsterPower: 5000
       },
       {
         id: "b2",
@@ -500,15 +508,16 @@ export const STORY_VILLAGES = [
         name: "مخيم الجنود",
         description: "تجنيد وتدريب الجنود",
         icon: "⚔️",
-        x: 20, y: 55,
+        x: 25.0, y: 35.3,
         img: BUILDING_IMAGES.b2,
         cost: { cash: 400, gold: 100 },
-        production: { food: 5, gold: 2 },
+        // 🐺 مصدر الجلود: مخيم الجنود يُدبّغ جلود الصيد (0.3/دورة)
+        production: { food: 5, gold: 2, leather: 0.3 },
         upgradeCost: { cash: 200, gold: 50 },
         maxLevel: 10,
         power: 15,
         monsterName: "عقرب صحراوي",
-        monsterPower: 80
+        monsterPower: 7000
       },
       {
         id: "b3",
@@ -516,7 +525,7 @@ export const STORY_VILLAGES = [
         name: "مخزن الموارد",
         description: "تخزين الماء والطعام",
         icon: "📦",
-        x: 78, y: 70,
+        x: 72.4, y: 35.3,
         img: BUILDING_IMAGES.b3,
         cost: { cash: 300, gold: 75 },
         production: { food: 8, cash: 5 },
@@ -524,7 +533,7 @@ export const STORY_VILLAGES = [
         maxLevel: 10,
         power: 12,
         monsterName: "لص صحراوي",
-        monsterPower: 120
+        monsterPower: 9000
       },
       {
         id: "b4",
@@ -532,7 +541,7 @@ export const STORY_VILLAGES = [
         name: "ساحة التدريب",
         description: "تدريب الجنود على القتال",
         icon: "🏋️",
-        x: 45, y: 30,
+        x: 22.7, y: 65.4,
         img: BUILDING_IMAGES.b4,
         cost: { cash: 800, gold: 200 },
         production: { cash: 10, gold: 5 },
@@ -540,7 +549,7 @@ export const STORY_VILLAGES = [
         maxLevel: 10,
         power: 25,
         monsterName: "زاوية الرمال",
-        monsterPower: 200
+        monsterPower: 11000
       },
       {
         id: "b5",
@@ -548,15 +557,16 @@ export const STORY_VILLAGES = [
         name: "مضخة الماء",
         description: "استخراج المياه الجوفية",
         icon: "💧",
-        x: 50, y: 60,
-        img: { empty: 'assets/images/buildings/wadi/b5-empty.svg', building: 'assets/images/buildings/wadi/b5-building.svg', built: 'assets/images/buildings/wadi/b5-built-waterpump.jpg' },
+        x: 72.2, y: 65.4,
+        img: BUILDING_IMAGES.b5,
         cost: { cash: 600, gold: 150 },
-        production: { food: 10, cash: 8 },
+        // 💧 مصدر الماء الأول: مضخة الماء (كان المورد بلا أي مصدر لعب — 100 عند البدء ثم لا شيء)
+        production: { water: 3, food: 6 },
         upgradeCost: { cash: 300, gold: 75 },
         maxLevel: 10,
         power: 15,
         monsterName: "عقرب سام",
-        monsterPower: 350
+        monsterPower: 14000
       }
     ]
   },
@@ -585,7 +595,7 @@ export const STORY_VILLAGES = [
         maxLevel: 15,
         power: 40,
         monsterName: "شبح القصر",
-        monsterPower: 300
+        monsterPower: 20000
       },
       {
         id: "b2",
@@ -601,7 +611,7 @@ export const STORY_VILLAGES = [
         maxLevel: 15,
         power: 50,
         monsterName: "فارس الظل",
-        monsterPower: 450
+        monsterPower: 28000
       },
       {
         id: "b3",
@@ -617,7 +627,7 @@ export const STORY_VILLAGES = [
         maxLevel: 15,
         power: 45,
         monsterName: "ساحر الرمال",
-        monsterPower: 600
+        monsterPower: 38000
       },
       {
         id: "b4",
@@ -633,7 +643,7 @@ export const STORY_VILLAGES = [
         maxLevel: 15,
         power: 35,
         monsterName: "حارس القصر",
-        monsterPower: 800
+        monsterPower: 65000
       }
     ]
   },
@@ -662,7 +672,7 @@ export const STORY_VILLAGES = [
         maxLevel: 20,
         power: 80,
         monsterName: "محارب الغزو",
-        monsterPower: 1000
+        monsterPower: 90000
       },
       {
         id: "b2",
@@ -678,7 +688,7 @@ export const STORY_VILLAGES = [
         maxLevel: 20,
         power: 90,
         monsterName: "فارس الحديد",
-        monsterPower: 1500
+        monsterPower: 120000
       },
       {
         id: "b3",
@@ -694,7 +704,7 @@ export const STORY_VILLAGES = [
         maxLevel: 20,
         power: 70,
         monsterName: "عصفور الجبل",
-        monsterPower: 2000
+        monsterPower: 150000
       },
       {
         id: "b4",
@@ -710,7 +720,7 @@ export const STORY_VILLAGES = [
         maxLevel: 20,
         power: 60,
         monsterName: "تنين الجبل",
-        monsterPower: 3000
+        monsterPower: 190000
       },
       {
         id: "b5",
@@ -721,12 +731,13 @@ export const STORY_VILLAGES = [
         x: 55, y: 55,
         img: { empty: 'assets/images/buildings/mountain/b5-empty.svg', building: 'assets/images/buildings/mountain/b5-building.svg', built: 'assets/images/buildings/mountain/b5-built.png' },
         cost: { cash: 22000, gold: 4500, hammers: 60 },
-        production: { gold: 40, cash: 25 },
+        // ⛏️ مصدر النحاس الأول: منجم الذهب (كان بلا مصدر لعب)
+        production: { gold: 40, cash: 25, copper: 0.6 },
         upgradeCost: { cash: 11000, gold: 2250, hammers: 30 },
         maxLevel: 20,
         power: 85,
         monsterName: "غول الجبل",
-        monsterPower: 2500
+        monsterPower: 230000
       },
       {
         id: "b6",
@@ -742,7 +753,7 @@ export const STORY_VILLAGES = [
         maxLevel: 20,
         power: 100,
         monsterName: "قائد الغزاة",
-        monsterPower: 3500
+        monsterPower: 270000
       }
     ]
   },
@@ -771,7 +782,7 @@ export const STORY_VILLAGES = [
         maxLevel: 25,
         power: 120,
         monsterName: "قطاع طرق",
-        monsterPower: 4000
+        monsterPower: 300000
       },
       {
         id: "b2",
@@ -787,7 +798,7 @@ export const STORY_VILLAGES = [
         maxLevel: 25,
         power: 140,
         monsterName: "فارس مدرع",
-        monsterPower: 6000
+        monsterPower: 380000
       },
       {
         id: "b3",
@@ -803,7 +814,7 @@ export const STORY_VILLAGES = [
         maxLevel: 25,
         power: 160,
         monsterName: "ساحر حرب",
-        monsterPower: 8000
+        monsterPower: 460000
       },
       {
         id: "b4",
@@ -819,7 +830,7 @@ export const STORY_VILLAGES = [
         maxLevel: 25,
         power: 180,
         monsterName: "جيش الغزاة",
-        monsterPower: 12000
+        monsterPower: 560000
       }
     ]
   },
@@ -848,7 +859,7 @@ export const STORY_VILLAGES = [
         maxLevel: 30,
         power: 250,
         monsterName: "متمرد ملكي",
-        monsterPower: 15000
+        monsterPower: 750000
       },
       {
         id: "b2",
@@ -864,7 +875,7 @@ export const STORY_VILLAGES = [
         maxLevel: 30,
         power: 200,
         monsterName: "فارس الأسطول",
-        monsterPower: 20000
+        monsterPower: 880000
       },
       {
         id: "b3",
@@ -880,7 +891,7 @@ export const STORY_VILLAGES = [
         maxLevel: 30,
         power: 300,
         monsterName: "ساحر الظلام",
-        monsterPower: 25000
+        monsterPower: 1000000
       },
       {
         id: "b4",
@@ -896,7 +907,7 @@ export const STORY_VILLAGES = [
         maxLevel: 30,
         power: 220,
         monsterName: "صقر الصحراء",
-        monsterPower: 35000
+        monsterPower: 1120000
       }
     ]
   }

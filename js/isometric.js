@@ -28,12 +28,12 @@ const TILE_WATER = 5;
 const TILE_COLORS = {
   [TILE_SAND]:      { top: "#e8d5a3", left: "#c4a96a", right: "#d4bf82" },
   [TILE_DARK_SAND]: { top: "#d4bf82", left: "#b09860", right: "#c4a96a" },
-  [TILE_ROCK]:      { top: "#8a8070", left: "#6a6050", right: "#7a7060" },
+  [TILE_ROCK]:      { top: "#bda886", left: "#94805f", right: "#a89272" },
   [TILE_OASIS]:     { top: "#5a9a6a", left: "#3a7a4a", right: "#4a8a5a" },
   [TILE_PATH]:      { top: "#c9b07a", left: "#a99060", right: "#b9a06a" },
   // 🌴 بركة ماء الواحة — لون منفصل عن أخضر العشب المحيط (TILE_OASIS) ليقرأ
   // بصرياً كواحة حقيقية (ماء + نبات حولها) بدل بقعة خضراء واحدة موحّدة.
-  [TILE_WATER]:     { top: "#3a7a9a", left: "#245a78", right: "#2d6a88" },
+  [TILE_WATER]:     { top: "#3f95a8", left: "#2b6c7d", right: "#337d90" },
 };
 
 /** يُغمّق/يُفتّح لوناً سداسياً بنسبة amt (-1..1) — لبناء تدرّجات وتفاوتات الأرضية */
@@ -224,9 +224,9 @@ class IsometricSystem {
 
     // الوجه العلوي — تدرّج خفيف (إضاءة من أعلى-اليسار) بدل تلوين مسطّح بالكامل
     const grad = ctx.createLinearGradient(x - hw, y - hh, x + hw, y + hh);
-    grad.addColorStop(0, shadeHexColor(colors.top, 0.10 + variance * 0.04));
+    grad.addColorStop(0, shadeHexColor(colors.top, 0.045 + variance * 0.02));
     grad.addColorStop(0.55, colors.top);
-    grad.addColorStop(1, shadeHexColor(colors.top, -0.08 - variance * 0.04));
+    grad.addColorStop(1, shadeHexColor(colors.top, -0.045 - variance * 0.02));
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(x, y - hh);
@@ -236,17 +236,20 @@ class IsometricSystem {
     ctx.closePath();
     ctx.fill();
 
-    // حدّ رفيع لإبراز حواف البلاطة — إحساس أعمق بالمنظور الإيزومتري
-    ctx.strokeStyle = "rgba(0,0,0,0.06)";
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    // حدّ رفيع لإبراز حواف البلاطة — لكن ليس على الرمل: الشبكة القوية
+    // تجعل الأرضية تبدو بلوكات منفصلة بدل صحراء ممتدة.
+    if (type !== TILE_SAND && type !== TILE_DARK_SAND) {
+      ctx.strokeStyle = "rgba(0,0,0,0.05)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
 
     if (type === TILE_WATER) {
       // 🌊 خطوط تموّج ماء خفيفة — بديل ثابت (البلاطة مطبوعة مرة واحدة فقط)
       // لإحساس حركة الماء، بدل سطح مصمت يبدو كأرض خضراء داكنة فقط.
-      ctx.strokeStyle = "rgba(255,255,255,0.18)";
+      ctx.strokeStyle = "rgba(233,252,255,0.12)";
       ctx.lineWidth = 1;
-      const rippleCount = 2 + Math.floor(variance * 2);
+      const rippleCount = 1 + Math.floor(variance * 2);
       for (let i = 0; i < rippleCount; i++) {
         const rv = tileVariance(col * 17 + i, row * 9 + i);
         const ry = y - hh * 0.3 + rv * hh * 0.6;
@@ -256,20 +259,78 @@ class IsometricSystem {
         ctx.quadraticCurveTo(x, ry - hh * 0.12, x + rw, ry);
         ctx.stroke();
       }
-    } else if (variance > 0.55) {
-      // بقع رملية خفيفة (نسيج) — تكسر التكرار البصري المسطّح لأرضية الصحراء
-      const speckleCount = 2 + Math.floor(variance * 3);
-      ctx.fillStyle = shadeHexColor(colors.top, -0.14);
-      ctx.globalAlpha = 0.25;
-      for (let i = 0; i < speckleCount; i++) {
-        const sv = tileVariance(col * 13 + i, row * 7 + i);
-        const sx = x + (sv - 0.5) * hw * 1.2;
-        const sy = y + (tileVariance(row * 11 + i, col * 5 + i) - 0.5) * hh * 1.2;
+      // 🏖️ خط ساحل رفيع حيث يلامس الماء رمالاً/عشباً
+      this._drawShoreEdges(ctx, col, row, x, y, hw, hh, TILE_WATER, "rgba(255,238,190,0.55)");
+    } else if (type === TILE_OASIS) {
+      // 🌿 حافة عشب داكنة + سنابل عشب صغيرة — تكسر سطح العشب المسطّح
+      const rim = ctx.createLinearGradient(x - hw, y - hh, x + hw, y + hh);
+      rim.addColorStop(0, "rgba(20,60,30,0.22)");
+      rim.addColorStop(0.5, "rgba(20,60,30,0)");
+      rim.addColorStop(1, "rgba(20,60,30,0.26)");
+      ctx.fillStyle = rim;
+      ctx.beginPath();
+      ctx.moveTo(x, y - hh);
+      ctx.lineTo(x + hw, y);
+      ctx.lineTo(x, y + hh);
+      ctx.lineTo(x - hw, y);
+      ctx.closePath();
+      ctx.fill();
+
+      // خط رملي رفيع عند حدود العشب مع الرمل
+      this._drawShoreEdges(ctx, col, row, x, y, hw, hh, TILE_OASIS, "rgba(226,198,140,0.45)");
+
+      const tufts = 2 + Math.floor(variance * 3);
+      for (let i = 0; i < tufts; i++) {
+        const gx = x + (tileVariance(col * 7 + i, row * 3 + i) - 0.5) * hw * 1.1;
+        const gy = y + (tileVariance(row * 13 + i, col * 9 + i) - 0.5) * hh * 1.1;
+        ctx.strokeStyle = i % 2 ? "rgba(30,90,45,0.55)" : "rgba(90,150,80,0.5)";
+        ctx.lineWidth = Math.max(1, hw * 0.02);
         ctx.beginPath();
-        ctx.ellipse(sx, sy, hw * 0.05, hh * 0.05, 0, 0, Math.PI * 2);
+        ctx.moveTo(gx - hw * 0.03, gy);
+        ctx.quadraticCurveTo(gx - hw * 0.04, gy - hh * 0.16, gx - hw * 0.055, gy - hh * 0.22);
+        ctx.moveTo(gx + hw * 0.01, gy);
+        ctx.quadraticCurveTo(gx + hw * 0.02, gy - hh * 0.18, gx + hw * 0.05, gy - hh * 0.24);
+        ctx.stroke();
+      }
+    } else {
+      // 🏜️ نسيج رمل: قوسا كثيب (لمعة أعلاه وظلّه تحته) + حصى صغير.
+      // البلاطة تُطبع مرة واحدة عند التوليد، فالتفاصيل هنا مجانية في اللعب.
+      // كثيب واحد ناعم على ثلث البلاطات فقط، بشفافية خفيفة جداً —
+      // التكرار القوي كان يبدو كحبوب أرز مرصوصة على الرمل.
+      if (variance > 0.78) {
+        const dv = tileVariance(col * 23, row * 31);
+        const dx0 = x + (dv - 0.5) * hw * 0.4;
+        const dy0 = y + (tileVariance(row * 17, col * 29) - 0.5) * hh * 0.4;
+        const drw = hw * (0.62 + dv * 0.3);
+        ctx.strokeStyle = "rgba(255,249,228,0.08)";
+        ctx.lineWidth = Math.max(2, hw * 0.09);
+        ctx.beginPath();
+        ctx.moveTo(dx0 - drw, dy0);
+        ctx.quadraticCurveTo(dx0, dy0 - hh * 0.24, dx0 + drw, dy0);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(168,126,72,0.045)";
+        ctx.lineWidth = Math.max(1.5, hw * 0.06);
+        ctx.beginPath();
+        ctx.moveTo(dx0 - drw * 0.9, dy0 + hh * 0.14);
+        ctx.quadraticCurveTo(dx0 + drw * 0.05, dy0 - hh * 0.02, dx0 + drw * 0.9, dy0 + hh * 0.12);
+        ctx.stroke();
+      }
+
+      // حصى نادر جداً — حبّة واحدة على بعض البلاطات
+      if (variance > 0.86) {
+        const pv = tileVariance(col * 13, row * 11);
+        const px = x + (pv - 0.5) * hw * 0.7;
+        const py = y + (tileVariance(row * 7, col * 19) - 0.5) * hh * 0.7;
+        const pr = hw * 0.05;
+        ctx.fillStyle = "rgba(150,112,62,0.26)";
+        ctx.beginPath();
+        ctx.ellipse(px, py, pr, pr * 0.68, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,247,224,0.32)";
+        ctx.beginPath();
+        ctx.ellipse(px - pr * 0.2, py - pr * 0.24, pr * 0.45, pr * 0.3, 0, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.globalAlpha = 1;
     }
 
     // Left face (side)
@@ -291,6 +352,31 @@ class IsometricSystem {
     ctx.lineTo(x + hw, y + depth);
     ctx.closePath();
     ctx.fill();
+  }
+
+  /**
+   * 🏖️ يرسم حدّاً رفيعاً على حواف البلاطة الملاصقة لنوع مختلف (ماء↔رمل، عشب↔رمل)
+   * — يمنع الانتقال الحادّ المسطّح ويُظهر خط ساحل طبيعي.
+   */
+  _drawShoreEdges(ctx, col, row, x, y, hw, hh, type, color) {
+    if (!this.tileMap) return;
+    const at = (c, r) => (this.tileMap[r] && this.tileMap[r][c] !== undefined) ? this.tileMap[r][c] : type;
+    const edges = [
+      { c: col, r: row - 1, ax: x, ay: y - hh, bx: x - hw, by: y },
+      { c: col + 1, r: row, ax: x, ay: y - hh, bx: x + hw, by: y },
+      { c: col - 1, r: row, ax: x - hw, ay: y, bx: x, by: y + hh },
+      { c: col, r: row + 1, ax: x + hw, ay: y, bx: x, by: y + hh },
+    ];
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1.5, hw * 0.045);
+    ctx.lineCap = "round";
+    for (const e of edges) {
+      if (at(e.c, e.r) === type) continue;
+      ctx.beginPath();
+      ctx.moveTo(e.ax, e.ay);
+      ctx.lineTo(e.bx, e.by);
+      ctx.stroke();
+    }
   }
 
   /**

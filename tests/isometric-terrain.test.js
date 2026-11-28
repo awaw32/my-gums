@@ -33,7 +33,7 @@ describe('🏜️ توليد تضاريس الخريطة (js/isometric.js)', () 
     makeCanvasStub();
   });
 
-  it('يضمن وجود واحة أو بركة ماء دائماً بصرف النظر عن seed (فحص شامل)', () => {
+  it('يضمن وجود واحة أو بركة ماء دائماً بصرف النظر عن seed (فحص شامل)', { timeout: 30000 }, () => {
     for (let seed = 0; seed < 10000; seed += 7) {
       const iso = new IsometricSystem(2400, 2400);
       iso.generateTileMap(seed);

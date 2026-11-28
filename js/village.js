@@ -8,7 +8,7 @@
 import { STORY_VILLAGES, getBuildingImages } from './story.js';
 
 export class VillageBuilding {
-  constructor(template, villageId) {
+  constructor(template, villageId, villageRef = null) {
     this.id = template.id;
     this.villageId = villageId;
     this.slot = template.slot;
@@ -30,6 +30,9 @@ export class VillageBuilding {
     this.monsterName = template.monsterName;
     this.monsterPower = template.monsterPower;
 
+    // 🏗️ مرجع القرية — لقراءة مضاعف سرعة البناء من بحوث «التجارة»
+    this._village = villageRef || null;
+
     this.level = 0;
     this.state = "locked";
     this.constructTimer = 0;
@@ -45,7 +48,9 @@ export class VillageBuilding {
   get productionRate() {
     const rates = {};
     for (const [resource, base] of Object.entries(this.production)) {
-      rates[resource] = Math.floor(base * (1 + this.level * 0.1));
+      // كسور عشرية بدل floor: إنتاج المواد النادرة (جلود/نحاس) بمعدلات بطيئة
+      // مثل 0.15 كل 5 ثوانٍ كان يُقذف إلى صفر
+      rates[resource] = Math.round(base * (1 + this.level * 0.1) * 100) / 100;
     }
     return rates;
   }
@@ -89,7 +94,9 @@ export class VillageBuilding {
     if (playerPower >= this.currentMonsterPower) {
       this.fightResult = "win";
       this.state = "building";
-      this.constructTimer = this.constructDuration;
+      // ⏱️ سرعة البناء من بحوث «التجارة» (+2% لكل مستوى) — كانت تُحسب ولا تُطبَّق
+      const speedMult = Number(this._village?.buildSpeedMult) > 1 ? Number(this._village.buildSpeedMult) : 1;
+      this.constructTimer = this.constructDuration / speedMult;
       if (economy) {
         for (const [resource, amount] of Object.entries(this.cost)) {
           economy.spend(resource, amount);
@@ -100,6 +107,26 @@ export class VillageBuilding {
       this.fightResult = "lose";
       return false;
     }
+  }
+
+  /** 🔨 تكلفة الإنهاء الفوري — مطرقة واحدة لكل 10 ثوانٍ متبقية (حد أدنى 1) */
+  get instantFinishCost() {
+    return Math.max(1, Math.ceil((this.constructTimer || 0) / 10));
+  }
+
+  /**
+   * 🔨 إنهاء البناء فورًا مقابل مطارق — كانت نقرة على المبنى أثناء البناء
+   * تنهيه مجانًا (ui/ui-gameplay.js)، فكان زمن البناء والمطارق بلا معنى.
+   */
+  finishInstant(economy) {
+    if (this.state !== "building") return false;
+    const cost = this.instantFinishCost;
+    if (!economy || !economy.spend("hammers", cost)) return false;
+    this.constructTimer = 0;
+    this.state = "ready";
+    this.level = Math.max(1, this.level);
+    if (this._onBuilt) this._onBuilt(this);
+    return true;
   }
 
   update(dt) {
@@ -148,6 +175,10 @@ export class GameVillage {
     this.buildings = [];
     this.completedVillages = [];
     this.currentChapter = 1;
+    // 🗂️ لقطة مستويات مباني كل قرية بناها اللاعب { villageId: { b1: lvl, ... } }
+    this.villageLevels = {};
+    // 🏗️ مضاعف سرعة البناء (يُضبط من بحوث «التجارة» في main.js)
+    this.buildSpeedMult = 1;
     this._savedOnBuilt = null;
     this._savedOnUpgraded = null;
     this._allianceManager = null;
@@ -160,13 +191,31 @@ export class GameVillage {
     this._allianceManager = allianceManager;
   }
 
+  /** يحفظ مستويات مباني القرية الحالية قبل مغادرتها */
+  snapshotVillageLevels() {
+    if (!this.buildings.length || !this.currentVillageId) return;
+    const snap = {};
+    for (const b of this.buildings) snap[b.id] = b.state === "ready" ? (b.level || 1) : 0;
+    this.villageLevels[this.currentVillageId] = snap;
+  }
+
   initVillage(villageId) {
+    // 🛡️ لقطة قبل الاستبدال — كانت مستويات القرية السابقة تُمحى نهائيًا عند
+    // الانتقال، فتنهار قوة اللاعب إلى الصفر مع كل قرية جديدة
+    this.snapshotVillageLevels();
+    const restore = this.villageLevels[villageId];
     this.buildings = [];
     this.currentVillageId = villageId;
     const village = this.villages.find(v => v.id === villageId);
     if (!village) return;
     for (const b of village.buildings) {
-      this.buildings.push(new VillageBuilding(b, villageId));
+      const vb = new VillageBuilding(b, villageId, this);
+      const lvl = restore ? (restore[b.id] || 0) : 0;
+      if (lvl >= 1) {
+        vb.level = lvl;
+        vb.state = "ready";
+      }
+      this.buildings.push(vb);
     }
     if (this._savedOnBuilt || this._savedOnUpgraded) {
       this.setBuildingCallbacks(this._savedOnBuilt, this._savedOnUpgraded);
@@ -189,8 +238,11 @@ export class GameVillage {
     const village = this.villages.find(v => v.id === villageId);
     if (!village) return false;
     if (villageId === "wadi") return true;
-    return this.completedVillages.includes(village.id) ||
-           (this.economy.level >= village.levelRequired);
+    // 🛡️ كانت تُفتح أي قرية بمجرد بلوغ levelRequired بلا إكمال القرية السابقة
+    // (ثغرة تخطٍّ للفصول) — الآن تُفتح القرية بإكمال التي قبلها فقط
+    const idx = this.villages.findIndex(v => v.id === villageId);
+    if (idx <= 0) return false;
+    return this.completedVillages.includes(this.villages[idx - 1].id);
   }
 
   isVillageComplete() {
@@ -229,7 +281,20 @@ export class GameVillage {
   }
 
   getPower() {
-    return this.buildings.reduce((sum, b) => sum + b.powerContribution, 0);
+    // 🛡️ قوة كل القرى التي بناها اللاعب — كانت تُحسب للقرية المفتوحة حاليًا فقط،
+    // فكانت القوة تنهار عند الانتقال. القرى المكتملة بلا لقطة (حفظات قديمة)
+    // تُحسب بمستوى 1 لكل مبنى.
+    let total = this.buildings.reduce((sum, b) => sum + b.powerContribution, 0);
+    for (const v of this.villages) {
+      if (v.id === this.currentVillageId || !this.completedVillages.includes(v.id)) continue;
+      const snap = this.villageLevels[v.id];
+      for (const t of v.buildings) {
+        const lvl = snap ? (snap[t.id] || 0) : 1;
+        if (lvl < 1) continue;
+        total += Math.floor((t.power || 0) * (1 + lvl * 0.1));
+      }
+    }
+    return total;
   }
 
   getIncomeRate() {

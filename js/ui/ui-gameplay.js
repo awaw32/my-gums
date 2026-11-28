@@ -330,21 +330,20 @@ GameUI.prototype._renderLandsBuildings = function() {
       : isLocked ? 'lands-badge-locked'
       : 'lands-badge-empty';
     const btn = document.createElement('button');
-    btn.className = 'lands-building' + (isLocked ? ' lands-building-locked' : '');
+    btn.className = 'lands-building lands-state-' + st.state + (isLocked ? ' lands-building-locked' : '');
     btn.style.right = (b.x ?? 50) + '%';
     btn.style.top = (b.y ?? 50) + '%';
     btn.dataset.id = b.id;
-    const iconDisplay = isLocked ? '🔒' : (b.icon || '🏗️');
-    const bgColor = st.state === 'built' ? '#2e7d32'
-      : st.state === 'building' ? '#f57f17'
-      : isLocked ? '#1a1a2e'
-      : '#2a2a4e';
+    // 🎨 طبقة العرض الجديدة: صورة 2.5D شفافة فوق أرض الحديقة، مع بديل خفيف إن غابت الصورة
+    const hasArt = !!imgSrc;
+    const artHtml = isLocked
+      ? `<div class="lb-locked-plot"><span class="lb-lock">🔒</span></div>`
+      : (hasArt
+          ? `<img class="lb-art" src="${imgSrc}" alt="${b.name}" loading="lazy" onerror="this.style.display='none'">`
+          : `<div class="lb-empty-plot"><span>${b.icon || '🏗️'}</span></div>`);
     btn.innerHTML = `
       <div class="lands-building-pad">
-        <div class="lands-building-icon-wrap" style="background:${bgColor}">
-          <span class="lands-building-icon-fallback">${iconDisplay}</span>
-          ${isLocked ? '' : `<img src="${imgSrc}" alt="${b.name}" width="56" height="56" loading="lazy" onerror="this.style.display='none'">`}
-        </div>
+        ${artHtml}
         <span class="lands-state-badge ${badgeClass}">${badgeText}</span>
       </div>
       <div class="lands-building-name">${b.name}</div>
@@ -372,14 +371,16 @@ GameUI.prototype._onLandsBuildingClick = function(id) {
   if (st.state === 'empty') {
     this.showBuildingModal(b, this._landsBuildingCard(id));
   } else if (st.state === 'building') {
-    // إنهاء البناء الفوري (لأغراض العرض التوضيحي) — يمكن إزالته لاحقاً
-    st.state = 'built';
-    b.state = 'ready';
-    b.level = Math.max(1, b.level);
-    this._landsProgress++;
-    this._landsToast('تم البناء: ' + b.name);
-    this._updateLandsProgress();
+    // 🔨 الإنهاء الفوري صار يكلف مطارق (finishInstant في village.js) — كانت
+    // نقرة واحدة تنهي أي بناء مجانًا، فيصبح زمن البناء والمطارق بلا معنى
+    if (b.finishInstant(this.economy)) {
+      st.state = 'built';
+      this._landsToast(`🔨 إنهاء فوري: ${b.name}`);
+    } else {
+      this._landsToast(`⏳ يحتاج ${b.instantFinishCost} 🔨 للإنهاء الفوري`);
+    }
     this._renderLandsBuildings();
+    this._updateLandsProgress();
     this._openLandsUpgradeModal(id);
   } else if (st.state === 'built') {
     this._openLandsUpgradeModal(id);
@@ -982,7 +983,9 @@ GameUI.prototype.enterCampaign = function() {
     const storyManager = window._storyManager;
     const villageId = this.village?.currentVillageId || "wadi";
     const chapter = storyManager?.currentChapterData;
-    const includeBoss = storyManager?.canCompleteChapter() || false;
+    // 🐉 الزعيم يظهر دائمًا في وضع الحملة ما دام غير مهزوم (كان يظهر فقط بعد
+    // استيفاء كل شروط الفصل — أي أن قتله لا يقرر شيئًا، والفصل يُكمل بلا قتال)
+    const includeBoss = storyManager?.isBossPending() || false;
     this.world.spawnCampaignMonsters(villageId, includeBoss);
     this.world.enterWorldMap();
     const objective = chapter ? chapter.title : "حملة الأبطال";
@@ -1325,46 +1328,47 @@ GameUI.prototype.showBuildingModal = function(b, cardEl) {
     const icons = { gold: '🪙', cash: '💵', gems: '💎', hammers: '🔨', scrolls: '📜', food: '🌾' };
     return `${icons[res] || '•'} ${amt}/ث`;
   }).join(' + ');
+  const artSrc = (b.img && (b.img.built || b.img.building)) || "";
   card.innerHTML = `
-    <div class="flex items-center justify-between mb-3">
-      <h3 class="font-bold text-base" style="color:var(--accent-red);font-family:'Cairo',sans-serif">${b.name}</h3>
-      <button id="modal-close-btn" class="text-xl leading-none" style="color:var(--text-secondary);background:none;border:none;cursor:pointer;font-family:inherit">&times;</button>
+    <div class="bm-head">
+      <h3 class="bm-title">${b.name}</h3>
+      <button id="modal-close-btn" class="bm-x">&times;</button>
     </div>
-    <div class="flex flex-col items-center gap-3">
-      <div class="w-20 h-20 rounded-xl flex items-center justify-center text-4xl" style="background:var(--bg-input);border:1px solid var(--border-light)">
-        👹
-      </div>
-      <p style="color:var(--text-secondary);font-size:0.85rem;text-align:center">${b.description}</p>
-      <div class="w-full rounded-lg p-3 space-y-2" style="background:var(--bg-card);border:1px solid var(--border-light)">
-        <div class="flex justify-between text-sm">
-          <span style="color:var(--text-secondary)">👹 ${b.monsterName}</span>
-          <span style="color:var(--accent-red);font-weight:bold">⚔️ ${b.currentMonsterPower.toFixed(0)}</span>
-        </div>
-        <div class="flex justify-between text-sm">
-          <span style="color:var(--text-secondary)">📊 الصعوبة</span>
-          <span style="color:#e67e22;font-weight:bold">${diff}</span>
-        </div>
-        <div class="flex justify-between text-sm">
-          <span style="color:var(--text-secondary)">⏱️ وقت البناء</span>
-          <span style="color:var(--accent-red);font-weight:bold">${b.constructDuration}ث</span>
-        </div>
-        <div class="flex justify-between text-sm">
-          <span style="color:var(--text-secondary)">🪙 الإنتاج</span>
-          <span style="color:#2ecc71;font-weight:bold">${productionText}</span>
-        </div>
-        <div class="flex justify-between text-sm">
-          <span style="color:var(--text-secondary)">💰 تكلفة البناء</span>
-          <span style="color:${canAffordCost ? '#2ecc71' : 'var(--accent-red)'};font-weight:bold">${costText}</span>
-        </div>
-        <div class="flex justify-between text-sm">
-          <span style="color:var(--text-secondary)">👊 قوتك</span>
-          <span class="font-bold" style="color:${canFight ? '#2ecc71' : 'var(--accent-red)'}">${playerPower.toFixed(0)}</span>
-        </div>
-      </div>
-      <button id="modal-action-btn" class="w-full py-3 rounded-xl font-bold text-base transition-transform active:scale-95" style="background:${canFight && canAffordCost ? 'var(--accent-red)' : 'var(--text-muted)'};color:#fff;border:none;cursor:pointer;font-family:inherit">
-        ${!canAffordCost ? `💰 تحتاج ${costText}` : canFight ? `⚔️ مقاتلة ${b.monsterName}` : `💥 قوة غير كافية (تحتاج ${b.currentMonsterPower.toFixed(0)})`}
-      </button>
+    <div class="bm-art-wrap">
+      ${artSrc
+        ? `<img class="bm-art" src="${artSrc}" alt="${b.name}" onerror="this.parentNode.classList.add('bm-art-missing');this.remove()">`
+        : `<span class="bm-art-emoji">${b.icon || "👹"}</span>`}
     </div>
+    <p class="bm-desc">${b.description}</p>
+    <div class="bm-stats">
+      <div class="bm-row">
+        <span>👹 ${b.monsterName}</span>
+        <b class="bm-danger">⚔️ ${b.currentMonsterPower.toFixed(0)}</b>
+      </div>
+      <div class="bm-row">
+        <span>📊 الصعوبة</span>
+        <b class="bm-warn">${diff}</b>
+      </div>
+      <div class="bm-row">
+        <span>⏱️ وقت البناء</span>
+        <b>${b.constructDuration} ث</b>
+      </div>
+      <div class="bm-row">
+        <span>🪙 الإنتاج</span>
+        <b class="bm-ok">${productionText}</b>
+      </div>
+      <div class="bm-row">
+        <span>💰 تكلفة البناء</span>
+        <b class="${canAffordCost ? "bm-ok" : "bm-danger"}">${costText}</b>
+      </div>
+      <div class="bm-row">
+        <span>👊 قوتك</span>
+        <b class="${canFight ? "bm-ok" : "bm-danger"}">${playerPower.toFixed(0)}</b>
+      </div>
+    </div>
+    <button id="modal-action-btn" class="bm-action ${canFight && canAffordCost ? "bm-action-on" : "bm-action-off"}">
+      ${!canAffordCost ? `💰 تحتاج ${costText}` : canFight ? `⚔️ مقاتلة ${b.monsterName}` : `💥 قوة غير كافية (تحتاج ${b.currentMonsterPower.toFixed(0)})`}
+    </button>
   `;
   overlay.classList.remove("hidden");
   document.body.classList.add("modal-open");

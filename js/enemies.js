@@ -54,7 +54,7 @@ export const ENEMY_TYPES = {
   wadi_boss: {
     id: "wadi_boss",
     name: "ذئب الواحة",
-    icon: "🌪️",
+    icon: "🐺",
     hp: 200,
     damage: 25,
     reward: { cash: 100, gold: 30 },
@@ -63,8 +63,8 @@ export const ENEMY_TYPES = {
     radius: 22,
     speed: 90,
     isBoss: true,
-    description: "عاصفة رملية كبرى تهدد الواحة",
-    ability: { type: "sandstorm", chance: 0.15, desc: "عاصفة رملية تعمي الخصم — تقلل دقته 50% لـ 3ث" }
+    description: "ذئب ضخم ندبه المعارك يحرس الواحة ويثير حوله عاصفة رملية",
+    ability: { type: "sandstorm", chance: 0.15, desc: "يثير الذئب عاصفة رملية بذيله فتعمي الخصم — تقلل دقته 50% لـ 3ث" }
   },
 
   // ── فصل 2: أطلال القصر ──
@@ -421,7 +421,10 @@ export function calculateEnemyPower(enemy, playerLevel) {
     damage: Math.floor(enemy.damage * scale),
     reward: {
       cash: Math.floor(Math.max(enemy.reward.cash, enemy.reward.cash * scale * 0.8)),
-      gold: Math.floor(Math.max(enemy.reward.gold, enemy.reward.gold * scale * 0.6))
+      gold: Math.floor(Math.max(enemy.reward.gold, enemy.reward.gold * scale * 0.6)),
+      // 📜💎 المخطوطات والجواهر المعلنة في تعريف الوحش — كانت تُسقَط هنا
+      scrolls: enemy.reward.scrolls || 0,
+      gems: enemy.reward.gems || 0
     }
   };
 }

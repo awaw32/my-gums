@@ -442,6 +442,9 @@ export class NetworkSync {
           const caravanBonus = mon?.isCaravanGuard ? (w._prestige?.caravanGoldMultiplier || 1) : 1;
           if (loot.cash > 0) w.economy.addRaw('cash', loot.cash);
           if (loot.gold > 0) w.economy.addRaw('gold', Math.floor(loot.gold * caravanBonus));
+          // 📜💎 مخطوطات وجواهر الوحش/الزعيم — يحسمها الخادم (computeMonsterReward)
+          if (loot.gems > 0) w.economy.addRaw('gems', loot.gems);
+          if (loot.scrolls > 0) w.economy.addRaw('scrolls', loot.scrolls);
           if (w.createDrop && mon) w.createDrop(mon.x, mon.y, loot.cash, loot.gold);
           if (msg.bossLoot) {
             const bl = msg.bossLoot;
@@ -455,6 +458,7 @@ export class NetworkSync {
               w.store.set('notification', { text: notifText, t: Date.now() });
             }
           }
+          if (mon && w._onServerMonsterKilled) w._onServerMonsterKilled(mon);
           if (w._ui && w._ui.logCombat) w._ui.logCombat('kill', `⚔️ قتلت ${mon?.name || 'وحشاً'} | +${loot.cash} 💵`);
         }
         break;
@@ -474,8 +478,8 @@ export class NetworkSync {
           if (wonMismatch && w.economy) {
             // اعكس ما طُبّق محلياً بالخطأ، وطبّق نتيجة الخادم الصحيحة
             w.economy.addRaw('cash', -recon.cashApplied);
-            if (recon.powerMultApplied !== 1 && w.economy.multiplier) {
-              w.economy.multiplier = Math.min(1, w.economy.multiplier / recon.powerMultApplied);
+            if (recon.powerMultApplied !== 1 && w.economy.pvpPenalty) {
+              w.economy.pvpPenalty = Math.min(1, w.economy.pvpPenalty / recon.powerMultApplied);
             }
             w.economy.addRaw('cash', msg.cashDelta || 0);
             if (w.store) {
@@ -635,6 +639,8 @@ export class NetworkSync {
             if (!w.economy.buildings) w.economy.buildings = {};
             w.economy.buildings[msg.buildingId] = msg.newLevel;
           }
+          // 🏛️ مزامنة مدير مباني المملكة (القوة + خزانة الموارد)
+          if (window._kingdomBuildings) window._kingdomBuildings.onAck(msg);
           if (w._onBuildingUpgraded) w._onBuildingUpgraded(msg);
           if (w.store) w.store.set('notification', { text: `🏛️ ${msg.buildingId || ""} → المستوى ${msg.newLevel}`, t: Date.now() });
         } else if (w.store) {

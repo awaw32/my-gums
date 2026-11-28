@@ -1,4 +1,4 @@
-"use strict";
+﻿"use strict";
 
 /**
  * نظام المخزون والشنطة - ملك الصحراء
@@ -164,7 +164,7 @@ export const ITEM_DEFS = {
     weight: 1,
     maxLevel: 1,
     dropSize: 8,
-    description: "دخول مجاني للساحة (PvP)",
+    description: "الغارة التالية تبدأ بزعيم أضعف 25%",
     levelStats: [{ name: "تذكرة ساحة" }],
     upgradeCost: [null],
   },
@@ -206,15 +206,27 @@ export const ITEM_DEFS = {
 //  وصفات الصناعة
 // ═══════════════════════════════════════════════════════════════════
 export const RECIPES = [
+  // 🌿🧂 الأعشاب والملح يدخلان في الوصفات — كانتا مادتين بلا أي مصروف
   {
     id: "r1", name: "باندج", icon: "🩹", product: "bandage",
-    ingredients: { gold: 5, food: 3 },
+    ingredients: { gold: 5, food: 3, herbs: 1 },
     description: "يعالج 30 HP — تقدر تعالج لاعب ثاني",
   },
   {
     id: "r2", name: "جرعة علاج", icon: "🧪", product: "heal_potion",
-    ingredients: { gold: 10, food: 5 },
+    ingredients: { gold: 10, food: 5, herbs: 2 },
     description: "يعيد 50 HP للقائد",
+  },
+  // 🧂 وصفات موارد (resourceOutput): الناتج يذهب إلى المحفظة لا إلى الشنطة
+  {
+    id: "r11", name: "تدبير الجلود", icon: "🧂", product: null, resourceOutput: { leather: 2 },
+    ingredients: { salt: 5, leather: 1 },
+    description: "جلد واحد + 5 ملح = جلدان مدبّران",
+  },
+  {
+    id: "r12", name: "تنقية النحاس", icon: "⛏️", product: null, resourceOutput: { copper: 5 },
+    ingredients: { salt: 2, copper: 3 },
+    description: "3 نحاس + 2 ملح = 5 نحاس مصفّى",
   },
   {
     id: "r3", name: "سيف ناري", icon: "🗡️", product: "fire_sword",
@@ -244,7 +256,7 @@ export const RECIPES = [
   {
     id: "r8", name: "تذكرة ساحة", icon: "🎫", product: "arena_ticket",
     ingredients: { gold: 25, food: 15 },
-    description: "دخول مجاني للساحة (PvP)",
+    description: "الغارة التالية تبدأ بزعيم أضعف 25%",
   },
   {
     id: "r9", name: "مخطط برج", icon: "📐", product: "tower_blueprint",
@@ -306,7 +318,8 @@ export class InventoryManager {
   canCraft(recipeId) {
     const r = RECIPES.find(x => x.id === recipeId);
     if (!r) return false;
-    if (!this.canCarry(r.product, 1)) return false;
+    // وصفات الموارد (resourceOutput) لا تحتاج سعة شنطة — الناتج إلى المحفظة
+    if (r.product && !this.canCarry(r.product, 1)) return false;
     for (const [res, amt] of Object.entries(r.ingredients)) {
       if (!this.economy.canAfford(res, amt)) return false;
     }
@@ -316,14 +329,17 @@ export class InventoryManager {
   craft(recipeId) {
     const r = RECIPES.find(x => x.id === recipeId);
     if (!r) return false;
-    if (!this.canCarry(r.product, 1)) return false;
+    if (r.product && !this.canCarry(r.product, 1)) return false;
     for (const [res, amt] of Object.entries(r.ingredients)) {
       if (!this.economy.canAfford(res, amt)) return false;
     }
     for (const [res, amt] of Object.entries(r.ingredients)) {
       this.economy.spend(res, amt);
     }
-    this._addItem(r.product, 1);
+    if (r.product) this._addItem(r.product, 1);
+    if (r.resourceOutput) {
+      for (const [res, amt] of Object.entries(r.resourceOutput)) this.economy.addRaw(res, amt);
+    }
     if (this._onCrafted) this._onCrafted(r);
     return true;
   }
@@ -404,14 +420,21 @@ export class InventoryManager {
       case 'xp_scroll':
         if (this.economy) {
           this.economy.addXp(stats.xp);
+          // 🦸 اللفافة تمنح البطل خبرة أيضًا (60%) — كان لا عنصر يسرّع تقدّم البطل
+          if (world && world.leader && typeof world.leader.addXp === 'function') {
+            world.leader.addXp(Math.round(stats.xp * 0.6));
+          }
           if (world && world.store) world.store.set('notification', { text: `📜 ${stats.name}! +${stats.xp} XP`, t: Date.now() });
         }
         break;
 
       case 'arena_ticket':
+        // 🎫 لا رسوم دخول للأنماط، فـ«دخول مجاني» بلا معنى — بدلًا منه: الغارة
+        // التالية تبدأ بزعيم أضعف 25% (alliance-manager.startRaid)
         if (world) {
           world._arenaTicket = true;
-          if (world.store) world.store.set('notification', { text: `🎫 تم فتح بوابة الساحة!`, t: Date.now() });
+          if (this.economy) this.economy.arenaTicketReady = true;
+          if (world.store) world.store.set('notification', { text: `🎫 تذكرة الساحة: الغارة التالية بزعيم أضعف 25%!`, t: Date.now() });
         }
         break;
 
@@ -460,10 +483,11 @@ export class InventoryManager {
         break;
 
       case 'tower_blueprint':
-        // مخطط البرج يعطي دفاع +20 دائماً
+        // 📐 مخطط البرج يرفع baseDef الدائم للبطل (يُحفظ مع البطل) — كان يضيف
+        // upgradeDef المؤقت الذي يُصفّر عند إعادة تحميل العالم
         if (world && world.leader) {
-          world.leader.upgradeDef += 20;
-          if (world.store) world.store.set('notification', { text: '📐 مخطط برج! دفاع +20', t: Date.now() });
+          world.leader.baseDef = (world.leader.baseDef || 0) + 20;
+          if (world.store) world.store.set('notification', { text: '📐 مخطط برج! دفاع دائم +20', t: Date.now() });
         }
         break;
 

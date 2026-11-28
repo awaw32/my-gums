@@ -1,0 +1,1347 @@
+﻿"use strict";
+
+/**
+ * ══════════════════════════════════════════════════════════════════
+ *  واجهات ملك الصحراء الكبرى — طبقة العرض
+ * ══════════════════════════════════════════════════════════════════
+ *
+ *  تستبدل هذه الوحدة *بناء* شاشات التنقل الخمس فقط:
+ *    أراضي · حرب · الترقية · المرتبة · التحالف
+ *  بأسلوب واجهات «ملك البحر» (إطار عاجي/ذهبي، بطاقات مصوّرة،
+ *  زر «الدخول» الأصفر، شريط موارد داكن، لوحة مبنى سفلية).
+ *
+ *  ⚠️ لا تلمس هذه الوحدة أي منطق لعب أو حركة:
+ *     pathfinding.js · world-interaction.js · engine.js · main.js
+ *  كل ما تفعله هو HTML/CSS + استدعاء الدوال القائمة نفسها
+ *  (village.upgrade، economy.spend، enterExtraction، shopBuy...).
+ */
+
+import { formatNumber, RESOURCE_TYPES } from "../economy.js";
+import { weaponArtSVG, weaponTier, weaponTierName } from "../combat/weapon-art.js";
+
+const RES_ICON = {
+  gold: "🪙",
+  cash: "💵",
+  gems: "💎",
+  hammers: "🔨",
+  scrolls: "📜",
+  food: "🌾",
+  artifacts: "🏺",
+  desertGem: "💠",
+};
+
+/* ───────────── مفردات مشتركة ───────────── */
+
+function titleBar(text) {
+  return `
+    <div class="dk-title-bar">
+      <span class="dk-title-diamond"></span>
+      <span class="dk-title-text">${text}</span>
+      <span class="dk-title-diamond"></span>
+    </div>`;
+}
+
+function costList(cost) {
+  return Object.entries(cost || {})
+    .filter(([, v]) => v > 0)
+    .map(([k, v]) => `<span class="dk-cost-item">${RES_ICON[k] || "•"} ${formatNumber(v)}</span>`)
+    .join("");
+}
+
+function sceneURI(svgInner) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 170" preserveAspectRatio="xMidYMid slice">${svgInner}</svg>`;
+  return `url('data:image/svg+xml,${encodeURIComponent(svg)}')`;
+}
+
+/**
+ * 📐 هندسة الأحواض الخمسة داخل صورة الخلفية (wadi-bg.webp — 1080×1920).
+ * القيم نِسَب مئوية من الصورة نفسها، قِيست على الصورة بعلامات تحقّق بصرية.
+ * لأن الخريطة تُرسم داخل «لوحة» بنفس مقاس الصورة (width:100%/height:100%)،
+ * فإن أي مبنى يبقى داخل حوضه بالضبط على أي مقاس شاشة — لا يعتمد على
+ * background-size: cover ولا على أي حساب وقت التشغيل.
+ *
+ *   x, y = مركز الحوض (٪)   ·   w, h = مقاس الحوض (٪)
+ */
+const PLOT_GEOM = {
+  b1: { x: 45.5, y: 49.0, w: 52, h: 16.0 },   // الحوض الأوسط (خيمة القائد)
+  b2: { x: 70.0, y: 34.8, w: 36, h: 10.8 },   // أعلى اليمين (مخيم الجنود)
+  b3: { x: 25.2, y: 35.0, w: 43.5, h: 10.5 }, // أعلى اليسار (مخزن الموارد)
+  b4: { x: 71.0, y: 67.0, w: 42, h: 14.0 },   // أسفل اليمين (ساحة التدريب)
+  b5: { x: 22.5, y: 66.5, w: 41, h: 13.0 },   // أسفل اليسار (مضخة الماء)
+};
+
+/** يضبط لوحة الخريطة على مقاس المساحة المتاحة تماماً (بلا قصّ ولا فراغ) */
+function layoutLandsCanvas() {
+  const stage = document.getElementById("dk-lands-stage");
+  const canvas = document.getElementById("dk-lands-canvas");
+  if (!stage || !canvas) return;
+  const w = stage.clientWidth;
+  const h = stage.clientHeight;
+  if (!w || !h) return;
+  // cover: نملأ المساحة بالكامل مع الحفاظ على نسبة صورة الخلفية 1080×1920
+  const s = Math.max(w / 1080, h / 1920);
+  const cw = Math.round(1080 * s);
+  const ch = Math.round(1920 * s);
+  canvas.style.width = cw + "px";
+  canvas.style.height = ch + "px";
+  canvas.style.left = Math.round((w - cw) / 2) + "px";
+  canvas.style.top = Math.round((h - ch) / 2) + "px";
+}
+/* ══════════════════════════════════════════════════════════════════
+ *  💰 المحفظة — كل عملة مستخدمة فعلاً في اللعبة، ومكانها الواحد
+ * ══════════════════════════════════════════════════════════════════
+ *  كانت water و salt مذكورتين هنا كـ«بلا أي مسار لعب»؛ الآن لهما مسار
+ *  كامل: مضخة الماء تنتج الماء، والتحلية تحوّله ملحًا، والملح يدخل في
+ *  وصفات التدبير/التنقية، واحتلال الواحة يتكلف ماءً.
+ */
+const WALLET_GROUPS = [
+  {
+    title: "العملات الأساسية",
+    keys: ["cash", "gold", "gems", "food"],
+  },
+  {
+    title: "موارد الترقية النادرة",
+    keys: ["hammers", "scrolls", "desertGem", "artifacts"],
+  },
+  {
+    title: "موارد الحياة والصناعة",
+    keys: ["water", "salt", "leather", "copper", "herbs"],
+  },
+];
+
+/** أين تُكتسب وتُنفَق كل عملة — مُستخرَج من مواضع الإنفاق الحقيقية في الكود */
+const RES_NOTES = {
+  cash: { earn: "مكافآت الحرب · المهام · الصناديق", spend: "ترقية المباني · الأبحاث · الأسلحة" },
+  gold: { earn: "الموارد · الحرب · الترقية اليومية", spend: "ترقية المباني · الأراضي · الأبحاث" },
+  gems: { earn: "المهام · الإنجازات · الشراء", spend: "تسريع · نجوم الأسلحة · نقل القرية" },
+  food: { earn: "مزرعة الطعام في القرى", spend: "تغذية الجيش · الترقيات" },
+  hammers: { earn: "المهام · الصناديق · القصة", spend: "ترقية المباني فوراً" },
+  scrolls: { earn: "المهام · القصة · السباق", spend: "أبحاث المعرفة · تسريع" },
+  desertGem: { earn: "الحرب · الصناديق النادرة", spend: "الأبحاث · نجوم الأسلحة" },
+  artifacts: { earn: "الصناديق · الأحداث", spend: "الأسلحة · السوق" },
+  // 🐺 مصدر حقيقي: قتل الذئاب/العقارب/اللصوص + إنتاج مخيم الجنود
+  leather: { earn: "قتل الذئاب والعقارب · مخيم الجنود", spend: "وصفة تدبير الجلود" },
+  // ⛏️ مصدر حقيقي: قتل وحوش الجبل + منجم الذهب
+  copper: { earn: "وحوش الجبل · منجم الذهب", spend: "وصفة تنقية النحاس" },
+  // 🌿 مصدر حقيقي: الواحات المحتلة (نمو تلقائي) + قتل الصيادين
+  herbs: { earn: "الواحات المحتلة · الصيادين", spend: "الباندج · جرعة العلاج" },
+  water: { earn: "مضخة الماء (مبنى القرية) · الواحة", spend: "احتلال الواحات · تحلية الملح" },
+  salt: { earn: "تحلية الماء (10 💧 → 2 🧂)", spend: "تدبير الجلود · تنقية النحاس" },
+};
+
+/** صور العملات الحقيقية (نفس المستخدمة في الشريط العلوي) */
+const RES_IMG = {
+  cash: "assets/images/resources/money_32.png",
+  gold: "assets/images/resources/gold_32.png",
+  gems: "assets/images/resources/gems_32.png",
+  food: "assets/images/resources/food_32.png",
+  hammers: "assets/images/resources/hammers_32.png",
+  scrolls: "assets/images/resources/scrolls_32.png",
+  artifacts: "assets/images/resources/artifacts_32.png",
+  desertGem: "assets/images/resources/desertgem_32.png",
+  leather: "assets/images/resources/leather_32.png",
+  copper: "assets/images/resources/copper_32.png",
+  herbs: "assets/images/resources/herbs_32.png",
+  water: "assets/images/resources/water_32.png",
+  salt: "assets/images/resources/salt_32.png",
+};
+function walletValue(eco, key) {
+  const v = eco ? eco[key] : 0;
+  return formatNumber(Number(v) || 0);
+}
+
+function renderWalletBody(ui) {
+  const eco = ui && ui.economy;
+  return WALLET_GROUPS.map((g) => {
+    const cards = g.keys
+      .filter((k) => RESOURCE_TYPES[k])
+      .map((k) => {
+        const meta = RESOURCE_TYPES[k];
+        const note = RES_NOTES[k] || { earn: "—", spend: "—" };
+        return `
+          <div class="dk-wallet-card" data-res="${k}">
+            <div class="dk-wallet-ico" style="--rc:${meta.color}">${RES_IMG[k] ? `<img src="${RES_IMG[k]}" alt="" loading="lazy">` : meta.icon}</div>
+            <div class="dk-wallet-main">
+              <div class="dk-wallet-name">${meta.name}</div>
+              <div class="dk-wallet-flow">
+                <span class="up">▲ ${note.earn}</span>
+                <span class="down">▼ ${note.spend}</span>
+              </div>
+            </div>
+            <div class="dk-wallet-val">${walletValue(eco, k)}</div>
+          </div>`;
+      })
+      .join("");
+    return `<div class="dk-wallet-group"><div class="dk-wallet-title">${g.title}</div>${cards}</div>`;
+  }).join("");
+}
+
+function openWallet(ui) {
+  let sheet = document.getElementById("dk-wallet-sheet");
+  if (!sheet) {
+    sheet = document.createElement("div");
+    sheet.id = "dk-wallet-sheet";
+    sheet.className = "dk-wallet-sheet";
+    sheet.innerHTML = `
+      <div class="dk-wallet-panel">
+        <div class="dk-wallet-head">
+          <span>💰 المحفظة</span>
+          <button type="button" class="dk-wallet-x" aria-label="إغلاق">✕</button>
+        </div>
+        <div class="dk-wallet-body" id="dk-wallet-body"></div>
+        <div class="dk-wallet-power" id="dk-wallet-power"></div>
+        <div class="dk-wallet-foot">كل عملة هنا لها مصدر ومصروف فعليان في اللعب</div>
+      </div>`;
+    document.body.appendChild(sheet);
+    sheet.querySelector(".dk-wallet-x").addEventListener("click", () => closeWallet());
+    sheet.addEventListener("click", (e) => {
+      if (e.target === sheet) closeWallet();
+    });
+  }
+  sheet.querySelector("#dk-wallet-body").innerHTML = renderWalletBody(ui);
+  const powerEl = sheet.querySelector("#dk-wallet-power");
+  if (powerEl) powerEl.innerHTML = renderPowerBreakdown(ui);
+  sheet.classList.add("is-open");
+}
+
+/**
+ * 💪 تفصيل «من أين قوتك» — يُعرض داخل المحفظة فقط (الشريط العلوي يبقى صفّين)
+ * يعتمد على power-score.js الذي أصبح المصدر الوحيد لقيمة القوة.
+ */
+function renderPowerBreakdown(ui) {
+  const w = window;
+  const score = w._powerBreakdown;
+  if (!score || !score.components) return "";
+  const rows = score.components
+    .filter((c) => c.points > 0)
+    .sort((a, b) => b.points - a.points)
+    .slice(0, 7)
+    .map((c) => {
+      const pct = score.total > 0 ? Math.round((c.points / score.total) * 100) : 0;
+      return `
+        <div class="dk-pw-row">
+          <span class="dk-pw-ico">${c.icon || "•"}</span>
+          <span class="dk-pw-name">${c.label}</span>
+          <span class="dk-pw-bar"><i style="width:${pct}%"></i></span>
+          <span class="dk-pw-val">${formatNumber(c.points)}</span>
+        </div>`;
+    })
+    .join("");
+  const penalty = score.multiplier < 1
+    ? `<div class="dk-pw-note">⚠️ عقوبة PvP: قوتك ×${score.multiplier.toFixed(2)} — تتعافى تدريجيًا</div>`
+    : "";
+  return `
+    <div class="dk-pw-head">💪 قوتك — ${formatNumber(score.total)} <span>UPS</span></div>
+    ${rows}
+    ${penalty}`;
+}
+
+function closeWallet() {
+  const s = document.getElementById("dk-wallet-sheet");
+  if (s) s.classList.remove("is-open");
+}
+
+/** تحديث لوحة «من أين قوتك» دون إعادة فتح المحفظة (يناديها main.js) */
+window._refreshWalletPower = (ui) => {
+  const el = document.getElementById("dk-wallet-power");
+  if (el) el.innerHTML = renderPowerBreakdown(ui);
+};
+
+/** يزرع زر المحفظة في شريط الموارد العلوي (مرة واحدة) */
+function mountWalletButton(ui) {
+  const bar =
+    document.querySelector("#top-bar .top-row-primary") ||
+    document.getElementById("top-bar");
+  if (!bar || document.getElementById("dk-wallet-btn")) return;
+  const btn = document.createElement("button");
+  btn.id = "dk-wallet-btn";
+  btn.type = "button";
+  btn.className = "dk-wallet-btn";
+  btn.title = "المحفظة — كل العملات";
+  btn.setAttribute("aria-label", "المحفظة");
+  btn.innerHTML = `<span class="dk-wallet-bag">💰</span>`;
+  btn.addEventListener("click", () => {
+    if (document.getElementById("dk-wallet-sheet")?.classList.contains("is-open")) closeWallet();
+    else openWallet(ui);
+  });
+  bar.appendChild(btn);
+}
+/** ثلاثة مشاهد صحراوية مرسومة بنفس لوحة اللعبة */
+const SCENES = {
+  extraction: sceneURI(`
+    <defs>
+      <linearGradient id="s1" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ffd08a"/><stop offset="45%" stop-color="#f2a04a"/>
+        <stop offset="100%" stop-color="#c9713a"/>
+      </linearGradient>
+    </defs>
+    <rect width="320" height="170" fill="url(#s1)"/>
+    <circle cx="248" cy="46" r="26" fill="#fff2c4" opacity="0.85"/>
+    <path d="M0 118 C60 100 110 132 170 118 C230 104 275 128 320 116 L320 170 L0 170 Z" fill="#b9783c"/>
+    <path d="M0 138 C70 122 120 148 190 136 C250 126 290 144 320 136 L320 170 L0 170 Z" fill="#8f5525"/>
+    <g fill="#5a3418" opacity="0.9">
+      <path d="M120 106 l14 0 l-2 -10 l-3 0 l0 -6 l-4 0 l0 6 l-3 0 z"/>
+      <path d="M96 112 l12 0 l-2 -9 l-2 0 l0 -5 l-4 0 l0 5 l-2 0 z"/>
+    </g>
+    <g fill="#6b4a24">
+      <rect x="60" y="96" width="26" height="16" rx="3"/>
+      <path d="M60 96 q13 -12 26 0 z" fill="#8a5b25"/>
+    </g>
+    <g fill="#ffe08a">
+      <circle cx="74" cy="92" r="3"/><circle cx="82" cy="88" r="2.2"/><circle cx="66" cy="86" r="2"/>
+    </g>`),
+  horde: sceneURI(`
+    <defs>
+      <linearGradient id="s2" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#7d2b23"/><stop offset="50%" stop-color="#c25a2c"/>
+        <stop offset="100%" stop-color="#e08a44"/>
+      </linearGradient>
+    </defs>
+    <rect width="320" height="170" fill="url(#s2)"/>
+    <circle cx="96" cy="52" r="22" fill="#ffd9a0" opacity="0.55"/>
+    <path d="M0 0 L70 0 L48 170 L0 170 Z" fill="#4a1f18" opacity="0.85"/>
+    <path d="M320 0 L250 0 L276 170 L320 170 Z" fill="#4a1f18" opacity="0.85"/>
+    <path d="M0 132 C60 118 120 144 180 130 C240 118 290 138 320 130 L320 170 L0 170 Z" fill="#8a4425"/>
+    <g stroke="#3a1a12" stroke-width="3" stroke-linecap="round">
+      <path d="M120 126 L128 96"/><path d="M150 130 L158 100"/><path d="M186 128 L194 98"/><path d="M214 132 L222 104"/>
+    </g>
+    <g fill="#2c120d">
+      <circle cx="128" cy="92" r="4"/><circle cx="158" cy="96" r="4"/><circle cx="194" cy="94" r="4"/><circle cx="222" cy="100" r="4"/>
+      <path d="M118 140 q10 -14 20 0 z"/><path d="M148 144 q10 -14 20 0 z"/><path d="M184 142 q10 -14 20 0 z"/>
+    </g>`),
+  cave: sceneURI(`
+    <defs>
+      <linearGradient id="s3" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#2b2233"/><stop offset="60%" stop-color="#4a2c22"/>
+        <stop offset="100%" stop-color="#1b1210"/>
+      </linearGradient>
+      <radialGradient id="f3" cx="0.5" cy="0.5" r="0.5">
+        <stop offset="0%" stop-color="#ffb347" stop-opacity="0.9"/>
+        <stop offset="100%" stop-color="#ffb347" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="320" height="170" fill="url(#s3)"/>
+    <path d="M0 0 L0 170 L46 170 C60 120 60 60 30 0 Z" fill="#140e0c"/>
+    <path d="M320 0 L320 170 L268 170 C256 118 258 58 288 0 Z" fill="#140e0c"/>
+    <path d="M92 170 C96 118 130 92 160 92 C192 92 226 118 230 170 Z" fill="#0d0908"/>
+    <ellipse cx="118" cy="120" rx="42" ry="42" fill="url(#f3)"/>
+    <ellipse cx="212" cy="118" rx="38" ry="38" fill="url(#f3)"/>
+    <g fill="#ffe08a">
+      <circle cx="118" cy="116" r="4"/><circle cx="212" cy="114" r="3.6"/>
+    </g>
+    <g fill="#5ee0d8" opacity="0.9">
+      <path d="M150 150 l6 -14 l6 14 z"/><path d="M172 152 l5 -11 l5 11 z"/>
+    </g>`),
+};
+
+/* ══════════════════════════════════════════════════════════════════
+   1) شاشة أراضي — خريطة + شرائح مهام + مباني ثابتة + لوحة سفلية
+   ══════════════════════════════════════════════════════════════════ */
+
+function buildLandsScreen() {
+  const div = document.createElement("div");
+  div.className = "lands-page dk-lands";
+  div.innerHTML = `
+    <div class="dk-lands-vignette"></div>
+
+    <button class="dk-hud-toggle" id="dk-hud-toggle" type="button" aria-expanded="true" title="إخفاء/إظهار الأيقونات">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <path d="M6 15 L12 9 L18 15" fill="none" stroke="currentColor" stroke-width="2.6"
+          stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+
+    <div class="dk-hud-block" id="dk-hud-block">
+      <div class="dk-icon-row" id="dk-icon-row"></div>
+      <div class="dk-mission-row" id="dk-mission-row"></div>
+    </div>
+
+
+    <div class="dk-lands-stage" id="dk-lands-stage">
+      <div class="dk-lands-canvas" id="dk-lands-canvas">
+        <div class="dk-lands-bg" id="lands-bg"></div>
+        <div class="dk-lands-vignette"></div>
+        <div id="lands-buildings" class="dk-lands-buildings"></div>
+      </div>
+    </div>
+
+    <div id="lands-village-info" class="dk-village-pill"></div>
+    <button id="lands-next-village-btn" class="dk-cta dk-hidden" style="position:relative;z-index:6;align-self:center;margin:6px 0 8px"></button>
+    <div id="lands-toast" class="dk-toast hidden"></div>
+  `;
+  return div;
+}
+
+/**
+ * كل عناصر القائمة المنسدلة — استُوعبت من القائمة القديمة (☰) بعد إزالتها.
+ * `id`   → شاشة تُفتح مباشرة عبر ui.showScreen.
+ * `proxy` → زر وظيفي قائم (يُشغَّل بالنقر عليه) حفاظاً على ربطه في main.js.
+ * أُسقطت العناصر بلا معنى في القصة: المظاهر · إحصائياتي · العب مع صديق.
+ */
+const QUICK_LINKS = [
+  { id: "achievements", icon: "🏆", label: "الإنجازات", dot: true },
+  { id: "events_panel", icon: "🎊", label: "الأحداث", dot: true },
+  { id: "quests", icon: "📜", label: "المهام", dot: false },
+  { id: "daily", icon: "🏛️", label: "مجلس الشيوخ", dot: true },
+  { id: "oases", icon: "🌴", label: "الواحات", dot: false },
+  { id: "inventory", icon: "📦", label: "المخزون", dot: false },
+  { id: "market", icon: "🏪", label: "السوق", dot: false },
+  { id: "prestige_panel", icon: "🔄", label: "الارتقاء", dot: false },
+  { proxy: "hero-toggle-btn", icon: "🦸", label: "البطل", dot: false },
+  { proxy: "br-enter-btn", icon: "⚔️", label: "المعركة", dot: false },
+  { id: "settings", icon: "⚙️", label: "الإعدادات", dot: false },
+];
+
+function renderQuickLinks(ui) {
+  const row = document.getElementById("dk-icon-row");
+  if (!row) return;
+  row.innerHTML = QUICK_LINKS.map((l, i) => `
+    <button class="dk-icon-btn" type="button" data-idx="${i}">
+      <span class="dk-icon-frame">${l.icon}</span>
+      ${l.dot ? `<span class="dk-icon-dot"></span>` : ""}
+      <span class="dk-icon-label">${l.label}</span>
+    </button>`).join("");
+
+  row.querySelectorAll(".dk-icon-btn").forEach(btn => {
+    const link = QUICK_LINKS[Number(btn.dataset.idx)];
+    btn.addEventListener("click", () => {
+      if (link.id) ui.showScreen(link.id);
+      else if (link.proxy) document.getElementById(link.proxy)?.click();
+    });
+  });
+}
+function renderMissionChips(ui) {
+  const row = document.getElementById("dk-mission-row");
+  if (!row || !ui.village) return;
+  const built = ui.village.buildings.filter(b => b.state === "ready");
+
+  const chips = [];
+
+  // 1) أقرب مبنى للترقية
+  const nextUp = built
+    .filter(b => b.level < b.maxLevel)
+    .sort((a, b) => a.level - b.level)[0];
+  if (nextUp) {
+    const pct = Math.round((nextUp.level / nextUp.maxLevel) * 100);
+    chips.push({
+      icon: nextUp.icon || "🏛️",
+      label: `ترقية ${nextUp.name}`,
+      val: `${nextUp.level}/${nextUp.maxLevel}`,
+      pct,
+      id: nextUp.id,
+      kind: "upgrade",
+    });
+  }
+
+  // 2) المستوى الإجمالي
+  const totalLvl = built.reduce((s, b) => s + b.level, 0);
+  const totalMax = built.reduce((s, b) => s + b.maxLevel, 0) || 1;
+  chips.push({
+    icon: "🏰",
+    label: "المستوى الإجمالي",
+    val: `${totalLvl}/${totalMax}`,
+    pct: Math.round((totalLvl / totalMax) * 100),
+    id: null,
+    kind: "total",
+  });
+
+  // 3) مباني القرية
+  chips.push({
+    icon: "🧱",
+    label: "مباني القرية",
+    val: `${built.length}/${ui.village.buildings.length}`,
+    pct: Math.round((built.length / Math.max(1, ui.village.buildings.length)) * 100),
+    id: null,
+    kind: "built",
+  });
+
+  // 🎯 الشرائح مؤشّر تقدّم فقط: تختفي الشريحة التي أُنجزت مهامها، ويختفي
+  // الصف كله عند إتمام كل المهام — فيبقى اللاعب يرى ما تبقّى لا ما انتهى.
+  const visible = chips.filter(c => {
+    if (c.kind === "upgrade") return !!nextUp;
+    if (c.kind === "total") return totalLvl < totalMax;
+    if (c.kind === "built") return built.length < ui.village.buildings.length;
+    return true;
+  });
+
+  row.style.display = visible.length ? "" : "none";
+  row.innerHTML = visible.map(c => `
+    <div class="dk-mission" ${c.id ? `data-bid="${c.id}" role="button" tabindex="0"` : ""}>
+      <div class="dk-mission-icon">${c.icon}</div>
+      <div class="dk-mission-body">
+        <div class="dk-mission-label">${c.label}</div>
+        <div class="dk-mission-track">
+          <div class="dk-mission-fill" style="width:${c.pct}%"></div>
+          <span class="dk-mission-val">${c.val}</span>
+        </div>
+      </div>
+    </div>`).join("");
+
+  row.querySelectorAll(".dk-mission[data-bid]").forEach(el => {
+    el.addEventListener("click", () => ui._openLandsUpgradeModal(el.dataset.bid));
+  });
+}
+
+function renderLandsBuildings(ui) {
+  const container = document.getElementById("lands-buildings");
+  if (!container || !ui.village) return;
+
+  const ARROW = `<svg viewBox="0 0 24 28" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 1 L23 13 L16 13 L16 27 L8 27 L8 13 L1 13 Z"
+        fill="#ffe08a" stroke="#a76d0e" stroke-width="1.6"/>
+    </svg>`;
+
+  container.innerHTML = "";
+
+  for (const b of ui.village.buildings) {
+    const st = ui._landsState?.[b.id] || { state: "locked", level: 1 };
+    const imgSet = b.img || { empty: "", building: "", built: "" };
+    const isBuilt = st.state === "built";
+    const isLocked = st.state === "locked";
+    const canUp = isBuilt && b.level < b.maxLevel && b.canUpgrade(ui.economy);
+    const pct = isBuilt ? Math.min(100, Math.round((b.level / b.maxLevel) * 100)) : 0;
+
+    let art;
+    if (isLocked) {
+      art = `<div class="dk-b-locked">🔒</div>`;
+    } else if (isBuilt) {
+      art = imgSet.built
+        ? `<img src="${imgSet.built}" alt="${b.name}" loading="lazy" onerror="this.style.display='none'">`
+        : `<div class="dk-b-empty">${b.icon || "🏛️"}</div>`;
+    } else if (st.state === "building") {
+      art = imgSet.building
+        ? `<img src="${imgSet.building}" alt="${b.name}" loading="lazy" onerror="this.style.display='none'">`
+        : `<div class="dk-b-empty">🏗️</div>`;
+    } else {
+      art = `<div class="dk-b-empty">＋</div>`;
+    }
+
+    const g = PLOT_GEOM[b.id] || { x: 100 - (b.x ?? 50), y: b.y ?? 50, w: 34, h: 13 };
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "dk-building" + (isLocked ? " dk-building-locked" : "");
+    btn.style.left = g.x + "%";
+    btn.style.top = g.y + "%";
+    btn.style.width = g.w + "%";
+    btn.style.height = g.h + "%";
+    btn.dataset.id = b.id;
+    btn.innerHTML = `
+      <div class="dk-b-art">
+        ${art}
+        ${canUp ? `<div class="dk-b-arrow">${ARROW}</div>` : ""}
+        ${isBuilt && b.level < b.maxLevel ? `<div class="dk-b-ring" style="--p:${pct}%"></div>` : ""}
+      </div>
+      <div class="dk-b-plate">
+        <span class="dk-b-name">${b.name}</span>
+        ${isBuilt ? `<span class="dk-b-level">${b.level}</span>` : ""}
+      </div>`;
+    btn.addEventListener("click", () => ui._onLandsBuildingClick(b.id));
+    container.appendChild(btn);
+  }
+
+  // شريط القرية
+  const infoEl = document.getElementById("lands-village-info");
+  const villageData = ui.village.currentVillage;
+  if (infoEl && villageData) {
+    const progress = ui.village.getProgress();
+    infoEl.innerHTML = `
+      <span class="dk-vp-icon">${villageData.icon || "🏝️"}</span>
+      <span>${villageData.name}</span>
+      <span class="dk-vp-count">${progress.built}/${progress.total}</span>`;
+  }
+
+  const nextBtn = document.getElementById("lands-next-village-btn");
+  if (nextBtn) {
+    const canMove = ui.village.canMoveToNext();
+    nextBtn.classList.toggle("dk-hidden", !canMove);
+    nextBtn.classList.toggle("hidden", !canMove);
+    nextBtn.textContent = "الانتقال للقرية التالية";
+    nextBtn.onclick = () => {
+      const storyManager = window._storyManager;
+      if (storyManager && storyManager.canCompleteChapter()) storyManager.completeChapter();
+      if (ui.village.moveToNext()) {
+        ui._landsInitialized = false;
+        ui._initLandsPage();
+        ui.showNotification(`🎉 تم الانتقال إلى ${ui.village.currentVillage.name}!`);
+      }
+    };
+  }
+
+  layoutLandsCanvas();
+  bindHudToggle();
+  renderMissionChips(ui);
+  renderQuickLinks(ui);
+}
+
+/** زر إخفاء/إظهار صفّ الأيقونات وشرائح المهام — يبقى محفوظاً بين الجلسات */
+function bindHudToggle() {
+  const btn = document.getElementById("dk-hud-toggle");
+  const block = document.getElementById("dk-hud-block");
+  if (!btn || !block) return;
+
+  const apply = (hidden) => {
+    block.classList.toggle("dk-collapsed", hidden);
+    btn.classList.toggle("is-collapsed", hidden);
+    btn.setAttribute("aria-expanded", String(!hidden));
+    layoutLandsCanvas();
+  };
+
+  apply(localStorage.getItem("dk_hud_hidden") === "1");
+
+  if (btn._dkBound) return;
+  btn._dkBound = true;
+  btn.addEventListener("click", () => {
+    const next = !block.classList.contains("dk-collapsed");
+    apply(next);
+    localStorage.setItem("dk_hud_hidden", next ? "1" : "0");
+  });
+}
+
+if (typeof window !== "undefined" && !window._dkResizeBound) {
+  window._dkResizeBound = true;
+  window.addEventListener("resize", () => layoutLandsCanvas());
+  window.addEventListener("orientationchange", () => setTimeout(layoutLandsCanvas, 250));
+}
+
+/* ─────────── لوحة المبنى السفلية ─────────── */
+
+function closeBuildingSheet() {
+  const el = document.getElementById("dk-building-sheet");
+  if (el) el.remove();
+  document.body.style.overflow = "";
+  if (window._dkAutoTimer) {
+    clearInterval(window._dkAutoTimer);
+    window._dkAutoTimer = null;
+  }
+}
+
+function openBuildingSheet(ui, id) {
+  if (!ui.village) return;
+  const b = ui.village.buildings.find(x => x.id === id);
+  if (!b) return;
+  const st = ui._landsState?.[id];
+  if (st && st.state !== "built") return;
+
+  closeBuildingSheet();
+
+  const overlay = document.createElement("div");
+  overlay.className = "dk-sheet-overlay";
+  overlay.id = "dk-building-sheet";
+  overlay.innerHTML = `
+    <div class="dk-sheet" role="dialog" aria-label="${b.name}">
+      <div class="dk-sheet-title">
+        <span class="dk-title-diamond"></span>${b.name}<span class="dk-title-diamond"></span>
+      </div>
+      <div class="dk-sheet-body">
+        <div class="dk-sheet-top">
+          <div class="dk-level-badge" id="dk-sheet-level">LV${b.level}</div>
+          <div class="dk-sheet-name">${b.name}<span class="dk-sheet-desc">${b.description || ""}</span></div>
+          <button class="dk-auto-toggle" id="dk-auto-btn" type="button">
+            <span class="dk-auto-dot">AUTO</span><span id="dk-auto-label">تعطيل</span>
+          </button>
+        </div>
+        <div class="dk-sheet-mid">
+          <div class="dk-sheet-art" id="dk-sheet-art"></div>
+          <div class="dk-sheet-stats">
+            <div class="dk-stars" id="dk-sheet-stars"></div>
+            <div class="dk-up-track">
+              <div class="dk-up-fill" id="dk-up-fill"></div>
+              <span class="dk-up-gain">+1</span>
+            </div>
+            <div class="dk-sheet-costs" id="dk-sheet-costs"></div>
+          </div>
+        </div>
+        <div class="dk-sheet-actions">
+          <div class="dk-qty" id="dk-qty">
+            <button type="button" data-q="10">x10</button>
+            <button type="button" data-q="1" class="on">x1</button>
+          </div>
+          <button class="dk-cta dk-cta-green" id="dk-up-btn" type="button"></button>
+        </div>
+        <div class="dk-sheet-note dk-hidden" id="dk-sheet-note"></div>
+      </div>
+    </div>`;
+  // ⚠️ تُغرس في body لا داخل .dk-lands: #screen-content يملك z-index:1 فيُنشئ
+  // سياق تكديس يحبس كل أبنائه تحته، فكانت اللوحة تظهر خلف شريط التنقل.
+  // الإغلاق مضمون عبر closeBuildingSheet() الذي يُستدعى عند كل تنقل.
+  document.body.appendChild(overlay);
+  document.body.style.overflow = "hidden";
+
+  let qty = 1;
+  let auto = false;
+
+  const paint = () => {
+    const lvl = b.level;
+    const maxed = lvl >= b.maxLevel;
+    document.getElementById("dk-sheet-level").textContent = `LV${lvl}`;
+
+    const starsEl = document.getElementById("dk-sheet-stars");
+    if (starsEl) {
+      const span = Math.max(1, Math.round(b.maxLevel / 5));
+      let html = "";
+      for (let i = 1; i <= 5; i++) {
+        const on = lvl >= i * span || (i === 5 && maxed);
+        html += `<span class="${on ? "on" : ""}">★</span>`;
+      }
+      starsEl.innerHTML = html;
+    }
+
+    const fill = document.getElementById("dk-up-fill");
+    if (fill) fill.style.width = `${maxed ? 100 : Math.round((lvl / b.maxLevel) * 100)}%`;
+
+    const costs = b.currentUpgradeCost || {};
+    const costsEl = document.getElementById("dk-sheet-costs");
+    if (costsEl) {
+      if (maxed) {
+        costsEl.innerHTML = `<span class="dk-cost-item" style="color:#4f9c2f">⭐ المستوى الأقصى</span>`;
+      } else {
+        const items = Object.entries(costs).map(([k, v]) => {
+          const ok = ui.economy.canAfford(k, v * qty);
+          return `<span class="dk-cost-item ${ok ? "" : "bad"}">${RES_ICON[k] || "•"} ${formatNumber(v * qty)}</span>`;
+        }).join("");
+        costsEl.innerHTML = `<span class="dk-cost-item">⏱️ ${b.constructDuration || 0}s</span>${items}`;
+      }
+    }
+
+    const artEl = document.getElementById("dk-sheet-art");
+    if (artEl) {
+      const src = b.img?.built || "";
+      artEl.innerHTML = src
+        ? `<img src="${src}" alt="${b.name}" onerror="this.style.display='none'">`
+        : `<span style="font-size:2.2rem">${b.icon || "🏛️"}</span>`;
+    }
+
+    const btn = document.getElementById("dk-up-btn");
+    if (btn) {
+      if (maxed) {
+        btn.textContent = "المستوى الأقصى";
+        btn.disabled = true;
+      } else {
+        const affordable = Object.entries(costs).every(([k, v]) => ui.economy.canAfford(k, v * qty));
+        btn.innerHTML = `الترقية ${costList(
+          Object.fromEntries(Object.entries(costs).map(([k, v]) => [k, v * qty]))
+        )}`;
+        btn.disabled = !affordable;
+      }
+    }
+
+    const note = document.getElementById("dk-sheet-note");
+    if (note) {
+      const noteText = maxed
+        ? ""
+        : Object.entries(costs).some(([k, v]) => !ui.economy.canAfford(k, v * qty))
+          ? "الموارد غير كافية — اجمع المزيد ثم أعد المحاولة"
+          : "";
+      note.textContent = noteText;
+      note.classList.toggle("dk-hidden", !noteText);
+    }
+  };
+
+  const doUpgrade = () => {
+    let done = 0;
+    for (let i = 0; i < qty; i++) {
+      if (b.level >= b.maxLevel) break;
+      if (!b.upgrade(ui.economy)) break;
+      done++;
+    }
+    if (done > 0) {
+      if (st) st.level = b.level;
+      ui.updateTopBar?.();
+      ui._markDirty?.();
+      ui._onSave?.();
+      ui._renderLandsBuildings();
+      renderMissionChips(ui);
+      window._audio?.playSound?.("buy");
+      paint();
+      ui.showNotification?.(`⬆️ ${b.name} → المستوى ${b.level}`);
+    } else {
+      const note = document.getElementById("dk-sheet-note");
+      if (note) {
+        note.textContent = b.level >= b.maxLevel ? "" : "الموارد غير كافية";
+        note.classList.toggle("dk-hidden", !note.textContent);
+      }
+    }
+  };
+
+  document.getElementById("dk-up-btn").addEventListener("click", doUpgrade);
+
+  document.querySelectorAll("#dk-qty button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      qty = Number(btn.dataset.q) || 1;
+      document.querySelectorAll("#dk-qty button").forEach(x => x.classList.toggle("on", x === btn));
+      paint();
+    });
+  });
+
+  const autoBtn = document.getElementById("dk-auto-btn");
+  autoBtn.addEventListener("click", () => {
+    auto = !auto;
+    document.getElementById("dk-auto-label").textContent = auto ? "مفعّل" : "تعطيل";
+    autoBtn.style.filter = auto ? "brightness(1.12)" : "";
+    if (auto) {
+      doUpgrade();
+      window._dkAutoTimer = setInterval(() => {
+        const maxed = b.level >= b.maxLevel;
+        const afford = Object.entries(b.currentUpgradeCost || {})
+          .every(([k, v]) => ui.economy.canAfford(k, v));
+        if (maxed || !afford) {
+          clearInterval(window._dkAutoTimer);
+          window._dkAutoTimer = null;
+          auto = false;
+          document.getElementById("dk-auto-label").textContent = "تعطيل";
+          autoBtn.style.filter = "";
+          return;
+        }
+        doUpgrade();
+      }, 1200);
+    } else if (window._dkAutoTimer) {
+      clearInterval(window._dkAutoTimer);
+      window._dkAutoTimer = null;
+    }
+  });
+
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) closeBuildingSheet();
+  });
+
+  paint();
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   2) شاشة حرب — بطاقات مصوّرة كبيرة
+   ══════════════════════════════════════════════════════════════════ */
+
+const WAR_MODES = [
+  {
+    id: "extraction",
+    title: "استخراج",
+    sub: "وحوش الصحراء — اجمع الذهب وسلّمه قبل نفاد الوقت",
+    scene: SCENES.extraction,
+    alert: false,
+  },
+  {
+    id: "horde",
+    title: "حشد",
+    sub: "موجات متصاعدة من قطّاع الطرق — اصمد حتى الموجة 20",
+    scene: SCENES.horde,
+    alert: true,
+  },
+  {
+    id: "cave",
+    title: "كهف",
+    sub: "أنفاق مظلمة وكنوز نادرة — خذ ضوءك معك",
+    scene: SCENES.cave,
+    alert: false,
+  },
+];
+
+function buildWarScreen() {
+  const div = document.createElement("div");
+  div.className = "screen-panel dk-screen";
+  div.innerHTML = `
+    ${titleBar("حرب")}
+    <div id="war-mode-details">
+      ${WAR_MODES.map(m => `
+        <div class="dk-card dk-war-card war-mode-btn" data-mode="${m.id}">
+          <div class="dk-card-art" style="background-image:${m.scene}">
+            ${m.alert ? `<span class="dk-alert">!</span>` : ""}
+            <div class="dk-card-text">
+              <div class="dk-card-title">${m.title}</div>
+              <div class="dk-card-sub">${m.sub}</div>
+            </div>
+            <button class="dk-cta dk-card-cta" type="button" id="war-start-${m.id}">الدخول</button>
+          </div>
+        </div>`).join("")}
+    </div>
+    <div class="dk-campaign">
+      <div class="dk-campaign-title">⚜️ الغزو القبلي</div>
+      <div id="war-tribal-content"></div>
+    </div>
+  `;
+  return div;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   3) شاشة الترقية — شبكة بطاقات + شريط الموسم + القطع الأسطورية
+   ══════════════════════════════════════════════════════════════════ */
+
+/**
+ * لا نعيد بناء شاشة الترقية من الصفر: صفحاتها الفرعية (شجرة المعرفة،
+ * صندوق المكافآت، نافذة تفاصيل الترقية) مبنيّة بالكامل داخل الشاشة
+ * الأصلية وموصولة بدوالّ تُخاطب معرّفاتها. نكتفي بتزيينها: عنوان كبير
+ * بنمط اللعبة + شبكة بطاقتين في الصف.
+ */
+function decoratePromotionScreen(div) {
+  div.classList.add("dk-screen");
+  const header = div.querySelector("#promo-header");
+  if (header) {
+    header.insertAdjacentHTML("beforebegin", titleBar("الترقية"));
+    header.remove();
+  }
+  const grid = div.querySelector("#promo-hub-grid");
+  if (grid) grid.classList.add("dk-grid-2");
+  return div;
+}
+
+function renderPromotionHub(ui) {
+  const hubGrid = document.getElementById("promo-hub-grid");
+  if (!hubGrid) return;
+  hubGrid.innerHTML = "";
+
+  const armies = ui.army;
+  const unitLvl = armies?.unitLevel || 1;
+  const weapons = armies?.weapons || [];
+  const ownedWeapons = weapons.filter(w => w.owned);
+  const topWeapon = ownedWeapons.slice().sort((a, b) => b.level - a.level)[0] || null;
+  const knowledgeLvl = ui.upgradeTree?.getLevel?.("knowledge") ?? 0;
+
+  const tiles = [
+    {
+      id: "weapons", icon: topWeapon ? weaponArtImg(topWeapon.id, topWeapon.level, { className: "dk-wa-tile" }) : "🗡️",
+      label: "الأسلحة", note: "مكتبة الأسلحة الأسطورية",
+      badge: String(ownedWeapons.length), badgeCls: "green",
+    },
+    {
+      id: "army-yard", icon: "💪", label: "ساحة الجيش", note: "تدريب وتطوير الجنود",
+      badge: String(unitLvl), badgeCls: "red",
+    },
+    {
+      id: "knowledge", icon: "📜", label: "المعرفة", note: "شجرة العلوم والتطوير",
+      badge: String(knowledgeLvl), badgeCls: "green",
+    },
+    {
+      id: "rewards", icon: "🎁", label: "صندوق المكافآت", note: "المكافآت اليومية والإنجازات",
+      badge: "!", badgeCls: "red",
+    },
+    {
+      // 🏛️ كانت هذه المباني الخمسة معرّفة على الخادم بلا أي واجهة ترسل ترقيتها
+      id: "kingdom", icon: "🏛️", label: "مباني المملكة", note: "بيت الزعيم والثكنات والخزانة",
+      badge: String(Object.values(ui.economy?.buildings || {}).reduce((s, v) => s + (Number(v) || 0), 0)),
+      badgeCls: "green",
+    },
+    {
+      id: "shop", icon: "🛒", label: "المتجر", note: "شراء بنود وموارد",
+      badge: "", badgeCls: "",
+    },
+  ];
+
+  for (const c of tiles) {
+    const el = document.createElement("div");
+    el.className = "dk-tile";
+    el.innerHTML = `
+      ${c.badge ? `<span class="dk-tile-badge ${c.badgeCls}">${c.badge}</span>` : ""}
+      <div class="dk-tile-art">${c.icon}</div>
+      <div class="dk-tile-label">${c.label}</div>
+      <div class="dk-tile-note">${c.note}</div>`;
+    el.addEventListener("click", () => {
+      if (c.id === "weapons") ui._openWeaponsLibrary();
+      else if (c.id === "army-yard") ui._openArmyYard();
+      else if (c.id === "shop") ui._openShop();
+      else if (c.id === "kingdom") ui._openKingdomBuildings();
+      else {
+        ui._promoSubPage = c.id;
+        ui.renderPromotion();
+      }
+    });
+    hubGrid.appendChild(el);
+  }
+
+  // شريط الموسم
+  document.getElementById("dk-season-strip")?.remove();
+  document.getElementById("dk-legendary-card")?.remove();
+
+  const season = document.createElement("div");
+  season.className = "dk-season";
+  season.id = "dk-season-strip";
+  season.innerHTML = `
+    <div class="dk-season-title">الموسم الحالي — صراع القطع الأسطورية</div>
+    <div class="dk-season-row">
+      <span class="dk-season-art">🏺</span>
+      <span class="dk-timer" id="dk-season-timer">⏳ 12d 17:00:50</span>
+      <button class="dk-cta" type="button" id="dk-season-btn">الابتكار</button>
+    </div>`;
+  season.addEventListener("click", () => {
+    ui._promoSubPage = "knowledge";
+    ui.renderPromotion();
+  });
+  hubGrid.parentElement.insertBefore(season, hubGrid.nextSibling);
+
+  // بطاقة القطع الأسطورية
+  const legend = document.createElement("div");
+  legend.className = "dk-legendary";
+  legend.id = "dk-legendary-card";
+  legend.innerHTML = `
+    <div class="dk-legendary-art">${weaponArtImg(topWeapon?.id || "w4", Math.max(3, topWeapon?.level || 3))}</div>
+    <div class="dk-legendary-label">القطع الأسطورية</div>`;
+  legend.addEventListener("click", () => ui._openWeaponsLibrary());
+  season.parentElement.insertBefore(legend, season.nextSibling);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   4) مكتبة الأسلحة — فنّ موحّد + معاينة شكل الترقية
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ══════════════════════════════════════════════════════════════════
+ *  🗡️ صور الأسلحة — رسم احترافي (raster) + طبقة مظهر لكل نجمة
+ * ══════════════════════════════════════════════════════════════════
+ *  لكل سلاح صورة مرسومة عالية الدقة في assets/images/weapons/.
+ *  اختلاف الشكل بين النجوم لا يأتي من صورة أخرى، بل من طبقة مظهر
+ *  تُبنى حول الصورة وتتصاعد مع المستوى:
+ *    0 نجمة  → معتم، بلا وهج (سلاح مُهمَل)
+ *    1 نجمة  → لمعان فولاذي عادي
+ *    2 نجمة  → وهج فيروزي + نقش
+ *    3 نجمة  → إطار ذهبي + نقش مذهّب
+ *    4 نجمة  → هالة برتقالية + شرارات
+ *    5 نجوم  → أسطوري: أشعة ذهبية دوّارة + تاج + وميض
+ */
+const WEAPON_TIER_LABEL = ["مُهمَل", "بدوي", "مُحسَّن", "مُذهَّب", "أسطوري", "أسطوري+"];
+
+export function weaponArtImg(weaponId, level = 0, opts = {}) {
+  const tier = Math.max(0, Math.min(5, Math.round(Number(level) || 0)));
+  const id = /^w[1-6]$/.test(weaponId) ? weaponId : "w1";
+  const cls = opts.className ? ` ${opts.className}` : "";
+  return `<span class="dk-wa${cls}" data-tier="${tier}" data-wid="${id}">
+      <span class="dk-wa-rays" aria-hidden="true"></span>
+      <span class="dk-wa-halo" aria-hidden="true"></span>
+      <img class="dk-wa-img" src="assets/images/weapons/${id}.webp" alt="" loading="lazy" draggable="false">
+      <span class="dk-wa-trim" aria-hidden="true"></span>
+      <span class="dk-wa-sparks" aria-hidden="true"></span>
+      ${tier >= 5 ? `<span class="dk-wa-crown" aria-hidden="true">♛</span>` : ""}
+    </span>`;
+}
+/* ══════════════════════════════════════════════════════════════════
+ *  💪 ساحة الجيش — تصميم كامل: قوة · كتائب · ترقيات · أسلحة
+ * ══════════════════════════════════════════════════════════════════
+ *  تُبنى في نفس الحاوية #army-yard-content التي يملكها نظام الترقية،
+ *  وتحافظ على أزرار الترقية الأصلية (upgradeUnits / upgradeTraining).
+ */
+const SOLDIER_CARDS = [
+  { id: "warrior", name: "مقاتل", icon: "🗡️", dmg: 5, range: 25, hp: 40, tint: "#c0692f" },
+  { id: "archer", name: "قناص", icon: "🏹", dmg: 3, range: 60, hp: 25, tint: "#2e8f6f" },
+  { id: "shield", name: "درع", icon: "🛡️", dmg: 2, range: 20, hp: 70, tint: "#4a6fa5" },
+];
+
+function bar(pct, tint) {
+  return `<div class="dk-ay-bar"><i style="width:${Math.max(0, Math.min(100, pct))}%;background:${tint}"></i></div>`;
+}
+
+function renderArmyYard(ui) {
+  const c = document.getElementById("army-yard-content");
+  if (!c) return;
+  const army = ui.army;
+  if (!army) {
+    c.innerHTML = `<div class="dk-empty">النظام العسكري غير متاح</div>`;
+    return;
+  }
+  const eco = ui.economy;
+  const unitLvl = army.unitLevel || 1;
+  const maxUnit = army.maxUnitLevel || 100;
+  const trainLvl = army.trainingLevel || 1;
+  const maxTrain = army.maxTrainingLevel || 20;
+  const unitCost = army.unitUpgradeCost || 0;
+  const trainCost = army.trainingUpgradeCost || 0;
+  const canUnit = unitLvl < maxUnit && eco.canAfford("cash", unitCost);
+  const canTrain = trainLvl < maxTrain && eco.canAfford("gold", trainCost);
+  const unitP = Math.round(army.unitPower || 0);
+  const wpnP = Math.round(army.weaponPower || 0);
+  const totalP = Math.round(army.totalArmyPower || 0);
+  const maxU = army.getMaxUnits ? army.getMaxUnits(army.barracksLevel) : 0;
+
+  const weapons = army.weapons || [];
+  const equippedId = ui.world?._equippedWeapon || "";
+
+  c.innerHTML = `
+    <!-- القوة العسكرية -->
+    <div class="dk-ay-hero">
+      <div class="dk-ay-hero-label">القوة العسكرية الإجمالية</div>
+      <div class="dk-ay-hero-val">${formatNumber(totalP)} <span>👊</span></div>
+      <div class="dk-ay-hero-split">
+        <div class="dk-ay-split">
+          <span>وحدات</span><b>${formatNumber(unitP)}</b>
+          <div class="dk-ay-bar"><i style="width:${totalP ? Math.round(unitP / totalP * 100) : 0}%;background:#3f9b46"></i></div>
+        </div>
+        <div class="dk-ay-split">
+          <span>أسلحة</span><b>${formatNumber(wpnP)}</b>
+          <div class="dk-ay-bar"><i style="width:${totalP ? Math.round(wpnP / totalP * 100) : 0}%;background:#c98f28"></i></div>
+        </div>
+      </div>
+      <div class="dk-ay-hero-foot">سعة الكتائب ${army.unitsCount || 0} / ${maxU}</div>
+    </div>
+
+    <!-- الكتائب -->
+    <div class="dk-ay-title">⚔️ كتائب الجيش</div>
+    <div class="dk-ay-units">
+      ${SOLDIER_CARDS.map(u => `
+        <div class="dk-ay-unit" style="--tint:${u.tint}">
+          <div class="dk-ay-unit-ic">${u.icon}</div>
+          <div class="dk-ay-unit-name">${u.name}</div>
+          <div class="dk-ay-unit-stats">
+            <span>⚔ ${u.dmg}</span><span>🎯 ${u.range}</span><span>❤ ${u.hp}</span>
+          </div>
+        </div>`).join("")}
+    </div>
+
+    <!-- الترقيات -->
+    <div class="dk-ay-title">🎖️ تطوير القوة</div>
+    <div class="dk-ay-ups">
+      <div class="dk-ay-up">
+        <div class="dk-ay-up-head"><span>مستوى الجنود</span><b>Lv.${unitLvl}</b></div>
+        ${bar((unitLvl / maxUnit) * 100, "#3f9b46")}
+        <div class="dk-ay-up-row"><span>القوة</span><b>👊 ${formatNumber(unitP)}</b></div>
+        <div class="dk-ay-up-row"><span>التكلفة</span><b>💵 ${formatNumber(unitCost)}</b></div>
+        <button class="dk-ay-btn ${canUnit ? "" : "off"}" id="ay-unit-btn" ${canUnit ? "" : "disabled"}>
+          ${unitLvl >= maxUnit ? "★ الأقصى" : canUnit ? "▲ ترقية" : "مال غير كافٍ"}
+        </button>
+      </div>
+      <div class="dk-ay-up">
+        <div class="dk-ay-up-head"><span>مستوى التدريب</span><b>Lv.${trainLvl}</b></div>
+        ${bar((trainLvl / maxTrain) * 100, "#c98f28")}
+        <div class="dk-ay-up-row"><span>مضاعف القوة</span><b>×${(1 + trainLvl * 0.05).toFixed(2)}</b></div>
+        <div class="dk-ay-up-row"><span>التكلفة</span><b>🪙 ${formatNumber(trainCost)}</b></div>
+        <button class="dk-ay-btn ${canTrain ? "" : "off"}" id="ay-train-btn" ${canTrain ? "" : "disabled"}>
+          ${trainLvl >= maxTrain ? "★ الأقصى" : canTrain ? "▲ تطوير" : "ذهب غير كافٍ"}
+        </button>
+      </div>
+    </div>
+
+    <!-- الأسلحة -->
+    <div class="dk-ay-title">🗡️ ترسانة الأسلحة <span class="dk-ay-count">${weapons.filter(w => w.owned).length}/${weapons.length}</span></div>
+    <div class="dk-ay-weapons">
+      ${weapons.map(w => `
+        <button class="dk-ay-wpn ${w.owned ? "" : "locked"} ${w.id === equippedId ? "on" : ""}" data-wid="${w.id}" type="button">
+          ${weaponArtImg(w.id, w.level, { className: "dk-wa-md" })}
+          <span class="dk-ay-wpn-name">${w.name}</span>
+          <span class="dk-ay-wpn-stars">${"★".repeat(w.level)}${"☆".repeat(Math.max(0, 5 - w.level))}</span>
+        </button>`).join("")}
+    </div>
+  `;
+
+  document.getElementById("ay-unit-btn")?.addEventListener("click", () => {
+    if (army.upgradeUnits()) {
+      renderArmyYard(ui);
+      ui.updateTopBar?.();
+      ui.showNotification?.(`⬆️ مستوى الجنود → ${army.unitLevel}`);
+    }
+  });
+  document.getElementById("ay-train-btn")?.addEventListener("click", () => {
+    if (army.upgradeTraining()) {
+      renderArmyYard(ui);
+      ui.updateTopBar?.();
+      ui.showNotification?.(`⬆️ مستوى التدريب → ${army.trainingLevel}`);
+    }
+  });
+  c.querySelectorAll(".dk-ay-wpn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (typeof ui._renderWeaponsLibraryPage === "function") ui._renderWeaponsLibraryPage();
+    });
+  });
+}
+function renderWeaponsLibrary(ui) {
+  const container = document.getElementById("weapon-grid");
+  if (!container) return;
+
+  const eco = ui.economy;
+  const weapons = ui.army?.weapons || [];
+  const houseLevel = ui._landsState?.["b1"]?.level || 1;
+  const equippedId = ui.world?._equippedWeapon || "";
+  const owned = weapons.filter(w => w.owned);
+
+  const head = `
+    <div class="dk-card" style="padding:8px 10px;margin-bottom:2px">
+      <div style="display:flex;justify-content:space-around;text-align:center">
+        <div><div class="dk-weapon-sub">المملوكة</div><div style="font-weight:900;color:#8a2b1c">${owned.length}/${weapons.length}</div></div>
+        <div><div class="dk-weapon-sub">القوة</div><div style="font-weight:900;color:#8a5a12">+${Math.round(owned.reduce((s, w) => s + w.power, 0))}</div></div>
+        <div><div class="dk-weapon-sub">الرصيد</div><div style="font-weight:900;color:#2f7a2a">${eco.cashFormatted ?? formatNumber(eco.cash || 0)}</div></div>
+      </div>
+    </div>`;
+
+  container.innerHTML = head + weapons.map(w => {
+    const isMaxed = w.level >= w.maxLevel;
+    const lockedByLevel = houseLevel < w.requireLevel;
+    const canBuy = !w.owned && !lockedByLevel && eco.canAfford("cash", w.cashPrice);
+    const canUpg = w.owned && !isMaxed && w.canUpgrade(eco, houseLevel);
+    const nextLevel = Math.min(w.maxLevel, w.level + 1);
+    const tier = weaponTier(w.level);
+    const nextTier = weaponTier(nextLevel);
+
+    return `
+      <div class="dk-weapon-card" data-wid="${w.id}">
+        <div class="dk-weapon-art">${weaponArtImg(w.id, w.level)}</div>
+        <div>
+          <div class="dk-weapon-name">${w.name}</div>
+          <div class="dk-weapon-sub">${w.desc || ""}</div>
+          <div class="dk-weapon-stars">${
+            Array.from({ length: w.maxLevel }, (_, i) =>
+              `<span class="${i < w.level ? "on" : ""}">★</span>`).join("")
+          }</div>
+          <span class="dk-weapon-tier">${weaponTierName(w.level)} · ${w.level}/${w.maxLevel}</span>
+        </div>
+
+        ${w.owned && !isMaxed ? `
+        <div class="dk-tier-preview">
+          <div class="dk-tp-side">
+            <span class="dk-tp-label">الآن</span>
+            ${weaponArtImg(w.id, w.level, { className: "dk-wa-sm" })}
+            <b class="dk-tp-power">👊 ${Math.round(w.power)}</b>
+          </div>
+          <span class="dk-tp-arrow">➜</span>
+          <div class="dk-tp-side after">
+            <span class="dk-tp-label">بعد الترقية</span>
+            ${weaponArtImg(w.id, nextLevel, { className: "dk-wa-sm" })}
+            <b class="dk-tp-power">👊 ${Math.round(w.basePower * (1 + nextLevel * 0.5))}</b>
+          </div>
+          ${nextTier > tier ? `<span class="dk-tp-new">★ شكل جديد</span>` : ""}
+        </div>` : ""}
+
+        <div class="dk-weapon-actions">
+          ${!w.owned ? `
+            <button class="dk-mini-btn ${canBuy ? "" : "ghost"}" data-act="buy" data-wid="${w.id}" ${canBuy ? "" : "disabled"}>
+              ${lockedByLevel ? `🔒 يحتاج بيت الزعيم Lv.${w.requireLevel}` : canBuy ? `شراء · ${formatNumber(w.cashPrice)} 💵` : "مال غير كافٍ"}
+            </button>
+          ` : `
+            ${w.id !== equippedId
+              ? `<button class="dk-mini-btn" data-act="equip" data-wid="${w.id}">تجهيز</button>`
+              : `<button class="dk-mini-btn ghost" data-act="unequip" data-wid="${w.id}">إلغاء التجهيز</button>`}
+            ${isMaxed
+              ? `<button class="dk-mini-btn ghost" disabled>★ الأقصى</button>`
+              : `<button class="dk-mini-btn green" data-act="upgrade" data-wid="${w.id}" ${canUpg ? "" : "disabled"}>
+                   ${canUpg ? `ترقية · ${formatNumber(w.getUpgradeCosts().cash)} 💵 ${w.getUpgradeCosts().gems} 💎` : "موارد غير كافية"}
+                 </button>`}
+          `}
+        </div>
+      </div>`;
+  }).join("");
+
+  const byAct = {
+    buy: (wid) => window.shopBuy?.("buy_" + wid),
+    equip: (wid) => window.shopBuy?.("equip_" + wid),
+    unequip: () => window.shopBuy?.("unequip"),
+    upgrade: (wid) => window.shopBuy?.(wid),
+  };
+
+  container.querySelectorAll("[data-act]").forEach(btn => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const act = btn.dataset.act;
+      const wid = btn.dataset.wid;
+      btn.disabled = true;
+      try {
+        byAct[act]?.(wid);
+      } finally {
+        renderWeaponsLibrary(ui);
+        ui.updateTopBar?.();
+      }
+    });
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   5) حقن كل ذلك في GameUI
+   ══════════════════════════════════════════════════════════════════ */
+
+export function injectDesertKingdomUI(GameUI) {
+  GameUI.prototype.buildTerritoriesScreen = buildLandsScreen;
+
+  GameUI.prototype.renderTerritories = function () {
+    const container = document.getElementById("lands-buildings");
+    if (!container) return;
+    if (!this._landsInitialized) this._initLandsPage();
+    else {
+      this._renderLandsBuildings();
+    }
+  };
+
+  GameUI.prototype._renderLandsBuildings = function () {
+    renderLandsBuildings(this);
+  };
+
+  GameUI.prototype._renderDkMissionChips = function () {
+    renderMissionChips(this);
+  };
+
+  const originalOpen = GameUI.prototype._openLandsUpgradeModal;
+  GameUI.prototype._openLandsUpgradeModal = function (id) {
+    const st = this._landsState?.[id];
+    if (!this.village || !st || st.state !== "built") {
+      return originalOpen?.call(this, id);
+    }
+    openBuildingSheet(this, id);
+  };
+
+  GameUI.prototype.buildWarScreen = buildWarScreen;
+
+  const originalPromotionBuild = GameUI.prototype.buildPromotionScreen;
+  GameUI.prototype.buildPromotionScreen = function () {
+    return decoratePromotionScreen(originalPromotionBuild.call(this));
+  };
+
+  GameUI.prototype._renderPromotionHub = function () {
+    renderPromotionHub(this);
+  };
+  GameUI.prototype._renderWeaponsLibraryPage = function () {
+    renderWeaponsLibrary(this);
+  };
+
+  // 💪 ساحة الجيش: تصميم كامل بدل البطاقات الفارغة القديمة
+  GameUI.prototype._renderArmyYardPage = function () {
+    renderArmyYard(this);
+  };
+
+  GameUI.prototype.buildRankingScreen = function () {
+    const div = document.createElement("div");
+    div.className = "screen-panel dk-screen";
+    div.innerHTML = `
+      ${titleBar("المرتبة")}
+      <div id="ranking-list"></div>
+      <div class="version-badge" id="version-badge"></div>`;
+    return div;
+  };
+
+  GameUI.prototype.buildAllianceScreen = function () {
+    const div = document.createElement("div");
+    div.className = "screen-panel dk-screen";
+    div.innerHTML = `
+      ${titleBar("التحالف")}
+      <div id="alliance-content"></div>`;
+    return div;
+  };
+
+  // حراسة: إغلاق اللوحة السفلية عند تغيير الشاشة
+  // 💰 زر المحفظة في الشريط العلوي + تحديث حيّ لقيمها
+  const originalUpdateTopBar = GameUI.prototype.updateTopBar;
+  GameUI.prototype.updateTopBar = function () {
+    const out = originalUpdateTopBar.call(this);
+    mountWalletButton(this);
+    const body = document.getElementById("dk-wallet-body");
+    if (body) body.innerHTML = renderWalletBody(this);
+    // تسمية كل عدّاد في الشريط العلوي باسم عملته (كانت أيقونات بلا اسم)
+    const labelMap = {
+      "gold-display": "gold",
+      "cash-display": "cash",
+      "food-display": "food",
+      "gems-display": "gems",
+    };
+    for (const [id, key] of Object.entries(labelMap)) {
+      const el = document.getElementById(id);
+      const pill = el && el.closest(".top-res, .res-pill, .res-item");
+      if (pill && RESOURCE_TYPES[key]) pill.title = RESOURCE_TYPES[key].name;
+    }
+    return out;
+  };
+
+  const originalShowScreen = GameUI.prototype.showScreen;
+  GameUI.prototype.showScreen = function (name) {
+    if (name !== "territories") closeBuildingSheet();
+    closeWallet();
+    // الخريطة تمتد خلف شريط التنقل (بلا فراغ أسفل الشاشة)
+    document.body.classList.toggle("dk-lands-mode", name === "territories");
+    const out = originalShowScreen.call(this, name);
+    if (name === "territories") {
+      requestAnimationFrame(() => layoutLandsCanvas());
+      setTimeout(layoutLandsCanvas, 120);
+    }
+    return out;
+  };
+}
+
+export default { injectDesertKingdomUI };

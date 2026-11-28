@@ -70,6 +70,9 @@ export class FirstStepsManager {
       banner.style.cursor = "pointer";
       document.body.appendChild(banner);
     }
+    // نطاق المهمة: مهام القتال تظهر داخل الماب فقط، ومهام القرية/التدريب
+    // على شاشات القوائم فقط — والأنماط (style-07) تتكفّل بالإظهار.
+    banner.dataset.scope = step.id === "kill" ? "world" : "village";
     banner.innerHTML = `
       <span class="fs-icon">${step.icon}</span>
       <span class="fs-text">

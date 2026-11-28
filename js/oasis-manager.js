@@ -1,9 +1,12 @@
 export const OASIS_DATA = [
   { id: 1, name: "واحة البداية", icon: "🌴", status: "free", capturePower: 0, income: 5 },
-  { id: 2, name: "واحة النخيل", icon: "🌵", status: "hostile", capturePower: 200, income: 15 },
-  { id: 3, name: "واحة الكنز", icon: "💎", status: "hostile", capturePower: 500, income: 35 },
-  { id: 4, name: "واحة الأساطير", icon: "🏺", status: "hostile", capturePower: 1200, income: 80 },
-  { id: 5, name: "واحة الفراعنة", icon: "👑", status: "hostile", capturePower: 3000, income: 200 },
+  // 💪 capturePower على مقياس القوة الموحدة (36×) — كانت 200/500/1200/3000 على
+  // المقياس القديم، فتُحتل كل الواحات في أول دقيقة من اللاعب الجديد (≈5,700).
+  // 💧 captureWater: احتلال الواحة يتكلف ماءً أيضًا (كان المورد بلا أي مصروف)
+  { id: 2, name: "واحة النخيل", icon: "🌵", status: "hostile", capturePower: 8000, captureWater: 40, income: 15 },
+  { id: 3, name: "واحة الكنز", icon: "💎", status: "hostile", capturePower: 20000, captureWater: 60, income: 35 },
+  { id: 4, name: "واحة الأساطير", icon: "🏺", status: "hostile", capturePower: 60000, captureWater: 80, income: 80 },
+  { id: 5, name: "واحة الفراعنة", icon: "👑", status: "hostile", capturePower: 150000, captureWater: 100, income: 200 },
 ];
 
 export class OasisManager {
@@ -39,8 +42,43 @@ export class OasisManager {
     if (o.status === "free") return true;
     // يتطلب قوة + ذهب لفتح الواحة
     if (this.economy.power < o.capturePower) return false;
-    const cost = o.id * 100; // 100, 200, 300, 400 ذهب حسب الواحة
-    return this.economy.gold >= cost;
+    const cost = o.id * 100; // 200, 300, 400, 500 ذهب حسب الواحة
+    return this.economy.gold >= cost && this.economy.water >= (o.captureWater || 0);
+  }
+
+  /** تكلفة احتلال الواحة { gold, water } — للعرض في الواجهة */
+  getCaptureCost(oasisId) {
+    const o = this.oases.find(o => o.id === oasisId);
+    if (!o) return { gold: 0, water: 0 };
+    return { gold: o.status === "free" ? 0 : o.id * 100, water: o.captureWater || 0 };
+  }
+
+  /**
+   * 🌴 غلاف توافقي: الواجهة كانت تنادي `captureOasis` — وهي دالة غير موجودة —
+   * وتمرّر فهرس البطاقة بدل معرّف الواحة، فيفشل الاحتلال دائمًا برسالة مضلّلة.
+   * نقبل الآن المعرّف أو الفهرس.
+   */
+  captureOasis(oasisIdOrIndex) {
+    const byId = this.oases.find(o => o.id === oasisIdOrIndex);
+    const target = byId || this.oases[oasisIdOrIndex];
+    return target ? this.capture(target.id) : false;
+  }
+
+  /** سبب تعذّر الاحتلال — للواجهة (قوة/ذهب/ماء) */
+  getBlockReason(oasisId) {
+    const o = this.oases.find(o => o.id === oasisId) || this.oases[oasisId];
+    if (!o) return { code: "unknown", text: "واحة غير معروفة" };
+    if (o.captured) return { code: "captured", text: "محتلة بالفعل" };
+    if (o.status === "free") return null;
+    if (this.economy.power < o.capturePower) {
+      return { code: "power", text: `تحتاج ${o.capturePower.toLocaleString()} 💪 (لديك ${this.economy.power.toLocaleString()})` };
+    }
+    const cost = o.id * 100;
+    if (this.economy.gold < cost) return { code: "gold", text: `تحتاج ${cost} 🪙` };
+    if (this.economy.water < (o.captureWater || 0)) {
+      return { code: "water", text: `تحتاج ${o.captureWater} 💧` };
+    }
+    return null;
   }
 
   capture(oasisId) {
@@ -55,7 +93,9 @@ export class OasisManager {
     if (this.economy.power < o.capturePower) return false;
     const cost = o.id * 100;
     if (this.economy.gold < cost) return false;
+    if (this.economy.water < (o.captureWater || 0)) return false;
     this.economy.gold -= cost;
+    this.economy.spend("water", o.captureWater || 0);
     o.captured = true;
     this.economy.addXp(50);
     if (this._onOasesChanged) this._onOasesChanged(this.getState());
@@ -76,10 +116,26 @@ export class OasisManager {
         this._accGold -= payout;
       }
     }
+    // 🌿 الأعشاب تنمو في الواحات المحتلة (0.05/ث لكل واحة معادية أُحتلت ≈ 180/ساعة)
+    // — كانت مادة تصنيع بلا أي مصدر (10 فقط عند البدء، ثم لا شيء أبدًا)
+    const hostileCaptured = this.oases.filter(o => o.captured && o.status === "hostile").length;
+    if (hostileCaptured > 0) {
+      this._accHerbs = (this._accHerbs || 0) + 0.05 * hostileCaptured * dt;
+      if (this._accHerbs >= 1) {
+        const payout = Math.floor(this._accHerbs);
+        this.economy.addRaw("herbs", payout);
+        this._accHerbs -= payout;
+      }
+    }
   }
 
   getState() {
-    return this.oases.map(o => ({ id: o.id, name: o.name, icon: o.icon, captured: o.captured, capturePower: o.capturePower, income: o.income }));
+    return this.oases.map(o => ({
+      id: o.id, name: o.name, icon: o.icon, captured: o.captured,
+      capturePower: o.capturePower, captureWater: o.captureWater || 0,
+      gold: o.status === "free" ? 0 : o.id * 100,
+      income: o.income
+    }));
   }
 
   loadState(saved) {

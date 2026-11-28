@@ -189,17 +189,26 @@ export function injectEntitiesMethods(WorldMap) {
     }
 
     // HP bar
+    // شريط الصحة فوق الرأس تماماً (كان يقطع الوجه/الكوفية)
     const hp = m.hp / m.maxHp;
-    ctx.fillStyle = "rgba(0,0,0,0.5)";
-    ctx.fillRect(-m.radius, -m.radius - 12, m.radius * 2, 4);
-    ctx.fillStyle = hp > 0.5 ? "#4cd964" : "#ff4444";
-    ctx.fillRect(-m.radius, -m.radius - 12, m.radius * 2 * hp, 4);
+    const mBarW = m.radius * 1.8;
+    ctx.fillStyle = "rgba(40,20,8,0.55)";
+    ctx.beginPath();
+    ctx.roundRect(-mBarW / 2 - 1, -36, mBarW + 2, 5, 2.5);
+    ctx.fill();
+    ctx.fillStyle = hp > 0.5 ? "#5fe06f" : "#ff5a4a";
+    ctx.beginPath();
+    ctx.roundRect(-mBarW / 2, -35, mBarW * hp, 3, 1.5);
+    ctx.fill();
 
     // Name
     ctx.fillStyle = "#fff";
     ctx.font = "bold 11px Cairo, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(m.name, 0, -m.radius - 18);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(40,20,8,0.75)";
+    ctx.strokeText(m.name, 0, -42);
+    ctx.fillText(m.name, 0, -42);
 
     ctx.restore();
   };
@@ -327,12 +336,17 @@ export function injectEntitiesMethods(WorldMap) {
       ctx.scale(1 / (u.facing || 1), 1);
     }
 
-    // HP bar
+    // شريط الصحة فوق الرأس (كان يقطع الوجه)
     const hp = u.hp / u.maxHp;
-    ctx.fillStyle = "rgba(0,0,0,0.5)";
-    ctx.fillRect(-u.radius, -u.radius - 10, u.radius * 2, 3);
-    ctx.fillStyle = hp > 0.5 ? "#4cd964" : "#ffaa00";
-    ctx.fillRect(-u.radius, -u.radius - 10, u.radius * 2 * hp, 3);
+    const uBarW = u.radius * 1.7;
+    ctx.fillStyle = "rgba(40,20,8,0.55)";
+    ctx.beginPath();
+    ctx.roundRect(-uBarW / 2, -30, uBarW, 4, 2);
+    ctx.fill();
+    ctx.fillStyle = hp > 0.5 ? "#5fe06f" : "#ffaa00";
+    ctx.beginPath();
+    ctx.roundRect(-uBarW / 2 + 0.5, -29.2, Math.max(0, uBarW - 1) * hp, 2.4, 1.2);
+    ctx.fill();
 
     ctx.restore();
   };

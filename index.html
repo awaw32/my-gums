@@ -54,6 +54,9 @@
   <link rel="stylesheet" href="css/style-04-hub.css" />
   <link rel="stylesheet" href="css/style-05-panels.css" />
   <link rel="stylesheet" href="css/style-06-misc.css" />
+    <link rel="stylesheet" href="css/style-07-theme.css" />
+    <link rel="stylesheet" href="css/style-08-modals.css" />
+    <link rel="stylesheet" href="css/style-09-kingdom.css" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>👑</text></svg>">
   <!-- 🛡️ Safari على iOS لا يدعم SVG لـ apple-touch-icon تحديداً (بعكس favicon
        العادي أعلاه) — كانت تُعرض أيقونة فارغة/رمادية بعد "إضافة للشاشة
@@ -92,189 +95,82 @@
 
     <!-- ====== الشريط العلوي الاحترافي ====== -->
     <header id="top-bar">
-      <!-- الجهة اليمنى: الصورة الرمزية + المستوى -->
-      <div class="top-player-section">
-        <div class="top-avatar" id="top-avatar">🧙</div>
-        <div class="top-level-info">
-          <span class="top-level-label" id="level-label">Lv.1</span>
-          <div class="top-level-track">
-            <div class="top-level-fill" id="level-fill" style="width:0%"></div>
+      <!-- الصف الأول: اللاعب + العملات الرئيسية -->
+      <div class="top-row top-row-primary">
+        <div class="top-player-section">
+          <div class="top-avatar" id="top-avatar">🧙</div>
+          <div class="top-level-info">
+            <span class="top-level-label" id="level-label">Lv.1</span>
+            <div class="top-level-track">
+              <div class="top-level-fill" id="level-fill" style="width:0%"></div>
+            </div>
+            <span class="top-level-amount" id="level-amount">0/100</span>
           </div>
-          <span class="top-level-amount" id="level-amount">0/100</span>
+        </div>
+        <div class="top-resources top-res-primary">
+          <div class="top-res cash-res" id="top-cash" title="المال">
+            <img class="res-icon" src="assets/images/resources/money_32.png" alt="">
+            <span class="res-val" id="cash-display">0</span>
+          </div>
+          <div class="top-res gold-res" id="top-gold" title="الذهب">
+            <img class="res-icon" src="assets/images/resources/gold_32.png" alt="">
+            <span class="res-val" id="gold-display">0</span>
+          </div>
+          <div class="top-res gems-res" id="top-gems" title="الجواهر">
+            <img class="res-icon" src="assets/images/resources/gems_32.png" alt="">
+            <span class="res-val" id="gems-display">0</span>
+          </div>
+
+
         </div>
       </div>
-      <!-- الوسط: الموارد بحدود مذهبة -->
-      <div class="top-resources">
-        <div class="top-res gold-res" id="top-gold">
-          <img class="res-icon" src="assets/images/resources/gold_32.png" alt="" onerror="this.outerHTML='<span class=res-icon>🪙</span>'">
-          <span class="res-val" id="gold-display">0</span>
+
+      <!-- الصف الثاني: الموارد الثانوية — كلها ظاهرة بلا سحب -->
+      <div class="top-row top-row-secondary">
+        <div class="top-resources top-res-minor">
+          <div class="top-res power-res" id="top-power" title="القوة">
+            <img class="res-icon" src="assets/images/resources/power_32.png" alt="">
+            <span class="res-val" id="power-display">0</span>
+          </div>
+          <div class="top-res food-res" id="top-food" title="الطعام">
+            <img class="res-icon" src="assets/images/resources/food_32.png" alt="">
+            <span class="res-val" id="food-display">0</span>
+          </div>
+          <div class="top-res" id="top-hammers" title="المطارق">
+            <img class="res-icon" src="assets/images/resources/hammers_32.png" alt="">
+            <span class="res-val" id="hammers-display">0</span>
+          </div>
+          <div class="top-res" id="top-scrolls" title="المخطوطات">
+            <img class="res-icon" src="assets/images/resources/scrolls_32.png" alt="">
+            <span class="res-val" id="scrolls-display">0</span>
+          </div>
+          <div class="top-res" id="top-artifacts" title="القطع الأثرية">
+            <img class="res-icon" src="assets/images/resources/artifacts_32.png" alt="">
+            <span class="res-val" id="artifacts-display">0</span>
+          </div>
+          <div class="top-res" id="top-desertgem" title="جوهرة الصحراء">
+            <img class="res-icon" src="assets/images/resources/desertgem_32.png" alt="">
+            <span class="res-val" id="desertgem-display">0</span>
+          </div>
+          <div class="top-res thirst-res hidden" id="top-thirst" title="العطش">
+            <img class="res-icon" src="assets/images/resources/water_32.png" alt="">
+            <span class="res-val" id="thirst-display">100</span>
+          </div>
+          <div class="top-res heat-res hidden" id="top-heat" title="الحرارة">
+            <span class="res-icon">🔥</span>
+            <span class="res-val" id="heat-display">0</span>
+          </div>
         </div>
-        <div class="top-res cash-res" id="top-cash">
-          <img class="res-icon" src="assets/images/resources/money_32.png" alt="" onerror="this.outerHTML='<span class=res-icon>💵</span>'">
-          <span class="res-val" id="cash-display">0</span>
-        </div>
-        <div class="top-res food-res" id="top-food">
-          <img class="res-icon" src="assets/images/resources/food_32.png" alt="" onerror="this.outerHTML='<span class=res-icon>🌾</span>'">
-          <span class="res-val" id="food-display">0</span>
-        </div>
-        <div class="top-res power-res" id="top-power">
-          <span class="res-icon">👊</span>
-          <span class="res-val" id="power-display">0</span>
-        </div>
-        <div class="top-res gems-res" id="top-gems">
-          <img class="res-icon" src="assets/images/resources/gems_32.png" alt="" onerror="this.outerHTML='<span class=res-icon style=color:#9b59b6>💎</span>'">
-          <span class="res-val" id="gems-display">0</span>
-        </div>
-        <div class="top-res thirst-res hidden" id="top-thirst" title="العطش">
-          <span class="res-icon">💧</span>
-          <span class="res-val" id="thirst-display">100</span>
-        </div>
-        <div class="top-res heat-res hidden" id="top-heat" title="الحرارة">
-          <span class="res-icon">🔥</span>
-          <span class="res-val" id="heat-display">0</span>
-        </div>
-      </div>
-      <!-- الجهة اليسرى: أزرار التحكم بالواجهة -->
-      <div class="top-multiplier-section">
-        <button id="panel-toggle" class="panel-toggle-btn" type="button" title="القائمة">☰</button>
       </div>
     </header>
 
-    <!-- ====== القائمة المنزلقة (Sub-bar + Quick Upgrades) ====== -->
-    <div id="quick-panel" class="quick-panel">
-      <!-- الشريط الدائري الفرعي -->
-      <div id="sub-bar">
-        <button class="circular-sub-btn" type="button" data-sub="achievements">
-          <span class="csb-icon">🏆</span>
-          <span class="csb-label">الإنجازات</span>
-          <span class="csb-badge hidden" id="badge-achievements"></span>
-        </button>
-        <button class="circular-sub-btn" type="button" data-sub="events_panel">
-          <span class="csb-icon">🎊</span>
-          <span class="csb-label">الأحداث</span>
-          <span class="csb-badge hidden" id="badge-events"></span>
-        </button>
-        <button class="circular-sub-btn" type="button" data-sub="daily">
-          <span class="csb-icon">🏛️</span>
-          <span class="csb-label">مجلس الشيوخ</span>
-          <span class="csb-badge hidden" id="badge-daily"></span>
-        </button>
-        <button class="circular-sub-btn" type="button" data-sub="prestige_panel">
-          <span class="csb-icon">🔄</span>
-          <span class="csb-label">السبق</span>
-          <span class="csb-badge hidden" id="badge-prestige"></span>
-        </button>
-        <button class="circular-sub-btn" type="button" data-sub="inventory">
-          <span class="csb-icon">📦</span>
-          <span class="csb-label">المخزون</span>
-          <span class="csb-badge hidden" id="badge-inventory"></span>
-        </button>
-        <button class="circular-sub-btn" type="button" data-sub="oases">
-          <span class="csb-icon">🌴</span>
-          <span class="csb-label">الواحات</span>
-          <span class="csb-badge hidden" id="badge-oases"></span>
-        </button>
-        <button class="circular-sub-btn" type="button" data-sub="quests">
-          <span class="csb-icon">📜</span>
-          <span class="csb-label">المهام</span>
-        </button>
-        <button class="circular-sub-btn" type="button" id="hero-toggle-btn">
-          <span class="csb-icon">🦸</span>
-          <span class="csb-label">البطل</span>
-        </button>
-        <button class="circular-sub-btn br-sub-btn" type="button" id="br-enter-btn">
-          <span class="csb-icon">⚔️</span>
-          <span class="csb-label">المعركة الملكية</span>
-        </button>
-        <button class="circular-sub-btn friend-sub-btn" type="button" id="play-friend-btn">
-          <span class="csb-icon">👥</span>
-          <span class="csb-label">العب مع صديق</span>
-        </button>
-        <button class="circular-sub-btn" type="button" id="mute-btn">
-          <span class="csb-icon" id="mute-icon">🔊</span>
-          <span class="csb-label" id="mute-label">كتم الصوت</span>
-        </button>
-        <button class="circular-sub-btn" type="button" id="fullscreen-btn">
-          <span class="csb-icon">⛶</span>
-          <span class="csb-label">تكبير الشاشة</span>
-        </button>
-        <button class="circular-sub-btn" type="button" data-sub="mystats">
-          <span class="csb-icon">📊</span>
-          <span class="csb-label">إحصائياتي</span>
-        </button>
-        <button class="circular-sub-btn" type="button" data-sub="market">
-          <span class="csb-icon">🏪</span>
-          <span class="csb-label">السوق</span>
-        </button>
-        <button class="circular-sub-btn" type="button" data-sub="cosmetics_shop">
-          <span class="csb-icon">🎨</span>
-          <span class="csb-label">المظاهر</span>
-        </button>
-        <button class="circular-sub-btn" type="button" data-sub="settings">
-          <span class="csb-icon">⚙️</span>
-          <span class="csb-label">الإعدادات</span>
-        </button>
-      </div>
-      <!-- 🛡️ موارد إضافية (مطارق/مخطوطات/آثار/جوهرة الصحراء) لا مكان دائم لها
-           في الشريط العلوي المزدحم أصلاً — كانت غير مرئية للاعب إطلاقاً خارج
-           شاشات محددة، رغم أنها تُنفَق فعلياً في تكاليف الترقية والتصنيع. -->
-      <div id="secondary-resources-bar">
-        <div class="top-res" id="top-hammers" title="المطارق">
-          <span class="res-icon">🔨</span>
-          <span class="res-val" id="hammers-display">0</span>
-        </div>
-        <div class="top-res" id="top-scrolls" title="المخطوطات">
-          <span class="res-icon">📜</span>
-          <span class="res-val" id="scrolls-display">0</span>
-        </div>
-        <div class="top-res" id="top-artifacts" title="القطع الأثرية">
-          <span class="res-icon">🏺</span>
-          <span class="res-val" id="artifacts-display">0</span>
-        </div>
-        <div class="top-res" id="top-desertgem" title="جوهرة الصحراء">
-          <span class="res-icon">💠</span>
-          <span class="res-val" id="desertgem-display">0</span>
-        </div>
-      </div>
-      <!-- شريط الترقية السريع -->
-      <div id="quick-upgrade-bar">
-        <div class="quick-upgrade-card">
-          <span class="qu-icon">⚔️</span>
-          <div class="qu-info">
-            <span class="qu-label">الجيش</span>
-            <span class="qu-level" id="qu-level-army">Lv.0</span>
-            <div class="qu-track"><div class="qu-fill" id="qu-fill-army" style="width:0%"></div></div>
-          </div>
-          <button class="qu-btn" data-qu="army">ترقية<span class="qu-cost" id="qu-cost-army"></span></button>
-        </div>
-        <div class="quick-upgrade-card">
-          <span class="qu-icon">📜</span>
-          <div class="qu-info">
-            <span class="qu-label">المعرفة</span>
-            <span class="qu-level" id="qu-level-knowledge">Lv.0</span>
-            <div class="qu-track"><div class="qu-fill" id="qu-fill-knowledge" style="width:0%"></div></div>
-          </div>
-          <button class="qu-btn" data-qu="knowledge">ترقية<span class="qu-cost" id="qu-cost-knowledge"></span></button>
-        </div>
-        <div class="quick-upgrade-card">
-          <span class="qu-icon">🛡️</span>
-          <div class="qu-info">
-            <span class="qu-label">الدفاع</span>
-            <span class="qu-level" id="qu-level-defense">Lv.0</span>
-            <div class="qu-track"><div class="qu-fill" id="qu-fill-defense" style="width:0%"></div></div>
-          </div>
-          <button class="qu-btn" data-qu="defense">ترقية<span class="qu-cost" id="qu-cost-defense"></span></button>
-        </div>
-        <div class="quick-upgrade-card">
-          <span class="qu-icon">🐪</span>
-          <div class="qu-info">
-            <span class="qu-label">التجارة</span>
-            <span class="qu-level" id="qu-level-trade">Lv.0</span>
-            <div class="qu-track"><div class="qu-fill" id="qu-fill-trade" style="width:0%"></div></div>
-          </div>
-          <button class="qu-btn" data-qu="trade">ترقية<span class="qu-cost" id="qu-cost-trade"></span></button>
-        </div>
-      </div>
+    <!-- أزرار وظيفية يشغّلها صف الأيقونات الجديد؛ مخفية لأن لا مكان مرئي لها -->
+    <div id="quick-panel" class="legacy-actions" aria-hidden="true">
+      <button type="button" id="hero-toggle-btn"></button>
+      <button type="button" id="br-enter-btn"></button>
+      <button type="button" id="play-friend-btn"></button>
+      <button type="button" id="mute-btn"></button>
+      <button type="button" id="fullscreen-btn"></button>
     </div>
 
     <!-- ====== المحتوى الرئيسي — خريطة اللعبة ====== -->
@@ -437,7 +333,7 @@
       <div class="offline-rewards-card">
         <div class="offline-rewards-icon">🌙</div>
         <h2 class="offline-rewards-title">مرحباً بعودتك!</h2>
-        <p class="offline-rewards-sub" id="offline-time-text">لقد غيّبت عن gameplay</p>
+        <p class="offline-rewards-sub" id="offline-time-text">لقد غبت عن القرية</p>
         <div class="offline-rewards-list" id="offline-rewards-list"></div>
         <button id="offline-claim-btn" class="offline-claim-btn">جمع المكافآت</button>
       </div>

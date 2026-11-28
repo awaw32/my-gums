@@ -56,6 +56,9 @@ export function injectMonstersMethods(WorldMap) {
       damage: scaled.damage,
       rewardMoney: scaled.reward.cash || 5,
       rewardGold: scaled.reward.gold || 1,
+      // 📜💎 لوحوش الحملة (محلية بالكامل) تمنح مخطوطات/جواهر الوحش المعلنة
+      rewardScrolls: scaled.reward.scrolls || 0,
+      rewardGems: scaled.reward.gems || 0,
       imageKey: this._getMonsterImageKey(enemy.id),
       x: spawnX,
       y: spawnY,

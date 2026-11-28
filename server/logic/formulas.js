@@ -106,6 +106,10 @@ function computePlayerStats(data) {
     defenseBuff,
     resourceSpeed,
     researchEndurance,
+    // 🏜️ بحوث «السرية» — كانت تُحسب في getResearchEffects ولا تظهر هنا
+    dodgeBuff: researchEff.dodgePercent || 0,
+    xpBonusPercent: researchEff.xpBonusPercent || 0,
+    gemProductionPercent: researchEff.gemProduction || 0,
     depotProtectPercent,
     allianceIncomeMult: allianceBonuses.incomeMult,
     weaponDamage: weaponStats.weaponDamage || 0,

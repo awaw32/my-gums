@@ -32,6 +32,11 @@ import { TradeMarket } from "./trade-market.js";
 import { ReputationManager } from "./reputation-manager.js";
 import { errorLogger } from "./error-logger.js";
 import { networkManager } from "./network-manager.js";
+import { computePowerRaw, computePowerBreakdown } from "./power-score.js";
+import { formatNumber, POWER_SCALE_K } from "./economy.js";
+import { computeKillXp } from "./progression.js";
+import { KingdomBuildings } from "./kingdom-buildings.js";
+import { rollHuntLoot, rollGemScrollDrops, rollBossLoot, applyLootToEconomy, formatLootText } from "./loot.js";
 
 const API_BASE = ""; // سيرفر اللعبة يخدم الـ API والواجهة من نفس المنفذ
 
@@ -536,14 +541,15 @@ async function init() {
     delete window._loadedLandsState;
   }
   
-  // 🎁 بونص ترحيبي للاعب الجديد (1000 من كل عملة)
+  // 🎁 بونص ترحيبي للاعب الجديد — مقياس اقتصادي متوازن (كان 1000×6: يلغي أول
+  // ساعات اللعب، ويجعل المطرقة/الجوهرة/المخطوطة «مجانية» فلا قيمة لها)
   if (!hasSavedData) {
-    economy.addRaw("cash", 1000);
-    economy.addRaw("gems", 1000);
-    economy.addRaw("gold", 1000);
-    economy.addRaw("hammers", 1000);
-    economy.addRaw("scrolls", 1000);
-    economy.addRaw("food", 500);
+    economy.addRaw("cash", 350);
+    economy.addRaw("gems", 20);
+    economy.addRaw("gold", 150);
+    economy.addRaw("hammers", 3);
+    economy.addRaw("scrolls", 3);
+    economy.addRaw("food", 150);
     if (import.meta.env?.DEV) { console.log("🎉 [بونص] تم منح الرصيد الترحيبي للاعب الجديد!"); }
     // حفظ فوري في قاعدة البيانات عشان ما يضيع البونص
     networkManager.post(`/api/players/${encodeURIComponent(PLAYER_USERNAME)}`, {
@@ -695,12 +701,45 @@ async function init() {
     // 🎨 مظاهر بصرية بحتة — تُحمَّل من حفظ السيرفر، وتُحدَّث لاحقاً عبر cosmetic_purchase/equip
     world._myCosmetics = window._loadedCosmetics || { swordSkin: "", camelSkin: "", titleColor: "", owned: [] };
 
-    // تسجيل مصادر القوة (powerSources) — بدونه يكون power = 0 دائماً
-    economy.powerSources.push(() => village.getPower());
-    economy.powerSources.push(() => (army.unitPower + army.getEquippedWeaponPower(world._equippedWeapon)) || army.unitLevel * 10);
-    economy.powerSources.push(() => Math.floor(economy.level * 5));
-    economy.powerSources.push(() => allianceManager.level * 10);
-    economy.powerSources.push(() => hero.powerContribution);
+    // 💪 القوة الموحدة (UPS) — مصدر واحد: power-score.js. كانت هناك خمسة مصادر
+    // متفرقة بمقاييس متضاربة لا تتجاوز ≈4,200 في نهاية اللعبة، بينما بوابات
+    // الواحات/الغارات/الزعماء على مقياس أكبر بكثير.
+    economy.powerSources.push(() => computePowerRaw({ economy, village, army, hero, allianceManager, upgradeTree, researchTree, prestige, equippedWeapon: world._equippedWeapon }));
+    // 🏛️ مباني المملكة (خادم) — مستوياتها من الحفظ، وتُحدَّث عبر upgrade_building_ack
+    const kingdomBuildings = new KingdomBuildings({ economy, networkSync: null });
+    kingdomBuildings.sync(economy.buildings);
+    kingdomBuildings.networkSync = { send: (msg) => netSync.send(msg) };
+    window._kingdomBuildings = kingdomBuildings;
+    economy.powerSources.push(() => kingdomBuildings.getPower());
+
+    // 💪 تفصيل القوة («من أين قوتك») داخل المحفظة + إشعار عند نمو القوة
+    const _origUpdateTopBar = ui.updateTopBar.bind(ui);
+    let _lastPowerSeen = 0;
+    ui.updateTopBar = () => {
+      _origUpdateTopBar();
+      try {
+        const bd = computePowerBreakdown({ economy, village, army, hero, allianceManager, upgradeTree, researchTree, prestige, equippedWeapon: world._equippedWeapon });
+        const points = bd.components.map((c) => ({ label: c.label, icon: c.icon, points: Math.floor(c.value * POWER_SCALE_K) }));
+        window._powerBreakdown = {
+          components: points,
+          total: economy.power,
+          multiplier: Math.min(1, Number(economy.pvpPenalty) || 1),
+        };
+        const now = economy.power;
+        // 📈 إشعار نمو القوة عند تجاوز 2% فقط — التعافي التدريجي من عقوبة PvP
+        // (+1%/ثانية) كان يولّد عشرات الإشعارات المتلاحقة
+        if (_lastPowerSeen > 0 && now > _lastPowerSeen * 1.02) {
+          ui.showNotification(`💪 قوتك ${formatNumber(now)} (+${formatNumber(now - _lastPowerSeen)})`);
+        }
+        _lastPowerSeen = now;
+        // 🔄 إعادة رسم لوحة «من أين قوتك» إن كانت المحفظة مفتوحة
+        if (document.querySelector("#dk-wallet-sheet.is-open") && window._refreshWalletPower) {
+          window._refreshWalletPower(ui);
+        }
+      } catch (e) {
+        if (import.meta.env?.DEV) console.warn("[power] تعذّر بناء تفصيل القوة", e);
+      }
+    };
 
     // تشغيل الخريطة المصغرة
     ui.startMiniMapLoop();
@@ -738,17 +777,18 @@ async function init() {
     const origAllianceOnChanged = allianceManager._onChanged;
     allianceManager._onChanged = (level) => {
       if (origAllianceOnChanged) origAllianceOnChanged(level);
-      achievements.updateProgress('alliance_level', level);
+      achievements.setProgress('alliance_level', level);
     };
 
     // ربط ترقيات الجيش/المعرفة/الدفاع/التجارة بالإنجازات
     const _upgradeOrig = upgradeTree._onChanged;
     upgradeTree._onChanged = (pathId, level) => {
       if (_upgradeOrig) _upgradeOrig(pathId, level);
-      if (pathId === 'army') achievements.updateProgress('upgrade_damage', level);
-      else if (pathId === 'defense') achievements.updateProgress('upgrade_defense', level);
-      else if (pathId === 'trade') achievements.updateProgress('upgrade_capacity', level);
-      else if (pathId === 'knowledge') achievements.updateProgress('upgrade_speed', level);
+      // مستويات المسارات مطلقة (سقف 5) — التراكم كان يُنجزها عند 5 ترقيات متفرقة
+      if (pathId === 'army') achievements.setProgress('upgrade_damage', level);
+      else if (pathId === 'defense') achievements.setProgress('upgrade_defense', level);
+      else if (pathId === 'trade') achievements.setProgress('upgrade_capacity', level);
+      else if (pathId === 'knowledge') achievements.setProgress('upgrade_speed', level);
       if (world.sessionStats) world.sessionStats.upgradesToday++;
     };
 
@@ -984,7 +1024,8 @@ async function init() {
           }
           world.netSync._onWeaponUpgraded = (msg) => {
             if (msg.weaponId !== weapon.id) return;
-            achievements.updateProgress('weapon_max', weapon.level);
+            // ⭐ مطلقة لا تراكمية: نجمة 5 تُنجز عند الوصول إليها فعلًا
+            achievements.setProgress('weapon_max', weapon.level);
             audio.playSound('upgrade');
             world.syncWeaponVisuals();
             saveToDB(); persistGameSession(economy, village, army);
@@ -1003,7 +1044,7 @@ async function init() {
       celebrate('level_up', `المستوى ${lvl} 🏅`);
       spawnLevelUp(window.innerWidth / 2, window.innerHeight / 2);
       ui.updateTopBar();
-      achievements.updateProgress('player_level', lvl);
+      achievements.setProgress('player_level', lvl);
       hero.addXp(30);
       ui.checkBuildingUnlocks(lvl);
     };
@@ -1015,9 +1056,38 @@ async function init() {
         audio.playSound('kill');
       }
       achievements.updateProgress('kills', 1);
-      hero.addXp(15);
-      economy.addXp(10);
+      // 📈 خبرة القتل على مقياس تقدّم (computeKillXp) بدل 15/10 الثابتة
+      const isBoss = !!_monster?.isBoss || String(_monster?.enemyId || '').endsWith('_boss');
+      const killXp = computeKillXp({
+        playerLevel: economy.level,
+        isBoss,
+        researchEffects: researchTree ? researchTree.getEffects() : null
+      });
+      hero.addXp(Math.round(killXp * 0.6));
+      economy.addXp(killXp);
       window._firstSteps?.notify('kill');
+      // 🎁 غنائم الصيد + الجواهر/المخطوطات (loot.js) — كانت مواد بلا أي مصدر
+      const huntLoot = rollHuntLoot(_monster?.enemyId);
+      const gemScrolls = rollGemScrollDrops(_monster?.enemyId, researchTree ? researchTree.getEffects() : null);
+      applyLootToEconomy(economy, { ...huntLoot, ...gemScrolls });
+      if (gemScrolls.gems || gemScrolls.scrolls) {
+        ui.showNotification(`🎁 ${formatLootText(gemScrolls)}`);
+      }
+      // 🐉 زعيم حملة محلي: غنائمه من جدول الزعماء + تسجيل هزيمته للفصل
+      if (isBoss && _monster?.enemyId) {
+        const bossLoot = rollBossLoot(_monster.enemyId);
+        applyLootToEconomy(economy, bossLoot);
+        ui.showNotification(`🏆 هزمت ${_monster.name}! ${formatLootText(bossLoot)}`);
+        audio.playSound('levelup');
+        const chapter = storyManager.markBossDefeated(_monster.enemyId);
+        if (chapter) ui.showNotification(`📖 الفصل ${chapter.id} صار قابلًا للإكمال — افتح المهام واضغط «أكمل الفصل»`);
+      }
+      // 💠 فرصة جوهرة الصحراء من بحوث crystalProduction
+      const crystalPct = researchTree ? (researchTree.getEffects().crystalProduction || 0) : 0;
+      if (crystalPct > 0 && Math.random() * 100 < crystalPct) {
+        economy.addRaw('desertGem', 1);
+        ui.showNotification('💠 جوهرة صحراوية!');
+      }
 
       // 🎁 إسقاط عناصر عشوائية من الوحوش (فرصة 15%)
       if (Math.random() < 0.15) {
@@ -1045,6 +1115,29 @@ async function init() {
         }
       }
     };
+    // 🌐 قتل وحش على الخادم: خبرة + إنجازات + تسجيل زعيم الفصل.
+    // الغنائم المادية يحسمها الخادم (network-sync)، أما الخبرة والزعيم فمحليان —
+    // وكانت الوحوش الشبكية لا تمنح أي خبرة ولا تُحسب في قصة الفصل.
+    world._onServerMonsterKilled = (mon) => {
+      if (!mon) return;
+      const isBoss = !!mon.isBoss || String(mon.enemyId || '').endsWith('_boss');
+      const killXp = computeKillXp({
+        playerLevel: economy.level,
+        isBoss,
+        researchEffects: researchTree ? researchTree.getEffects() : null
+      });
+      economy.addXp(killXp);
+      if (hero) hero.addXp(Math.round(killXp * 0.6));
+      achievements.updateProgress('kills', 1);
+      if (isBoss) {
+        const chapter = storyManager.markBossDefeated(mon.enemyId);
+        if (chapter) {
+          ui.showNotification(`🏆 هزمت ${mon.name}! الفصل ${chapter.id} صار قابلًا للإكمال`);
+          audio.playSound('levelup');
+        }
+      }
+    };
+
     world._onDropCollected = () => {
       audio.playSound('collect');
       spawnXpGain(window.innerWidth / 2, window.innerHeight / 2);
@@ -1583,10 +1676,16 @@ async function init() {
       const dt = Math.min((now - lastTickTime) / 1000, 60);
       lastTickTime = now;
       
-      // استرداد تدريجي لمضاعف القوة بعد خسائر PvP
-      if (economy.multiplier < 1) {
-        economy.multiplier = Math.min(1, economy.multiplier + 0.01);
+      // استرداد تدريجي لعقوبة PvP بعد الخسائر (pvpPenalty مستقلة عن مضاعف الدخل)
+      if (economy.pvpPenalty < 1) {
+        economy.pvpPenalty = Math.min(1, economy.pvpPenalty + 0.01);
       }
+      
+      // 🔨 سرعة البناء من بحوث «التجارة» + ⛏️ إنتاج خزانة الموارد
+      if (researchTree) {
+        village.buildSpeedMult = 1 + (researchTree.getEffects().buildSpeed / 100);
+      }
+      if (kingdomBuildings) kingdomBuildings.tick(dt);
 
       // تحديث الاقتصاد والقرية والواحات
       economy.tick();
@@ -1607,12 +1706,11 @@ async function init() {
       eventTimer += dt;
       events.update(dt);
       
-      // تتبع إنجازات القوة
+      // تتبع إنجازات القوة — قيمة مطلقة (setProgress) لا تراكمية: العتبات
+      // 10K/40K/250K/1M على مقياس UPS، والتراكم كان يبلغها بعدة ترقيات صغيرة
       const curPower = economy.power;
-      if (curPower > lastPowerCheck) {
-        achievements.updateProgress('power', curPower - lastPowerCheck);
-        lastPowerCheck = curPower;
-      }
+      achievements.setProgress('power', curPower);
+      lastPowerCheck = curPower;
       
       // بدء أحداث عشوائية كل 5 دقائق
       if (eventTimer > 300) {
@@ -1669,10 +1767,11 @@ async function init() {
         economy.tradeIncomeBonus = 1 + (upgradeTree.getEffect('trade') / 100);
       }
       
-      // استهلاك الطعام للجيش
+      // استهلاك الطعام للجيش — «التحمّل» (endurancePercent) يقلل صيانة الجيش (حتى 50%)
+      const endurancePercent = researchTree ? researchTree.getEffects().endurancePercent : 0;
       if (world.leader && world.running) {
         const aliveUnits = world.armyUnits.filter(u => u.hp > 0).length;
-        const foodCost = Math.ceil(aliveUnits * 0.5);
+        const foodCost = Math.ceil(aliveUnits * 0.5 * (1 - Math.min(0.5, endurancePercent / 100)));
         if (economy.food >= foodCost) {
           economy.addRaw("food", -foodCost);
         } else {

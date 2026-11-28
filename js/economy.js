@@ -1,3 +1,6 @@
+/** معامل مقياس القوة الموحّدة — نسخة واحدة مع power-score.js */
+export const POWER_SCALE_K = 36;
+
 export const RESOURCE_TYPES = {
   cash: { name: 'المال', icon: '💵', color: '#2ecc71', format: 'big' },
   gold: { name: 'الذهب', icon: '🪙', color: '#FFD700', format: 'big' },
@@ -60,6 +63,12 @@ export function computeKnowledgeBonuses(data) {
 // الإنفاق). سخي بما يكفي لأي لعب طبيعي (أضعاف أكبر مكافأة طعام فردية معروفة).
 export const MAX_FOOD = 50000;
 
+// 🧂🧂 الملح يحفظ الطعام — كل 24 ساعة يُنفق هذا القدر لمنع فساد 5%
+export const SALT_PRESERVE_COST = 5;
+// 💧 تحلية الماء في مضخة الماء
+export const DESALINATION_WATER_COST = 10;
+export const DESALINATION_SALT_YIELD = 2;
+
 // 🛡️ المنحنى الأسي 1.15 لكل المستويات كان يجعل المستوى 110 (شرط Prestige
 // الوحيد) يحتاج ~2.75 مليار خبرة تراكمية — أكثر من 500 سنة حتى بأقصى سقف
 // خبرة يومي ممكن من كل أوضاع اللعب مجتمعة (15,000/يوم). نُبقي المنحنى كما هو
@@ -94,7 +103,11 @@ export class GameEconomy {
       copper: 5,
       herbs: 3,
     };
-    this.multiplier = 1;
+    this.multiplier = 1; // مضاعف دخل العناصر المؤقتة (جوهرة القوة) — لا يمسّ رقم القوة
+    // 🛡️ عقوبة خسارة PvP — كان لها وللمضاعف أعلاه حقل واحد (multiplier)، فكانت
+    // جوهرة القوة تمحو العقوبة (ترفع المضاعف إلى 2-5) وتضخّم رقم القوة نفسه.
+    // الآن لها حقل مستقل: القوة تُضرب في min(1, pvpPenalty) فقط.
+    this.pvpPenalty = 1;
     this.level = 1;
     this.maxLevel = 110;
     this.xp = 0;
@@ -133,11 +146,22 @@ export class GameEconomy {
     if (now - this.lastFoodDecayCheck < oneDayMs) return false;
     this.lastFoodDecayCheck = now;
     const inCastleStorage = houseLevel >= 5;
-    if (!inCastleStorage && this.resources.food > 100) {
-      this.resources.food = Math.floor(this.resources.food * 0.95);
-      return true;
+    if (inCastleStorage || this.resources.food <= 100) return false;
+    // 🧂 الملح يحفظ الطعام — يُنفق مرة كل يوم لمنع فساد المخزون كله
+    // (كان الملح موردًا بلا أي مصروف: لا تكلفة ولا استخدام)
+    if ((this.resources.salt || 0) >= SALT_PRESERVE_COST) {
+      this.resources.salt -= SALT_PRESERVE_COST;
+      return false;
     }
-    return false;
+    this.resources.food = Math.floor(this.resources.food * 0.95);
+    return true;
+  }
+
+  /** 🧂 تحلية — 10 ماء ← 2 ملح (خيار مضخة الماء) */
+  desalinate() {
+    if (!this.spend("water", DESALINATION_WATER_COST)) return false;
+    this.addRaw("salt", DESALINATION_SALT_YIELD);
+    return true;
   }
 
   drainThirst(amount) {
@@ -159,7 +183,9 @@ export class GameEconomy {
   get power() {
     let p = 0;
     for (const fn of this.powerSources) p += fn();
-    let total = Math.floor(p * this.multiplier);
+    // 💪 معامل المقياس 36 (POWER_SCALE_K في power-score.js) يُطبَّق هنا ليبقى
+    // economy.power هو الرقم الموحّد الذي يرثه الخادم والواجهة والعتبات
+    let total = Math.floor(p * POWER_SCALE_K * Math.min(1, Number(this.pvpPenalty) || 1));
     if (this._events) {
       const mult = this._events.getMult("mult_power");
       if (mult > 1) total = Math.floor(total * mult);
@@ -213,7 +239,9 @@ export class GameEconomy {
 
   add(type, amt) {
     if (this.resources[type] !== undefined) {
-      this.resources[type] += amt * this.multiplier;
+      // 🔢 تقريب لثلاث خانات: الإنتاج الكسري (0.3 جلد/دورة) كان يراكم أخطاء
+      // الفاصلة العائمة فتظهر أرصدة مثل 89.69999999999999
+      this.resources[type] = Math.round((this.resources[type] + amt * this.multiplier) * 1000) / 1000;
       if (type === "food") this.resources.food = Math.min(MAX_FOOD, this.resources.food);
       if (type === "cash" && amt > 0 && this._onCashEarned) {
         this._onCashEarned(amt);

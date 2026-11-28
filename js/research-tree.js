@@ -50,7 +50,9 @@ export const RESEARCH_DEFS = {
         maxLevel: 20,
         baseCost: { cash: 150, gold: 4 },
         costScale: 1.20,
-        effectDesc: "بلورات زرقاء +2% وسرعة بناء +2% لكل مستوى",
+        // 💠 «البلورات الزرقاء» لا وجود لها كمورد — الأثر الفعلي الآن: فرصة
+        // جوهرة الصحراء من الصناديق +2% وسرعة بناء مباني القرية +2% لكل مستوى
+        effectDesc: "فرصة جوهرة الصحراء من الصناديق +2% وسرعة البناء +2% لكل مستوى",
         effectPerLevel: { crystalProduction: 2, buildSpeed: 2 },
       },
     },

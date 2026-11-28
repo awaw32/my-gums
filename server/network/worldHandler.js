@@ -293,6 +293,15 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           // حُدّدت عند join (من memStore الموثوق) لمنع تضخيم القوة القتالية أو
           // انتحال عضوية قبيلة حياً أثناء الجلسة. عضوية القبيلة تتغيّر فقط عبر
           // رسائل alliance_* المحقَّقة، وتُطبَّق مباشرة على worldClients هناك.
+          // 💪 القوة الموحدة فورية: army_power تُقرأ من memStore (آخر حفظ موثوق
+          // عبر /api/players بعد التحقق) بدل البقاء مجمَّدة على قيمة لحظة join —
+          // كانت لوحة الترتيب الحية وPvP يعرضان قوة الجلسة القديمة حتى إعادة الدخول.
+          {
+            const savedPower = memStore.get(username);
+            if (savedPower && Number.isFinite(savedPower.army_power) && savedPower.army_power >= 0) {
+              c.army_power = savedPower.army_power;
+            }
+          }
           if (msg.br_hp !== undefined) c.br_hp = Math.max(0, msg.br_hp);
           if (msg.br_alive !== undefined) c.br_alive = msg.br_alive;
           broadcastWorld(ws);
@@ -351,12 +360,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
               if (loot.artifacts) pData.artifacts = (pData.artifacts || 0) + loot.artifacts;
               if (loot.desertGem) pData.desertGem = (pData.desertGem || 0) + loot.desertGem;
               if (loot.cashBonus) pData.cash = (pData.cash || 0) + loot.cashBonus;
+              if (loot.scrolls) pData.scrolls = (pData.scrolls || 0) + loot.scrolls;
+              if (loot.gems) pData.gems = (pData.gems || 0) + loot.gems;
               memStore.set(username, pData);
               markDirty(username);
             }
             const killMsg = JSON.stringify({
               type: "monster_killed", id: msg.id, killedBy: esc(username),
-              loot: { cash: loot.cash, gold: loot.gold },
+              loot: { cash: loot.cash, gold: loot.gold, gems: loot.gems || 0, scrolls: loot.scrolls || 0 },
               bossLoot: mon.isBoss ? { artifacts: loot.artifacts, desertGem: loot.desertGem, cashBonus: loot.cashBonus } : null,
             });
             worldClients.forEach((cl) => { if (cl.ws.readyState === 1) cl.ws.send(killMsg); });

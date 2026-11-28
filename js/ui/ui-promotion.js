@@ -1,5 +1,7 @@
 
 import { WEAPON_COMBAT_STATS } from "../combat/weapon-system.js";
+import { TradeMarket } from "../trade-market.js";
+import { renderKingdomBuildings, KINGDOM_BUILDING_DEFS, KINGDOM_BUILDING_IDS } from "../kingdom-buildings.js";
 
 export function injectPromotionMethods(GameUI) {
 
@@ -313,6 +315,12 @@ GameUI.prototype._renderPromotionHub = function() {
       grad: 'linear-gradient(to bottom, rgba(243,156,18,0.25), rgba(44,26,10,0.95))'
     },
     {
+      id: 'kingdom', name: 'مباني المملكة', desc: 'بيت الزعيم · الثكنات · المكتبة',
+      badge: '🏛️',
+      img: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 200 150%22%3E%3Crect fill=%22%233a2518%22 width=%22200%22 height=%22150%22/%3E%3Ctext x=%22100%22 y=%22100%22 font-size=%2260%22 text-anchor=%22middle%22%3E%F0%9F%8F%9B%EF%B8%8F%3C/text%3E%3C/svg%3E',
+      grad: 'linear-gradient(to bottom, rgba(212,175,55,0.25), rgba(44,26,10,0.95))'
+    },
+    {
       id: 'shop', name: 'المتجر', desc: 'شراء بنود وموارد',
       badge: '🛒',
       img: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 200 150%22%3E%3Crect fill=%22%232c1a0a%22 width=%22200%22 height=%22150%22/%3E%3Ctext x=%22100%22 y=%22100%22 font-size=%2260%22 text-anchor=%22middle%22%3E%F0%9F%9B%92%3C/text%3E%3C/svg%3E',
@@ -341,6 +349,8 @@ GameUI.prototype._renderPromotionHub = function() {
         this._openArmyYard();
       } else if (c.id === 'shop') {
         this._openShop();
+      } else if (c.id === 'kingdom') {
+        this._openKingdomBuildings();
       } else {
         this._promoSubPage = c.id;
         this.renderPromotion();
@@ -480,7 +490,7 @@ GameUI.prototype._renderResearchTree = function() {
       ${effects.goldProduction ? `<span>🪙 إنتاج الذهب +${effects.goldProduction}%</span>` : ''}
       ${effects.defensePercent ? `<span>🛡️ دفاع +${effects.defensePercent}%</span>` : ''}
       ${effects.moveSpeedPercent ? `<span>⚡ سرعة +${effects.moveSpeedPercent}%</span>` : ''}
-      ${effects.crystalProduction ? `<span>💠 بلورات +${effects.crystalProduction}%</span>` : ''}
+      ${effects.crystalProduction ? `<span>💠 فرصة جوهرة الصحراء +${effects.crystalProduction}%</span>` : ''}
     </div>
   </div>`;
 
@@ -731,6 +741,56 @@ GameUI.prototype._openArmyYard = function() {
   this._renderArmyYardPage();
 };
 
+/**
+ * 🏛️ مباني المملكة — الواجهة الوحيدة التي ترسل upgrade_building للخادم.
+ * كانت المباني الخمسة معرّفة على الخادم ومعالجها جاهز، لكن لا شاشة تعرضها.
+ */
+GameUI.prototype._openKingdomBuildings = function() {
+  const existing = document.getElementById('kb-overlay');
+  if (existing) existing.remove();
+  const kb = window._kingdomBuildings;
+  if (!kb) {
+    this.showNotification('⚠️ مباني المملكة تحتاج اتصالًا بالخادم');
+    return;
+  }
+  const overlay = document.createElement('div');
+  overlay.id = 'kb-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;background:rgba(20,10,4,0.82);padding:14px';
+  const card = document.createElement('div');
+  card.style.cssText = 'max-width:460px;width:100%;max-height:86vh;overflow-y:auto;background:linear-gradient(180deg,#2c1a0a,#1a1006);border:1px solid rgba(255,200,120,0.25);border-radius:20px;padding:16px';
+  card.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <div style="font-weight:800;font-size:1.05rem;color:#ffd89b">🏛️ مباني المملكة</div>
+      <button type="button" id="kb-close-btn" style="background:none;border:none;color:#ffd89b;font-size:1.2rem;cursor:pointer">✕</button>
+    </div>
+    <div id="kb-body"></div>`;
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+  const close = () => overlay.remove();
+  card.querySelector('#kb-close-btn').addEventListener('click', close);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+
+  const paint = () => {
+    const body = card.querySelector('#kb-body');
+    if (!body) return;
+    body.innerHTML = renderKingdomBuildings(kb, this.economy);
+    body.querySelectorAll('.kb-up-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.kb;
+        const res = kb.requestUpgrade(id);
+        if (res.allowed) {
+          this.showNotification(`🏛️ ترقية ${KINGDOM_BUILDING_DEFS[id].name}…`);
+          setTimeout(paint, 400);
+          this.updateTopBar();
+        } else {
+          this.showNotification(`❌ ${res.reason}`);
+        }
+      });
+    });
+  };
+  paint();
+};
+
 GameUI.prototype._openShop = function() {
   const existing = document.getElementById('shop-overlay');
   if (existing) existing.remove();
@@ -830,17 +890,18 @@ GameUI.prototype._renderShopPage = function() {
     <div style="margin-bottom:10px;font-size:0.65rem;color:var(--text-secondary);text-align:center">حوّل بين العملات المختلفة</div>
   `;
 
-  // 💰 صرف العملات
+  // 💰 صرف العملات — أسعار موحّدة مع السوق (TradeMarket.SHOP_UNITS): البيع بسعر
+  // السوق والشراء بهامش 20%. كانت ذهب→10 💵 و50 💵→ذهب أي ربح 2× لكل دورة.
+  const U = TradeMarket.SHOP_UNITS;
   const exchanges = [
-    { id: 'exchange_gold_cash', icon: '🔄', name: 'ذهب → مال', desc: '1 🪙 → 10 💵', from: 'gold', to: 'cash', rate: 10 },
-    { id: 'exchange_cash_gold', icon: '🔄', name: 'مال → ذهب', desc: '50 💵 → 1 🪙', from: 'cash', to: 'gold', rate: 0.02 },
-    { id: 'exchange_gems_cash', icon: '💎', name: 'جوهرة → مال', desc: '1 💎 → 200 💵', from: 'gems', to: 'cash', rate: 200 },
+    { id: 'exchange_gold_cash', icon: '🔄', name: 'ذهب → مال', desc: `${U.gold_to_cash.pay} 🪙 → ${U.gold_to_cash.get} 💵`, from: 'gold', to: 'cash', unit: U.gold_to_cash },
+    { id: 'exchange_cash_gold', icon: '🔄', name: 'مال → ذهب', desc: `${U.cash_to_gold.pay} 💵 → ${U.cash_to_gold.get} 🪙`, from: 'cash', to: 'gold', unit: U.cash_to_gold },
+    { id: 'exchange_gems_cash', icon: '💎', name: 'جوهرة → مال', desc: `${U.gems_to_cash.pay} 💎 → ${U.gems_to_cash.get} 💵`, from: 'gems', to: 'cash', unit: U.gems_to_cash },
+    { id: 'exchange_cash_gems', icon: '💎', name: 'مال → جوهرة', desc: `${U.cash_to_gems.pay} 💵 → ${U.cash_to_gems.get} 💎`, from: 'cash', to: 'gems', unit: U.cash_to_gems },
   ];
 
   for (const ex of exchanges) {
-    const canEx = ex.from === 'gold' ? eco.canAfford('gold', 1) :
-                   ex.from === 'cash' ? eco.canAfford('cash', 50) :
-                   eco.canAfford('gems', 1);
+    const canEx = eco.canAfford(ex.from, ex.unit.pay);
     html += `
       <div class="shop-item${canEx ? ' shop-item-available' : ' shop-item-locked'}" style="display:flex;align-items:center;gap:8px;">
         <div style="font-size:1.5rem;min-width:36px;text-align:center">${ex.icon}</div>
@@ -914,32 +975,46 @@ GameUI.prototype._renderShopPage = function() {
     btn.addEventListener('click', () => {
       const id = btn.dataset.shop;
       switch(id) {
-        case 'exchange_gold_cash':
-          if (eco.canAfford('gold', 1)) {
-            eco.spend('gold', 1);
-            eco.addRaw('cash', 10);
-            this.showNotification('🔄 صرفت 1 🪙 → 10 💵');
+        case 'exchange_gold_cash': {
+          const u = TradeMarket.SHOP_UNITS.gold_to_cash;
+          if (eco.canAfford('gold', u.pay)) {
+            eco.spend('gold', u.pay);
+            eco.addRaw('cash', u.get);
+            this.showNotification(`🔄 صرفت ${u.pay} 🪙 → ${u.get} 💵`);
           }
           break;
-        case 'exchange_cash_gold':
-          if (eco.canAfford('cash', 50)) {
-            eco.spend('cash', 50);
-            eco.addRaw('gold', 1);
-            this.showNotification('🔄 صرفت 50 💵 → 1 🪙');
+        }
+        case 'exchange_cash_gold': {
+          const u = TradeMarket.SHOP_UNITS.cash_to_gold;
+          if (eco.canAfford('cash', u.pay)) {
+            eco.spend('cash', u.pay);
+            eco.addRaw('gold', u.get);
+            this.showNotification(`🔄 صرفت ${u.pay} 💵 → ${u.get} 🪙`);
           }
           break;
+        }
+        case 'exchange_cash_gems': {
+          const u = TradeMarket.SHOP_UNITS.cash_to_gems;
+          if (eco.canAfford('cash', u.pay)) {
+            eco.spend('cash', u.pay);
+            eco.addRaw('gems', u.get);
+            this.showNotification(`🔄 صرفت ${u.pay} 💵 → ${u.get} 💎`);
+          }
+          break;
+        }
         case 'exchange_gems_cash':
           if (!eco.canAfford('gems', 1)) break;
           this.showConfirmDialog({
             icon: "💎",
             title: "💰 صرف جوهرة → فلوس",
-            desc: "التاجر الغريب يعرض عليك صرف جوهرة واحدة بـ 200 💵. هل توافق؟",
-            cost: "1 💎 ← 200 💵",
+            desc: `التاجر الغريب يعرض عليك صرف جوهرة واحدة بـ ${TradeMarket.SHOP_UNITS.gems_to_cash.get} 💵. هل توافق؟`,
+            cost: `1 💎 ← ${TradeMarket.SHOP_UNITS.gems_to_cash.get} 💵`,
             okLabel: "✅ صرف 1 💎",
             onConfirm: () => {
-              eco.spend('gems', 1);
-              eco.addRaw('cash', 200);
-              this.showNotification('💎 صرفت 1 💎 → 200 💵');
+              const u = TradeMarket.SHOP_UNITS.gems_to_cash;
+              eco.spend('gems', u.pay);
+              eco.addRaw('cash', u.get);
+              this.showNotification(`💎 صرفت 1 💎 → ${u.get} 💵`);
               this._renderShopPage();
               this.updateTopBar();
             }

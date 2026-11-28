@@ -420,7 +420,10 @@ function calculateEnemyPower(enemy, playerLevel) {
     damage: Math.floor(enemy.damage * Math.max(1, scale)),
     reward: {
       cash: Math.floor(enemy.reward.cash * Math.max(1, scale)),
-      gold: Math.floor(enemy.reward.gold * Math.max(1, scale))
+      gold: Math.floor(enemy.reward.gold * Math.max(1, scale)),
+      // 📜💎 المخطوطات والجواهر المعلنة في تعريف الوحش — كانت تُسقَط هنا
+      scrolls: enemy.reward.scrolls || 0,
+      gems: enemy.reward.gems || 0
     }
   };
 }

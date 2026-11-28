@@ -95,6 +95,19 @@ export class PrestigeManager {
     this.economy.resources.food = 100;
     this.economy.resources.hammers = 0;
     this.economy.resources.scrolls = 0;
+    // 🧂 قائمة تصفير متسقة لكل المواد الثانوية (كانت الآثار/جوهرة الصحراء/
+    // الماء/الملح/الجلود/النحاس/الأعشاب تبقى كما هي بينما تُصفَّر المطارق
+    // والمخطوطات وحدها) — كلها تعود لقيم البداية، ويبقى ما اشتري بجهد دائم:
+    // شجرة الترقيات والبحوث والمعرفة والبطل والواحات ومخزون العناصر.
+    this.economy.resources.artifacts = 0;
+    this.economy.resources.desertGem = 0;
+    this.economy.resources.water = 100;
+    this.economy.resources.salt = 20;
+    this.economy.resources.leather = 10;
+    this.economy.resources.copper = 5;
+    this.economy.resources.herbs = 3;
+    this.economy.multiplier = 1;
+    this.economy.pvpPenalty = 1;
 
     // إعادة تعيين الجيش مع فتح أسلحة حسب المستوى
     this.army.unitLevel = 1;
@@ -107,7 +120,9 @@ export class PrestigeManager {
     });
 
     // إعادة تعيين القرية
+    this.village.villageLevels = {};
     this.village.initVillage("wadi");
+    this.village.villageLevels = {};
     this.village.completedVillages = [];
     this.village.currentChapter = 1;
 

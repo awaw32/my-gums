@@ -11,9 +11,11 @@ const ACHIEVEMENTS = [
   { id: "upgrade_10", title: "مطور", desc: "طوّر 10 مستويات مباني", icon: "⬆️", target: 10, type: "upgrades", reward: { gold: 150 } },
   { id: "upgrade_50", title: "مطور محترف", desc: "طوّر 50 مستوى مباني", icon: "📈", target: 50, type: "upgrades", reward: { gold: 500, gems: 25 } },
   { id: "upgrade_200", title: "مطور أسطوري", desc: "طوّر 200 مستوى مباني", icon: "🏛️", target: 200, type: "upgrades", reward: { gold: 2000, gems: 100 } },
-  { id: "weapon_1", title: "جامع أسلحة", desc: "ارفع سلاحاً للمستوى 10", icon: "🗡️", target: 10, type: "weapon_max", reward: { gold: 100 } },
-  { id: "weapon_3", title: "تاجر سلاح", desc: "ارفع سلاحاً للمستوى 25", icon: "⚒️", target: 25, type: "weapon_max", reward: { gold: 400, gems: 20 } },
-  { id: "weapon_5", title: "صانع أسلحة أسطوري", desc: "ارفع سلاحاً للمستوى 50", icon: "⚔️", target: 50, type: "weapon_max", reward: { gold: 1500, gems: 75 } },
+  // 🗡️ الحد الأقصى للسلاح 5 نجوم (UPGRADE_COSTS في army.js) — كانت الأهداف 10/25/50
+  // أي إنجازات معلنة لا تُمنح أبدًا
+  { id: "weapon_1", title: "جامع أسلحة", desc: "ارفع سلاحاً إلى نجمتين ⭐⭐", icon: "🗡️", target: 2, type: "weapon_max", reward: { gold: 100 } },
+  { id: "weapon_3", title: "تاجر سلاح", desc: "ارفع سلاحاً إلى 4 نجوم ⭐⭐⭐⭐", icon: "⚒️", target: 4, type: "weapon_max", reward: { gold: 400, gems: 20 } },
+  { id: "weapon_5", title: "صانع أسلحة أسطوري", desc: "ارفع سلاحاً إلى 5 نجوم ⭐⭐⭐⭐⭐", icon: "⚔️", target: 5, type: "weapon_max", reward: { gold: 1500, gems: 75 } },
   { id: "army_10", title: "قائد جيش", desc: "ارفع الجيش للمستوى 10", icon: "🪖", target: 10, type: "army_level", reward: { gold: 200 } },
   { id: "army_25", title: "جنرال", desc: "ارفع الجيش للمستوى 25", icon: "🎖️", target: 25, type: "army_level", reward: { gold: 600, gems: 30 } },
   { id: "army_50", title: "مارشال", desc: "ارفع الجيش للمستوى 50", icon: "🏅", target: 50, type: "army_level", reward: { gold: 2000, gems: 100 } },
@@ -32,10 +34,11 @@ const ACHIEVEMENTS = [
   { id: "oasis_5", title: "سلطان الصحراء", desc: "سيطر على كل الواحات", icon: "👑", target: 5, type: "oases", reward: { gold: 2000, gems: 100 } },
   { id: "alliance_1", title: "متحد", desc: "طوّر التحالف للمستوى 1", icon: "🤝", target: 1, type: "alliance_level", reward: { gold: 100 } },
   { id: "alliance_4", title: "إمبراطور", desc: "طوّر التحالف للمستوى 4", icon: "🏰", target: 4, type: "alliance_level", reward: { gold: 1000, gems: 50 } },
-  { id: "dmg_upgrade", title: "مقاتل", desc: "طوّر الضرر لأقصى مستوى", icon: "⚔️", target: 4, type: "upgrade_damage", reward: { gold: 300, gems: 15 } },
-  { id: "def_upgrade", title: "حصن", desc: "طوّر الدفاع لأقصى مستوى", icon: "🛡️", target: 4, type: "upgrade_defense", reward: { gold: 300, gems: 15 } },
-  { id: "cap_upgrade", title: "مخزني", desc: "طوّر السعة لأقصى مستوى", icon: "📦", target: 4, type: "upgrade_capacity", reward: { gold: 300, gems: 15 } },
-  { id: "spd_upgrade", title: "الريح", desc: "طوّر السرعة لأقصى مستوى", icon: "💨", target: 4, type: "upgrade_speed", reward: { gold: 300, gems: 15 } },
+  // ⬆️ «أقصى مستوى» في شجرة الترقيات = 5 مستويات (كان الهدف 4)
+  { id: "dmg_upgrade", title: "مقاتل", desc: "طوّر مسار الجيش لأقصى مستوى (5)", icon: "⚔️", target: 5, type: "upgrade_damage", reward: { gold: 300, gems: 15 } },
+  { id: "def_upgrade", title: "حصن", desc: "طوّر مسار الدفاع لأقصى مستوى (5)", icon: "🛡️", target: 5, type: "upgrade_defense", reward: { gold: 300, gems: 15 } },
+  { id: "cap_upgrade", title: "مخزني", desc: "طوّر مسار التجارة لأقصى مستوى (5)", icon: "📦", target: 5, type: "upgrade_capacity", reward: { gold: 300, gems: 15 } },
+  { id: "spd_upgrade", title: "الريح", desc: "طوّر مسار المعرفة لأقصى مستوى (5)", icon: "💨", target: 5, type: "upgrade_speed", reward: { gold: 300, gems: 15 } },
   { id: "prestige_1", title: "إعادة ميلاد", desc: "افعل Prestige أول مرة", icon: "🔄", target: 1, type: "prestige", reward: { gems: 200 } },
   { id: "prestige_3", title: "طائر الفينيق", desc: "افعل Prestige 3 مرات", icon: "🔥", target: 3, type: "prestige", reward: { gems: 500 } },
   { id: "level_10", title: "متطور", desc: "اصل للمستوى 10", icon: "⭐", target: 10, type: "player_level", reward: { gold: 200, gems: 10 } },
@@ -46,9 +49,11 @@ const ACHIEVEMENTS = [
   { id: "login_3", title: "منتظم", desc: "سجل دخول 3 أيام", icon: "📅", target: 3, type: "login_days", reward: { gold: 100 } },
   { id: "login_7", title: "مدمن", desc: "سجل دخول 7 أيام", icon: "🔥", target: 7, type: "login_days", reward: { gold: 500, gems: 25 } },
   { id: "login_30", title: "وفي", desc: "سجل دخول 30 يوماً", icon: "💎", target: 30, type: "login_days", reward: { gold: 2000, gems: 100 } },
-  { id: "power_1k", title: "بداية القوة", desc: "قوتك تصل 1,000", icon: "💪", target: 1000, type: "power", reward: { gold: 100 } },
-  { id: "power_10k", title: "قوي", desc: "قوتك تصل 10,000", icon: "💪", target: 10000, type: "power", reward: { gold: 300, gems: 15 } },
-  { id: "power_100k", title: "جبار", desc: "قوتك تصل 100,000", icon: "🔥", target: 100000, type: "power", reward: { gold: 1000, gems: 50 } },
+  // 💪 على مقياس القوة الموحدة (لاعب جديد ≈ 5,700، الأقصى ≈ 1.5M) — كانت 10K/100K/1M
+  // فوق أقصى قوة في المقياس القديم (≈ 4,200) فلا تُفتح أبدًا
+  { id: "power_1k", title: "بداية القوة", desc: "قوتك تصل 10,000", icon: "💪", target: 10000, type: "power", reward: { gold: 100 } },
+  { id: "power_10k", title: "قوي", desc: "قوتك تصل 40,000", icon: "💪", target: 40000, type: "power", reward: { gold: 300, gems: 15 } },
+  { id: "power_100k", title: "جبار", desc: "قوتك تصل 250,000", icon: "🔥", target: 250000, type: "power", reward: { gold: 1000, gems: 50 } },
   { id: "power_1m", title: "عملاق", desc: "قوتك تصل 1,000,000", icon: "💥", target: 1000000, type: "power", reward: { gold: 5000, gems: 250 } },
   { id: "craft_1", title: "صانع", desc: "اصنع أول قطعة", icon: "🔨", target: 1, type: "crafts", reward: { gold: 100 } },
   { id: "craft_10", title: "حرفي", desc: "اصنع 10 قطع", icon: "⚒️", target: 10, type: "crafts", reward: { gold: 300, gems: 15 } },
@@ -80,6 +85,18 @@ export class AchievementManager {
     let total = 0;
     for (const a of this.achievements) total += a.completed ? 1 : 0;
     return total;
+  }
+
+  /** يضبط التقدّم على قيمة مطلقة (للمستويات) بدل جمعه — «أقصى مستوى 5» تُنجَز عند 5 فعلًا */
+  setProgress(type, value) {
+    for (const a of this.achievements) {
+      if (a.completed || a.type !== type) continue;
+      a.progress = Math.min(value, a.target);
+      if (a.progress >= a.target) {
+        a.completed = true;
+        if (this._onUnlock) this._onUnlock(a);
+      }
+    }
   }
 
   updateProgress(type, amount = 1) {

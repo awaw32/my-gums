@@ -56,6 +56,9 @@ describe('Story System', () => {
       b.level = 1;
     });
     const initialXp = economy.xp;
+    // 🐉 إتمام الفصل يتطلب هزيمة زعيمه أيضًا (قاعدة جديدة)
+    expect(story.canCompleteChapter()).toBe(false);
+    story.markBossDefeated(story.currentChapterData.bossId);
     expect(story.canCompleteChapter()).toBe(true);
     expect(story.completeChapter()).toBe(true);
     expect(economy.xp).toBeGreaterThan(initialXp);
@@ -90,6 +93,7 @@ describe('Story System', () => {
       b.state = 'ready';
       b.level = 1;
     });
+    // الفصل 6 (الإبيلوغ) بلا زعيم — يُكمل مباشرة بعد استيفاء المستوى والقرية
     expect(story.canCompleteChapter()).toBe(true);
     expect(story.completeChapter()).toBe(true);
     expect(story.completedChapters).toContain(6);

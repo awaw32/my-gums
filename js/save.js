@@ -35,6 +35,7 @@ export function saveGame(economy, village, army) {
     xpToNext: economy.xpToNext,
     currentVillageId: village.currentVillageId,
     completedVillages: village.completedVillages,
+    villageLevels: village.villageLevels,
     currentChapter: village.currentChapter,
     unitLevel: army.unitLevel,
     trainingLevel: army.trainingLevel,
@@ -116,6 +117,7 @@ export function loadGame(economy, village, army) {
       village.initVillage(data.currentVillageId);
     }
     if (data.completedVillages) village.completedVillages = data.completedVillages;
+    if (data.villageLevels && typeof data.villageLevels === "object") village.villageLevels = data.villageLevels;
     if (data.currentChapter) village.currentChapter = data.currentChapter;
 
     army.unitLevel = data.unitLevel ?? 1;

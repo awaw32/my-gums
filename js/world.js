@@ -332,9 +332,10 @@ export class WorldMap {
         this.economy.addRaw("cash", -cashLost);
       }
 
-      // خسارة 10% من القوة — نخفض الـ multiplier
+      // خسارة 10% من القوة — عقوبة PvP مستقلة (pvpPenalty) عن مضاعف دخل العناصر:
+      // كانت تُخصم من economy.multiplier نفسه، فتمحوها جوهرة القوة وتضخّمها معًا
       if (this.economy) {
-        this.economy.multiplier = Math.max(0.1, (this.economy.multiplier || 1) * 0.9);
+        this.economy.pvpPenalty = Math.max(0.1, (this.economy.pvpPenalty || 1) * 0.9);
       }
 
       // حماية لمدة 30 ثانية بعد الموت — لا يمكن مهاجمتك
@@ -408,7 +409,9 @@ export class WorldMap {
     const playerLevel = e?.level || 1;
     const unitLevel = this.army?.unitLevel || 1;
     const trainingLevel = this.army?.trainingLevel || 1;
-    const prestigeLevel = e?.prestigeLevel || 0;
+    // 🛡️ economy.prestigeLevel لا وجود له — كان البرستيج يُقرأ دائمًا 0 على العميل
+    // بينما الخادم يحسبه، فاختلف ضرر/صحة الطرفين في كل معركة PvP
+    const prestigeLevel = this._prestige?.level ?? e?.prestigeLevel ?? 0;
     const armyPower = e?.power || 5000;
     const armyYardLevel = e?.armyYardLevel || 1;
 

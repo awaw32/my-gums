@@ -3,6 +3,7 @@ import { injectPromotionMethods } from "./ui-promotion.js";
 import { injectGameplayMethods } from "./ui-gameplay.js";
 import { injectMarketMethods } from "./ui-market.js";
 import { injectShopMethods } from "./ui-shop.js";
+import { injectDesertKingdomUI } from "./desert-kingdom-ui.js";
 import { ALLIANCE_RAIDS } from "../alliance-manager.js";
 import { isPushAvailable, enablePushNotifications } from "../push-subscribe.js";
 import { ENEMY_TYPES } from "../enemies.js";
@@ -1025,7 +1026,9 @@ export class GameUI {
           const icons = { gold: '🪙', cash: '💵', gems: '💎', xp: '⭐', food: '🌾', heroXp: '🦸', unitLevels: '⚔️', trainingLevel: '🏋️', knowledgeLevel: '📚' };
           return `${icons[k] || '•'} ${v}`;
         }).join(' + ');
-      const completeBtnText = canCompleteStory ? 'أكمل الفصل ✓' : 'ابنِ جميع المباني أولاً';
+      // السبب الحقيقي للتعذّر (قرية خاطئة / مباني / مستوى / زعيم) بدل رسالة المباني دائمًا
+      const blockReason = storyManager.getChapterBlockReason();
+      const completeBtnText = canCompleteStory ? 'أكمل الفصل ✓' : (blockReason?.text || 'ابنِ جميع المباني أولاً');
       html += `
         <div class="quest-story-card">
           <div class="quest-story-header">📖 الفصل ${storyChapter.id}: ${storyChapter.title}</div>
@@ -1078,7 +1081,7 @@ export class GameUI {
           this.renderQuests();
           this.updateTopBar();
         } else {
-          this.showNotification('❌ أكمل جميع مباني القرية أولاً');
+          this.showNotification(`❌ ${window._storyManager?.getChapterBlockReason()?.text || 'أكمل جميع مباني القرية أولاً'}`);
         }
       });
     }
@@ -1661,7 +1664,8 @@ export class GameUI {
             <div class="oasis-income">💵 +${o.income || 0}/ثانية</div>
             ${o.captured 
               ? '<div class="oasis-status">✅ مأسور</div>' 
-              : `<button class="action-btn oasis-capture-btn" data-oasis="${i}">⚔️ احتل</button>`
+              : `<div class="oasis-req">⚔️ ${(o.capturePower || 0).toLocaleString()} 💪${o.gold ? ` · ${o.gold} 🪙` : ''}${o.captureWater ? ` · ${o.captureWater} 💧` : ''}</div>
+                 <button class="action-btn oasis-capture-btn" data-oasis="${o.id}" data-idx="${i}">⚔️ احتل</button>`
             }
           </div>
         `).join('')}
@@ -1669,13 +1673,20 @@ export class GameUI {
     `;
     container.querySelectorAll('.oasis-capture-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        const idx = parseInt(btn.dataset.oasis);
-        if (this.oasisManager.captureOasis(idx)) {
-          this.showNotification(`🌴 احتلت ${state[idx].name || 'واحة'}!`);
+        // 🛡️ نمرّر معرّف الواحة (لا فهرس البطاقة) ونعرض السبب الحقيقي للتعذّر
+        const oasisId = parseInt(btn.dataset.oasis);
+        const idx = parseInt(btn.dataset.idx);
+        const reason = this.oasisManager.getBlockReason(oasisId);
+        if (reason) {
+          this.showNotification(`❌ ${reason.text}`);
+          return;
+        }
+        if (this.oasisManager.captureOasis(oasisId)) {
+          this.showNotification(`🌴 احتلت ${state[idx]?.name || 'واحة'}!`);
           this.renderOases();
           this.updateTopBar();
         } else {
-          this.showNotification('❌ قوة الجيش غير كافية!');
+          this.showNotification('❌ تعذّر احتلال الواحة');
         }
       });
     });
@@ -2075,3 +2086,5 @@ injectPromotionMethods(GameUI);
 injectGameplayMethods(GameUI);
 injectMarketMethods(GameUI);
 injectShopMethods(GameUI);
+// 🏛️ طبقة واجهات ملك الصحراء الكبرى — تُحقن أخيراً فتفوز في ترتيب prototype
+injectDesertKingdomUI(GameUI);

@@ -1,0 +1,142 @@
+/* ══════════════════════════════════════════════════════════════════
+   نافذة المبنى (بناء / مقاتلة الوحش) — نمط 2.5D صحراوي
+   ══════════════════════════════════════════════════════════════════ */
+
+.bm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.bm-title {
+  font-family: "Cairo", sans-serif;
+  font-weight: 900;
+  font-size: 1.02rem;
+  color: #7a2e12;
+  text-shadow: 0 1px 0 rgba(255, 246, 222, 0.8);
+}
+
+.bm-x {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(138, 90, 34, 0.45);
+  background: rgba(255, 246, 222, 0.7);
+  color: #7a2e12;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.bm-x:active {
+  transform: translateY(1px);
+}
+
+.bm-art-wrap {
+  height: 104px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 8px;
+  border-radius: 14px;
+  background:
+    radial-gradient(60% 70% at 50% 82%, rgba(196, 140, 70, 0.28), transparent 70%),
+    linear-gradient(180deg, rgba(255, 244, 214, 0.85), rgba(233, 205, 156, 0.85));
+  border: 1.5px solid rgba(138, 90, 34, 0.28);
+  overflow: hidden;
+}
+
+.bm-art {
+  height: 96px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 6px rgba(90, 52, 24, 0.28));
+}
+
+.bm-art-emoji {
+  font-size: 2.6rem;
+}
+
+.bm-desc {
+  margin: 0 0 10px;
+  text-align: center;
+  font-size: 0.78rem;
+  color: #6b4322;
+  line-height: 1.6;
+}
+
+.bm-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 249, 232, 0.75);
+  border: 1.5px solid rgba(138, 90, 34, 0.22);
+  margin-bottom: 10px;
+}
+
+.bm-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 0;
+  font-size: 0.76rem;
+  color: #6b4322;
+  border-bottom: 1px dashed rgba(138, 90, 34, 0.16);
+}
+
+.bm-row:last-child {
+  border-bottom: 0;
+}
+
+.bm-row b {
+  font-weight: 900;
+  color: #3a1f08;
+  white-space: nowrap;
+}
+
+.bm-ok {
+  color: #2f7a18 !important;
+}
+
+.bm-danger {
+  color: #a8341f !important;
+}
+
+.bm-warn {
+  color: #b26a12 !important;
+}
+
+.bm-action {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 14px;
+  border: 2px solid #8a5a22;
+  font-family: "Cairo", sans-serif;
+  font-weight: 900;
+  font-size: 0.86rem;
+  cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.bm-action-on {
+  background: linear-gradient(180deg, #ffd764, #f0a81e 70%, #e09510);
+  color: #3a1f08;
+  box-shadow: 0 4px 0 #a5641a, 0 8px 14px rgba(0, 0, 0, 0.2);
+}
+
+.bm-action-off {
+  background: linear-gradient(180deg, #e7d7b8, #cfb78e);
+  color: #7a5b34;
+  box-shadow: 0 4px 0 rgba(138, 90, 34, 0.45);
+}
+
+.bm-action:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #a5641a;
+}

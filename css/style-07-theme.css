@@ -1,0 +1,1154 @@
+/* ══════════════════════════════════════════════════════════════════
+   ملك الصحراء — طبقة الهوية البصرية 2.5D (Sandstone & Gold)
+   تُحمَّل بعد كل ملفات الأنماط، ولا تغيّر أي منطق — عرض فقط.
+   ══════════════════════════════════════════════════════════════════ */
+
+:root {
+  --ui-ink: #2a170c;
+  --ui-ink-soft: #6b4322;
+  --ui-cream: #fdf1d3;
+  --ui-sand-1: #f9e6bd;
+  --ui-sand-2: #eed09a;
+  --ui-sand-3: #d9ae6b;
+  --ui-sand-4: #b57f3f;
+  --ui-wood: #5a3418;
+  --ui-wood-d: #33190b;
+  --ui-clay: #8a4b2a;
+  --ui-gold: #ffc93c;
+  --ui-gold-d: #c8871a;
+  --ui-gold-l: #ffe9a8;
+  --ui-teal: #2fb6d6;
+  --ui-green: #5bc236;
+  --ui-red: #d8432e;
+
+  /* تراكب مع المتغيرات القديمة حتى تلتقطها المكوّنات القائمة */
+  --bg-page: #2a1708;
+  --bg-card: linear-gradient(180deg, #fdf0ce, #efd19a);
+  --bg-surface: linear-gradient(180deg, #5a3418, #3d2010);
+  --panel-bg: linear-gradient(180deg, #fdf0ce, #efd19a);
+  --panel-border: #8a5a22;
+  --border-light: rgba(138, 90, 34, 0.45);
+  --text-primary: #2a170c;
+  --text-secondary: #6b4322;
+  --text-muted: #94724b;
+  --accent-red: #a8341f;
+  --accent-red-soft: rgba(168, 52, 31, 0.12);
+  --accent-gold: #ffc93c;
+  --gold: #ffc93c;
+  --gold-dim: #c8871a;
+  --gold-glow: rgba(255, 201, 60, 0.35);
+  --shadow-card: 0 6px 0 rgba(90, 52, 24, 0.35), 0 14px 24px rgba(0, 0, 0, 0.3);
+}
+
+/* ─────────────────────────  الأساس  ───────────────────────── */
+html,
+body {
+  background: #1b0f06;
+  font-family: "Cairo", "Tajawal", system-ui, sans-serif;
+  color: var(--ui-ink);
+}
+
+body {
+  background-image: radial-gradient(120% 80% at 50% 0%, #3a2210 0%, #1b0f06 60%);
+}
+
+.app-shell {
+  background: transparent;
+  box-shadow: 0 0 0 1px rgba(255, 201, 60, 0.12), 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+h1,
+h2,
+h3,
+.panel-title,
+.screen-title {
+  font-family: "Cairo", sans-serif;
+  font-weight: 900;
+  letter-spacing: 0;
+  color: var(--ui-ink);
+}
+
+/* ─────────────────────────  الشريط العلوي  ───────────────────────── */
+#top-bar {
+  background: linear-gradient(180deg, #6b4020 0%, #4a2913 55%, #3a1f0e 100%);
+  border-bottom: 2px solid var(--ui-gold-d);
+  box-shadow: 0 2px 0 rgba(255, 201, 60, 0.25), 0 6px 14px rgba(0, 0, 0, 0.35);
+  padding-inline: 6px;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.top-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 1.05rem;
+  background: radial-gradient(circle at 35% 30%, #ffe9a8, #e0a83a);
+  border: 2px solid var(--ui-gold);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25), 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+.top-level-label {
+  color: var(--ui-gold-l);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+}
+
+.top-level-track {
+  background: rgba(0, 0, 0, 0.45);
+  border-radius: 99px;
+  height: 5px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 201, 60, 0.25);
+}
+
+.top-level-fill {
+  background: linear-gradient(90deg, #ffd764, #ff9f1c);
+  box-shadow: 0 0 8px rgba(255, 201, 60, 0.7);
+}
+
+.top-level-amount {
+  color: #f6dfae;
+  font-size: 0.55rem;
+  font-weight: 700;
+}
+
+/* صف الموارد: سطر واحد دائمًا — تمرير أفقي بدل الالتفاف والتداخل */
+.top-resources {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: nowrap !important;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  justify-content: flex-start;
+  padding-block: 2px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.top-resources::-webkit-scrollbar {
+  display: none;
+}
+
+.top-res {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px 0 7px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.22));
+  border: 1px solid rgba(255, 201, 60, 0.5);
+  box-shadow: inset 0 1px 0 rgba(255, 233, 168, 0.18);
+  color: #fff3d6;
+}
+
+.top-res .res-icon {
+  width: 17px;
+  height: 17px;
+  font-size: 0.85rem;
+  line-height: 1;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5));
+}
+
+.top-res .res-val {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #fff8e6;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+
+/* زر القائمة ☰ */
+.panel-toggle-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 1.05rem;
+  color: var(--ui-gold-l);
+  background: linear-gradient(180deg, #7d4a23, #4a2913);
+  border: 1.5px solid var(--ui-gold-d);
+  box-shadow: 0 2px 0 #2a1508, inset 0 1px 0 rgba(255, 233, 168, 0.25);
+}
+
+.panel-toggle-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 #2a1508;
+}
+
+/* ─────────────────────────  اللوحة المنزلقة والشريط الفرعي  ───────────────────────── */
+#quick-panel {
+  background: linear-gradient(180deg, #4a2913, #33190b);
+  border-bottom: 2px solid var(--ui-gold-d);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+#quick-panel:not(.open) {
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+
+#sub-bar {
+  background: transparent;
+  border-bottom: 1px solid rgba(255, 201, 60, 0.18);
+  gap: 6px;
+  padding: 6px 8px;
+}
+
+.circular-sub-btn {
+  min-width: 58px;
+  padding: 4px 6px;
+  border-radius: 12px;
+  color: #f0dcb4;
+}
+
+.circular-sub-btn:active {
+  background: rgba(255, 201, 60, 0.14);
+}
+
+.csb-icon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  font-size: 1.1rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #8a5a2a, #4a2913);
+  border: 1.5px solid rgba(255, 201, 60, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 233, 168, 0.25), 0 2px 4px rgba(0, 0, 0, 0.35);
+}
+
+.csb-label {
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: #e8d3ab;
+  white-space: nowrap;
+}
+
+#secondary-resources-bar {
+  background: rgba(0, 0, 0, 0.22);
+  border-top: 1px solid rgba(255, 201, 60, 0.14);
+  border-bottom: 1px solid rgba(255, 201, 60, 0.14);
+  padding: 5px 8px;
+  gap: 5px;
+}
+
+#secondary-resources-bar .top-res {
+  height: 24px;
+}
+
+#quick-upgrade-bar {
+  background: transparent;
+  padding: 6px 8px;
+  gap: 6px;
+}
+
+.quick-upgrade-card {
+  background: linear-gradient(180deg, #fdf0ce, #e9c88e);
+  border: 1.5px solid var(--ui-sand-4);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 #fff8e2, 0 2px 0 rgba(90, 52, 24, 0.35);
+}
+
+.qu-label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: var(--ui-ink);
+}
+
+.qu-level {
+  color: var(--ui-clay);
+  font-weight: 800;
+}
+
+.qu-track {
+  background: rgba(90, 52, 24, 0.22);
+}
+
+.qu-fill {
+  background: linear-gradient(90deg, #ffd764, #ff9f1c);
+}
+
+.qu-btn {
+  background: linear-gradient(180deg, #ffd764, #f0a81e);
+  border: 1.5px solid #8a5a22;
+  border-radius: 9px;
+  color: #3a1f08;
+  font-weight: 800;
+  box-shadow: 0 2px 0 #a5641a;
+  font-size: 0.62rem;
+}
+
+/* ─────────────────────────  الشريط السفلي  ───────────────────────── */
+#bottom-bar {
+  background: linear-gradient(180deg, #6b4020 0%, #4a2913 60%, #33190b 100%);
+  border-top: 2px solid var(--ui-gold-d);
+  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 233, 168, 0.18);
+  padding-top: 4px;
+}
+
+.nav-btn {
+  color: #cbb08a;
+  gap: 2px;
+  border-radius: 14px;
+  padding: 2px 6px;
+  position: relative;
+}
+
+.nav-btn .nav-icon {
+  font-size: 1.25rem;
+  line-height: 1.1;
+  filter: grayscale(0.55) brightness(1.05);
+  transition: filter 0.2s, transform 0.2s;
+}
+
+.nav-btn .nav-label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.nav-btn.active .nav-icon {
+  filter: none;
+  transform: translateY(-1px) scale(1.06);
+}
+
+.nav-btn.active .nav-label {
+  color: var(--ui-gold-l);
+}
+
+.nav-btn.active::after {
+  content: "";
+  position: absolute;
+  inset-inline: 18%;
+  bottom: 3px;
+  height: 3px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, transparent, var(--ui-gold), transparent);
+  box-shadow: 0 0 10px rgba(255, 201, 60, 0.8);
+}
+
+.nav-btn-center .nav-icon {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  font-size: 1.35rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #ffe9a8, #d79a2b 70%, #a5641a);
+  border: 2px solid var(--ui-gold-l);
+  box-shadow: 0 0 0 3px rgba(90, 52, 24, 0.6), 0 6px 12px rgba(0, 0, 0, 0.45);
+  filter: none;
+  margin-top: -14px;
+}
+
+.nav-btn-center.active .nav-icon {
+  box-shadow: 0 0 0 3px rgba(90, 52, 24, 0.6), 0 0 18px rgba(255, 201, 60, 0.85);
+}
+
+.nav-center-glow {
+  display: none;
+}
+
+/* ─────────────────────────  الأزرار العامة  ───────────────────────── */
+button {
+  font-family: "Cairo", sans-serif;
+}
+
+.action-btn,
+.qu-btn,
+.war-start-btn,
+.btn-primary,
+.buy-btn,
+.upgrade-btn,
+.claim-btn,
+.offline-claim-btn,
+.promo-buy-btn {
+  background: linear-gradient(180deg, #ffd764, #f0a81e 70%, #e09510);
+  color: #3a1f08;
+  border: 2px solid #8a5a22;
+  border-radius: 12px;
+  font-weight: 900;
+  box-shadow: 0 4px 0 #a5641a, 0 8px 14px rgba(0, 0, 0, 0.22);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.action-btn:active,
+.qu-btn:active,
+.war-start-btn:active,
+.btn-primary:active,
+.buy-btn:active,
+.upgrade-btn:active,
+.claim-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #a5641a;
+}
+
+/* ─────────────────────────  البطاقات والألواح  ───────────────────────── */
+.war-mode-btn,
+.war-panel,
+.lands-top-card,
+.event-card,
+.task-card,
+.achievement-card,
+.ranking-card,
+.quest-card,
+.shop-item,
+.inventory-card,
+.crafting-card,
+.promo-panel,
+.panel,
+.card {
+  background: linear-gradient(180deg, #fdf0ce 0%, #f3d9a6 55%, #e8c78d 100%);
+  border: 2px solid #a4763a;
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 #fff8e2, inset 0 -2px 0 rgba(138, 90, 34, 0.25),
+    0 5px 0 rgba(90, 52, 24, 0.35), 0 12px 20px rgba(0, 0, 0, 0.22);
+  color: var(--ui-ink);
+}
+
+.war-section-title,
+.panel-header,
+.section-title {
+  color: var(--ui-ink);
+  font-weight: 900;
+}
+
+.war-mode-btn {
+  border-radius: 14px;
+  padding: 12px 6px 10px;
+}
+
+.war-mode-btn .war-mode-icon,
+.war-mode-btn span:first-child {
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.2));
+}
+
+.war-mode-btn.active,
+.war-mode-btn.selected {
+  border-color: var(--ui-gold-d);
+  box-shadow: inset 0 1px 0 #fff8e2, 0 0 0 2px rgba(255, 201, 60, 0.55),
+    0 5px 0 rgba(90, 52, 24, 0.35), 0 12px 20px rgba(0, 0, 0, 0.25);
+}
+
+/* ─────────────────────────  شاشة القرى (2.5D)  ───────────────────────── */
+.lands-page-full {
+  background: transparent;
+}
+
+/* صندوق واحد للخلفية والمباني: نسبة أبعاد الصورة نفسها (9:16) بدقة،
+   فلا تنزاح المباني عن مربعاتها على أي مقاس شاشة. */
+:root {
+  --lands-avail: calc(100dvh - var(--top-h) - var(--bottom-h));
+  --lands-w: min(100vw, 480px, calc(var(--lands-avail) * 0.5625));
+  --lands-h: calc(var(--lands-w) / 0.5625);
+  --lands-top: calc(var(--top-h) + (var(--lands-avail) - var(--lands-h)) / 2);
+}
+
+.lands-bg {
+  top: var(--lands-top) !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: var(--lands-w) !important;
+  height: var(--lands-h) !important;
+  max-width: none !important;
+  background-size: 100% 100% !important;
+  background-position: center center !important;
+  background-repeat: no-repeat !important;
+  background-color: #2a1708;
+  image-rendering: auto;
+  filter: saturate(1.04) contrast(1.02);
+}
+
+/* طبقة المباني بنفس الصندوق حرفياً — كل نسبة داخلها = نسبة من الصورة */
+.lands-buildings {
+  top: var(--lands-top) !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: var(--lands-w) !important;
+  height: var(--lands-h) !important;
+  max-width: none !important;
+  overflow: visible !important;
+}
+
+.lands-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 70% at 50% 108%, rgba(30, 15, 5, 0.55), transparent 62%),
+    linear-gradient(180deg, rgba(20, 10, 3, 0.35), transparent 22%, transparent 78%, rgba(20, 10, 3, 0.4));
+  pointer-events: none;
+}
+
+.lands-village-info,
+#lands-village-info {
+  top: 62px !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%);
+  width: auto !important;
+  max-width: 92%;
+  display: inline-flex !important;
+  gap: 10px;
+  padding: 4px 14px !important;
+  border-radius: 999px !important;
+  background: linear-gradient(180deg, rgba(60, 30, 10, 0.92), rgba(35, 18, 6, 0.95)) !important;
+  border: 1.5px solid rgba(255, 201, 60, 0.45);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  color: var(--ui-gold-l) !important;
+  backdrop-filter: none;
+  font-size: 0.66rem;
+  line-height: 1.4;
+}
+
+.lands-village-name {
+  font-weight: 900;
+  font-size: 0.72rem;
+  color: #fff3d6;
+}
+
+.lands-village-progress {
+  font-size: 0.62rem;
+  color: var(--ui-gold);
+  font-weight: 800;
+}
+
+/* عنصر المبنى */
+.lands-building {
+  /* الحافة السفلية للصورة على مركز البقعة المرسومة في الخلفية */
+  transform: translate(50%, -92%);
+  transform-origin: 50% 100%;
+  z-index: 2;
+  /* نسبة ثابتة من صندوق الخريطة: تكبر وتصغر مع الشاشة بلا انزياح */
+  --lb-w: 30%;
+  width: var(--lb-w);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  background: none;
+  border: 0;
+  padding: 0;
+  gap: 2px;
+}
+
+.lands-building:active {
+  transform: translate(50%, -100%) scale(0.97);
+}
+
+/* الأراضي المقفلة/الفارغة ليس لها صورة — تُوسَّط الشارة على مركز البقعة */
+.lands-state-locked,
+.lands-state-empty {
+  transform: translate(50%, -50%);
+  width: auto;
+  min-width: 0;
+}
+
+.lands-state-locked:active,
+.lands-state-empty:active {
+  transform: translate(50%, -50%) scale(0.97);
+}
+
+.lands-building-pad {
+  width: var(--lb-w);
+  height: auto;
+  background: none;
+  border-radius: 0;
+  filter: none;
+  position: relative;
+  display: block;
+}
+
+.lb-art {
+  width: 100%;
+  height: auto;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 8px rgba(60, 30, 10, 0.45));
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+.lands-building:active .lb-art {
+  transform: translateY(-2px) scale(1.02);
+}
+
+.lands-state-building .lb-art {
+  filter: grayscale(0.55) brightness(0.92) drop-shadow(0 8px 6px rgba(60, 30, 10, 0.4));
+}
+
+.lb-empty-plot {
+  width: 100%;
+  height: calc(var(--lb-w) * 0.78);
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  border: 2px dashed rgba(255, 201, 60, 0.55);
+  background: rgba(60, 30, 10, 0.18);
+  color: #ffe9a8;
+  font-size: 1.3rem;
+  backdrop-filter: blur(1px);
+}
+
+.lb-locked-plot {
+  /* البقعة مرسومة فعلاً في الخلفية — نضيف فقط شارة قفل صغيرة فوقها */
+  width: 100%;
+  height: auto;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+}
+
+.lb-lock {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: 0.95rem;
+  background: radial-gradient(circle at 40% 32%, rgba(74, 44, 20, 0.72), rgba(30, 15, 5, 0.78));
+  border: 1.5px dashed rgba(255, 233, 168, 0.55);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 233, 168, 0.18);
+  backdrop-filter: blur(2px);
+}
+
+.lands-state-locked .lands-state-badge {
+  display: none;
+}
+
+.lands-state-locked .lands-building-name {
+  opacity: 0.92;
+}
+
+.lands-state-badge {
+  position: absolute;
+  top: -5px;
+  inset-inline-start: -5px;
+  inset-inline-end: auto;
+  bottom: auto;
+  left: auto;
+  transform: none;
+  width: max-content;
+  font-size: 0.48rem;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: #3a1f08;
+  background: linear-gradient(180deg, #ffe9a8, #f0a81e);
+  border: 1px solid #8a5a22;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+  line-height: 1.5;
+}
+
+.lands-badge-locked {
+  background: linear-gradient(180deg, #6b4020, #3a1f0e);
+  color: #ffe9a8;
+  border-color: var(--ui-gold-d);
+}
+
+.lands-badge-done {
+  background: linear-gradient(180deg, #b7e98a, #4fae2a);
+  color: #14300a;
+  border-color: #2f7a18;
+}
+
+.lands-badge-progress {
+  background: linear-gradient(180deg, #ffd764, #ff9f1c);
+}
+
+.lands-badge-empty {
+  background: linear-gradient(180deg, #f3e2c0, #d8bd93);
+  color: #5a3418;
+}
+
+/* المبنى المبني: الاسم مخفي لأن الصورة واضحة والمساحة ضيقة — الاسم داخل نافذة الترقية */
+.lands-state-built .lands-building-name {
+  display: none;
+}
+
+.lands-state-building .lands-building-name {
+  font-size: 0.52rem;
+}
+
+.lands-building-name {
+  margin-top: 0;
+  display: inline-block;
+  font-size: 0.56rem;
+  font-weight: 900;
+  color: #fff3d6;
+  background: linear-gradient(180deg, rgba(60, 30, 10, 0.86), rgba(40, 20, 6, 0.9));
+  border: 1px solid rgba(255, 201, 60, 0.45);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+
+/* ─────────────────────────  HUD داخل الخريطة  ───────────────────────── */
+#mini-map {
+  width: 100px !important;
+  height: 100px !important;
+  bottom: calc(84px + var(--safe-b)) !important;
+  right: 10px !important;
+  border-radius: 14px !important;
+  border: 2px solid rgba(255, 201, 60, 0.55) !important;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), 0 10px 18px rgba(0, 0, 0, 0.4),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.4) !important;
+  background: rgba(40, 22, 8, 0.9) !important;
+}
+
+/* أزرار الكاميرا: عمود يمين فوق المينيماب (كانت فوق أزرار PvP والحفلات) */
+.zoom-btn {
+  right: 14px !important;
+  left: auto !important;
+  width: 44px !important;
+  height: 44px !important;
+  font-size: 1.35rem !important;
+  color: #3a1f08 !important;
+  background: linear-gradient(180deg, #ffe9a8, #e8b75a) !important;
+  border: 2px solid #8a5a22 !important;
+  box-shadow: 0 3px 0 #a5641a, 0 8px 14px rgba(0, 0, 0, 0.35) !important;
+}
+
+#zoom-in-btn {
+  bottom: calc(196px + var(--safe-b)) !important;
+}
+
+#zoom-out-btn {
+  bottom: calc(248px + var(--safe-b)) !important;
+}
+
+/* أزرار العالم (شات/تمركز/حفلة/PvP/نجدة): عمود يسار بتباعد صريح بلا تراكب */
+#world-buttons .chat-toggle-btn,
+#chat-toggle-btn,
+#recenter-btn,
+#party-world-btn,
+#pvp-targets-btn,
+#tribe-help-btn {
+  width: 44px !important;
+  height: 44px !important;
+  left: 12px !important;
+  right: auto !important;
+  font-size: 1.05rem !important;
+  background: linear-gradient(180deg, #fdf0ce, #e2c08a) !important;
+  border: 2px solid #8a5a22 !important;
+  color: #7a2e12 !important;
+  box-shadow: 0 3px 0 rgba(90, 52, 24, 0.55), 0 8px 14px rgba(0, 0, 0, 0.3) !important;
+}
+
+#recenter-btn {
+  bottom: calc(96px + var(--safe-b)) !important;
+}
+
+#chat-toggle-btn {
+  bottom: calc(150px + var(--safe-b)) !important;
+}
+
+#tribe-help-btn {
+  bottom: calc(204px + var(--safe-b)) !important;
+}
+
+#party-world-btn {
+  bottom: calc(258px + var(--safe-b)) !important;
+  background: linear-gradient(180deg, #62e08a, #1f9d55) !important;
+  color: #06240f !important;
+  border-color: #0f6b34 !important;
+}
+
+#pvp-targets-btn {
+  bottom: calc(312px + var(--safe-b)) !important;
+  background: linear-gradient(180deg, #ff9a7a, #d8432e) !important;
+  color: #fff3d6 !important;
+  border-color: #8f2a18 !important;
+}
+
+/* شريط «خطواتك الأولى»: شريط رفيع أعلى المحتوى بدل تغطية أزرار اللعب */
+.first-steps-banner {
+  top: calc(var(--top-h) + 8px) !important;
+  bottom: auto !important;
+  z-index: 95 !important;
+  width: min(94vw, 360px) !important;
+  max-width: 360px !important;
+  padding: 5px 10px !important;
+  border-radius: 12px !important;
+  border-width: 1.5px !important;
+  gap: 6px !important;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 8px 16px rgba(0, 0, 0, 0.35) !important;
+  background: linear-gradient(180deg, rgba(74, 41, 19, 0.96), rgba(43, 23, 9, 0.96)) !important;
+}
+
+.first-steps-banner .fs-goal {
+  font-size: 0.72rem !important;
+}
+
+.first-steps-banner .fs-hint {
+  font-size: 0.55rem !important;
+  margin-top: 0 !important;
+}
+
+.first-steps-banner .fs-reward {
+  font-size: 0.62rem !important;
+}
+
+.first-steps-banner .fs-progress {
+  font-size: 0.6rem !important;
+  padding: 2px 6px !important;
+}
+
+.first-steps-banner .fs-icon {
+  font-size: 1.05rem !important;
+}
+
+/* ─────────────────────────  النوافذ المنبثقة  ───────────────────────── */
+#modal-overlay,
+#confirm-overlay {
+  background: rgba(20, 10, 3, 0.65) !important;
+  backdrop-filter: blur(3px);
+}
+
+#modal-card,
+#confirm-card {
+  background: linear-gradient(180deg, #fdf0ce, #eccb92) !important;
+  border: 3px solid #8a5a22 !important;
+  border-radius: 20px !important;
+  box-shadow: inset 0 1px 0 #fff8e2, 0 8px 0 rgba(90, 52, 24, 0.5),
+    0 24px 40px rgba(0, 0, 0, 0.45) !important;
+  color: var(--ui-ink);
+}
+
+#modal-card h2,
+#modal-card h3,
+#confirm-card h3 {
+  color: var(--ui-ink);
+  font-weight: 900;
+}
+
+/* ─────────────────────────  تفاصيل صغيرة  ───────────────────────── */
+.chat-overlay {
+  background: linear-gradient(180deg, rgba(43, 23, 9, 0.92), rgba(26, 14, 5, 0.92));
+  border-top: 1px solid rgba(255, 201, 60, 0.25);
+}
+
+.notification-toast,
+.toast {
+  background: linear-gradient(180deg, #5a3418, #3a1f0e);
+  color: #fff3d6;
+  border: 1.5px solid var(--ui-gold-d);
+}
+
+/* منع أي عنصر عائم من مغادرة الشاشة أفقياً */
+#screen-content {
+  overflow-x: hidden;
+}
+
+@media (max-width: 380px) {
+  .top-avatar {
+    width: 30px;
+    height: 30px;
+  }
+
+  .top-res {
+    height: 24px;
+    padding: 0 7px 0 5px;
+  }
+
+  .lands-building {
+    --lb-w: clamp(74px, 26vw, 108px);
+  }
+
+  #mini-map {
+    width: 86px !important;
+    height: 86px !important;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   شاشات القوائم (التحالف • الحرب • الترتيب • الترقية …)
+   ══════════════════════════════════════════════════════════════════ */
+
+/* «خطواتك الأولى» تظهر في مكانها الصحيح فقط:
+   مهام القرية/التدريب على شاشات القوائم، ومهام القتال داخل الماب. */
+body:has(#gameCanvas.hidden) #first-steps-banner[data-scope="world"] {
+  display: none !important;
+}
+
+body:has(#gameCanvas:not(.hidden)) #first-steps-banner:not([data-scope="world"]) {
+  display: none !important;
+}
+
+#screen-content {
+  padding-top: 6px;
+  padding-bottom: 92px;
+}
+
+.screen-panel {
+  background: linear-gradient(180deg, rgba(58, 33, 16, 0.92), rgba(34, 19, 9, 0.94)) !important;
+  border: 1.5px solid rgba(201, 156, 84, 0.5) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 226, 160, 0.14) !important;
+  padding: 12px !important;
+}
+
+/* عنوان الشاشة */
+.panel-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px !important;
+  padding: 8px 12px !important;
+  font-size: 0.95rem !important;
+  font-weight: 900 !important;
+  color: #ffe6a8 !important;
+  background: linear-gradient(180deg, rgba(120, 74, 26, 0.55), rgba(70, 40, 14, 0.4)) !important;
+  border: 1px solid rgba(201, 156, 84, 0.36) !important;
+  border-radius: 12px !important;
+  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* بطاقات الشاشات: أصغر وأكثف — كانت كل معلومة تاخد بطاقة بعرض الشاشة */
+.alliance-card {
+  background: linear-gradient(180deg, #fbeccb, #efd8ac) !important;
+  border: 1.5px solid #b98c4a !important;
+  border-radius: 14px !important;
+  color: var(--ui-ink) !important;
+  box-shadow: 0 3px 0 rgba(138, 90, 34, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.7) !important;
+  padding: 9px 12px !important;
+  margin: 0 !important;
+}
+
+.alliance-card * {
+  color: var(--ui-ink) !important;
+}
+
+/* مكافآت القبيلة: صفّ من ثلاث بطاقات بدل عمود طويل */
+.alliance-bonuses {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+
+.alliance-card.bonus-card {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  font-size: 0.72rem !important;
+  padding: 8px 4px !important;
+  min-height: 54px;
+}
+
+/* رأس بطاقة التحالف: رمز ومنصب ومستوى في صف واحد */
+.alliance-main .alliance-tier-icon,
+.alliance-main .alliance-tier-name,
+.alliance-main .alliance-tier-level {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: auto !important;
+  height: auto !important;
+  font-size: 0.82rem !important;
+  line-height: 1.5 !important;
+  margin: 0 0 2px !important;
+}
+
+.alliance-main {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px 12px !important;
+  padding: 10px 12px !important;
+}
+
+.alliance-main .alliance-tier-bar-track {
+  flex: 1 0 100% !important;
+  width: 100% !important;
+  height: 6px !important;
+  border-radius: 999px !important;
+  background: rgba(90, 56, 20, 0.28) !important;
+  overflow: hidden;
+}
+
+.reputation-card {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 8px 12px !important;
+}
+
+/* الأزرار الكبيرة داخل الشاشات */
+#screen-content .btn-lg,
+#screen-content .btn-primary {
+  border-radius: 14px !important;
+}
+
+/* الحوار السينمائي: كان أزرق داكن — الآن لوح خشبي/رَقّ صحراوي */
+.cinematic-dialogue .dialogue-box {
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(255, 214, 138, 0.14), transparent 62%),
+    linear-gradient(180deg, #4a2c14 0%, #331c0c 55%, #24120a 100%) !important;
+  border: 2px solid #d9a94e !important;
+  border-radius: 22px !important;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 228, 162, 0.22),
+    0 0 0 5px rgba(90, 54, 20, 0.55) !important;
+  position: relative;
+}
+
+.cinematic-dialogue .dialogue-box::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(217, 169, 78, 0.35);
+  border-radius: 16px;
+  pointer-events: none;
+}
+
+.cinematic-dialogue .dialogue-box p {
+  color: #f6e7c8 !important;
+}
+
+.cinematic-dialogue .dialogue-box > div:first-child span:last-child {
+  color: #ffd487 !important;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55) !important;
+}
+
+.cinematic-dialogue .dialogue-box > div:last-child span {
+  color: #c9ab7c !important;
+}
+
+/* نافذة ترقية المبنى على شاشة القرية */
+#lands-modal .lands-modal-card,
+#modal-card {
+  border-radius: 20px !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   إصلاحات من تدقيق التخطيط المفوَّض (scratch/layout-audit.md)
+   ══════════════════════════════════════════════════════════════════ */
+
+/* كان min-height يُعاد تعريفه إلى 100vh في style-03، فيصبح صندوق
+   #screen-content أطول من المنفذ بمقدار ارتفاع الشريط العلوي (56px)،
+   ويبقى آخر 48px من كل قائمة مخفيًا تحت شريط التنقل بلا إمكانية تمرير. */
+#screen-content {
+  min-height: 0 !important;
+  padding-bottom: calc(var(--bottom-h) + var(--safe-b) + 12px) !important;
+}
+
+/* النوتش: كانت الشرائط تستخدم height ثابتاً مع padding داخل box-sizing
+   border-box، فيأكل الحشو من المحتوى بدل أن يضيف مساحة. */
+#top-bar {
+  height: calc(var(--top-h) + var(--safe-t)) !important;
+}
+
+#quick-panel {
+  top: calc(var(--top-h) + var(--safe-t)) !important;
+}
+
+#bottom-bar {
+  height: calc(var(--bottom-h) + var(--safe-b)) !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   أعلى شاشة الماب — صفوف ثابتة بلا أي تراكب
+   الصف 1: زر العودة (يسار) + عدّاد القتل (يمين)
+   الصف 2: صندوق اللاعبين (يسار) + المؤقت (يمين)
+   الصف 3: شريط المهمة المدمج (يمين)
+   الصف 4: إشعار واحد فقط (وسط) ثم سجل القتل
+   ══════════════════════════════════════════════════════════════════ */
+
+#br-players {
+  top: calc(var(--safe-t) + 66px) !important;
+  left: 10px !important;
+  right: auto !important;
+  font-size: 0.78rem !important;
+  padding: 3px 9px !important;
+  z-index: 92 !important;
+}
+
+#br-kills {
+  top: calc(var(--safe-t) + 14px) !important;
+  right: 10px !important;
+  left: auto !important;
+  font-size: 0.78rem !important;
+  padding: 3px 9px !important;
+  z-index: 92 !important;
+}
+
+#br-timer {
+  top: calc(var(--safe-t) + 62px) !important;
+  right: 10px !important;
+  left: auto !important;
+  transform: none !important;
+  font-size: 1.15rem !important;
+  z-index: 92 !important;
+}
+
+/* شريط المهمة داخل الماب: شريط صغير على اليمين لا يغطي أي صندوق معلومات */
+body:has(#gameCanvas:not(.hidden)) .first-steps-banner {
+  top: calc(var(--safe-t) + 102px) !important;
+  bottom: auto !important;
+  right: 10px !important;
+  left: auto !important;
+  transform: none !important;
+  width: max-content !important;
+  max-width: min(62vw, 232px) !important;
+  z-index: 91 !important;
+}
+
+/* على شاشات القوائم: أسفل الشاشة فوق شريط التنقل */
+body:has(#gameCanvas.hidden) .first-steps-banner {
+  top: auto !important;
+  bottom: calc(var(--bottom-h) + var(--safe-b) + 12px) !important;
+  right: 50% !important;
+  left: auto !important;
+  transform: translateX(50%) !important;
+  width: max-content !important;
+  max-width: min(92vw, 340px) !important;
+  z-index: 950 !important;
+}
+
+/* الإشعارات: منطقة مخصّصة تحت الصفوف + إشعار واحد في المرة */
+.notification-container {
+  top: calc(var(--safe-t) + 146px) !important;
+  left: 50% !important;
+  right: auto !important;
+  width: min(92vw, 330px) !important;
+  align-items: center !important;
+  z-index: 93 !important;
+}
+
+.notification-toast {
+  max-width: 100% !important;
+  white-space: normal !important;
+  text-align: center !important;
+}
+
+/* الأحدث فقط يظهر — لا تكدّس فوق غيره */
+.notification-toast:not(:last-child) {
+  display: none !important;
+}
+
+#br-kill-feed {
+  top: calc(var(--safe-t) + 196px) !important;
+  z-index: 91 !important;
+}
+
+#br-zone-warning {
+  top: auto !important;
+  bottom: calc(var(--bottom-h) + var(--safe-b) + 92px) !important;
+  z-index: 93 !important;
+}

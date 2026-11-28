@@ -316,7 +316,21 @@ describe('📖 إكمال الفصل الأول', () => {
     }
 
     expect(village.isVillageComplete()).toBe(true);
+    // 🐉 المباني وحدها لا تكفي — يجب هزيمة زعيم الفصل أولًا
+    expect(story.canCompleteChapter()).toBe(false);
+    story.markBossDefeated(story.currentChapterData.bossId);
     expect(story.canCompleteChapter()).toBe(true);
+  });
+
+  it('سبب التعذّر يوضّح أن الزعيم لم يُهزم', () => {
+    for (const building of village.buildings) {
+      building.fight(999999, economy);
+      building.constructTimer = 0;
+      building.update(10);
+    }
+    expect(story.getChapterBlockReason().code).toBe('boss');
+    story.markBossDefeated('wadi_boss');
+    expect(story.getChapterBlockReason()).toBeNull();
   });
 
   it('يجب أن يمنح إكمال الفصل XP ومكافآت', () => {
@@ -330,6 +344,7 @@ describe('📖 إكمال الفصل الأول', () => {
     const initialXp = economy.xp;
     const initialCash = economy.cash;
     
+    story.markBossDefeated(story.currentChapterData.bossId);
     const result = story.completeChapter();
     expect(result).toBe(true);
     
@@ -344,6 +359,7 @@ describe('📖 إكمال الفصل الأول', () => {
       building.update(10);
     }
 
+    story.markBossDefeated(story.currentChapterData.bossId);
     story.completeChapter();
     expect(story.currentChapter).toBe(2);
     expect(story.completedChapters).toContain(1);

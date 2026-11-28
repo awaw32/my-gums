@@ -7,10 +7,12 @@ const ALLIANCE_TIERS = [
 
 // 🎯 غارات التحالف: مستويات مختلفة من الغارات التعاونية
 const ALLIANCE_RAIDS = [
-  { level: 1, name: "غارة الواحة", bossId: "wadi_boss", powerReq: 5000, reward: { cash: 5000, gold: 500, gems: 50 } },
-  { level: 2, name: "غارة الأطلال", bossId: "palace_boss", powerReq: 15000, reward: { cash: 20000, gold: 2000, gems: 150 } },
-  { level: 3, name: "غارة الجبل", bossId: "mountain_boss", powerReq: 50000, reward: { cash: 75000, gold: 7500, gems: 500, artifacts: 10 } },
-  { level: 4, name: "غارة العرش", bossId: "final_boss", powerReq: 200000, reward: { cash: 250000, gold: 25000, gems: 1500, artifacts: 50, desertGem: 3 } },
+  // 💪 powerReq على مقياس القوة الموحدة (لاعب جديد ≈ 5,700) — كانت 15K/50K/200K
+  // فوق أقصى قوة ممكنة في المقياس القديم (≈ 4,200) فلا تُفتح الغارات 2-4 أبدًا
+  { level: 1, name: "غارة الواحة", bossId: "wadi_boss", powerReq: 6000, reward: { cash: 5000, gold: 500, gems: 50 } },
+  { level: 2, name: "غارة الأطلال", bossId: "palace_boss", powerReq: 60000, reward: { cash: 20000, gold: 2000, gems: 150 } },
+  { level: 3, name: "غارة الجبل", bossId: "mountain_boss", powerReq: 300000, reward: { cash: 75000, gold: 7500, gems: 500, artifacts: 10 } },
+  { level: 4, name: "غارة العرش", bossId: "final_boss", powerReq: 800000, reward: { cash: 250000, gold: 25000, gems: 1500, artifacts: 50, desertGem: 3 } },
 ];
 
 export { ALLIANCE_RAIDS };
@@ -308,10 +310,16 @@ export class AllianceManager {
     if (this.economy.power < raid.powerReq) return false;
 
     this._raidActive = true;
+    // ⚖️ صحة الزعيم نسبة إلى قوة اللاعب (50% = 25 ضربة بضرر 2%) — كانت
+    // powerReq×2: 10,000 صحة لغارة الواحة = ~100 ضربة للاعب الجديد
+    // 🎫 تذكرة الساحة: الغارة التالية بزعيم أضعف 25% (تُستهلك مرة واحدة)
+    const ticketMult = this.economy.arenaTicketReady ? 0.75 : 1;
+    if (this.economy.arenaTicketReady) this.economy.arenaTicketReady = false;
+    const bossHp = Math.max(2000, Math.floor(this.economy.power * 0.5 * ticketMult));
     this._raidBoss = {
       name: raid.name,
-      hp: raid.powerReq * 2,
-      maxHp: raid.powerReq * 2,
+      hp: bossHp,
+      maxHp: bossHp,
       damage: Math.floor(raid.powerReq * 0.01),
       alive: true,
       raidIndex,

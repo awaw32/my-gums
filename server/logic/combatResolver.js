@@ -1,6 +1,7 @@
 "use strict";
 
 const { computePlayerStats } = require("./formulas");
+const { getResearchEffects } = require("../db/research");
 const { ENEMY_TYPES } = require("../data/enemies");
 const { WEAPON_DEFS } = require("../db/databaseHelper");
 const { getAllianceBonuses } = require("./allianceManager");
@@ -164,8 +165,21 @@ function resolveMonsterKill(playerData, monster, now) {
     }
   }
 
+  // 🏜️ «سراب الصحراء» (بحث سري: تفادي +2% لكل مستوى) — كان يُحسب في
+  // getResearchEffects ولا يُطبَّق في أي قتال يحسمه الخادم. يتفادى اللاعب
+  // ضرر ارتداد الوحش بسقف 50%.
+  let playerDodged = false;
+  if (returnDamage > 0) {
+    const dodge = Math.min(50, Math.max(0, Number(getResearchEffects(playerData).dodgePercent) || 0));
+    if (dodge > 0 && Math.random() < dodge / 100) {
+      returnDamage = 0;
+      playerDodged = true;
+    }
+  }
+
   return {
     valid: true,
+    playerDodged,
     damage: finalDamage,
     remainingHp: monster.hp,
     isCrit: hit.isCrit,
@@ -240,6 +254,40 @@ function computeLoot(playerPower, won) {
   return { cash: Math.min(lost, 50000), gold: 0 };
 }
 
+// 🏺 غنائم الزعماء — نسخة الخادم من lootTable في js/combat/epic-bosses.js
+// (التطابق محمي في tests/boss-loot-parity.test.js). كانت الجواهر والمخطوطات
+// معلنة في تلك الجداول ولا تُمنح، وجوهرة الصحراء تُسقط من الزعيم النهائي فقط
+// (مرة واحدة في اللعبة كلها) مع أن نجوم 4⭐ تحتاج 1 و5⭐ تحتاج 3 لكل سلاح.
+// الآن كل زعيم فصل يُسقط 1-3 جواهر صحراء.
+const BOSS_LOOT_TABLE = {
+  wadi_boss:     { cash: [100, 200], gold: [30, 60], artifacts: 2, desertGem: [1, 2] },
+  palace_boss:   { cash: [400, 800], gold: [80, 160], scrolls: [10, 20], artifacts: 4, desertGem: [1, 3] },
+  mountain_boss: { cash: [1500, 3000], gold: [200, 400], gems: [10, 20], artifacts: 8, desertGem: [1, 3] },
+  plains_boss:   { cash: [5000, 10000], gold: [500, 1000], gems: [50, 100], artifacts: 15, desertGem: [1, 3] },
+  final_boss:    { cash: [20000, 40000], gold: [2000, 4000], gems: [500, 1000], desertGem: [3, 5], artifacts: 30 },
+};
+const BOSS_LOOT_FALLBACK = { artifacts: 1, desertGem: [1, 1] };
+
+/** [min,max] شامل الطرفين؛ رقم ثابت يُعاد كما هو */
+function rollRange(range) {
+  if (Array.isArray(range)) {
+    const min = Math.max(0, Math.floor(range[0]));
+    const max = Math.max(min, Math.floor(range[1]));
+    return min + Math.floor(Math.random() * (max - min + 1));
+  }
+  return Math.max(0, Math.floor(range || 0));
+}
+
+function rollBossLoot(enemyId) {
+  const t = BOSS_LOOT_TABLE[enemyId] || BOSS_LOOT_FALLBACK;
+  return {
+    artifacts: rollRange(t.artifacts),
+    desertGem: rollRange(t.desertGem),
+    scrolls: rollRange(t.scrolls),
+    gems: rollRange(t.gems),
+  };
+}
+
 function computeMonsterReward(monster, playerData) {
   const power = playerData.army_power || 5000;
   const level = playerData.level || 1;
@@ -271,10 +319,14 @@ function computeMonsterReward(monster, playerData) {
   if (upgradeTreeEffects.tradeIncomeMult > 1) {
     cash = Math.floor(cash * upgradeTreeEffects.tradeIncomeMult);
   }
-  const artifacts = monster.isBoss ? 1 + Math.floor(Math.random() * 2) : 0;
-  const desertGem = monster.enemyId === "final_boss" ? 1 : 0;
-  const cashBonus = monster.isBoss ? Math.floor(cash * 0.5) : 0;
-  return { cash, gold, artifacts, desertGem, cashBonus };
+  const boss = monster.isBoss ? rollBossLoot(monster.enemyId) : null;
+  const artifacts = boss ? boss.artifacts : 0;
+  const desertGem = boss ? boss.desertGem : 0;
+  const cashBonus = boss ? Math.floor(cash * 0.5) : 0;
+  // 📜💎 من تعريف الوحش نفسه (rewardScrolls/rewardGems من data/enemies.js)
+  const scrolls = Math.max(0, Math.floor(monster.rewardScrolls || 0)) + (boss ? boss.scrolls : 0);
+  const gems = Math.max(0, Math.floor(monster.rewardGems || 0)) + (boss ? boss.gems : 0);
+  return { cash, gold, artifacts, desertGem, cashBonus, scrolls, gems };
 }
 
 module.exports = {
@@ -283,6 +335,9 @@ module.exports = {
   simulatePvPFull,
   computeLoot,
   computeMonsterReward,
+  rollBossLoot,
+  rollRange,
+  BOSS_LOOT_TABLE,
   WEAPON_COMBAT_STATS,
   defenseDamageMultiplier,
   MAX_DEFENSE_REDUCTION_PERCENT,

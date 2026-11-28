@@ -6,7 +6,7 @@ export function getBossPhaseConfig(bossId) {
         { threshold: 0.6, triggered: false, name: "طور العاصفة", enrage: { damageMult: 1.3 }, summon: { enemyId: "desert_wolf", count: 2 } },
         { threshold: 0.25, triggered: false, name: "طور الرمال المتحركة", enrage: { damageMult: 1.6 }, summon: { enemyId: "desert_scorpion", count: 3 }, special: "sandstorm_wave" },
       ],
-      lootTable: { cash: [100, 200], gold: [30, 60], artifacts: 2, guaranteed: ["artifacts"] },
+      lootTable: { cash: [100, 200], gold: [30, 60], artifacts: 2, desertGem: [1, 2], guaranteed: ["artifacts", "desertGem"] },
       enrageTimer: 90,
       lore: "ذئب الواحة — حارس الواحة القديم, يستدعي العواصف والرمال المتحركة لردع الغزاة",
     },
@@ -16,7 +16,7 @@ export function getBossPhaseConfig(bossId) {
         { threshold: 0.6, triggered: false, name: "طور الرمال المسحورة", enrage: { damageMult: 1.35 }, summon: { enemyId: "palace_ghost", count: 2 } },
         { threshold: 0.3, triggered: false, name: "طور صرخة الصحراء", enrage: { damageMult: 1.7 }, special: "summon_shield", summon: { enemyId: "shadow_knight", count: 2 } },
       ],
-      lootTable: { cash: [400, 800], gold: [80, 160], scrolls: [10, 20], artifacts: 4, guaranteed: ["scrolls", "artifacts"] },
+      lootTable: { cash: [400, 800], gold: [80, 160], scrolls: [10, 20], artifacts: 4, desertGem: [1, 3], guaranteed: ["scrolls", "artifacts", "desertGem"] },
       enrageTimer: 120,
       lore: "ساحر الرمال — يستخدم سحر الرمال القديم لحماية كنوز القصر المدفونة",
     },
@@ -26,7 +26,7 @@ export function getBossPhaseConfig(bossId) {
         { threshold: 0.65, triggered: false, name: "طور لهيب الصحراء", enrage: { damageMult: 1.4 }, special: "desert_fire_aoe", summon: { enemyId: "mountain_warrior", count: 3 } },
         { threshold: 0.3, triggered: false, name: "طور زلزال الرمال", enrage: { damageMult: 1.8 }, special: "sand_quake", summon: { enemyId: "iron_knight", count: 2 } },
       ],
-      lootTable: { cash: [1500, 3000], gold: [200, 400], gems: [10, 20], artifacts: 8, guaranteed: ["gems", "artifacts"] },
+      lootTable: { cash: [1500, 3000], gold: [200, 400], gems: [10, 20], artifacts: 8, desertGem: [1, 3], guaranteed: ["gems", "artifacts", "desertGem"] },
       enrageTimer: 150,
       lore: "تنين الجبل — كائن أسطوري ينام تحت الرمال منذ قرون, يستيقظ لحرق كل شيء",
     },
@@ -36,7 +36,7 @@ export function getBossPhaseConfig(bossId) {
         { threshold: 0.55, triggered: false, name: "طور حصار القافلة", enrage: { damageMult: 1.45 }, summon: { enemyId: "bandit", count: 4 } },
         { threshold: 0.2, triggered: false, name: "طور عاصفة السهول", enrage: { damageMult: 2.0 }, special: "sand_barrage", summon: { enemyId: "war_sorcerer", count: 2 } },
       ],
-      lootTable: { cash: [5000, 10000], gold: [500, 1000], gems: [50, 100], artifacts: 15, guaranteed: ["gems", "artifacts"] },
+      lootTable: { cash: [5000, 10000], gold: [500, 1000], gems: [50, 100], artifacts: 15, desertGem: [1, 3], guaranteed: ["gems", "artifacts", "desertGem"] },
       enrageTimer: 180,
       lore: "جيش الغزاة — جيش ضخم من قطاع الطرق وسحرة الحرب يجتاح السهول بحثاً عن الكنوز",
     },
@@ -47,7 +47,7 @@ export function getBossPhaseConfig(bossId) {
         { threshold: 0.4, triggered: false, name: "طور لعنة الرمال", enrage: { damageMult: 2.0 }, special: "sand_curse", summon: { enemyId: "desert_guardian", count: 2 } },
         { threshold: 0.15, triggered: false, name: "طور صقر الموت", enrage: { damageMult: 2.5 }, special: "desert_wrath", summon: { enemyId: "sand_devil", count: 3 } },
       ],
-      lootTable: { cash: [20000, 40000], gold: [2000, 4000], gems: [500, 1000], desertGem: 2, artifacts: 30, guaranteed: ["gems", "desertGem", "artifacts"] },
+      lootTable: { cash: [20000, 40000], gold: [2000, 4000], gems: [500, 1000], desertGem: [3, 5], artifacts: 30, guaranteed: ["gems", "desertGem", "artifacts"] },
       enrageTimer: 240,
       lore: "صقر الصحراء — الحارس الأخير للعرش, طائر أسطوري يتحكم بالرياح والعواصف",
     },
@@ -228,19 +228,45 @@ export function updateBossEnrage(world, monster, bossConfig, dt) {
   }
 }
 
-export function getEpicBossLoot(bossId, _world) {
+/** [min,max] شامل الطرفين — نفس دلالة rollRange في server/logic/combatResolver.js */
+export function rollRange(range) {
+  if (Array.isArray(range)) {
+    const min = Math.max(0, Math.floor(range[0]));
+    const max = Math.max(min, Math.floor(range[1]));
+    return min + Math.floor(Math.random() * (max - min + 1));
+  }
+  return Math.max(0, Math.floor(range || 0));
+}
+
+/**
+ * 🏺 غنائم الزعيم الملحمي — تُطبَّق على العميل لزعماء الحملة المحليين
+ * (world.js)، بينما زعماء الخادم يحسمون غنائمهم في server/logic/combatResolver.js
+ * من الجدول المطابق (محفوظ التطابق في tests/boss-loot-parity.test.js).
+ * كانت هذه الجداول معلنة ولا يقرأها أي مسار لعب فعلي.
+ */
+export function rollEpicBossLoot(bossId) {
   const config = getBossPhaseConfig(bossId);
-  if (!config) return { cash: 0, gold: 0, gems: 0, scrolls: 0, artifacts: 0, desertGem: 0, cashBonus: 0 };
-  const table = config.lootTable;
   const result = { cash: 0, gold: 0, gems: 0, scrolls: 0, artifacts: 0, desertGem: 0, cashBonus: 0 };
-  if (table.cash) result.cash = Math.floor(table.cash[0] + Math.random() * (table.cash[1] - table.cash[0]));
-  if (table.gold) result.gold = Math.floor(table.gold[0] + Math.random() * (table.gold[1] - table.gold[0]));
-  if (table.gems) result.gems = Math.floor(table.gems[0] + Math.random() * (table.gems[1] - table.gems[0]));
-  if (table.scrolls) result.scrolls = Math.floor(table.scrolls[0] + Math.random() * (table.scrolls[1] - table.scrolls[0]));
-  result.artifacts = table.artifacts || 0;
-  result.desertGem = table.desertGem || 0;
+  const table = config && config.lootTable;
+  if (!table) return result;
+  result.cash = rollRange(table.cash);
+  result.gold = rollRange(table.gold);
+  result.gems = rollRange(table.gems);
+  result.scrolls = rollRange(table.scrolls);
+  result.artifacts = rollRange(table.artifacts);
+  result.desertGem = rollRange(table.desertGem);
   result.cashBonus = result.cash;
   return result;
+}
+
+/** جدول الغنائم الخام لزعيم (للاختبار والمقارنة مع الخادم) */
+export function getEpicBossLootTable(bossId) {
+  return getBossPhaseConfig(bossId)?.lootTable || null;
+}
+
+/** اسم قديم — يبقى للتوافق مع أي مستدعٍ سابق */
+export function getEpicBossLoot(bossId, _world) {
+  return rollEpicBossLoot(bossId);
 }
 
 export { PHASE_MINIONS };

@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v5';
+const CACHE_VERSION = 'v7';
 const CACHE_NAME = `desert-kingdom-${CACHE_VERSION}`;
 
 const STATIC_ASSETS = [
@@ -63,7 +63,7 @@ self.addEventListener('notificationclick', (event) => {
 });
 
 function isStaticAsset(pathname) {
-  return /\.(css|js|png|jpg|jpeg|gif|svg|ico|woff2?|ttf|eot|json)$/.test(pathname);
+  return /\.(css|js|png|jpg|jpeg|webp|gif|svg|ico|woff2?|ttf|eot|json)$/.test(pathname);
 }
 
 function isHTML(pathname) {

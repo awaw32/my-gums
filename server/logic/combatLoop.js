@@ -41,6 +41,11 @@ function createCombatLoop(deps) {
       damage: scaled.damage,
       rewardMoney: scaled.reward.cash || 5,
       rewardGold: scaled.reward.gold || 1,
+      // 📜💎 المخطوطات والجواهر المعلنة في تعريف الوحش (data/enemies.js) — كانت
+      // تُفقد هنا ولا تصل إلى computeMonsterReward، فلا تُمنح للاعب أبدًا
+      rewardScrolls: scaled.reward.scrolls || 0,
+      rewardGems: scaled.reward.gems || 0,
+      isBoss: !!enemy.isBoss,
       x, y, spawnX: x, spawnY: y,
       alive: true, respawnTimer: 0,
       _spawnTime: Date.now(),

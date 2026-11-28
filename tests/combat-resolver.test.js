@@ -147,7 +147,10 @@ describe('Combat Resolver (Server-Authoritative)', () => {
     };
     const player = basePlayer();
     const reward = computeMonsterReward(monster, player);
-    expect(reward.desertGem).toBe(1);
+    // 💠 صار الغنائم من BOSS_LOOT_TABLE نطاقًا [3,5] بدل قيمة ثابتة
+    expect(reward.desertGem).toBeGreaterThanOrEqual(3);
+    expect(reward.desertGem).toBeLessThanOrEqual(5);
+    expect(reward.artifacts).toBe(30);
   });
 
   it('computeMonsterReward should handle zero-armed player gracefully', () => {

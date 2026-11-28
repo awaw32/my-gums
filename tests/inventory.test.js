@@ -1,8 +1,8 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+﻿import { describe, it, expect, beforeEach } from 'vitest';
 import { InventoryManager } from '../js/inventory.js';
 
 function makeMockEconomy() {
-  const resources = { gold: 500, gems: 50, food: 100, hammers: 60, scrolls: 40, cash: 200 };
+  const resources = { gold: 500, gems: 50, food: 100, hammers: 60, scrolls: 40, cash: 200, herbs: 50, salt: 50, leather: 50, copper: 50 };
   return {
     resources,
     canAfford: function(type, cost) { return (this.resources[type] || 0) >= cost; },
@@ -26,9 +26,9 @@ describe('InventoryManager', () => {
   });
 
   describe('getAllRecipes', () => {
-    it('should return all 10 recipes', () => {
+    it('should return all 12 recipes', () => {
       const recipes = inv.getAllRecipes();
-      expect(recipes).toHaveLength(10);
+      expect(recipes).toHaveLength(12);
       expect(recipes[0].id).toBe('r1');
     });
   });
@@ -142,7 +142,7 @@ describe('InventoryManager', () => {
     it('getState should return items and recipes', () => {
       const state = inv.getState();
       expect(state.items).toBeDefined();
-      expect(state.recipes).toHaveLength(10);
+      expect(state.recipes).toHaveLength(12);
     });
 
     it('getSaveData should return items and maxCapacity', () => {

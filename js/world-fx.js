@@ -9,44 +9,106 @@ export function injectFxMethods(WorldMap) {
   };
 
   /**
-   * 🪨 يخزّن شكل كل صخرة (الظل + التدرّج + بقع التظليل) في canvas صغير مرة واحدة
-   * بدل إعادة إنشاء التدرّجات وإعادة الرسم كل فريم — نفس أسلوب تخزين الـ sprites.
+   * 🪨 صخور الصحراء الكرتونية (2.5D) — مجموعة جلاميد متعددة الأوجه بخطوط
+   * خارجية دافئة، تدرّج إضاءة من أعلى، تشقّقات، وظل أرضي ناعم.
+   * تُرسم مرة واحدة لكل صخرة عند بدء اللعب وتُخزَّن كـ canvas (صفر تكلفة أثناء اللعب).
    */
   WorldMap.prototype._prerenderObstacleSprites = function () {
     if (!this.MAP_OBSTACLES) { this._obstacleSprites = []; return; }
-    this._obstacleSprites = this.MAP_OBSTACLES.map((rock) => {
-      const { r } = rock;
-      const size = Math.ceil(r * 2.4);
-      const cx = size / 2, cy = size / 2;
+
+    this._obstacleSprites = this.MAP_OBSTACLES.map((rock, index) => {
+      const r = rock.r;
+      const size = Math.ceil(r * 2.7);
+      const cx = size / 2;
+      const cy = size / 2;
       const canvas = document.createElement("canvas");
       canvas.width = size;
       canvas.height = size;
       const ctx = canvas.getContext("2d");
 
-      // ظل أسفل الصخرة
-      ctx.fillStyle = "rgba(0,0,0,0.18)";
-      ctx.beginPath();
-      ctx.ellipse(cx, cy + r * 0.55, r * 0.9, r * 0.32, 0, 0, Math.PI * 2);
-      ctx.fill();
+      // مولّد شبه عشوائي ثابت لكل صخرة — شكل مختلف بلا تغيّر بين الجلسات
+      const rnd = (i) => {
+        const n = Math.sin((index + 1) * 12.9898 + i * 78.233) * 43758.5453;
+        return n - Math.floor(n);
+      };
 
-      const grad = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.35, r * 0.1, cx, cy, r);
-      grad.addColorStop(0, "#a8998a");
-      grad.addColorStop(0.55, "#8a7a6a");
-      grad.addColorStop(1, "#5c4d3f");
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, r * 0.85, r * 0.7, 0, 0, Math.PI * 2);
-      ctx.fill();
+      const outline = Math.max(2, r * 0.05);
 
-      // بقع تظليل بسيطة لإحساس صخري خشن
-      ctx.fillStyle = "rgba(0,0,0,0.12)";
-      ctx.beginPath();
-      ctx.ellipse(cx + r * 0.25, cy + r * 0.1, r * 0.3, r * 0.18, 0.4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "rgba(255,255,255,0.10)";
-      ctx.beginPath();
-      ctx.ellipse(cx - r * 0.28, cy - r * 0.25, r * 0.22, r * 0.14, -0.3, 0, Math.PI * 2);
-      ctx.fill();
+      // ظل أرضي ناعم بثلاث طبقات
+      for (let i = 3; i >= 1; i--) {
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + r * 0.56, r * (0.58 + i * 0.13), r * (0.18 + i * 0.05), 0, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(58,32,16,${0.11 / i})`;
+        ctx.fill();
+      }
+
+      const drawBoulder = (bx, by, br, back) => {
+        const pts = 9;
+        ctx.beginPath();
+        for (let i = 0; i <= pts; i++) {
+          const a = (i / pts) * Math.PI * 2 - Math.PI / 2;
+          const wob = 0.84 + rnd(i * 3 + bx * 0.13) * 0.22;
+          const px = bx + Math.cos(a) * br * wob;
+          const py = by + Math.sin(a) * br * wob * 0.84;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        const g = ctx.createLinearGradient(bx, by - br, bx, by + br);
+        if (back) {
+          g.addColorStop(0, "#c9975f");
+          g.addColorStop(0.55, "#ad7b46");
+          g.addColorStop(1, "#7f5530");
+        } else {
+          g.addColorStop(0, "#e6bb8c");
+          g.addColorStop(0.5, "#c98f57");
+          g.addColorStop(1, "#8f5f33");
+        }
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.lineWidth = outline;
+        ctx.strokeStyle = "#4a2a12";
+        ctx.lineJoin = "round";
+        ctx.stroke();
+
+        // إضاءة أعلى-يسار
+        ctx.beginPath();
+        ctx.ellipse(bx - br * 0.26, by - br * 0.36, br * 0.36, br * 0.2, -0.5, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255,238,200,0.4)";
+        ctx.fill();
+
+        // ظل أسفل الجسم
+        ctx.beginPath();
+        ctx.ellipse(bx + br * 0.16, by + br * 0.42, br * 0.5, br * 0.16, 0.08, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(74,42,18,0.22)";
+        ctx.fill();
+
+        // تشقّق
+        ctx.beginPath();
+        ctx.moveTo(bx + br * 0.08, by - br * 0.42);
+        ctx.lineTo(bx + br * 0.26, by - br * 0.06);
+        ctx.lineTo(bx + br * 0.04, by + br * 0.3);
+        ctx.strokeStyle = "rgba(74,42,18,0.45)";
+        ctx.lineWidth = Math.max(1, outline * 0.38);
+        ctx.lineCap = "round";
+        ctx.stroke();
+      };
+
+      // صخرتان خلفيتان ثم الصخرة الرئيسية
+      drawBoulder(cx - r * 0.46, cy + r * 0.02, r * 0.36, true);
+      drawBoulder(cx + r * 0.48, cy + r * 0.06, r * 0.32, true);
+      drawBoulder(cx, cy - r * 0.06, r * 0.72, false);
+
+      // حبيبات رمل صغيرة عند القاعدة
+      for (let i = 0; i < 7; i++) {
+        const a = rnd(i + 21) * Math.PI * 2;
+        const d = r * (0.55 + rnd(i + 41) * 0.42);
+        ctx.beginPath();
+        ctx.ellipse(cx + Math.cos(a) * d, cy + r * 0.48 + Math.sin(a) * r * 0.12,
+          r * 0.035, r * 0.022, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(120,80,42,0.35)";
+        ctx.fill();
+      }
 
       return { canvas, offsetX: cx, offsetY: cy };
     });
