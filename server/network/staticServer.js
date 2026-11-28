@@ -9,7 +9,7 @@ const rootDir = path.resolve(__dirname, "../../", BUILD_DIR);
 // ═══ الضغط ═══
 // الأنواع النصية فقط. الضغط يُنفَّذ مرة واحدة لكل ملف ويُخزَّن في الذاكرة،
 // فالتكلفة على 1 vCPU تدفع مرة واحدة لا في كل طلب.
-const COMPRESSIBLE_EXTS = new Set([".js", ".css", ".html", ".json", ".svg", ".txt", ".webmanifest", ".map"]);
+const COMPRESSIBLE_EXTS = new Set([".js", ".css", ".html", ".json", ".svg", ".txt", ".xml", ".webmanifest", ".map"]);
 const GZIP_CACHE = new Map();
 const BR_CACHE = new Map();
 const MAX_CACHE_ENTRIES = 64;
