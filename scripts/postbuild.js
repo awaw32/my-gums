@@ -1,27 +1,31 @@
 "use strict";
 /**
- * نسخ الأصول الثابتة إلى dist بعد `vite build`.
+ * نسخ الأصول الثابتة بعد `vite build`.
  *
- * سابقًا كان هذا أمرًا مضمّنًا في package.json يفشل بالكامل إذا غاب ملف واحد
- * (`ENOENT: lstat robots.txt`) — وهذا ما أوقف بناء الإنتاج مرة كاملة.
- * الآن كل ملف يُنسخ باستقلال: المفقود يُتخطّى مع تحذير، ولا يُسقط البناء.
+ * لماذا سكربت منفصل: سابقًا كان أمرًا مضمّنًا في package.json يسقط بالكامل
+ * إذا غاب ملف واحد (`ENOENT: lstat robots.txt`) — أوقف بناء الإنتاج مرة.
+ *
+ * DIST_DIR: مجلد الإخراج (افتراضي "dist"). يستخدمه scripts/auto-deploy.sh
+ * لبناء نسخة جديدة في "dist-next" قبل تبديلها، كي لا يرى اللاعبون بناءً نصف مكتمل.
  */
 const fs = require("fs");
 const path = require("path");
 
+const DIST = process.env.DIST_DIR || "dist";
+
 const COPIES = [
-  ["config", "dist/config", { recursive: true }],
-  ["sw.js", "dist/sw.js"],
-  ["assets/images", "dist/assets/images", { recursive: true }],
-  ["img", "dist/img", { recursive: true }],
-  ["privacy.html", "dist/privacy.html"],
-  ["terms.html", "dist/terms.html"],
-  ["manifest.json", "dist/manifest.json"],
-  ["robots.txt", "dist/robots.txt"],
-  ["sitemap.xml", "dist/sitemap.xml"],
+  ["config", `${DIST}/config`, { recursive: true }],
+  ["sw.js", `${DIST}/sw.js`],
+  ["assets/images", `${DIST}/assets/images`, { recursive: true }],
+  ["img", `${DIST}/img`, { recursive: true }],
+  ["privacy.html", `${DIST}/privacy.html`],
+  ["terms.html", `${DIST}/terms.html`],
+  ["manifest.json", `${DIST}/manifest.json`],
+  ["robots.txt", `${DIST}/robots.txt`],
+  ["sitemap.xml", `${DIST}/sitemap.xml`],
 ];
 
-// ملفات اختيارية: غيابها لا يُعدّ خطأ (robots/sitemap تُضاف لاحقًا مثلًا)
+// ملفات اختيارية: غيابها ليس خطأ
 const OPTIONAL = new Set(["robots.txt", "sitemap.xml"]);
 
 let failed = false;
@@ -36,6 +40,7 @@ for (const [src, dest, opts] of COPIES) {
       failed = true;
       continue;
     }
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.cpSync(src, dest, { force: true, ...(opts || {}) });
     console.log(`[postbuild] ${src} → ${dest}`);
   } catch (err) {

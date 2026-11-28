@@ -87,6 +87,36 @@ git checkout -- package-lock.json && git pull && npm install && git checkout -- 
 
 **تحقق ما بعد النشر (روابط يجب أن تكون 404):** `/server.js` · `/package.json` · `/tests/*` · `/docs/*` · `/.env` · `/api/players`
 **ويجب أن تكون 200:** `/` · `/manifest.json` · `/sw.js` · `/privacy.html` · `/terms.html` · `/config/images.js` · `/health`
+**الفحص الجاهز:** `bash scripts/health-check.sh` — ينتظر خروج الخادم من نافذة إعادة التشغيل، ثم يفحص 20 بندًا ويُرجع رمز خروج.
+
+---
+
+## 6.1 النشر التلقائي (بدون SSH خارجي)
+
+`scripts/auto-deploy.sh` يسحب `origin/main` ويبني ويبدّل ذرّيًا، فتحتاج فقط إلى `git push`.
+
+**التثبيت مرة واحدة على السيرفر:**
+
+```bash
+chmod +x /var/www/my-gums/scripts/auto-deploy.sh
+(crontab -l 2>/dev/null; echo "*/5 * * * * /var/www/my-gums/scripts/auto-deploy.sh >> /var/log/my-gums-deploy.log 2>&1") | crontab -
+crontab -l | tail -1
+```
+
+**ما يفعله في كل دورة:**
+1. يقارن `HEAD` بـ`origin/main` — لا تغيير ← يخرج بلا فعل.
+2. `flock` يمنع تشغيلين متزامنين.
+3. `git merge --ff-only` — أي تشعّب يوقف النشر ولا يلمس الموقع.
+4. `npm install` ثم ينظّف `package-lock.json`.
+5. (اختياري) `AUTO_DEPLOY_TESTS=1` يشغّل `vitest` كبوابة.
+6. **بناء إلى `dist-next` لا إلى `dist`** — بناء فاشل يترك الموقع على نسخته الحالية.
+7. تبديل `dist` ↔ `dist-next` ذرّيًا، مع الاحتفاظ بـ`dist-old` للإرجاع.
+8. `pm2 restart` ثم `curl /health` — إن فشل، يُرجع النسخة السابقة ويعيد التشغيل.
+
+**المراقبة:** `tail -f /var/log/my-gums-deploy.log`
+**الإيقاف المؤقت:** `crontab -e` ثم تعليق السطر.
+
+> إن كان الوكيل لا يستطيع تنفيذ SSH (حجب على مستوى صندوق التنفيذ — `ssh` و`ssh-keygen` يُرجعان 255 بلا مخرجات)، فهذا المسار هو البديل: الدفع من جهاز التطوير، والسحب من السيرفر.
 
 ---
 
