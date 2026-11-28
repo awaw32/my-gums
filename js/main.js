@@ -847,6 +847,77 @@ async function init() {
         if (srv && typeof srv.saveVersion === 'number') window._playerSaveVersion = srv.saveVersion;
       }).catch(() => { /* fallback: local cooldown still prevents spam */ });
     },
+    syncShopExchange(exchangeId, unit, onSync) {
+      networkManager.post(`/api/players/${encodeURIComponent(PLAYER_USERNAME)}/shop-exchange`, {
+        exchangeId,
+        requestId: makeReqId('se'),
+      }, { timeout: 6000, retries: 1 }).then((srv) => {
+        if (srv && srv.ok) {
+          if (typeof srv.cash === 'number') economy.cash = srv.cash;
+          if (typeof srv.gold === 'number') economy.gold = srv.gold;
+          if (typeof srv.gems === 'number') economy.gems = srv.gems;
+          if (typeof srv.saveVersion === 'number') window._playerSaveVersion = srv.saveVersion;
+          if (onSync) onSync();
+        }
+      }).catch((err) => {
+        if (err && err.status === 409 && unit) {
+          economy.spend(unit.to, unit.get);
+          economy.addRaw(unit.from, unit.pay);
+          ui.showNotification('↩️ رُفض صرف المتجر من الخادم — أُعيد الرصيد');
+          ui.updateTopBar();
+          if (onSync) onSync();
+        }
+      });
+    },
+    syncCraft(recipeId, prevInventorySnapshot, onSync) {
+      networkManager.post(`/api/players/${encodeURIComponent(PLAYER_USERNAME)}/craft`, {
+        recipeId,
+        requestId: makeReqId('cr'),
+      }, { timeout: 6000, retries: 1 }).then((srv) => {
+        if (srv && srv.ok) {
+          for (const k of ['cash', 'gold', 'gems']) {
+            if (typeof srv[k] === 'number') economy[k] = srv[k];
+          }
+          for (const k of ['food', 'hammers', 'scrolls', 'salt', 'leather', 'copper', 'herbs']) {
+            if (typeof srv[k] === 'number') economy.resources[k] = srv[k];
+          }
+          if (srv.inventory) inventory.loadState(srv.inventory);
+          if (typeof srv.saveVersion === 'number') window._playerSaveVersion = srv.saveVersion;
+          if (onSync) onSync();
+        }
+      }).catch((err) => {
+        if (err && err.status === 409 && prevInventorySnapshot) {
+          inventory.loadState(prevInventorySnapshot);
+          ui.showNotification('↩️ رُفض التصنيع من الخادم');
+          ui.updateTopBar();
+          if (onSync) onSync();
+        }
+      });
+    },
+    syncBuyWeapon(weapon, prevEquipped, onSync) {
+      networkManager.post(`/api/players/${encodeURIComponent(PLAYER_USERNAME)}/buy-weapon`, {
+        weaponId: weapon.id,
+        requestId: makeReqId('bw'),
+      }, { timeout: 6000, retries: 1 }).then((srv) => {
+        if (srv && srv.ok) {
+          if (typeof srv.cash === 'number') economy.cash = srv.cash;
+          if (typeof srv.saveVersion === 'number') window._playerSaveVersion = srv.saveVersion;
+          if (onSync) onSync();
+        }
+      }).catch((err) => {
+        if (err && err.status === 409) {
+          weapon.owned = false;
+          weapon.level = 0;
+          weapon.upgradeLevel = 0;
+          economy.addRaw('cash', weapon.cashPrice || 0);
+          world._equippedWeapon = prevEquipped || '';
+          world.syncWeaponVisuals();
+          ui.showNotification('↩️ رُفض شراء السلاح — أُعيد المال');
+          ui.updateTopBar();
+          if (onSync) onSync();
+        }
+      });
+    },
   };
 
   // 💪 تفصيل القوة («من أين قوتك») داخل المحفظة + إشعار عند نمو القوة
@@ -1088,13 +1159,19 @@ async function init() {
       const wid = item.replace('buy_', '');
       const weapon = army.weapons.find(w => w.id === wid);
       if (weapon && !weapon.owned) {
+        const prevEq = world._equippedWeapon || '';
         if (weapon.buy(economy)) {
           audio.playSound('buy');
           world._equippedWeapon = wid;
           world.syncWeaponVisuals();
           audio.playWeaponSound(wid, 'equip');
           ui.showNotification(`🔓 تم شراء ${weapon.name}! 🗡️ مجهز تلقائياً`);
-          saveToDB(); persistGameSession(economy, village, army);
+          if (window._dkServerActions?.syncBuyWeapon) {
+            window._dkServerActions.syncBuyWeapon(weapon, prevEq, () => ui.updateTopBar());
+          } else {
+            saveToDB();
+          }
+          persistGameSession(economy, village, army);
           ui.updateTopBar();
         } else {
           ui.showNotification(`❌ المال غير كافٍ لشراء ${weapon.name}`);

@@ -1479,7 +1479,15 @@ export class GameUI {
       }).join('');
       recipesEl.querySelectorAll('.craft-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-          if (this.inventory.craft(btn.dataset.recipe)) {
+          const prevSnap = this.inventory.getSaveData ? this.inventory.getSaveData() : null;
+          const rid = btn.dataset.recipe;
+          if (this.inventory.craft(rid)) {
+            if (window._dkServerActions?.syncCraft) {
+              window._dkServerActions.syncCraft(rid, prevSnap, () => {
+                this.renderInventory();
+                this.updateTopBar();
+              });
+            }
             this.showNotification('✅ تم التصنيع!');
             this.renderInventory();
             this.updateTopBar();

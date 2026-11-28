@@ -996,6 +996,7 @@ GameUI.prototype._renderShopPage = function() {
           if (eco.canAfford('gold', u.pay)) {
             eco.spend('gold', u.pay);
             eco.addRaw('cash', u.get);
+            window._dkServerActions?.syncShopExchange?.(id, u, () => { this._renderShopPage(); this.updateTopBar(); });
             this.showNotification(`🔄 صرفت ${u.pay} 🪙 → ${u.get} 💵`);
           }
           break;
@@ -1005,6 +1006,7 @@ GameUI.prototype._renderShopPage = function() {
           if (eco.canAfford('cash', u.pay)) {
             eco.spend('cash', u.pay);
             eco.addRaw('gold', u.get);
+            window._dkServerActions?.syncShopExchange?.(id, u, () => { this._renderShopPage(); this.updateTopBar(); });
             this.showNotification(`🔄 صرفت ${u.pay} 💵 → ${u.get} 🪙`);
           }
           break;
@@ -1014,6 +1016,7 @@ GameUI.prototype._renderShopPage = function() {
           if (eco.canAfford('cash', u.pay)) {
             eco.spend('cash', u.pay);
             eco.addRaw('gems', u.get);
+            window._dkServerActions?.syncShopExchange?.(id, u, () => { this._renderShopPage(); this.updateTopBar(); });
             this.showNotification(`🔄 صرفت ${u.pay} 💵 → ${u.get} 💎`);
           }
           break;
@@ -1030,6 +1033,7 @@ GameUI.prototype._renderShopPage = function() {
               const u = TradeMarket.SHOP_UNITS.gems_to_cash;
               eco.spend('gems', u.pay);
               eco.addRaw('cash', u.get);
+              window._dkServerActions?.syncShopExchange?.('exchange_gems_cash', u, () => { this._renderShopPage(); this.updateTopBar(); });
               this.showNotification(`💎 صرفت 1 💎 → ${u.get} 💵`);
               this._renderShopPage();
               this.updateTopBar();

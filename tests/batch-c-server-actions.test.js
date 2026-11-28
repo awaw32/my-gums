@@ -4,6 +4,7 @@ import { EventEmitter } from 'node:events';
 const { createWarManager } = require('../server/logic/warManager.js');
 const { buyInvestment, collectInvestments, upgradeTreeTrack } = require('../server/logic/investmentServer.js');
 const { upgradeArmyUnits, upgradeArmyTraining, useHeroAbilityServer } = require('../server/logic/armyHeroServer.js');
+const { applyShopExchange, applyCraftRecipe, applyBuyWeapon } = require('../server/logic/shopCraftServer.js');
 const { validateArmyChange, validateHeroChange } = require('../server/validation/player.js');
 
 function makeJsonReq(url, method, bodyObj, headers = {}) {
@@ -163,5 +164,38 @@ describe('⚔️ Batch C: Server actions (investments, upgradeTree, war double-d
     expect(useHeroAbilityServer(p, 'powerStrike', now + 5000).ok).toBe(false);
     // بعد انتهاء الـ 20 ثانية تُقبل
     expect(useHeroAbilityServer(p, 'powerStrike', now + 21000).ok).toBe(true);
+  });
+
+  it('applyShopExchange و applyCraftRecipe و applyBuyWeapon تحسب وتخصم على الخادم وتمنع التكرار/النقص', () => {
+    const p = {
+      username: 'shop_p1',
+      cash: 500,
+      gold: 100,
+      gems: 5,
+      food: 20,
+      herbs: 5,
+      salt: 10,
+      leather: 2,
+      weapons: [],
+    };
+    const ex = applyShopExchange(p, 'exchange_gold_cash', 'se-1');
+    expect(ex.ok).toBe(true);
+    expect(p.gold).toBe(99);
+    expect(p.cash).toBe(504);
+
+    const cr1 = applyCraftRecipe(p, 'r1', 'cr-1');
+    expect(cr1.ok).toBe(true);
+    expect(p.inventory.items.bandage.count).toBe(1);
+
+    const crRes = applyCraftRecipe(p, 'r11', 'cr-2');
+    expect(crRes.ok).toBe(true);
+    expect(p.leather).toBe(3); // -1 +2 = +1
+
+    const { WEAPON_DEFS } = require('../server/db/databaseHelper.js');
+    const bw = applyBuyWeapon(p, 'w1', WEAPON_DEFS, 'bw-1');
+    expect(bw.ok).toBe(true);
+    expect(p.cash).toBe(404);
+    expect(p.equippedWeapon).toBe('w1');
+    expect(applyBuyWeapon(p, 'w1', WEAPON_DEFS, 'bw-2').ok).toBe(false);
   });
 });

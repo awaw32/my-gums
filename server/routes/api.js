@@ -7,6 +7,7 @@ const { recordEconomyEvent, getIdempotentResult, saveIdempotentResult } = requir
 const { computeServerOfflineRewards } = require("../logic/offlineRewards");
 const { buyInvestment, collectInvestments, upgradeTreeTrack } = require("../logic/investmentServer");
 const { upgradeArmyUnits, upgradeArmyTraining, useHeroAbilityServer } = require("../logic/armyHeroServer");
+const { applyShopExchange, applyCraftRecipe, applyBuyWeapon } = require("../logic/shopCraftServer");
 const metrics = require("../metrics");
 const { makeRateLimiter } = require("../network/rateLimiter");
 const { TRUST_PROXY, BUILD_DIR } = require("../config");
@@ -362,8 +363,8 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
     }
 
 
-    // 💰 أفعال الاستثمار وشجرة الترقيات والجيش والبطل الموثوقة على الخادم
-    const actionMatch = req.url.match(/^\/api\/players\/([a-zA-Z0-9_\-\.%\u0600-\u06FF]+)\/(invest|upgrade-tree|army-upgrade|hero-ability)$/);
+    // 💰 أفعال الاستثمار وشجرة الترقيات والجيش والبطل والمتجر والتصنيع الموثوقة على الخادم
+    const actionMatch = req.url.match(/^\/api\/players\/([a-zA-Z0-9_\-\.%\u0600-\u06FF]+)\/(invest|upgrade-tree|army-upgrade|hero-ability|shop-exchange|craft|buy-weapon)$/);
     if (actionMatch && req.method === "POST") {
       const raw = decodeURIComponent(actionMatch[1]);
       const actionKind = actionMatch[2];
@@ -425,8 +426,15 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             result = parsed.action === "training"
               ? upgradeArmyTraining(player, requestId)
               : upgradeArmyUnits(player, requestId);
-          } else {
+          } else if (actionKind === "hero-ability") {
             result = useHeroAbilityServer(player, parsed.abilityKey, Date.now());
+          } else if (actionKind === "shop-exchange") {
+            result = applyShopExchange(player, parsed.exchangeId, requestId);
+          } else if (actionKind === "craft") {
+            result = applyCraftRecipe(player, parsed.recipeId, requestId);
+          } else {
+            const { WEAPON_DEFS } = require("../db/databaseHelper");
+            result = applyBuyWeapon(player, parsed.weaponId, WEAPON_DEFS, requestId);
           }
           if (!result.ok) {
             res.writeHead(409, { "Content-Type": "application/json" });
@@ -568,6 +576,8 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           delete data.password;
           delete data.token;
           delete data.tokenVersion;
+          delete data._heroAbilityLastUsed;
+          delete data.brDailyRewards;
           if (data.weapons) {
             data.weapons = data.weapons.map(w => ({
               id: w.id,
@@ -587,6 +597,8 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           delete data.password;
           delete data.token;
           delete data.tokenVersion;
+          delete data._heroAbilityLastUsed;
+          delete data.brDailyRewards;
           if (data.weapons) {
             data.weapons = data.weapons.map(w => ({
               id: w.id,
