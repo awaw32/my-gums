@@ -112,6 +112,8 @@ const PlayerSaveSchema = z.object({
   saveVersion: z.number().int().min(0).optional(),
   updatedAt: z.number().int().min(0).optional(),
   lastOfflineClaimAt: z.number().int().min(0).optional(),
+  gender: z.enum(["male", "female"]).optional(),
+  avatar: z.string().max(16).optional(),
 }).strict();
 
 function sanitizePlayerData(data) {

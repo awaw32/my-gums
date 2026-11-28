@@ -73,7 +73,11 @@
   const UI = {
     uiPanel9Slice: 'assets/images/ui/panel_9slice.png',
     uiButtonGold: 'assets/images/ui/button_gold.png',
-    uiBossBanner: 'assets/images/ui/boss_banner.png'
+    uiBossBanner: 'assets/images/ui/boss_banner.png',
+    // 🖼️ لوحات شاشات موحّدة (السوق · المهام · الإنجازات)
+    screenMarket: 'assets/images/ui/screen_market.jpg',
+    screenQuests: 'assets/images/ui/screen_quests.jpg',
+    screenAchievements: 'assets/images/ui/screen_achievements.jpg'
   };
 
   const ALL = Object.assign(

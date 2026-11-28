@@ -58,31 +58,8 @@ export class FirstStepsManager {
     this.render();
   }
 
-  /** بانر الهدف الحالي أسفل الشاشة */
+  /** بانر الهدف الحالي أسفل الشاشة — معطّل */
   render() {
-    let banner = document.getElementById("first-steps-banner");
-    if (this.done) { banner?.remove(); return; }
-    const step = this.current;
-    if (!banner) {
-      banner = document.createElement("div");
-      banner.id = "first-steps-banner";
-      banner.className = "first-steps-banner";
-      banner.style.cursor = "pointer";
-      document.body.appendChild(banner);
-    }
-    // نطاق المهمة: مهام القتال تظهر داخل الماب فقط، ومهام القرية/التدريب
-    // على شاشات القوائم فقط — والأنماط (style-07) تتكفّل بالإظهار.
-    banner.dataset.scope = step.id === "kill" ? "world" : "village";
-    banner.innerHTML = `
-      <span class="fs-icon">${step.icon}</span>
-      <span class="fs-text">
-        <span class="fs-goal">${step.goal}<b class="fs-reward">${step.rewardLabel}</b></span>
-        <span class="fs-hint">${step.hint}</span>
-      </span>
-      <span class="fs-progress">${this.stepIndex + 1}/${FIRST_STEPS.length}</span>
-    `;
-    // 🛡️ الضغط على البانر ينقل اللاعب فعلياً لمكان تنفيذ المهمة — كان البانر
-    // زخرفياً بالكامل بلا أي معالج ضغط رغم أن hint يصف وجهة واضحة كل مرة.
-    banner.onclick = () => { if (this._onGoto) this._onGoto(step.id); };
+    document.getElementById("first-steps-banner")?.remove();
   }
 }

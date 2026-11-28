@@ -41,10 +41,16 @@ function titleBar(text) {
     </div>`;
 }
 
+function resIconHtml(key) {
+  const src = RES_IMG[key];
+  if (src) return `<img class="dk-res-img" src="${src}" alt="">`;
+  return RES_ICON[key] || "•";
+}
+
 function costList(cost) {
   return Object.entries(cost || {})
     .filter(([, v]) => v > 0)
-    .map(([k, v]) => `<span class="dk-cost-item">${RES_ICON[k] || "•"} ${formatNumber(v)}</span>`)
+    .map(([k, v]) => `<span class="dk-cost-item">${resIconHtml(k)} ${formatNumber(v)}</span>`)
     .join("");
 }
 
@@ -392,6 +398,7 @@ function buildLandsScreen() {
  * أُسقطت العناصر بلا معنى في القصة: المظاهر · إحصائياتي · العب مع صديق.
  */
 const QUICK_LINKS = [
+  { id: "progression_guide", icon: "🧭", label: "دليل التطور", dot: false },
   { id: "achievements", icon: "🏆", label: "الإنجازات", dot: true },
   { id: "events_panel", icon: "🎊", label: "الأحداث", dot: true },
   { id: "quests", icon: "📜", label: "المهام", dot: false },
@@ -743,7 +750,7 @@ function openBuildingSheet(ui, id) {
       } else {
         const items = Object.entries(costs).map(([k, v]) => {
           const ok = ui.economy.canAfford(k, v * qty);
-          return `<span class="dk-cost-item ${ok ? "" : "bad"}">${RES_ICON[k] || "•"} ${formatNumber(v * qty)}</span>`;
+          return `<span class="dk-cost-item ${ok ? "" : "bad"}">${resIconHtml(k)} ${formatNumber(v * qty)}</span>`;
         }).join("");
         costsEl.innerHTML = `<span class="dk-cost-item">⏱️ ${b.constructDuration || 0}s</span>${items}`;
       }
@@ -1374,11 +1381,12 @@ export function injectDesertKingdomUI(GameUI) {
   };
 
   // حراسة: إغلاق اللوحة السفلية عند تغيير الشاشة
-  // 💰 زر المحفظة في الشريط العلوي + تحديث حيّ لقيمها
+  // 💰 زر المحفظة في الشريط العلوي + تحديث حيّ لقيمها + ملف اللاعب عند الضغط على الأفاتار
   const originalUpdateTopBar = GameUI.prototype.updateTopBar;
   GameUI.prototype.updateTopBar = function () {
     const out = originalUpdateTopBar.call(this);
     mountWalletButton(this);
+    mountAvatarProfile(this);
     const body = document.getElementById("dk-wallet-body");
     if (body) body.innerHTML = renderWalletBody(this);
     // تسمية كل عدّاد في الشريط العلوي باسم عملته (كانت أيقونات بلا اسم)
@@ -1400,6 +1408,7 @@ export function injectDesertKingdomUI(GameUI) {
   GameUI.prototype.showScreen = function (name) {
     if (name !== "territories") closeBuildingSheet();
     closeWallet();
+    closeProfileModal();
     // الخريطة تمتد خلف شريط التنقل (بلا فراغ أسفل الشاشة)
     document.body.classList.toggle("dk-lands-mode", name === "territories");
     const out = originalShowScreen.call(this, name);
@@ -1409,6 +1418,183 @@ export function injectDesertKingdomUI(GameUI) {
     }
     return out;
   };
+}
+
+/* ═════════════ ملف اللاعب عند الضغط على دائرة الأفاتار ═════════════ */
+
+const PROFILE_STORAGE_KEY = "dk_player_profile_v1";
+const AVATAR_OPTIONS = {
+  male: ["🧙", "🧔", "🤴", "🥷", "⚔️", "🛡️", "🐪", "🦅"],
+  female: ["🧕", "👸", "🧙‍♀️", "🏹", "✨", "👑", "🌙", "💎"],
+};
+
+function escProfileHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c] || c));
+}
+
+function getProfilePrefs() {
+  try {
+    const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        gender: parsed.gender === "female" ? "female" : "male",
+        avatar: typeof parsed.avatar === "string" && parsed.avatar ? parsed.avatar : "🧙",
+      };
+    }
+  } catch { /* تجاهل */ }
+  return { gender: "male", avatar: "🧙" };
+}
+
+function saveProfilePrefs(prefs) {
+  try {
+    localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(prefs));
+  } catch { /* تجاهل */ }
+  const avatarEl = document.getElementById("top-avatar");
+  if (avatarEl && prefs.avatar) avatarEl.textContent = prefs.avatar;
+}
+
+function mountAvatarProfile(ui) {
+  const avatarEl = document.getElementById("top-avatar");
+  if (!avatarEl) return;
+  const prefs = getProfilePrefs();
+  if (avatarEl.textContent !== prefs.avatar) avatarEl.textContent = prefs.avatar;
+  if (avatarEl.dataset.profileBound === "1") return;
+  avatarEl.dataset.profileBound = "1";
+  avatarEl.title = "ملف القائد";
+  avatarEl.setAttribute("role", "button");
+  avatarEl.setAttribute("tabindex", "0");
+  avatarEl.addEventListener("click", () => openProfileModal(ui));
+  avatarEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openProfileModal(ui);
+    }
+  });
+}
+
+function closeProfileModal() {
+  document.getElementById("dk-profile-overlay")?.remove();
+}
+
+function renderProfileHtml(ui, prefs) {
+  const eco = ui?.economy;
+  const username = ui?.world?.username || localStorage.getItem("player_username") || "قائد الصحراء";
+  const level = eco?.level ?? 1;
+  const xp = Math.floor(eco?.xp || 0);
+  const nextXp = Math.max(1, Math.floor(eco?.nextLevelXp || 100));
+  const xpPct = Math.min(100, Math.round((xp / nextXp) * 100));
+  const power = formatNumber(eco?.totalPower || 0);
+  const kills = formatNumber(eco?.kills || 0);
+  const brWins = formatNumber(ui?.world?.brWins || 0);
+  const prestigeLvl = ui?.prestige?.level || 0;
+  const villageName = ui?.village?.currentVillage?.name || "الواحة";
+  const allianceName = ui?.allianceManager?.myAlliance?.name || "بدون قبيلة";
+  const genderLabel = prefs.gender === "female" ? "أنثى 🧕" : "ذكر 🧔";
+
+  const allAch = ui?.achievements?.getAll ? ui.achievements.getAll() : [];
+  const unlockedAch = allAch.filter((a) => a.completed);
+  const achTotal = allAch.length;
+  const achCount = unlockedAch.length;
+
+  const avatarChoices = (AVATAR_OPTIONS[prefs.gender] || AVATAR_OPTIONS.male)
+    .map((av) => `<button type="button" class="dk-av-opt ${av === prefs.avatar ? "active" : ""}" data-avatar="${av}">${av}</button>`)
+    .join("");
+
+  const achBadges = unlockedAch.length
+    ? unlockedAch.slice(0, 12).map((a) => `
+        <div class="dk-prof-badge" title="${escProfileHtml(a.desc || a.title)}">
+          <span class="dk-prof-badge-ico">${a.icon || "🏆"}</span>
+          <span class="dk-prof-badge-txt">${escProfileHtml(a.title)}</span>
+        </div>`).join("")
+    : `<div class="dk-prof-empty">لا توجد إنجازات مفتوحة بعد — واصل التقدم في الصحراء!</div>`;
+
+  return `
+    <div class="dk-prof-card" role="dialog" aria-modal="true" aria-label="ملف اللاعب">
+      <div class="dk-prof-head">
+        <div class="dk-prof-avatar-lg">${prefs.avatar}</div>
+        <div class="dk-prof-ident">
+          <div class="dk-prof-name">${escProfileHtml(username)}</div>
+          <div class="dk-prof-sub">
+            <span class="dk-prof-pill">المستوى ${level}</span>
+            <span class="dk-prof-pill">${genderLabel}</span>
+            <span class="dk-prof-pill">🛡️ ${escProfileHtml(allianceName)}</span>
+          </div>
+          <div class="dk-prof-xp">
+            <div class="dk-prof-xp-bar"><div class="dk-prof-xp-fill" style="width:${xpPct}%"></div></div>
+            <span>${formatNumber(xp)} / ${formatNumber(nextXp)} XP</span>
+          </div>
+        </div>
+        <button type="button" class="dk-prof-close" id="dk-prof-close-btn" aria-label="إغلاق">✕</button>
+      </div>
+
+      <div class="dk-prof-stats">
+        <div class="dk-prof-stat"><span>⚔️ القوة (UPS)</span><b>${power}</b></div>
+        <div class="dk-prof-stat"><span>🏕️ القرية</span><b>${escProfileHtml(villageName)}</b></div>
+        <div class="dk-prof-stat"><span>💀 القتلات</span><b>${kills}</b></div>
+        <div class="dk-prof-stat"><span>👑 الباتل رويال</span><b>${brWins}</b></div>
+        <div class="dk-prof-stat"><span>✨ البرستيج</span><b>${prestigeLvl}</b></div>
+        <div class="dk-prof-stat"><span>🏆 الإنجازات</span><b>${achCount} / ${achTotal}</b></div>
+      </div>
+
+      <div class="dk-prof-section">
+        <div class="dk-prof-sec-title">الجنس والصورة الرمزية</div>
+        <div class="dk-prof-gender-row">
+          <button type="button" class="dk-gender-btn ${prefs.gender === "male" ? "active" : ""}" data-gender="male">🧔 ذكر</button>
+          <button type="button" class="dk-gender-btn ${prefs.gender === "female" ? "active" : ""}" data-gender="female">🧕 أنثى</button>
+        </div>
+        <div class="dk-prof-avatars">${avatarChoices}</div>
+      </div>
+
+      <div class="dk-prof-section">
+        <div class="dk-prof-sec-head">
+          <span class="dk-prof-sec-title">أبرز الإنجازات (${achCount}/${achTotal})</span>
+          <button type="button" class="dk-prof-all-ach" id="dk-prof-open-ach">عرض الكل ←</button>
+        </div>
+        <div class="dk-prof-badges">${achBadges}</div>
+      </div>
+    </div>
+  `;
+}
+
+function openProfileModal(ui) {
+  closeWallet();
+  closeProfileModal();
+  const overlay = document.createElement("div");
+  overlay.id = "dk-profile-overlay";
+  overlay.className = "dk-prof-overlay";
+
+  const bindAndRender = () => {
+    const prefs = getProfilePrefs();
+    overlay.innerHTML = renderProfileHtml(ui, prefs);
+    overlay.querySelector("#dk-prof-close-btn")?.addEventListener("click", closeProfileModal);
+    overlay.querySelector("#dk-prof-open-ach")?.addEventListener("click", () => {
+      closeProfileModal();
+      ui?.showScreen?.("achievements");
+    });
+    overlay.querySelectorAll(".dk-gender-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const g = btn.dataset.gender === "female" ? "female" : "male";
+        const cur = getProfilePrefs();
+        const nextAv = AVATAR_OPTIONS[g].includes(cur.avatar) ? cur.avatar : AVATAR_OPTIONS[g][0];
+        saveProfilePrefs({ gender: g, avatar: nextAv });
+        bindAndRender();
+      });
+    });
+    overlay.querySelectorAll(".dk-av-opt").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cur = getProfilePrefs();
+        saveProfilePrefs({ ...cur, avatar: btn.dataset.avatar || cur.avatar });
+        bindAndRender();
+      });
+    });
+  };
+
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) closeProfileModal();
+  });
+  document.body.appendChild(overlay);
+  bindAndRender();
 }
 
 export default { injectDesertKingdomUI };

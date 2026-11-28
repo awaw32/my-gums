@@ -156,7 +156,8 @@ GameUI.prototype._renderWeaponsLibraryPage = function() {
   if (!container) return;
   const eco = this.economy;
   const weapons = this.army?.weapons || [];
-  const houseLevel = this._landsState?.['b1']?.level || 1;
+  const houseLevel = this._houseLevel ? this._houseLevel() : (this._landsState?.['b1']?.level || 1);
+  const starCap = this._starCap ? this._starCap() : 5;
   const equippedId = this.world?._equippedWeapon || '';
   const ownedCount = weapons.filter(w => w.owned).length;
   const totalPower = weapons.reduce((sum, w) => sum + (w.owned ? w.power : 0), 0);
@@ -180,7 +181,7 @@ GameUI.prototype._renderWeaponsLibraryPage = function() {
     const isMaxed = w.level >= w.maxLevel;
     const isLockedByLevel = houseLevel < w.requireLevel;
     const canBuy = !isOwned && !isLockedByLevel && eco.canAfford('cash', w.cashPrice);
-    const canUpg = isOwned && !isMaxed && w.canUpgrade(eco, houseLevel);
+    const canUpg = isOwned && !isMaxed && w.canUpgrade(eco, houseLevel, starCap);
     const color = weaponColors[w.id] || '#b8956a';
     const icon = weaponIcons[w.id] || '🗡️';
     const starStr = '⭐'.repeat(w.level) + '☆'.repeat(Math.max(0, w.maxLevel - w.level));
@@ -685,9 +686,14 @@ GameUI.prototype._openWeaponDetail = function(weaponId) {
 GameUI.prototype._upgradeWeapon = function(weaponId) {
   const w = this.army?.weapons?.find(x => x.id === weaponId);
   if (!w || w.level >= w.maxLevel) return;
-  const houseLevel = this._landsState?.['b1']?.level || 1;
+  const houseLevel = this._houseLevel ? this._houseLevel() : (this._landsState?.['b1']?.level || 1);
+  const starCap = this._starCap ? this._starCap() : 5;
   const costs = w.getUpgradeCosts();
-  if (!costs || !w.canUpgrade(this.economy, houseLevel)) {
+  if (!costs || !w.canUpgrade(this.economy, houseLevel, starCap)) {
+    if (w.level >= starCap) {
+      this.showNotification(`🔒 سقف النجوم ${starCap}★ — ارقِ «مكتبة القطع الأسطورية» في مباني المملكة`);
+      return;
+    }
     this.showNotification(`❌ الموارد غير كافية! تحتاج: 💵 ${costs?.cash || 0} 💎 ${costs?.gems || 0} 🏺 ${costs?.artifact || 0} 💠 ${costs?.desertGem || 0}`);
     return;
   }

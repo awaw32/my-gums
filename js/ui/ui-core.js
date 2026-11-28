@@ -5,6 +5,8 @@ import { injectMarketMethods } from "./ui-market.js";
 import { injectShopMethods } from "./ui-shop.js";
 import { injectInvestMethods } from "./ui-invest.js";
 import { injectDesertKingdomUI } from "./desert-kingdom-ui.js";
+import { injectProgressionGuideMethods } from "./ui-progression-guide.js";
+import { injectKingdomScreens } from "./ui-kingdom-screens.js";
 import { ALLIANCE_RAIDS } from "../alliance-manager.js";
 import { isPushAvailable, enablePushNotifications } from "../push-subscribe.js";
 import { ENEMY_TYPES } from "../enemies.js";
@@ -685,6 +687,7 @@ export class GameUI {
     this.screens.settings = this.buildSettingsScreen();
     this.screens.market = this.buildMarketScreen();
     this.screens.cosmetics_shop = this.buildCosmeticsShopScreen();
+    this.screens.progression_guide = this.buildProgressionGuideScreen();
   }
 
   buildAllianceScreen() {
@@ -1063,7 +1066,7 @@ export class GameUI {
           <div class="quest-progress-track">
             <div class="quest-progress-fill" style="width:${progress}%"></div>
           </div>
-          <div class="quest-reward">🏆 ${Object.entries(quest.reward).map(([k,v]) => `${v} ${k === 'gold' ? '🪙' : k === 'alliancePoints' ? '🤝' : '💵'}`).join(' + ')}</div>
+          <div class="quest-reward">🏆 <span dir="ltr">${Object.entries(quest.reward).map(([k,v]) => `${v} ${k === 'gold' ? '🪙' : k === 'alliancePoints' ? '🤝' : '💵'}`).join(' + ')}</span></div>
           ${claimed ? '<div class="quest-claimed-badge">✅ تم الاستلام</div>' : `<button class="action-btn quest-claim-btn" data-quest-id="${quest.id}" ${completed ? '' : 'disabled'}>${completed ? 'استلم المكافأة 🎁' : 'أكمل المهمة أولاً'}</button>`}
         </div>
       `;
@@ -1183,6 +1186,27 @@ export class GameUI {
     this.renderScreen(name);
   }
 
+  /**
+   * 🏛️ «بيت الزعيم» الفعّال — الأعلى بين مبنى القرية (b1) والمبنى السيادي
+   * (chiefPalace). كانت كل بوابات الأسلحة تقرأ مبنى القرية وحده، فترقية
+   * «بيت الزعيم» في شاشة مباني المملكة لا أثر لها إطلاقاً.
+   */
+  _houseLevel() {
+    const villageLevel = Number(this._landsState?.["b1"]?.level) || 0;
+    const kingdomLevel = Number(this.economy?.buildings?.chiefPalace) || 0;
+    return Math.max(1, villageLevel, kingdomLevel);
+  }
+
+  /**
+   * 🗡️ سقف نجوم الأسلحة من «مكتبة القطع الأسطورية» (armoryVault).
+   * أرضية 3★ مقصودة: لا نفرض قيداً جديداً على اللاعب في مستواه المبكر،
+   * وتبقى النجمة الرابعة والخامسة (الأغلى) هما ما يفتحه المبنى فعلياً.
+   */
+  _starCap() {
+    const vault = Number(this.economy?.buildings?.armoryVault) || 0;
+    return Math.max(3, vault);
+  }
+
   renderScreen(name) {
     switch (name) {
       case "promotion": this.renderPromotion(); break;
@@ -1201,6 +1225,7 @@ export class GameUI {
       case "settings": this.renderSettings(); break;
       case "market": this.renderMarket(); break;
       case "cosmetics_shop": this.renderCosmeticsShop(); break;
+      case "progression_guide": this.renderProgressionGuide(); break;
     }
   }
 
@@ -1361,7 +1386,7 @@ export class GameUI {
       const card = document.createElement("div");
       card.className = `achievement-card${a.completed ? (a.claimed ? ' achievement-claimed' : ' achievement-done') : ''}`;
       const pct = a.target > 0 ? Math.min(100, (a.progress / a.target) * 100) : 0;
-      const rewardStr = Object.entries(a.reward).map(([k, v]) => `${v} ${k === 'gold' ? '🪙' : k === 'gems' ? '💎' : '💵'}`).join(' + ');
+      const rewardStr = `<span dir="ltr">${Object.entries(a.reward).map(([k, v]) => `${v} ${k === 'gold' ? '🪙' : k === 'gems' ? '💎' : '💵'}`).join(' + ')}</span>`;
       card.innerHTML = `
         <div class="achievement-icon">${a.icon}</div>
         <div class="achievement-info">
@@ -2108,3 +2133,5 @@ injectShopMethods(GameUI);
 injectInvestMethods(GameUI);
 // 🏛️ طبقة واجهات ملك الصحراء الكبرى — تُحقن أخيراً فتفوز في ترتيب prototype
 injectDesertKingdomUI(GameUI);
+injectProgressionGuideMethods(GameUI);
+injectKingdomScreens(GameUI);

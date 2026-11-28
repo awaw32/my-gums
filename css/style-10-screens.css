@@ -1,0 +1,636 @@
+/* ══════════════════════════════════════════════════════════════════
+   ملك الصحراء — طبقة توحيد شاشات: السوق · المهام · الإنجازات
+   تُحمَّل بعد style-09-kingdom.css، وتستعمل نفس رموزها (:root --dk-*)
+   لتطابق الشاشات الخمس الكبرى: خلفية داكنة، عنوان عاجي بخطّين ذهبيين،
+   لوحة مصوّرة، وبطاقات عاجية بإطار ذهبي وخط Amiri.
+   عرض فقط — لا منطق ولا سلوك.
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ─────────────── 1) الهيكل العام ─────────────── */
+
+.s10-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 8px 8px 16px;
+  gap: 10px;
+  background:
+    radial-gradient(150% 70% at 50% -10%, rgba(255, 214, 130, 0.16), transparent 60%),
+    linear-gradient(180deg, #3d2611 0%, #2a1809 60%, #1e1106 100%);
+}
+
+/* ─────────────── 2) اللوحة المصوّرة (Hero) ─────────────── */
+
+.s10-hero {
+  position: relative;
+  flex: 0 0 auto;
+  height: 132px;
+  border-radius: 16px;
+  border: 2.5px solid var(--dk-line);
+  box-shadow: var(--dk-shadow-soft), var(--dk-frame-inset);
+  overflow: hidden;
+  background-size: cover;
+  background-position: center 42%;
+  background-repeat: no-repeat;
+  background-color: #2a1809;
+}
+
+/* تدرّج داكن من الأسفل لحمل النص + لمعة ذهبية خفيفة */
+.s10-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(24, 14, 5, 0.05) 0%, rgba(24, 14, 5, 0.45) 58%, rgba(24, 14, 5, 0.88) 100%),
+    radial-gradient(120% 80% at 80% 0%, rgba(255, 214, 130, 0.22), transparent 62%);
+  pointer-events: none;
+}
+
+.s10-hero-inner {
+  position: absolute;
+  z-index: 2;
+  inset: auto 12px 10px 12px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.s10-hero-copy {
+  max-width: 74%;
+  font-family: "Amiri", "Cairo", serif;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #fff4d8;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 10px rgba(0, 0, 0, 0.55);
+}
+
+.s10-hero-title {
+  font-family: "Amiri", "Cairo", serif;
+  font-size: 1.28rem;
+  font-weight: 700;
+  color: #fff7e2;
+  line-height: 1.15;
+  text-shadow: 0 2px 0 rgba(50, 26, 6, 0.9), 0 0 14px rgba(0, 0, 0, 0.65);
+}
+
+.s10-hero-sub {
+  font-size: 0.62rem;
+  color: #ffe1ac;
+  margin-top: 3px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+/* كبسولة عددية على يمين اللوحة (X/Y) */
+.s10-hero-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 2px solid var(--dk-line-d);
+  background: linear-gradient(180deg, var(--dk-cta-1), var(--dk-cta-2) 55%, var(--dk-cta-3));
+  color: #4a2a06;
+  font-weight: 900;
+  font-size: 0.82rem;
+  box-shadow: 0 3px 0 #8a5406, inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  white-space: nowrap;
+}
+
+.s10-hero-chip small {
+  font-size: 0.6rem;
+  font-weight: 700;
+  opacity: 0.75;
+}
+
+/* ─────────────── 3) شريط أدوات تحت اللوحة ─────────────── */
+
+.s10-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+/* زر الدخول الرئيسي ياخذ سطراً كاملاً تحت الشرائح — أوضح للاٍبهام */
+.s10-toolbar .s10-btn {
+  flex: 1 0 100%;
+}
+
+.s10-toolbar .s10-spacer {
+  display: none;
+}
+
+.s10-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 214, 130, 0.42);
+  background: rgba(255, 232, 180, 0.12);
+  color: #ffe8b6;
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.s10-stat b {
+  color: #fff6dd;
+  font-weight: 900;
+}
+
+/* زر ذهبي موحّد (نفس لغة .dk-cta) */
+.s10-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 18px;
+  border-radius: 12px;
+  border: 2px solid #a76d0e;
+  background: linear-gradient(180deg, var(--dk-cta-1) 0%, var(--dk-cta-2) 48%, var(--dk-cta-3) 100%);
+  color: #4a2a06;
+  font-family: "Cairo", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 900;
+  text-shadow: 0 1px 0 rgba(255, 244, 200, 0.85);
+  box-shadow: 0 3px 0 #8a5406, 0 6px 12px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.s10-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #8a5406, 0 3px 8px rgba(0, 0, 0, 0.28);
+}
+
+.s10-btn-ghost {
+  background: rgba(255, 232, 180, 0.12);
+  color: #ffe8b6;
+  border: 1.5px solid rgba(255, 214, 130, 0.45);
+  box-shadow: none;
+  text-shadow: none;
+}
+
+/* ─────────────── 4) الأقسام والعناوين الداخلية ─────────────── */
+
+.s10-section {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 0;
+  font-family: "Amiri", "Cairo", serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #ffe4a8;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.s10-section::after {
+  content: "";
+  flex: 1;
+  height: 1.5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(201, 162, 74, 0.75), transparent);
+}
+
+.s10-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 26px 16px;
+  border-radius: 14px;
+  border: 2px dashed rgba(201, 162, 74, 0.45);
+  background: rgba(255, 232, 180, 0.06);
+  color: #ffe1ac;
+  font-size: 0.74rem;
+  text-align: center;
+}
+
+.s10-empty-icon {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+/* ─────────────── 5) الإنجازات ─────────────── */
+
+.s10-screen .achievements-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.s10-screen .achievement-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 2px solid var(--dk-line);
+  background: linear-gradient(180deg, #fffdf5, #f4e6c7);
+  box-shadow: var(--dk-shadow-soft), var(--dk-frame-inset);
+  color: #3d2606;
+}
+
+.s10-screen .achievement-card::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 11px;
+  border: 1px solid rgba(141, 101, 34, 0.28);
+  pointer-events: none;
+}
+
+.s10-screen .achievement-icon {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+  border-radius: 12px;
+  border: 1.5px solid rgba(141, 101, 34, 0.4);
+  background: radial-gradient(circle at 30% 25%, #fffaf0, #ecd8ab);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.s10-screen .achievement-name {
+  font-family: "Amiri", "Cairo", serif;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #3d2606;
+}
+
+.s10-screen .achievement-desc {
+  font-size: 0.6rem;
+  color: #6b4c24;
+  margin-bottom: 5px;
+}
+
+.s10-screen .achievement-progress-track {
+  height: 6px;
+  border-radius: 4px;
+  background: rgba(141, 101, 34, 0.22);
+  overflow: hidden;
+  margin-bottom: 3px;
+}
+
+.s10-screen .achievement-progress-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #d18512, #f7bc3c 60%, #ffe795);
+  box-shadow: 0 0 6px rgba(247, 188, 60, 0.6);
+  transition: width 0.45s ease;
+}
+
+.s10-screen .achievement-progress-text {
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: #8a5406;
+}
+
+.s10-screen .achievement-done {
+  border-color: #c9a24a;
+  background: linear-gradient(180deg, #fff9e6, #f6e2b4);
+}
+
+.s10-screen .achievement-claimed {
+  opacity: 0.62;
+}
+
+.s10-screen .achievement-claim-btn {
+  flex-shrink: 0;
+  min-width: 70px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  border: 2px solid #a76d0e;
+  background: linear-gradient(180deg, var(--dk-cta-1), var(--dk-cta-2) 50%, var(--dk-cta-3));
+  color: #4a2a06;
+  font-family: "Cairo", sans-serif;
+  font-size: 0.68rem;
+  font-weight: 900;
+  box-shadow: 0 3px 0 #8a5406, inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+}
+
+.s10-screen .achievement-claim-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #8a5406;
+}
+
+/* ─────────────── 6) المهام ─────────────── */
+
+.s10-screen #quests-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
+.s10-screen .quest-story-card {
+  position: relative;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 2.5px solid var(--dk-line);
+  background:
+    linear-gradient(180deg, #fffdf5, #f4e6c7);
+  box-shadow: var(--dk-shadow-soft), var(--dk-frame-inset);
+  color: #3d2606;
+}
+
+.s10-screen .quest-story-card::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(141, 101, 34, 0.28);
+  pointer-events: none;
+}
+
+.s10-screen .quest-story-header {
+  font-family: "Amiri", "Cairo", serif;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #3d2606;
+  margin-bottom: 4px;
+}
+
+.s10-screen .quest-story-desc {
+  font-size: 0.66rem;
+  line-height: 1.55;
+  color: #5d3f18;
+  margin-bottom: 7px;
+}
+
+.s10-screen .quest-story-reward {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(141, 101, 34, 0.45);
+  background: rgba(255, 236, 186, 0.75);
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: #8a5406;
+  margin-bottom: 9px;
+}
+
+.s10-screen .quest-advance-btn {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 2px solid #a76d0e;
+  background: linear-gradient(180deg, var(--dk-cta-1), var(--dk-cta-2) 50%, var(--dk-cta-3));
+  color: #4a2a06;
+  font-family: "Cairo", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 900;
+  box-shadow: 0 3px 0 #8a5406, inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+}
+
+.s10-screen .quest-advance-btn:disabled {
+  background: rgba(141, 101, 34, 0.2);
+  border-color: rgba(141, 101, 34, 0.35);
+  color: #6b4c24;
+  box-shadow: none;
+  cursor: default;
+}
+
+.s10-screen .quests-section-title {
+  font-family: "Amiri", "Cairo", serif;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #ffe4a8;
+  margin-top: 4px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.s10-screen .quests-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.s10-screen .quest-card {
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 2px solid var(--dk-line);
+  background: linear-gradient(180deg, #fffdf5, #f4e6c7);
+  box-shadow: var(--dk-shadow-soft);
+  color: #3d2606;
+}
+
+.s10-screen .quest-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.s10-screen .quest-title {
+  font-family: "Amiri", "Cairo", serif;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #3d2606;
+}
+
+.s10-screen .quest-progress-text {
+  font-size: 0.62rem;
+  font-weight: 900;
+  color: #8a5406;
+}
+
+.s10-screen .quest-desc {
+  font-size: 0.6rem;
+  color: #6b4c24;
+  margin: 3px 0 6px;
+}
+
+.s10-screen .quest-progress-track {
+  height: 6px;
+  border-radius: 4px;
+  background: rgba(141, 101, 34, 0.22);
+  overflow: hidden;
+  margin: 2px 0 6px;
+}
+
+.s10-screen .quest-progress-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #d18512, #f7bc3c 60%, #ffe795);
+  transition: width 0.45s ease;
+}
+
+.s10-screen .quest-reward {
+  font-size: 0.6rem;
+  font-weight: 800;
+  color: #8a5406;
+  margin-bottom: 6px;
+}
+
+.s10-screen .quest-claim-btn {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1.5px solid #a76d0e;
+  background: linear-gradient(180deg, #fff3cf, #f7d98f);
+  color: #4a2a06;
+  font-family: "Cairo", sans-serif;
+  font-size: 0.68rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.s10-screen .quest-claim-btn:disabled {
+  background: rgba(141, 101, 34, 0.16);
+  border-color: rgba(141, 101, 34, 0.3);
+  color: #6b4c24;
+  cursor: default;
+}
+
+.s10-screen .quest-claimed-badge {
+  display: inline-block;
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: #4f9c2f;
+}
+
+.s10-screen .quest-story-complete {
+  padding: 14px;
+  border-radius: 14px;
+  border: 2px dashed rgba(201, 162, 74, 0.5);
+  background: rgba(255, 232, 180, 0.08);
+  color: #ffe1ac;
+  font-size: 0.74rem;
+  text-align: center;
+}
+
+/* ─────────────── 7) السوق (العرض المدمج) ─────────────── */
+
+.s10-market-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: min-content;
+  align-content: start;
+  align-items: stretch;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.s10-market-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 10px;
+  border-radius: 14px;
+  border: 2px solid var(--dk-line);
+  background: linear-gradient(180deg, #fffdf5, #f4e6c7);
+  box-shadow: var(--dk-shadow-soft);
+  color: #3d2606;
+  min-width: 0;
+}
+
+.s10-market-card::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 11px;
+  border: 1px solid rgba(141, 101, 34, 0.26);
+  pointer-events: none;
+}
+
+.s10-market-icon {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  box-sizing: border-box;
+  overflow: hidden;
+  font-size: 1.15rem;
+  border-radius: 12px;
+  border: 1.5px solid rgba(141, 101, 34, 0.28);
+  background: radial-gradient(circle at 32% 26%, #fffdf6, #f0dfba);
+}
+
+.s10-market-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  /* الأيقونات مرسومة على خلفية بيضاء — multiply يذيبها في العاج بلا حواف */
+  mix-blend-mode: multiply;
+}
+
+.s10-market-emoji {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.s10-market-name {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #3d2606;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.s10-market-meta {
+  font-size: 0.56rem;
+  color: #6b4c24;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.s10-market-price {
+  font-size: 0.76rem;
+  font-weight: 900;
+  color: #8a5406;
+}
+
+.s10-market-buy {
+  margin-top: 2px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1.5px solid #a76d0e;
+  background: linear-gradient(180deg, #fff3cf, #f7d98f);
+  color: #4a2a06;
+  font-family: "Cairo", sans-serif;
+  font-size: 0.64rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+/* ─────────────── 8) استجابة الشاشات الصغيرة ─────────────── */
+
+@media (max-width: 360px) {
+  .s10-hero {
+    height: 112px;
+  }
+  .s10-hero-title {
+    font-size: 1.1rem;
+  }
+  .s10-market-grid {
+    grid-template-columns: 1fr;
+  }
+}

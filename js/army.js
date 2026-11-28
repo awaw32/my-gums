@@ -61,8 +61,9 @@ export class Weapon {
     return UPGRADE_COSTS[this.level];
   }
 
-  canUpgrade(economy, houseLevel) {
+  canUpgrade(economy, houseLevel, starCap = this.maxLevel) {
     if (this.level >= this.maxLevel) return false;
+    if (this.level >= starCap) return false;
     if (!this.owned) return false;
     if (houseLevel < this.requireLevel) return false;
     const cost = this.getUpgradeCosts();
@@ -74,8 +75,8 @@ export class Weapon {
     return true;
   }
 
-  upgrade(economy, houseLevel) {
-    if (!this.canUpgrade(economy, houseLevel)) return false;
+  upgrade(economy, houseLevel, starCap = this.maxLevel) {
+    if (!this.canUpgrade(economy, houseLevel, starCap)) return false;
     const cost = this.getUpgradeCosts();
     if (!cost) return false;
     economy.spend('cash', cost.cash);

@@ -459,11 +459,10 @@ async function init() {
   const droppedItems = new DroppedItemsManager();
   window._inventory = inventory;
 
-  // 🧭 خطواتك الأولى — توجيه اللاعب الجديد (يختفي نهائياً بعد إكمال الخطوات الثلاث)
+  // 🧭 خطواتك الأولى — معطّلة بناءً على طلب المستخدم (عدم إظهار بانر «درّب جيشك»)
   const { FirstStepsManager } = await import("./first-steps.js");
   const firstSteps = new FirstStepsManager(economy);
   window._firstSteps = firstSteps;
-  if (!firstSteps.done) setTimeout(() => firstSteps.render(), 3000);
 
   // تحديث الإسقاطات من الخادم (لللاعبين الجدد أو إعادة الاتصال)
   world._onWorldDrops = (list) => {
@@ -728,6 +727,9 @@ async function init() {
   // ⏳ دخل الغياب: يُحتسب مرة واحدة عند الإقلاع ثم يُعاد ضبط الطابع الزمني
   const _offlineHours = investments.accrueOffline();
   window._investments = investments;
+  // 🔗 ربط الاستثمار بالواجهة: GameUI يُنشأ قبل الاستثمار، فحقل
+  // ui.investments يبقى null ويظهر دليل التطور بلا مستويات. نربطه بعد الإنشاء.
+  if (ui) ui.investments = investments;
   economy.powerSources.push(() => investments.getPower());
 
   // 🔗 ربط أفعال الاستثمار وشجرة الترقيات بنقاط الخادم الموثوقة (مع استرداد تلقائي عند الرفض)
@@ -2001,6 +2003,20 @@ async function init() {
         army.b4TrainingBonus = 1 + (b4.level - 1) * 0.05;
         if (researchTree) researchTree.academyLevel = b4.level || 0;
       }
+    }
+    // 🏛️ بوابات البحث: كانت تُقرأ من مباني القرية فقط (b1/b4)، فمبنى
+    // «خيمة الحكيم» (researchAcademy) و«بيت الزعيم» (chiefPalace) في شاشة مباني
+    // المملكة كانا بلا أي أثر رغم تكلفتهما الحقيقية. نأخذ الأعلى من النظامين
+    // حتى تحسب ترقية اللاعب في أي من الشاشتين ولا يُهدر أي مسار.
+    if (researchTree && kingdomBuildings) {
+      researchTree.academyLevel = Math.max(
+        Number(researchTree.academyLevel) || 0,
+        Number(kingdomBuildings.getLevel("researchAcademy")) || 0
+      );
+      researchTree.palaceLevel = Math.max(
+        Number(researchTree.palaceLevel) || 1,
+        Number(kingdomBuildings.getLevel("chiefPalace")) || 0
+      );
     }
     // تطبيق تأثيرات البحوث على الاقتصاد
     if (researchTree) {

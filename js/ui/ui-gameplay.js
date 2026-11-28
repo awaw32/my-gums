@@ -1403,7 +1403,8 @@ GameUI.prototype._renderWeaponUpgradeModal = function() {
   const overlay = document.getElementById("modal-overlay");
   const card = document.getElementById("modal-card");
   if (!overlay || !card) return;
-  const houseLevel = this._landsState?.['b1']?.level || 1;
+  const houseLevel = this._houseLevel ? this._houseLevel() : (this._landsState?.['b1']?.level || 1);
+  const starCap = this._starCap ? this._starCap() : 5;
   const weapons = this.army?.weapons || [];
   card.innerHTML = `
     <div class="flex items-center justify-between mb-3">
@@ -1411,9 +1412,9 @@ GameUI.prototype._renderWeaponUpgradeModal = function() {
       <button id="modal-close-btn" style="color:var(--text-secondary);background:none;border:none;cursor:pointer;font-family:inherit;font-size:1.2rem">&times;</button>
     </div>
     <div class="flex flex-col gap-2" style="max-height:60vh;overflow-y:auto">
-      <div style="color:var(--text-secondary);font-size:0.65rem;text-align:center;margin-bottom:6px">🏠 بيت الزعيم المستوى ${houseLevel} — السلاح يتطلب مستوى معين لفتحه</div>
+      <div style="color:var(--text-secondary);font-size:0.65rem;text-align:center;margin-bottom:6px">🏠 بيت الزعيم المستوى ${houseLevel} — سقف النجوم ${starCap}★ (مكتبة القطع)</div>
       ${weapons.map(w => {
-        const canUpg = w.canUpgrade(this.economy, houseLevel);
+        const canUpg = w.canUpgrade(this.economy, houseLevel, starCap);
         const starStr = '⭐'.repeat(w.level) + '☆'.repeat(w.maxLevel - w.level);
         const isLocked = houseLevel < w.requireLevel;
         return `<div style="background:var(--bg-card);border:1px solid var(--border-light);border-radius:10px;padding:8px 10px;display:flex;align-items:center;gap:6px">
@@ -1453,7 +1454,7 @@ GameUI.prototype._renderWeaponUpgradeModal = function() {
       if (!weapon) return;
       // 🛡️ سيرفر-موثوق بالكامل عبر weapon_upgrade — لا خصم محلي هنا (كان يخصم
       // مرتين: محلياً ثم على الخادم، ويترك upgradeLevel غير متزامن يمنع الحفظ)
-      if (!weapon.canUpgrade(this.economy, houseLevel)) return;
+      if (!weapon.canUpgrade(this.economy, houseLevel, starCap)) return;
       const netSync = this.world?.netSync;
       if (!netSync || !netSync.isConnected) {
         this.showNotification('❌ لا يوجد اتصال بالخادم — حاول مجدداً');

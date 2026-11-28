@@ -38,13 +38,25 @@ function canUpgradeWeapon(playerData, weaponId, _houseLevel) {
   if (!w) return { allowed: false, reason: "سلاح غير مملوك" };
   const currentLevel = w.level || 0;
   if (currentLevel >= MAX_LEVEL) return { allowed: false, reason: "السلاح في أقصى مستوياته (5⭐)" };
+  // 🗡️ سقف النجوم من «مكتبة القطع الأسطورية» (armoryVault).
+  // قبل هذا الإصلاح كان المبنى يُرقي بقود حقيقي (1000 نقد + 25 ذهب + 3 مخطوطات)
+  // ولا يعطي أي أثر — maxStarLevel كان يُحسب في server/db/buildings.js ولا يقرأه أحد.
+  // الأرضية 3★ مطابقة لـ GameUI._starCap في js/ui/ui-core.js.
+  const starCap = Math.max(3, Number(playerData.buildings?.armoryVault) || 0);
+  if (currentLevel >= starCap) {
+    return { allowed: false, reason: `سقف النجوم ${starCap}⭐ — ارقِ مكتبة القطع الأسطورية` };
+  }
   
   // 🛡️ houseLevel من مبنى "خيمة القائد" — landsState.b1.level، نفس الحقل بالضبط
   // الذي يتحقق منه العميل (js/ui/ui-promotion.js) ومسار الشراء
   // (server/validation/player.js). كان هذا الملف يقرأ buildings.chiefPalace
   // (حقل خادم منفصل لا يُملؤه أي كود عميل إطلاقاً — يبقى دائماً افتراضياً 1)،
   // فيرفض ترقية أي سلاح requireLevel>1 حتى لو استوفى اللاعب الشرط الحقيقي.
-  const effectiveHouseLevel = Math.max(1, (playerData.landsState?.b1?.level) || 1);
+  const effectiveHouseLevel = Math.max(
+    1,
+    (playerData.landsState?.b1?.level) || 1,
+    Number(playerData.buildings?.chiefPalace) || 0
+  );
   
   // نأخذ requireLevel من وزن السلاح (افتراضياً 1-6)
   const requireLevel = weaponId === 'w1' ? 1

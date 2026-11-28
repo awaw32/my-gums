@@ -93,6 +93,7 @@ const SCREENS = [
   'territories', 'promotion', 'ranking', 'war', 'alliance',
   'achievements', 'inventory', 'events_panel', 'prestige_panel',
   'daily', 'oases', 'quests', 'mystats', 'settings', 'market', 'cosmetics_shop',
+  'progression_guide',
 ];
 
 describe('🧭 كل شاشة تطوير تُفتح بلا أخطاء', () => {
@@ -165,6 +166,38 @@ describe('🧭 شريط الأيقونات السريعة يغطي بقية ال
       const label = btn.querySelector('.dk-icon-label')?.textContent || '?';
       expect(fresh, `مدخل «${label}»: ${fresh.join(' | ')}`).toEqual([]);
       document.getElementById('hero-panel')?.classList.add('hidden');
+    }
+  });
+});
+
+
+describe('🧭 دليل التطور يغطي كل أنظمة التطوير', () => {
+  it('يعرض كل المسارات ويذكر مكان كل واحد منها', () => {
+    const fresh = openScreen('progression_guide');
+    expect(fresh, fresh.join(' | ')).toEqual([]);
+    const body = document.getElementById('pg-body');
+    const text = body.textContent;
+    for (const label of ['مباني القرية','الفصول والانتقال','الجيش والتدريب','الأسلحة والنجوم','الواحات','الاستثمار','شجرة الترقيات','شجرة البحوث','مباني المملكة السيادية','البرستيج','التحالف','الحرب القبلية']) {
+      expect(text, 'مسار مفقود في الدليل: ' + label).toContain(label);
+    }
+    expect(body.querySelectorAll('.pg-open-btn').length).toBeGreaterThanOrEqual(12);
+  });
+
+  it('كل زر «افتح» في الدليل يعمل بلا خطأ', () => {
+    openScreen('progression_guide');
+    const btns = [...document.querySelectorAll('#pg-body .pg-open-btn')];
+    for (const b of btns) {
+      const before = errors.length;
+      b.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+      const fresh = errors.slice(before);
+      expect(fresh, 'زر «' + b.textContent.trim() + '»: ' + fresh.join(' | ')).toEqual([]);
+      document.getElementById('iv-overlay')?.remove();
+      document.getElementById('kb-overlay')?.remove();
+      document.getElementById('shop-overlay')?.remove();
+      document.getElementById('weapons-library-overlay')?.remove();
+      document.getElementById('army-yard-overlay')?.remove();
+      document.getElementById('hero-panel')?.classList.add('hidden');
+      ui._promoSubPage = null;
     }
   });
 });
