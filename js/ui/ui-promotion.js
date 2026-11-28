@@ -444,7 +444,15 @@ GameUI.prototype._renderUpgradeTree = function() {
     const btn = card.querySelector('.ug-btn');
     if (btn && canAfford && !isMax) {
       btn.addEventListener('click', () => {
+        const prevLvl = this.upgradeTree.getLevel(p.id);
+        const nextCost = this.upgradeTree.getCurrentCost(p.id);
         if (this.upgradeTree.upgrade(p.id)) {
+          if (window._dkServerActions?.syncUpgradeTree) {
+            window._dkServerActions.syncUpgradeTree(p.id, prevLvl, nextCost, () => {
+              this.renderPromotion();
+              this.updateTopBar();
+            });
+          }
           this.renderPromotion();
           this.updateTopBar();
           this.showNotification(`⬆️ ${p.name} → المستوى ${this.upgradeTree.getLevel(p.id)}`);
@@ -589,7 +597,15 @@ GameUI.prototype._openUpgradeDetail = function(pathId) {
       upgradeBtn.disabled = !canBuy;
       upgradeBtn.style.opacity = canBuy ? "1" : "0.5";
       upgradeBtn.onclick = () => {
+        const prevLvl = this.upgradeTree.getLevel(pathId);
+        const nextCost = this.upgradeTree.getCurrentCost(pathId);
         if (this.upgradeTree.upgrade(pathId)) {
+          if (window._dkServerActions?.syncUpgradeTree) {
+            window._dkServerActions.syncUpgradeTree(pathId, prevLvl, nextCost, () => {
+              this.renderPromotion();
+              this.updateTopBar();
+            });
+          }
           this._openUpgradeDetail(pathId);
           this.renderPromotion();
           this.updateTopBar();

@@ -2,6 +2,20 @@
 
 const { z } = require("zod");
 
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype", "_isAdmin", "isAdmin", "password", "token", "tokenVersion"]);
+
+function safeObject(maxKeys = 100) {
+  return z.record(z.string().max(80), z.any()).refine(
+    (obj) => {
+      if (!obj || typeof obj !== "object" || Array.isArray(obj)) return false;
+      const keys = Object.keys(obj);
+      if (keys.length > maxKeys) return false;
+      return keys.every(k => !FORBIDDEN_KEYS.has(k));
+    },
+    { message: "invalid or oversized object" }
+  );
+}
+
 const WeaponSchema = z.object({
   id: z.string(),
   level: z.number().int().min(0).max(100).optional(),
@@ -42,22 +56,26 @@ const PlayerSaveSchema = z.object({
   armyYardLevel: z.number().int().min(1).max(100).optional(),
   knowledgeLevel: z.number().int().min(1).max(100).optional(),
   knowledgeType: z.enum(["economic", "military"]).optional(),
-  buildings: z.record(z.any()).optional(),
-  // 💰 حالة الاستثمار (js/investments.js). إلزامي إضافته هنا: المخطط .strict()
-  // يرفض أي مفتاح غير معروف — أي حفظ يحمل investments بلا هذا السطر يُرفض
-  // بالكامل، فيفقد اللاعب كل تقدمه بصمت.
-  investments: z.record(z.any()).optional(),
-  research: z.record(z.any()).optional(),
+  buildings: z.record(z.string().max(40), z.number().int().min(0).max(100)).optional(),
+  // 💰 حالة الاستثمار (js/investments.js).
+  investments: z.object({
+    levels: z.record(z.string().max(30), z.number().int().min(0).max(15)).optional(),
+    pending: z.record(z.string().max(30), z.record(z.string().max(20), z.number().min(0).max(1e12))).optional(),
+    lastTs: z.number().min(0).optional(),
+    totalInvested: z.number().min(0).max(1e15).optional(),
+    collectedTotal: z.number().min(0).max(1e15).optional(),
+  }).strict().optional(),
+  research: z.record(z.string().max(60), z.number().int().min(0).max(50)).optional(),
   xp: z.number().min(0).optional(),
   level: z.number().int().min(1).max(200).optional(),
   allianceLevel: z.number().int().min(0).max(100).optional(),
-  upgrades: z.record(z.any()).optional(),
-  oases: z.array(z.record(z.any())).max(100).optional(),
+  upgrades: z.record(z.string().max(30), z.number().int().min(0).max(5)).optional(),
+  oases: z.array(safeObject(20)).max(100).optional(),
   prestigeLevel: z.number().int().min(0).max(100).optional(),
-  achievements: z.any().optional(),
-  allianceMissions: z.any().optional(),
-  dailyLogin: z.record(z.any()).optional(),
-  inventory: z.record(z.any()).optional(),
+  achievements: z.union([z.array(z.any()).max(200), safeObject(200)]).optional(),
+  allianceMissions: z.union([z.array(z.any()).max(100), safeObject(100)]).optional(),
+  dailyLogin: safeObject(30).optional(),
+  inventory: safeObject(150).optional(),
   // 🛡️ events.js يحفظ الآن {events:[...], weekKey} (لدعم دوران الأحداث
   // الأسبوعي)، بعد أن كان مصفوفة مسطّحة قديماً — نقبل الشكلين لتفادي رفض
   // كل عملية حفظ لأي لاعب (كان هذا يسبب فشل saveToDB الصامت بالكامل).
@@ -65,17 +83,17 @@ const PlayerSaveSchema = z.object({
     z.array(z.any()).max(50),
     z.object({ events: z.array(z.any()).max(50).optional(), weekKey: z.number().optional() }),
   ]).optional(),
-  tutorial: z.record(z.any()).optional(),
-  story: z.record(z.any()).optional(),
+  tutorial: safeObject(40).optional(),
+  story: safeObject(60).optional(),
   brWins: z.number().int().min(0).optional(),
   brKills: z.number().int().min(0).optional(),
-  landsState: z.record(z.any()).optional(),
-  hero: z.record(z.any()).optional(),
-  loadout: z.record(z.any()).optional(),
-  market: z.record(z.any()).optional(),
+  landsState: safeObject(60).optional(),
+  hero: safeObject(40).optional(),
+  loadout: safeObject(30).optional(),
+  market: safeObject(50).optional(),
   reputation: z.object({ score: z.number().int().min(-10000).max(10000) }).optional(),
   multiplier: z.number().min(0).max(1000).optional(),
-  researchTree: z.record(z.any()).optional(),
+  researchTree: safeObject(50).optional(),
   completedVillages: z.array(z.string()).max(50).optional(),
   currentChapter: z.number().int().min(1).max(100).optional(),
   legendaryItems: z.array(z.string()).max(50).optional(),
@@ -425,9 +443,19 @@ function validateInvestmentsChange(existing, incoming) {
     if (typeof pending !== "object" || pending === null || Array.isArray(pending)) {
       return { ok: false, reason: "invalid investments.pending" };
     }
-    for (const [res, val] of Object.entries(pending)) {
-      if (typeof val !== "number" || !Number.isFinite(val) || val < 0) {
-        return { ok: false, reason: `investments.pending.${res} invalid` };
+    for (const [k, val] of Object.entries(pending)) {
+      if (typeof val === "number") {
+        if (!Number.isFinite(val) || val < 0) {
+          return { ok: false, reason: `investments.pending.${k} invalid` };
+        }
+      } else if (val && typeof val === "object" && !Array.isArray(val)) {
+        for (const [res, amt] of Object.entries(val)) {
+          if (typeof amt !== "number" || !Number.isFinite(amt) || amt < 0) {
+            return { ok: false, reason: `investments.pending.${k}.${res} invalid` };
+          }
+        }
+      } else {
+        return { ok: false, reason: `investments.pending.${k} invalid` };
       }
     }
   }

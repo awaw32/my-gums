@@ -32,6 +32,7 @@ import { TradeMarket } from "./trade-market.js";
 import { ReputationManager } from "./reputation-manager.js";
 import { errorLogger } from "./error-logger.js";
 import { networkManager } from "./network-manager.js";
+if (typeof window !== "undefined") window._networkManager = networkManager;
 import { computePowerRaw, computePowerBreakdown } from "./power-score.js";
 import { formatNumber, POWER_SCALE_K } from "./economy.js";
 import { computeKillXp } from "./progression.js";
@@ -70,6 +71,13 @@ async function tryLogin(username, password, isGuest = false, mode = null) {
 }
 
 async function getOrPromptUsername() {
+  window.dkLogout = async () => {
+    try { await networkManager.post('/api/auth/logout', {}, { timeout: 4000 }); } catch { /* ignore */ }
+    localStorage.removeItem("player_token");
+    localStorage.removeItem("player_username");
+    window.location.reload();
+  };
+
   // ── محاولة الدخول التلقائي عبر التحقق من صلاحية التوكن المحفوظ (بلا كلمة مرور) ──
   const savedUser = localStorage.getItem("player_username");
   const savedToken = localStorage.getItem("player_token");
@@ -81,7 +89,15 @@ async function getOrPromptUsername() {
       if (verifyResult?.valid && verifyResult.username === name) {
         return name;
       }
-    } catch { /* التوكن غير صالح أو انتهت صلاحيته — سنطلب تسجيل دخول جديداً أدناه */ }
+    } catch { /* التوكن غير صالح أو انتهت صلاحيته — جرّب تجديد الجلسة عبر Cookie */ }
+    if (await networkManager._tryRefreshToken()) {
+      try {
+        const verifyAfter = await networkManager.get('/api/auth/verify', { timeout: 6000 });
+        if (verifyAfter?.valid && verifyAfter.username === name) {
+          return name;
+        }
+      } catch { /* fallback failed */ }
+    }
     // إذا فشل التوكن، نزيله ونطلب تسجيل دخول من جديد
     localStorage.removeItem("player_token");
   }
@@ -718,6 +734,76 @@ async function init() {
   const _offlineHours = investments.accrueOffline();
   window._investments = investments;
   economy.powerSources.push(() => investments.getPower());
+
+  // 🔗 ربط أفعال الاستثمار وشجرة الترقيات بنقاط الخادم الموثوقة (مع استرداد تلقائي عند الرفض)
+  const makeReqId = (prefix) => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  window._dkServerActions = {
+    syncInvestBuy(investmentId, prevLevel, cost, onSync) {
+      networkManager.post(`/api/players/${encodeURIComponent(PLAYER_USERNAME)}/invest`, {
+        action: 'buy',
+        investmentId,
+        requestId: makeReqId('ib'),
+      }, { timeout: 6000, retries: 1 }).then((srv) => {
+        if (srv && srv.ok) {
+          if (typeof srv.cash === 'number') economy.cash = srv.cash;
+          if (typeof srv.gold === 'number') economy.gold = srv.gold;
+          if (srv.investments) investments.loadState(srv.investments);
+          if (typeof srv.saveVersion === 'number') window._playerSaveVersion = srv.saveVersion;
+          if (onSync) onSync();
+        }
+      }).catch((err) => {
+        if (err && err.status === 409) {
+          investments.levels[investmentId] = prevLevel;
+          if (cost) {
+            for (const [res, amt] of Object.entries(cost)) {
+              economy.addRaw(res, amt);
+            }
+          }
+          ui.showNotification('↩️ رُفض شراء الاستثمار من الخادم — أُعيدت الموارد');
+          ui.updateTopBar();
+          if (onSync) onSync();
+        }
+      });
+    },
+    syncInvestCollect(investmentId, onSync) {
+      networkManager.post(`/api/players/${encodeURIComponent(PLAYER_USERNAME)}/invest`, {
+        action: 'collect',
+        investmentId: investmentId || undefined,
+        requestId: makeReqId('ic'),
+      }, { timeout: 6000, retries: 1 }).then((srv) => {
+        if (srv && srv.ok) {
+          if (typeof srv.cash === 'number') economy.cash = Math.max(economy.cash, srv.cash);
+          if (typeof srv.gold === 'number') economy.gold = Math.max(economy.gold, srv.gold);
+          if (typeof srv.food === 'number') economy.resources.food = Math.max(economy.food, srv.food);
+          if (typeof srv.water === 'number') economy.resources.water = Math.max(economy.resources.water || 0, srv.water);
+          if (typeof srv.salt === 'number') economy.resources.salt = Math.max(economy.resources.salt || 0, srv.salt);
+          if (typeof srv.saveVersion === 'number') window._playerSaveVersion = srv.saveVersion;
+          if (onSync) onSync();
+        }
+      }).catch(() => { /* سيُزامن في الحفظة الدورية أو المحاولة القادمة */ });
+    },
+    syncUpgradeTree(trackId, prevLevel, cost, onSync) {
+      networkManager.post(`/api/players/${encodeURIComponent(PLAYER_USERNAME)}/upgrade-tree`, {
+        trackId,
+        requestId: makeReqId('ut'),
+      }, { timeout: 6000, retries: 1 }).then((srv) => {
+        if (srv && srv.ok) {
+          if (typeof srv.gold === 'number') economy.gold = srv.gold;
+          if (typeof srv.newLevel === 'number') upgradeTree.levels[trackId] = srv.newLevel;
+          if (typeof srv.saveVersion === 'number') window._playerSaveVersion = srv.saveVersion;
+          if (onSync) onSync();
+        }
+      }).catch((err) => {
+        if (err && err.status === 409) {
+          upgradeTree.levels[trackId] = prevLevel;
+          if (cost > 0) economy.addRaw('gold', cost);
+          ui.showNotification('↩️ رُفضت الترقية من الخادم — أُعيد الذهب');
+          ui.updateTopBar();
+          if (onSync) onSync();
+        }
+      });
+    },
+  };
 
   // 💪 تفصيل القوة («من أين قوتك») داخل المحفظة + إشعار عند نمو القوة
   const _origUpdateTopBar = ui.updateTopBar.bind(ui);

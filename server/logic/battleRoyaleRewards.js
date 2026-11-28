@@ -17,6 +17,8 @@
  * ============================================================================
  */
 
+const { recordEconomyEvent } = require("./economyAudit");
+
 const DAILY_RESET_MS = 24 * 60 * 60 * 1000;
 // أقصى ما يمكن لأي لاعب كسبه من مكافآت BR (فوز + إخلاء) خلال 24 ساعة — يحاكي
 // نحو 15 مباراة فوز متتالية بأداء ممتاز (10 قتلات)، سقف سخي لكنه غير لا-نهائي
@@ -39,7 +41,8 @@ function createBattleRoyaleRewards(deps) {
   function getDailyState(pData) {
     const state = pData.brDailyRewards && typeof pData.brDailyRewards === "object"
       ? pData.brDailyRewards
-      : { gemsToday: 0, goldToday: 0, resetAt: 0, lastClaimAt: 0 };
+      : { gemsToday: 0, goldToday: 0, resetAt: 0, lastClaimAt: 0, claimedMatches: [] };
+    if (!Array.isArray(state.claimedMatches)) state.claimedMatches = [];
     if (Date.now() >= (state.resetAt || 0)) {
       state.gemsToday = 0;
       state.goldToday = 0;
@@ -49,10 +52,15 @@ function createBattleRoyaleRewards(deps) {
   }
 
   /** طلب مكافأة فوز/إخلاء BR — gems/gold المطلوبة تُقصّ (clamp) لسقف يومي معقول
-   *  ولا تُمنح إطلاقاً إن تجاوز اللاعب السقف اليومي بالفعل */
-  function claimReward(username, requestedGems, requestedGold) {
+   *  ولا تُمنح إطلاقاً إن تجاوز اللاعب السقف اليومي بالفعل أو طُولب بنفس matchId مرتين */
+  function claimReward(username, requestedGems, requestedGold, matchId = null) {
     const pData = memStore.get(username) || getDefaultPlayer(username);
     const state = getDailyState(pData);
+
+    const cleanMatchId = typeof matchId === "string" && matchId.trim() ? matchId.trim().slice(0, 64) : null;
+    if (cleanMatchId && state.claimedMatches.includes(cleanMatchId)) {
+      return { ok: false, reason: "already_claimed" };
+    }
 
     if (Date.now() - (state.lastClaimAt || 0) < MIN_CLAIM_INTERVAL_MS) {
       return { ok: false, reason: "too_frequent" };
@@ -79,9 +87,19 @@ function createBattleRoyaleRewards(deps) {
     state.gemsToday += grantedGems;
     state.goldToday += grantedGold;
     state.lastClaimAt = Date.now();
+    if (cleanMatchId) {
+      state.claimedMatches.push(cleanMatchId);
+      if (state.claimedMatches.length > 50) state.claimedMatches.shift();
+    }
     pData.brDailyRewards = state;
     memStore.set(username, pData);
     markDirty(username);
+    recordEconomyEvent({
+      username,
+      action: "br_claim_reward",
+      deltas: { gems: grantedGems, gold: grantedGold },
+      requestId: cleanMatchId,
+    });
 
     // 🛡️ capped يقارن بالطلب الأصلي (قبل أي قصّ) — يعكس أي تخفيض حقيقي حدث،
     // سواء من حد المطالبة الواحدة أو من الحد اليومي المتبقي
@@ -89,6 +107,7 @@ function createBattleRoyaleRewards(deps) {
       ok: true,
       grantedGems,
       grantedGold,
+      matchId: cleanMatchId,
       capped: grantedGems < rawGems || grantedGold < rawGold,
     };
   }

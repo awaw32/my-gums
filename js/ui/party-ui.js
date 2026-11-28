@@ -6,6 +6,10 @@
 
 let _storeUnsub = null;
 
+function escHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
 export function openPartyModal(world) {
   closePartyModal();
   const overlay = document.createElement("div");
@@ -39,7 +43,7 @@ function buildContent(world) {
     ? `
       <div class="party-code-box">
         <div class="party-code-label">كود حزبك — شاركه مع أصدقائك:</div>
-        <div class="party-code-value" id="party-code-value">${code}</div>
+        <div class="party-code-value" id="party-code-value">${escHtml(code)}</div>
         <div class="party-share-row">
           <button class="party-share-btn party-wa-btn" id="party-share-wa">💬 شارك عبر واتساب</button>
           <button class="party-share-btn" id="party-copy-code">📋 نسخ الكود</button>

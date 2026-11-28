@@ -6,6 +6,10 @@
 //  والهجوم الموجودة أصلاً (_startPvPPursuit) بلا أي منطق قتال جديد.
 // ═══════════════════════════════════════════════════════════════════
 
+function escHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
 export function openPvPTargetsPanel(world) {
   closePvPTargetsPanel();
   const overlay = document.createElement("div");
@@ -47,14 +51,15 @@ function buildContent(world) {
     ? targets.map(t => {
         const badge = powerBadge(t.army_power || 0, myPower);
         const dist = world.leader ? Math.round(Math.hypot(t.x - world.leader.x, t.y - world.leader.y)) : 0;
+        const safeUser = escHtml(t.username);
         return `
-          <div class="pvpt-row" data-username="${t.username}">
+          <div class="pvpt-row" data-username="${safeUser}">
             <div class="pvpt-info">
-              <div class="pvpt-name">🧙 ${t.username} <span class="pvpt-rep">${t.repIcon || "😐"} ${t.repTitle || "محايد"}</span></div>
+              <div class="pvpt-name">🧙 ${safeUser} <span class="pvpt-rep">${escHtml(t.repIcon || "😐")} ${escHtml(t.repTitle || "محايد")}</span></div>
               <div class="pvpt-meta">👊 ${Math.round(t.army_power || 0)} <span class="pvpt-badge ${badge.cls}">${badge.label}</span></div>
               <div class="pvpt-dist">📍 يبعد ${dist}م</div>
             </div>
-            <button class="pvpt-attack-btn" data-username="${t.username}">🎯 هاجم</button>
+            <button class="pvpt-attack-btn" data-username="${safeUser}">🎯 هاجم</button>
           </div>`;
       }).join("")
     : `<div class="pvpt-empty">لا يوجد لاعبون متصلون حالياً — عد لاحقاً!</div>`;

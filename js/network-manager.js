@@ -97,6 +97,7 @@ export class NetworkManager {
       const options = {
         method,
         signal: controller.signal,
+        credentials: this.apiBase ? 'include' : 'same-origin',
         headers: {
           'Content-Type': 'application/json',
         },
@@ -113,7 +114,15 @@ export class NetworkManager {
         options.body = JSON.stringify(data);
       }
 
-      const response = await fetch(url, options);
+      let response = await fetch(url, options);
+      if (response.status === 401 && !endpoint.startsWith('/api/auth/')) {
+        const refreshed = await this._tryRefreshToken();
+        if (refreshed) {
+          const newTok = localStorage.getItem('player_token');
+          if (newTok) options.headers['Authorization'] = `Bearer ${newTok}`;
+          response = await fetch(url, options);
+        }
+      }
       clearTimeout(timeoutId);
 
       if (!response.ok) {
@@ -132,6 +141,31 @@ export class NetworkManager {
 
       throw error;
     }
+  }
+
+  async _tryRefreshToken() {
+    if (this._refreshPromise) return this._refreshPromise;
+    this._refreshPromise = (async () => {
+      try {
+        const res = await fetch(`${this.apiBase}/api/auth/refresh`, {
+          method: 'POST',
+          credentials: this.apiBase ? 'include' : 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+        });
+        if (!res.ok) return false;
+        const json = await res.json();
+        if (json && json.token) {
+          localStorage.setItem('player_token', json.token);
+          return true;
+        }
+        return false;
+      } catch {
+        return false;
+      } finally {
+        this._refreshPromise = null;
+      }
+    })();
+    return this._refreshPromise;
   }
 
   /**

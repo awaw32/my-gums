@@ -151,7 +151,7 @@ export function injectBRMethods(WorldMap) {
   /** يرسل طلب مكافأة BR للخادم — الموارد الفعلية تُضاف فقط بعد رد
    *  br_claim_reward_response (قد تُقصّ إن تجاوز اللاعب السقف اليومي) */
   WorldMap.prototype._requestBRReward = function (gems, gold) {
-    this._sendWS({ type: "br_claim_reward", gems, gold });
+    this._sendWS({ type: "br_claim_reward", gems, gold, matchId: this._activeBrMatchId || null });
   };
 
   /** يُستدعى من handleNetMessage عند وصول br_claim_reward_response */

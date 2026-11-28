@@ -567,14 +567,29 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           ws.send(JSON.stringify({ type: "season_pass_unlock_response", ...result }));
         }
       } else if (msg.type === "market_list" && username && marketManager) {
+        const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
+        if (requestId) {
+          const cached = getIdempotentResult(username, `ml:${requestId}`);
+          if (cached) { if (ws.readyState === 1) ws.send(JSON.stringify(cached)); return; }
+        }
         const result = marketManager.listItem(username, msg.listing || {});
+        const resp = { type: "market_list_response", ...result };
+        if (requestId) saveIdempotentResult(username, `ml:${requestId}`, resp);
         if (ws.readyState === 1) {
-          ws.send(JSON.stringify({ type: "market_list_response", ...result }));
+          ws.send(JSON.stringify(resp));
         }
       } else if (msg.type === "market_buy" && username && marketManager) {
+        const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
+        if (requestId) {
+          const cached = getIdempotentResult(username, `mb:${requestId}`);
+          if (cached) { if (ws.readyState === 1) ws.send(JSON.stringify(cached)); return; }
+        }
         const result = marketManager.buyListing(username, msg.listingId, msg.quantity);
+        if (result && result.ok) recordEconomyEvent({ username, action: "market_buy", deltas: { listingId: msg.listingId, quantity: msg.quantity }, requestId });
+        const resp = { type: "market_buy_response", ...result };
+        if (requestId) saveIdempotentResult(username, `mb:${requestId}`, resp);
         if (ws.readyState === 1) {
-          ws.send(JSON.stringify({ type: "market_buy_response", ...result }));
+          ws.send(JSON.stringify(resp));
         }
       } else if (msg.type === "market_remove" && username && marketManager) {
         const result = marketManager.removeListing(username, msg.listingId);
@@ -582,14 +597,30 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           ws.send(JSON.stringify({ type: "market_remove_response", ...result }));
         }
       } else if (msg.type === "market_convert" && username && marketManager) {
+        const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
+        if (requestId) {
+          const cached = getIdempotentResult(username, `mc:${requestId}`);
+          if (cached) { if (ws.readyState === 1) ws.send(JSON.stringify(cached)); return; }
+        }
         const result = marketManager.convertResource(username, msg.from, msg.to, msg.amount);
+        if (result && result.ok) recordEconomyEvent({ username, action: "market_convert", deltas: { from: msg.from, to: msg.to, amount: msg.amount }, requestId });
+        const resp = { type: "market_convert_response", ...result };
+        if (requestId) saveIdempotentResult(username, `mc:${requestId}`, resp);
         if (ws.readyState === 1) {
-          ws.send(JSON.stringify({ type: "market_convert_response", ...result }));
+          ws.send(JSON.stringify(resp));
         }
       } else if (msg.type === "daily_login_claim" && username && dailyLoginManager) {
+        const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
+        if (requestId) {
+          const cached = getIdempotentResult(username, `dl:${requestId}`);
+          if (cached) { if (ws.readyState === 1) ws.send(JSON.stringify(cached)); return; }
+        }
         const result = dailyLoginManager.claim(username);
+        if (result && result.ok) recordEconomyEvent({ username, action: "daily_login_claim", deltas: result.reward || {}, requestId });
+        const resp = { type: "daily_login_claim_response", ...result };
+        if (requestId) saveIdempotentResult(username, `dl:${requestId}`, resp);
         if (ws.readyState === 1) {
-          ws.send(JSON.stringify({ type: "daily_login_claim_response", ...result }));
+          ws.send(JSON.stringify(resp));
         }
       } else if (msg.type === "tribe_help" && username && allianceManager) {
         // 🆘 نداء نجدة — يرسل موقع اللاعب لكل أعضاء تحالفه فقط
@@ -644,9 +675,15 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       } else if (msg.type === "br_match_start" && username) {
         const brClient = worldClients.get(username);
         if (!brClient || !brClient.br_alive) return;
-        const brMsg = JSON.stringify({ type: "br_match_start", mapSize: msg.mapSize, matchDuration: msg.matchDuration });
-        worldClients.forEach((c) => { if (c.partyCode === brClient.partyCode && c.ws.readyState === 1) c.ws.send(brMsg); });
-        if (broadcastBus) broadcastBus.publish("br_match_start", { partyCode: brClient.partyCode, mapSize: msg.mapSize, matchDuration: msg.matchDuration });
+        const matchId = `br_${Date.now()}_${generatePartyCode()}`;
+        const brMsg = JSON.stringify({ type: "br_match_start", matchId, mapSize: msg.mapSize, matchDuration: msg.matchDuration });
+        worldClients.forEach((c) => {
+          if (c.partyCode === brClient.partyCode) {
+            c._activeBrMatchId = matchId;
+            if (c.ws.readyState === 1) c.ws.send(brMsg);
+          }
+        });
+        if (broadcastBus) broadcastBus.publish("br_match_start", { partyCode: brClient.partyCode, matchId, mapSize: msg.mapSize, matchDuration: msg.matchDuration });
       } else if (msg.type === "br_zone_shrink" && username) {
         const brClient = worldClients.get(username);
         if (!brClient || !brClient.br_alive) return;
@@ -672,28 +709,53 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         worldClients.forEach((c) => { if (c.partyCode === brClient.partyCode && c.ws.readyState === 1) c.ws.send(endMsg); });
         if (broadcastBus) broadcastBus.publish("br_match_end", { partyCode: brClient.partyCode, winner: msg.winner, kills: msg.kills });
       } else if (msg.type === "br_claim_reward" && username && battleRoyaleRewards) {
-        // 🛡️ حد أقصى يومي سيرفري على مكافآت BR — انظر التعليق في battleRoyaleRewards.js
-        const result = battleRoyaleRewards.claimReward(username, msg.gems, msg.gold);
+        // 🛡️ حد أقصى يومي سيرفري + معرف مباراة فريد matchId لمنع تكرار المكافأة
+        const brClient = worldClients.get(username);
+        const matchId = (typeof msg.matchId === "string" && msg.matchId) ? msg.matchId : (brClient?._activeBrMatchId || null);
+        const result = battleRoyaleRewards.claimReward(username, msg.gems, msg.gold, matchId);
+        if (result && result.ok && brClient) brClient._activeBrMatchId = null;
         if (ws.readyState === 1) {
           ws.send(JSON.stringify({ type: "br_claim_reward_response", ...result }));
         }
       } else if (msg.type === "pve_claim_reward" && username && pveModeRewards) {
-        // 🛡️ حد أقصى يومي سيرفري + فحص معقولية على مكافآت Horde/Cave/Extraction
+        // 🛡️ حد أقصى يومي سيرفري + فحص معقولية + idempotency على مكافآت Horde/Cave/Extraction
+        const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
+        if (requestId) {
+          const cached = getIdempotentResult(username, `pve:${requestId}`);
+          if (cached) { if (ws.readyState === 1) ws.send(JSON.stringify(cached)); return; }
+        }
         const result = pveModeRewards.claimModeReward(username, msg.mode, msg.payload || {});
+        if (result && result.ok) recordEconomyEvent({ username, action: `pve_${msg.mode}`, deltas: result, requestId });
+        const resp = { type: "pve_claim_reward_response", mode: msg.mode, ...result };
+        if (requestId) saveIdempotentResult(username, `pve:${requestId}`, resp);
         if (ws.readyState === 1) {
-          ws.send(JSON.stringify({ type: "pve_claim_reward_response", mode: msg.mode, ...result }));
+          ws.send(JSON.stringify(resp));
         }
       } else if (msg.type === "alliance_raid_claim_reward" && username && pveModeRewards) {
-        // 🛡️ جدول مكافآت ثابت سيرفرياً حسب مستوى الغارة + حد أقصى يومي
+        const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
+        if (requestId) {
+          const cached = getIdempotentResult(username, `raid:${requestId}`);
+          if (cached) { if (ws.readyState === 1) ws.send(JSON.stringify(cached)); return; }
+        }
         const result = pveModeRewards.claimAllianceRaidReward(username, msg.raidLevel);
+        if (result && result.ok) recordEconomyEvent({ username, action: "alliance_raid", deltas: result, requestId });
+        const resp = { type: "alliance_raid_claim_reward_response", ...result };
+        if (requestId) saveIdempotentResult(username, `raid:${requestId}`, resp);
         if (ws.readyState === 1) {
-          ws.send(JSON.stringify({ type: "alliance_raid_claim_reward_response", ...result }));
+          ws.send(JSON.stringify(resp));
         }
       } else if (msg.type === "achievement_claim_reward" && username && achievementRewards) {
-        // 🛡️ جدول مكافآت ثابت سيرفرياً + استلام واحد فقط لكل إنجاز + سقف كلي
+        const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
+        if (requestId) {
+          const cached = getIdempotentResult(username, `ach:${requestId}`);
+          if (cached) { if (ws.readyState === 1) ws.send(JSON.stringify(cached)); return; }
+        }
         const result = achievementRewards.claimAchievement(username, msg.achievementId);
+        if (result && result.ok) recordEconomyEvent({ username, action: "achievement_claim", deltas: { achievementId: msg.achievementId }, requestId });
+        const resp = { type: "achievement_claim_reward_response", ...result };
+        if (requestId) saveIdempotentResult(username, `ach:${requestId}`, resp);
         if (ws.readyState === 1) {
-          ws.send(JSON.stringify({ type: "achievement_claim_reward_response", ...result }));
+          ws.send(JSON.stringify(resp));
         }
       } else if (msg.type === "equip_weapon" && username) {
         const c = worldClients.get(username);
@@ -804,6 +866,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       } else if (msg.type === "claim_gift" && username) {
         const c = worldClients.get(username);
         if (c) {
+          const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
+          if (requestId) {
+            const cached = getIdempotentResult(username, `cg:${requestId}`);
+            if (cached) { if (c.ws.readyState === 1) c.ws.send(JSON.stringify(cached)); return; }
+          }
           const pData = memStore.get(username) || getDefaultPlayer(username);
           const result = claimReward(pData);
           memStore.set(username, pData);
@@ -813,8 +880,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             c.gold = (c.gold || 0) + result.reward.gold;
             c.hammers = (c.hammers || 0) + result.reward.hammers;
             c.scrolls = (c.scrolls || 0) + result.reward.scrolls;
+            recordEconomyEvent({ username, action: "claim_gift", deltas: result.reward, requestId });
           }
-          const reply = JSON.stringify({ type: "claim_gift_ack", ...result });
+          const replyObj = { type: "claim_gift_ack", ...result };
+          if (requestId) saveIdempotentResult(username, `cg:${requestId}`, replyObj);
+          const reply = JSON.stringify(replyObj);
           if (c.ws.readyState === 1) c.ws.send(reply);
         }
       } else if (msg.type === "weapon_upgrade" && username) {
@@ -860,6 +930,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       } else if (msg.type === "upgrade_building" && username) {
         const c = worldClients.get(username);
         if (c) {
+          const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
+          if (requestId) {
+            const cached = getIdempotentResult(username, `ub:${requestId}`);
+            if (cached) { if (c.ws.readyState === 1) c.ws.send(JSON.stringify(cached)); return; }
+          }
           const buildingId = msg.buildingId;
           if (!buildingId || !BUILDING_DEFS[buildingId]) {
             if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ type: "upgrade_building_ack", ok: false, reason: "مبنى غير معروف" }));
@@ -872,13 +947,21 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (result.ok && c) {
             if (!c.buildings) c.buildings = {};
             c.buildings[buildingId] = result.newLevel;
+            recordEconomyEvent({ username, action: "upgrade_building", deltas: { buildingId, level: result.newLevel }, requestId });
           }
-          const reply = JSON.stringify({ type: "upgrade_building_ack", ...result });
+          const replyObj = { type: "upgrade_building_ack", ...result };
+          if (requestId) saveIdempotentResult(username, `ub:${requestId}`, replyObj);
+          const reply = JSON.stringify(replyObj);
           if (c.ws.readyState === 1) c.ws.send(reply);
         }
       } else if (msg.type === "upgrade_research" && username) {
         const c = worldClients.get(username);
         if (c) {
+          const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
+          if (requestId) {
+            const cached = getIdempotentResult(username, `ur:${requestId}`);
+            if (cached) { if (c.ws.readyState === 1) c.ws.send(JSON.stringify(cached)); return; }
+          }
           const categoryId = msg.categoryId;
           const skillId = msg.skillId;
           if (!categoryId || !skillId) {
@@ -892,8 +975,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (result.ok && c) {
             if (!c.research) c.research = {};
             c.research[`${categoryId}.${skillId}`] = result.newLevel;
+            recordEconomyEvent({ username, action: "upgrade_research", deltas: { categoryId, skillId, level: result.newLevel }, requestId });
           }
-          const reply = JSON.stringify({ type: "upgrade_research_ack", ...result });
+          const replyObj = { type: "upgrade_research_ack", ...result };
+          if (requestId) saveIdempotentResult(username, `ur:${requestId}`, replyObj);
+          const reply = JSON.stringify(replyObj);
           if (c.ws.readyState === 1) c.ws.send(reply);
         }
       }

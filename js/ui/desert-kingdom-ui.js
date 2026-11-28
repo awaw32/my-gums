@@ -194,10 +194,19 @@ function openWallet(ui) {
         </div>
         <div class="dk-wallet-body" id="dk-wallet-body"></div>
         <div class="dk-wallet-power" id="dk-wallet-power"></div>
-        <div class="dk-wallet-foot">كل عملة هنا لها مصدر ومصروف فعليان في اللعب</div>
+        <div class="dk-wallet-foot" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span>كل عملة هنا لها مصدر ومصروف فعليان في اللعب</span>
+          <button type="button" id="dk-logout-btn" class="dk-btn-ghost" style="padding:4px 10px;font-size:0.75rem;">🚪 خروج</button>
+        </div>
       </div>`;
     document.body.appendChild(sheet);
     sheet.querySelector(".dk-wallet-x").addEventListener("click", () => closeWallet());
+    const logoutBtn = sheet.querySelector("#dk-logout-btn");
+    if (logoutBtn) {
+      logoutBtn.addEventListener("click", () => {
+        if (typeof window.dkLogout === "function") window.dkLogout();
+      });
+    }
     sheet.addEventListener("click", (e) => {
       if (e.target === sheet) closeWallet();
     });

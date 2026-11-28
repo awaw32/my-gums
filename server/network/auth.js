@@ -3,20 +3,58 @@
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const { JWT_SECRET } = require("../config");
-const JWT_EXPIRES = "24h";
+const JWT_EXPIRES = "1h";
+const REFRESH_EXPIRES = "7d";
 const BCRYPT_ROUNDS = 10;
 
 function generateToken(username, tokenVersion = 1) {
-  return jwt.sign({ username: String(username).slice(0, 30), tv: tokenVersion }, JWT_SECRET, { expiresIn: JWT_EXPIRES });
+  return jwt.sign({ username: String(username).slice(0, 30), tv: tokenVersion, typ: "access" }, JWT_SECRET, { expiresIn: JWT_EXPIRES });
+}
+
+function generateRefreshToken(username, tokenVersion = 1) {
+  return jwt.sign({ username: String(username).slice(0, 30), tv: tokenVersion, typ: "refresh" }, JWT_SECRET, { expiresIn: REFRESH_EXPIRES });
 }
 
 function verifyToken(token) {
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
+    if (decoded.typ && decoded.typ !== "access") {
+      return { valid: false, username: null, tokenVersion: 0 };
+    }
     return { valid: true, username: decoded.username, tokenVersion: decoded.tv ?? 1 };
   } catch {
     return { valid: false, username: null, tokenVersion: 0 };
   }
+}
+
+function verifyRefreshToken(token) {
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    if (decoded.typ !== "refresh") {
+      return { valid: false, username: null, tokenVersion: 0 };
+    }
+    return { valid: true, username: decoded.username, tokenVersion: decoded.tv ?? 1 };
+  } catch {
+    return { valid: false, username: null, tokenVersion: 0 };
+  }
+}
+
+function parseCookies(req) {
+  const out = {};
+  const header = req && req.headers && req.headers.cookie;
+  if (!header || typeof header !== "string") return out;
+  for (const part of header.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx <= 0) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    try {
+      out[k] = decodeURIComponent(v);
+    } catch {
+      out[k] = v;
+    }
+  }
+  return out;
 }
 
 function isTokenCurrent(authResult, player) {
@@ -61,4 +99,4 @@ function wsAuth(req) {
   return { authenticated: result.valid, username: result.username, tokenVersion: result.tokenVersion };
 }
 
-module.exports = { generateToken, verifyToken, isTokenCurrent, hashPassword, comparePassword, authMiddleware, wsAuth, JWT_SECRET };
+module.exports = { generateToken, generateRefreshToken, verifyToken, verifyRefreshToken, parseCookies, isTokenCurrent, hashPassword, comparePassword, authMiddleware, wsAuth, JWT_SECRET };

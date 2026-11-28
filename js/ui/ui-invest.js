@@ -162,10 +162,18 @@ GameUI.prototype._openInvestments = function () {
     list.querySelectorAll("[data-invest]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.dataset.invest;
+        const prevLevel = inv.getLevel(id);
         const res = inv.invest(id);
         if (res.ok) {
           this.showNotification(`💰 ${INVESTMENT_DEFS[id].name} → المستوى ${res.level}`);
-          if (typeof this._onSave === "function") this._onSave();
+          if (window._dkServerActions?.syncInvestBuy) {
+            window._dkServerActions.syncInvestBuy(id, prevLevel, res.cost, () => {
+              this.updateTopBar();
+              paint();
+            });
+          } else if (typeof this._onSave === "function") {
+            this._onSave();
+          }
           this.updateTopBar();
         } else {
           this.showNotification(`❌ ${res.reason}`);
@@ -176,13 +184,21 @@ GameUI.prototype._openInvestments = function () {
 
     list.querySelectorAll("[data-collect]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const res = inv.collect(btn.dataset.collect);
+        const id = btn.dataset.collect;
+        const res = inv.collect(id);
         if (res.ok) {
           const txt = Object.entries(res.gained)
             .map(([r, v]) => `${RES_ICON[r] || r} ${nf(v)}`)
             .join(" · ");
           this.showNotification(`✅ حصلت ${txt}`);
-          if (typeof this._onSave === "function") this._onSave();
+          if (window._dkServerActions?.syncInvestCollect) {
+            window._dkServerActions.syncInvestCollect(id, () => {
+              this.updateTopBar();
+              paint();
+            });
+          } else if (typeof this._onSave === "function") {
+            this._onSave();
+          }
           this.updateTopBar();
         }
         paint();
@@ -197,7 +213,14 @@ GameUI.prototype._openInvestments = function () {
         .map(([r, v]) => `${RES_ICON[r] || r} ${nf(v)}`)
         .join(" · ");
       this.showNotification(`✅ حصلت ${txt}`);
-      if (typeof this._onSave === "function") this._onSave();
+      if (window._dkServerActions?.syncInvestCollect) {
+        window._dkServerActions.syncInvestCollect(null, () => {
+          this.updateTopBar();
+          paint();
+        });
+      } else if (typeof this._onSave === "function") {
+        this._onSave();
+      }
       this.updateTopBar();
     } else {
       this.showNotification("🫙 لا شيء للجمع بعد");

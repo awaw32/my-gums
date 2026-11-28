@@ -150,4 +150,43 @@ describe('🔒 Phase 1: Auth hardening, logout revocation & save versioning', ()
     expect(staleRes.statusCode).toBe(409);
     expect(JSON.parse(staleRes.body).error).toBe('stale_save');
   });
+
+  it('يصدر HttpOnly Refresh Cookie عند الدخول ويجدد التوكن عبر /api/auth/refresh ويوحد خطأ الدخول', async () => {
+    const { handler, memStore, hashPassword } = setupApi();
+    const pwHash = await hashPassword('secret123');
+    memStore.set('hero4', { username: 'hero4', password: pwHash, tokenVersion: 1, saveVersion: 0 });
+
+    // حساب غير موجود vs كلمة مرور خاطئة: نفس الحالة 401 ونفس الرسالة لمنع Enumeration
+    const missingReq = makeJsonReq('/api/auth/login', 'POST', { username: 'no_such_user_xyz', password: 'abc', mode: 'login' });
+    const missingRes = makeRes();
+    await handler(missingReq, missingRes);
+    await missingRes.done;
+    expect(missingRes.statusCode).toBe(401);
+
+    const wrongReq = makeJsonReq('/api/auth/login', 'POST', { username: 'hero4', password: 'wrong', mode: 'login' });
+    const wrongRes = makeRes();
+    await handler(wrongReq, wrongRes);
+    await wrongRes.done;
+    expect(wrongRes.statusCode).toBe(401);
+    expect(JSON.parse(missingRes.body).error).toBe(JSON.parse(wrongRes.body).error);
+
+    // الدخول الصحيح يضبط dk_refresh HttpOnly SameSite=Lax
+    const loginReq = makeJsonReq('/api/auth/login', 'POST', { username: 'hero4', password: 'secret123' });
+    const loginRes = makeRes();
+    await handler(loginReq, loginRes);
+    await loginRes.done;
+    expect(loginRes.statusCode).toBe(200);
+    const setCookie = loginRes.headers['Set-Cookie'] || '';
+    expect(setCookie).toContain('dk_refresh=');
+    expect(setCookie).toContain('HttpOnly');
+    expect(setCookie).toContain('SameSite=Lax');
+
+    const cookiePair = setCookie.split(';')[0];
+    const refreshReq = makeJsonReq('/api/auth/refresh', 'POST', {}, { headers: { cookie: cookiePair } });
+    const refreshRes = makeRes();
+    await handler(refreshReq, refreshRes);
+    await refreshRes.done;
+    expect(refreshRes.statusCode).toBe(200);
+    expect(JSON.parse(refreshRes.body).token).toBeTruthy();
+  });
 });

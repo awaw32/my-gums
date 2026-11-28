@@ -225,7 +225,7 @@ GameUI.prototype._renderHonorBoard = function(list) {
       <div class="rank-card">
         <div class="rank-num">${e.icon}</div>
         <div class="rank-info">
-          <div class="rank-name">${e.title}: ${name}</div>
+          <div class="rank-name">${e.title}: ${escapeHtml(name)}</div>
           <div class="rank-power">${e.valueLabel(e.data.value || 0)}</div>
         </div>
       </div>`;
@@ -710,9 +710,9 @@ GameUI.prototype._renderAllianceOnboarding = function(container, am) {
       }
       resultsEl.innerHTML = results.map(r => `
         <div class="tribal-search-row">
-          <span class="tribal-search-banner">${r.banner || "🏕️"}</span>
+          <span class="tribal-search-banner">${escapeHtml(r.banner || "🏕️")}</span>
           <div class="tribal-search-info">
-            <div class="tribal-search-name">${r.name}</div>
+            <div class="tribal-search-name">${escapeHtml(r.name)}</div>
             <div class="tribal-search-meta">👥 ${r.memberCount} • 🔥 ${this._fmt(r.tribePower)}</div>
           </div>
           <button class="tribal-search-join-btn" data-id="${r.id}">طلب انضمام</button>
@@ -750,8 +750,8 @@ GameUI.prototype._renderAllianceRoster = function(container, am) {
 
   let html = `
     <div class="tribal-alliance-header">
-      <span class="tribal-alliance-banner">${state.tribeBanner || "🏕️"}</span>
-      <span class="tribal-alliance-name">${state.tribeName}</span>
+      <span class="tribal-alliance-banner">${escapeHtml(state.tribeBanner || "🏕️")}</span>
+      <span class="tribal-alliance-name">${escapeHtml(state.tribeName)}</span>
     </div>
   `;
 
@@ -784,8 +784,8 @@ GameUI.prototype._renderAllianceRoster = function(container, am) {
       html += `
         <div class="tribal-request-row">
           <span class="tribal-request-name">${escapeHtml(r.username)}</span>
-          <button class="tribal-request-approve-btn" data-name="${r.username}">✓ قبول</button>
-          <button class="tribal-request-reject-btn" data-name="${r.username}">✕ رفض</button>
+          <button class="tribal-request-approve-btn" data-name="${escapeHtml(r.username)}">✓ قبول</button>
+          <button class="tribal-request-reject-btn" data-name="${escapeHtml(r.username)}">✕ رفض</button>
         </div>
       `;
     }
@@ -809,9 +809,9 @@ GameUI.prototype._renderAllianceRoster = function(container, am) {
         <span class="tribal-member-contribution">🪙 ${this._fmt(m.contribution || 0)}</span>
         <span class="tribal-member-power">🔥 ${this._fmt(m.power || 0)}</span>
         ${canManage ? `
-          <button class="tribal-promote-btn" data-name="${m.username}" title="ترقية">⬆</button>
-          <button class="tribal-demote-btn" data-name="${m.username}" title="تنزيل">⬇</button>
-          <button class="tribal-kick-btn" data-name="${m.username}" title="طرد">✕</button>
+          <button class="tribal-promote-btn" data-name="${escapeHtml(m.username)}" title="ترقية">⬆</button>
+          <button class="tribal-demote-btn" data-name="${escapeHtml(m.username)}" title="تنزيل">⬇</button>
+          <button class="tribal-kick-btn" data-name="${escapeHtml(m.username)}" title="طرد">✕</button>
         ` : ""}
       </div>
     `;
@@ -1093,12 +1093,12 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
   const canCraftOrUpgrade = loadoutMgr.canCraftBag();
   
   overlay.innerHTML = `
-    <div class="loadout-bg" onclick="document.getElementById('loadout-overlay')?.remove()"></div>
+    <div class="loadout-bg"></div>
     <div class="loadout-panel">
       <div class="loadout-header">
         <span class="loadout-mode-icon">${modeIcons[modeName] || '⚔️'}</span>
         <span class="loadout-title">تجهيز العتاد — ${modeNames[modeName] || modeName}</span>
-        <button class="loadout-close-btn" onclick="this.closest('#loadout-overlay').remove()">✕</button>
+        <button class="loadout-close-btn">✕</button>
       </div>
       
       {{BAG_INFO}}
@@ -1147,6 +1147,8 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
     .replace('{{BAG_UPGRADE}}', upgradeHtml);
   
   document.body.appendChild(overlay);
+  overlay.querySelector('.loadout-bg')?.addEventListener('click', () => overlay.remove());
+  overlay.querySelector('.loadout-close-btn')?.addEventListener('click', () => overlay.remove());
   
   // ── ربط الأحداث ──
   

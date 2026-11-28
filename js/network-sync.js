@@ -147,16 +147,23 @@ export class NetworkSync {
   async sendPositionUpdate() {
     const w = this.world;
     if (!w || !w.leader) return;
+    const endpoint = `/api/players/${encodeURIComponent(this.username)}`;
+    const payload = {
+      x_position: Math.floor(w.leader.x),
+      y_position: Math.floor(w.leader.y),
+      kills: w.sessionStats?.kills || 0,
+      last_active: Date.now()
+    };
     try {
-      await fetch(`${this.apiBase}/api/players/${encodeURIComponent(this.username)}`, {
+      if (typeof window !== "undefined" && window._networkManager) {
+        await window._networkManager.post(endpoint, payload, { timeout: 5000, retries: 0 });
+        return;
+      }
+      await fetch(`${this.apiBase}${endpoint}`, {
         method: "POST",
+        credentials: this.apiBase ? "include" : "same-origin",
         headers: this._authHeaders(),
-        body: JSON.stringify({
-          x_position: Math.floor(w.leader.x),
-          y_position: Math.floor(w.leader.y),
-          kills: w.sessionStats?.kills || 0,
-          last_active: Date.now()
-        })
+        body: JSON.stringify(payload)
       });
     } catch (e) { console.warn("[NetSync] sendPositionUpdate:", e.message); }
   }
@@ -164,16 +171,23 @@ export class NetworkSync {
   async sendLoginNotification() {
     const w = this.world;
     if (!w || !w.leader) return;
+    const endpoint = `/api/players/${encodeURIComponent(this.username)}`;
+    const payload = {
+      x_position: Math.floor(w.leader.x),
+      y_position: Math.floor(w.leader.y),
+      army_power: w.economy ? w.economy.power : 5000,
+      last_active: Date.now()
+    };
     try {
-      await fetch(`${this.apiBase}/api/players/${encodeURIComponent(this.username)}`, {
+      if (typeof window !== "undefined" && window._networkManager) {
+        await window._networkManager.post(endpoint, payload, { timeout: 5000, retries: 0 });
+        return;
+      }
+      await fetch(`${this.apiBase}${endpoint}`, {
         method: "POST",
+        credentials: this.apiBase ? "include" : "same-origin",
         headers: this._authHeaders(),
-        body: JSON.stringify({
-          x_position: Math.floor(w.leader.x),
-          y_position: Math.floor(w.leader.y),
-          army_power: w.economy ? w.economy.power : 5000,
-          last_active: Date.now()
-        })
+        body: JSON.stringify(payload)
       });
     } catch (e) { console.warn("[NetSync] sendLoginNotification:", e.message); }
   }
@@ -376,6 +390,10 @@ export class NetworkSync {
     const el = document.getElementById("offline-indicator");
     const textEl = document.getElementById("offline-indicator-text");
     const retryBtn = document.getElementById("offline-indicator-retry");
+    if (retryBtn && !retryBtn._dkBound) {
+      retryBtn._dkBound = true;
+      retryBtn.addEventListener("click", () => this.retryConnection());
+    }
     if (!el) return;
     if (!offline) {
       el.classList.add("hidden");
@@ -799,6 +817,9 @@ export class NetworkSync {
         if (window._dailyLoginRef) window._dailyLoginRef._handleClaimResponse(msg);
         break;
       // ==================== 🏆 مكافآت المعركة الملكية ====================
+      case "br_match_start":
+        if (msg.matchId) w._activeBrMatchId = msg.matchId;
+        break;
       case "br_claim_reward_response":
         if (w._handleBRRewardResponse) w._handleBRRewardResponse(msg);
         break;

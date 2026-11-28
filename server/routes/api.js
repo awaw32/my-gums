@@ -5,6 +5,7 @@ const { captureException } = require("../sentry");
 const { sanitizePlayerData } = require("../validation/player");
 const { recordEconomyEvent, getIdempotentResult, saveIdempotentResult } = require("../logic/economyAudit");
 const { computeServerOfflineRewards } = require("../logic/offlineRewards");
+const { buyInvestment, collectInvestments, upgradeTreeTrack } = require("../logic/investmentServer");
 const metrics = require("../metrics");
 const { makeRateLimiter } = require("../network/rateLimiter");
 const { TRUST_PROXY, BUILD_DIR } = require("../config");
@@ -77,11 +78,36 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
 
     const isProd = process.env.NODE_ENV === "production";
     const corsOrigin = process.env.CORS_ORIGIN || (isProd ? false : "*");
-    if (corsOrigin) {
+    if (corsOrigin && corsOrigin !== "*") {
       res.setHeader("Access-Control-Allow-Origin", corsOrigin);
+      res.setHeader("Access-Control-Allow-Credentials", "true");
     } else if (!isProd) {
       res.setHeader("Access-Control-Allow-Origin", "*");
     }
+    const isSecureReq = isProd || req.headers["x-forwarded-proto"] === "https";
+    const setRefreshCookie = (tokenVal) => {
+      const secureFlag = isSecureReq ? "; Secure" : "";
+      res.setHeader("Set-Cookie", `dk_refresh=${encodeURIComponent(tokenVal)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800${secureFlag}`);
+    };
+    const clearRefreshCookie = () => {
+      const secureFlag = isSecureReq ? "; Secure" : "";
+      res.setHeader("Set-Cookie", `dk_refresh=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secureFlag}`);
+    };
+    const isSameOriginCsrfSafe = () => {
+      const origin = req.headers.origin;
+      if (!origin) return true; // non-browser / same-origin fetch without Origin header
+      if (corsOrigin && corsOrigin !== "*") {
+        const allowed = corsOrigin.split(",").map(s => s.trim());
+        if (allowed.includes(origin)) return true;
+      }
+      const host = req.headers.host;
+      if (host) {
+        try {
+          if (new URL(origin).host === host) return true;
+        } catch { /* ignore */ }
+      }
+      return !isProd;
+    };
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -131,7 +157,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             res.end(JSON.stringify({ error: "invalid username" }));
             return;
           }
-          const { generateToken, hashPassword, comparePassword } = require("../network/auth");
+          const { generateToken, generateRefreshToken, hashPassword, comparePassword } = require("../network/auth");
           const sanitized = username.slice(0, 30);
           const failEntry = usernameFailLimiters.get(sanitized);
           if (failEntry && failEntry.lockedUntil && Date.now() < failEntry.lockedUntil) {
@@ -191,7 +217,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
                 lastAttempt: nowMs,
               });
               res.writeHead(401, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: "كلمة المرور خاطئة" }));
+              res.end(JSON.stringify({ error: "بيانات الدخول غير صحيحة" }));
               return;
             }
 
@@ -204,7 +230,10 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
               await require("../db/databaseHelper").savePlayer(sanitized, existing);
             }
 
-            const token = generateToken(sanitized, existing.tokenVersion || 1);
+            const tv = existing.tokenVersion || 1;
+            const token = generateToken(sanitized, tv);
+            const refreshTok = generateRefreshToken(sanitized, tv);
+            setRefreshCookie(refreshTok);
             const response = { token, username: sanitized };
             if (isLegacyEmpty) {
               response.passwordUpgraded = true;
@@ -216,9 +245,9 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
 
           // ── حساب جديد — يتطلب كلمة مرور ──
           if (!existing && mode === "login") {
-            // طلب تسجيل دخول لحساب غير موجود (احتمال خطأ إملائي) — لا ننشئ له حساباً صامتاً
-            res.writeHead(404, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ error: "لا يوجد حساب بهذا الاسم", notFound: true }));
+            // رسالة موحدة لمنع كشف وجود الحساب (Account Enumeration)
+            res.writeHead(401, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: "بيانات الدخول غير صحيحة" }));
             return;
           }
           if (!existing) {
@@ -235,7 +264,9 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             // بدونها كانت كلمة المرور تُفقد نهائياً عند أي إعادة نشر إن كانت MONGO_URL مضبوطة
             // ولم تكن SQLite على قرص دائم.
             await require("../db/databaseHelper").savePlayer(sanitized, pData);
-            const token = generateToken(sanitized);
+            const token = generateToken(sanitized, 1);
+            const refreshTok = generateRefreshToken(sanitized, 1);
+            setRefreshCookie(refreshTok);
             res.writeHead(200, { "Content-Type": "application/json" });
             res.end(JSON.stringify({ token, username: sanitized, isNew: true }));
             return;
@@ -265,18 +296,52 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       return true;
     }
 
+    // 🔄 تجديد Access Token عبر HttpOnly Refresh Cookie
+    if (req.url.split("?")[0] === "/api/auth/refresh" && req.method === "POST") {
+      if (!isSameOriginCsrfSafe()) {
+        res.writeHead(403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "csrf rejected" }));
+        return true;
+      }
+      const { parseCookies, verifyRefreshToken, isTokenCurrent, generateToken, generateRefreshToken } = require("../network/auth");
+      const cookies = parseCookies(req);
+      const refreshTok = cookies.dk_refresh;
+      if (!refreshTok) {
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "refresh token missing" }));
+        return true;
+      }
+      const result = verifyRefreshToken(refreshTok);
+      const playerRecord = result.valid ? memStore.get(result.username) : null;
+      if (!result.valid || !isTokenCurrent(result, playerRecord)) {
+        clearRefreshCookie();
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "invalid refresh token" }));
+        return true;
+      }
+      const tv = (playerRecord && playerRecord.tokenVersion) || 1;
+      const newAccess = generateToken(result.username, tv);
+      const newRefresh = generateRefreshToken(result.username, tv);
+      setRefreshCookie(newRefresh);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ token: newAccess, username: result.username }));
+      return true;
+    }
+
     // 🚪 تسجيل الخروج — إبطال جميع التوكنات السابقة برفع tokenVersion
     if (req.url.split("?")[0] === "/api/auth/logout" && req.method === "POST") {
       const authHeader = req.headers["authorization"];
-      if (!authHeader || !authHeader.startsWith("Bearer ")) {
-        res.writeHead(401, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: "auth required" }));
-        return true;
+      const { parseCookies, verifyToken, verifyRefreshToken, isTokenCurrent } = require("../network/auth");
+      let result = { valid: false, username: null, tokenVersion: 0 };
+      if (authHeader && authHeader.startsWith("Bearer ")) {
+        result = verifyToken(authHeader.slice(7));
+      } else {
+        const cookies = parseCookies(req);
+        if (cookies.dk_refresh) result = verifyRefreshToken(cookies.dk_refresh);
       }
-      const { verifyToken, isTokenCurrent } = require("../network/auth");
-      const result = verifyToken(authHeader.slice(7));
       const playerRecord = result.valid ? memStore.get(result.username) : null;
       if (!result.valid || !isTokenCurrent(result, playerRecord)) {
+        clearRefreshCookie();
         res.writeHead(401, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: "invalid token" }));
         return true;
@@ -289,11 +354,96 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           await Player.updateOne({ username: result.username }, { $set: { tokenVersion: playerRecord.tokenVersion } });
         }
       }
+      clearRefreshCookie();
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ ok: true }));
       return true;
     }
 
+
+    // 💰 أفعال الاستثمار وشجرة الترقيات الموثوقة على الخادم (شراء/تحصيل/ترقية ذرية)
+    const actionMatch = req.url.match(/^\/api\/players\/([a-zA-Z0-9_\-\.%\u0600-\u06FF]+)\/(invest|upgrade-tree)$/);
+    if (actionMatch && req.method === "POST") {
+      const raw = decodeURIComponent(actionMatch[1]);
+      const actionKind = actionMatch[2];
+      if (/[\/:;<>"']/.test(raw)) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "invalid username" }));
+        return true;
+      }
+      const username = raw;
+      const authHeader = req.headers["authorization"];
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "auth required" }));
+        return true;
+      }
+      const { verifyToken, isTokenCurrent } = require("../network/auth");
+      const auth = verifyToken(authHeader.slice(7));
+      if (!auth.valid || auth.username !== username) {
+        res.writeHead(403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "forbidden" }));
+        return true;
+      }
+      const existing = memStore.get(username);
+      if (!isTokenCurrent(auth, existing)) {
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "token revoked" }));
+        return true;
+      }
+      let body = "";
+      let size = 0;
+      req.on("data", chunk => {
+        size += chunk.length;
+        if (size > 8192) { req.destroy(); return; }
+        body += chunk;
+      });
+      req.on("end", async () => {
+        try {
+          const parsed = body ? JSON.parse(body) : {};
+          const requestId = typeof parsed.requestId === "string" ? parsed.requestId : null;
+          if (requestId) {
+            const cached = getIdempotentResult(username, `${actionKind}:${requestId}`);
+            if (cached) {
+              res.writeHead(200, { "Content-Type": "application/json" });
+              res.end(JSON.stringify(cached));
+              return;
+            }
+          }
+          const player = existing || getDefaultPlayer(username);
+          let result;
+          if (actionKind === "invest") {
+            if (parsed.action === "collect") {
+              result = collectInvestments(player, Date.now(), requestId, parsed.investmentId || null);
+            } else {
+              result = buyInvestment(player, parsed.investmentId, requestId);
+            }
+          } else {
+            result = upgradeTreeTrack(player, parsed.trackId, requestId);
+          }
+          if (!result.ok) {
+            res.writeHead(409, { "Content-Type": "application/json" });
+            res.end(JSON.stringify(result));
+            return;
+          }
+          player.saveVersion = (player.saveVersion || 0) + 1;
+          player.updatedAt = Date.now();
+          memStore.set(username, player);
+          markDirty(username);
+          if (databaseHelper.mongoConnected) {
+            await Player.updateOne({ username }, { $set: player }, { upsert: true });
+          }
+          const resp = { ...result, saveVersion: player.saveVersion };
+          if (requestId) saveIdempotentResult(username, `${actionKind}:${requestId}`, resp);
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(resp));
+        } catch {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "invalid json" }));
+        }
+      });
+      return true;
+    }
 
     // 🌙 المطالبة بمكافآت اللعب أثناء الغياب (حساب وصرف على الخادم مع منع التكرار)
     const offlineMatch = req.url.match(/^\/api\/players\/([a-zA-Z0-9_\-\.%\u0600-\u06FF]+)\/claim-offline$/);

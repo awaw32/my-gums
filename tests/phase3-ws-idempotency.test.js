@@ -55,4 +55,32 @@ describe('🛡️ Phase 3: WebSocket weapon_upgrade idempotency & audit', () => 
     expect(acks[0].starLevel).toBe(2);
     expect(acks[1].starLevel).toBe(2);
   });
+
+  it('battleRoyaleRewards يرفض تكرار نفس matchId (already_claimed)', () => {
+    const { createBattleRoyaleRewards } = require('../server/logic/battleRoyaleRewards.js');
+    const memStore = new Map();
+    memStore.set('br_p1', { username: 'br_p1', gems: 10, gold: 100 });
+    const br = createBattleRoyaleRewards({
+      memStore,
+      getDefaultPlayer: (u) => ({ username: u, gems: 0, gold: 0 }),
+      markDirty: () => {},
+    });
+
+    const first = br.claimReward('br_p1', 100, 50, 'br_match_99');
+    expect(first.ok).toBe(true);
+    expect(first.grantedGems).toBe(100);
+
+    const dup = br.claimReward('br_p1', 100, 50, 'br_match_99');
+    expect(dup.ok).toBe(false);
+    expect(dup.reason).toBe('already_claimed');
+  });
+
+  it('PlayerSaveSchema يقبل بنية investments.pending المتداخلة ويرفض _isAdmin', () => {
+    const { sanitizePlayerData } = require('../server/validation/player.js');
+    const okData = sanitizePlayerData({
+      investments: { levels: { caravan: 2 }, pending: { caravan: { cash: 12.5 } }, totalInvested: 1000 },
+    });
+    expect(okData.investments.levels.caravan).toBe(2);
+    expect(() => sanitizePlayerData({ hero: { _isAdmin: true } })).toThrow();
+  });
 });

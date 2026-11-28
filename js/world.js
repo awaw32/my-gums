@@ -374,26 +374,33 @@ export class WorldMap {
 
     const newArmyPower = this.economy ? Math.max(500, Math.floor((this.economy.power || 5000))) : 5000;
     try {
-      const hdrs = { "Content-Type": "application/json" };
-      const tok = localStorage.getItem("player_token");
-      if (tok) hdrs["Authorization"] = `Bearer ${tok}`;
-      fetch(`${this.apiBase}/api/players/${encodeURIComponent(this.username)}`, {
-        method: "POST",
-        headers: hdrs,
-        body: JSON.stringify({
-          cash: this.economy?.cash || 0,
-          gems: this.economy?.gems || 0,
-          gold: this.economy?.gold || 0,
-          hammers: this.economy?.hammers || 0,
-          scrolls: this.economy?.scrolls || 0,
-          army_power: newArmyPower,
-          unitLevel: this.army?.unitLevel || 1,
-          weapons: this.army?.weapons?.map(w => ({ id: w.id, starLevel: w.starLevel || 1, gemLevel: w.gemLevel || 1 })) || [],
-          buildings: this.economy?.buildings || {},
-          research: this.economy?.research || {},
-          last_active: Date.now()
-        })
-      });
+      const endpoint = `/api/players/${encodeURIComponent(this.username)}`;
+      const payload = {
+        cash: this.economy?.cash || 0,
+        gems: this.economy?.gems || 0,
+        gold: this.economy?.gold || 0,
+        hammers: this.economy?.hammers || 0,
+        scrolls: this.economy?.scrolls || 0,
+        army_power: newArmyPower,
+        unitLevel: this.army?.unitLevel || 1,
+        weapons: this.army?.weapons?.map(w => ({ id: w.id, starLevel: w.starLevel || 1, gemLevel: w.gemLevel || 1 })) || [],
+        buildings: this.economy?.buildings || {},
+        research: this.economy?.research || {},
+        last_active: Date.now()
+      };
+      if (typeof window !== "undefined" && window._networkManager) {
+        window._networkManager.post(endpoint, payload, { timeout: 5000, retries: 1 }).catch(() => { });
+      } else {
+        const hdrs = { "Content-Type": "application/json" };
+        const tok = localStorage.getItem("player_token");
+        if (tok) hdrs["Authorization"] = `Bearer ${tok}`;
+        fetch(`${this.apiBase}${endpoint}`, {
+          method: "POST",
+          credentials: this.apiBase ? "include" : "same-origin",
+          headers: hdrs,
+          body: JSON.stringify(payload)
+        });
+      }
     } catch (err) { console.warn("⚠️ [MP] فشل إرسال نتيجة الهجوم:", err.message); }
 
     this._pvpAttackTarget = null;

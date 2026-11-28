@@ -61,7 +61,7 @@ GameUI.prototype.openCosmeticsShop = function() {
   overlay.id = 'cosmetics-shop-overlay';
   overlay.className = 'market-overlay';
   overlay.innerHTML = `
-    <div class="market-bg" onclick="document.getElementById('cosmetics-shop-overlay')?.remove(); document.body.style.overflow='';"></div>
+    <div class="market-bg" id="cosmetics-shop-bg"></div>
     <div class="market-panel">
       <div class="market-header">
         <span class="market-title-icon">🎨</span>
@@ -76,6 +76,10 @@ GameUI.prototype.openCosmeticsShop = function() {
   `;
   document.body.appendChild(overlay);
 
+  overlay.querySelector('#cosmetics-shop-bg')?.addEventListener('click', () => {
+    overlay.remove();
+    document.body.style.overflow = '';
+  });
   overlay.querySelector('#cosmetics-shop-close-btn').addEventListener('click', () => {
     overlay.remove();
     document.body.style.overflow = '';

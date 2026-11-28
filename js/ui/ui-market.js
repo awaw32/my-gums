@@ -39,12 +39,12 @@ GameUI.prototype.openMarket = function() {
   overlay.className = "market-overlay";
 
   overlay.innerHTML = `
-    <div class="market-bg" onclick="document.getElementById('market-overlay')?.remove()"></div>
+    <div class="market-bg"></div>
     <div class="market-panel">
       <div class="market-header">
         <span class="market-title-icon">🏪</span>
         <span class="market-title">سوق الصحراء</span>
-        <button class="market-close-btn" onclick="this.closest('#market-overlay')?.remove()">✕</button>
+        <button class="market-close-btn">✕</button>
       </div>
 
       <div class="market-tabs">
@@ -116,6 +116,8 @@ GameUI.prototype.openMarket = function() {
   `;
 
   document.body.appendChild(overlay);
+  overlay.querySelector('.market-bg')?.addEventListener('click', () => overlay.remove());
+  overlay.querySelector('.market-close-btn')?.addEventListener('click', () => overlay.remove());
 
   // ربط الأحداث
   this._bindMarketTabs(overlay);

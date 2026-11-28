@@ -1794,7 +1794,12 @@ export class GameUI {
         btn.addEventListener('click', () => {
           const id = btn.dataset.qu;
           if (!id) return;
+          const prevLvl = this.upgradeTree.getLevel(id);
+          const cost = this.upgradeTree.getCurrentCost(id);
           if (this.upgradeTree.upgrade(id)) {
+            if (window._dkServerActions?.syncUpgradeTree) {
+              window._dkServerActions.syncUpgradeTree(id, prevLvl, cost, () => this.updateTopBar());
+            }
             this.updateTopBar();
             this.showNotification(`⬆️ تمت ترقية ${paths.find(p => p.id === id)?.label || id}!`);
           } else {

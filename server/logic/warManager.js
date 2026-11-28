@@ -210,6 +210,16 @@ function createWarManager(deps) {
       return { ok: false, reason: "war_not_active" };
     }
 
+    // 🛡️ منع إرسال نفس الجيش مرتين في نفس الحرب أو في حربين نشطتين معاً
+    if (!Array.isArray(war.deployedLeaders)) war.deployedLeaders = [];
+    for (const [, otherWar] of activeWars) {
+      if (otherWar.status !== "active") continue;
+      if (Array.isArray(otherWar.deployedLeaders) && otherWar.deployedLeaders.includes(leader)) {
+        return { ok: false, reason: "army_already_deployed", warId: otherWar.id };
+      }
+    }
+    war.deployedLeaders.push(leader);
+
     // 🛡️ قوة الجيش تُقرأ من worldClients الموثوقة (memStore عند join) وليس من
     // رسالة العميل — تمنع تضخيم نقاط الحرب القبلية عبر قيم قوة وهمية.
     const leaderClient = worldClients.get(leader);
