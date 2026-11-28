@@ -557,19 +557,45 @@ function renderLandsBuildings(ui) {
 
   const nextBtn = document.getElementById("lands-next-village-btn");
   if (nextBtn) {
-    const canMove = ui.village.canMoveToNext();
-    nextBtn.classList.toggle("dk-hidden", !canMove);
-    nextBtn.classList.toggle("hidden", !canMove);
-    nextBtn.textContent = "الانتقال للقرية التالية";
-    nextBtn.onclick = () => {
-      const storyManager = window._storyManager;
-      if (storyManager && storyManager.canCompleteChapter()) storyManager.completeChapter();
-      if (ui.village.moveToNext()) {
-        ui._landsInitialized = false;
-        ui._initLandsPage();
-        ui.showNotification(`🎉 تم الانتقال إلى ${ui.village.currentVillage.name}!`);
+    const next = ui.village.nextVillage;
+    const isComplete = ui.village.isVillageComplete();
+    const storyManager = window._storyManager;
+    const bossPending = !!(storyManager && storyManager.currentChapterData?.village === ui.village.currentVillageId && storyManager.isBossPending());
+    const showBtn = !!(next && isComplete);
+    nextBtn.classList.toggle("dk-hidden", !showBtn);
+    nextBtn.classList.toggle("hidden", !showBtn);
+
+    if (showBtn) {
+      const canMove = ui.village.canMoveToNext() && !bossPending;
+      let blockMsg = "";
+      if (bossPending) {
+        const bossName = storyManager.currentBoss?.name || "زعيم الفصل";
+        blockMsg = `⚔️ اهزم ${bossName} أولاً`;
+      } else if (ui.economy.level < next.levelRequired) {
+        blockMsg = `🔒 يتطلب المستوى ${next.levelRequired}`;
+      } else if (!ui.village.canMoveToNext()) {
+        const costParts = Object.entries(next.moveCost || {})
+          .filter(([, v]) => v > 0)
+          .map(([k, v]) => `${RES_ICON[k] || "•"} ${formatNumber(v)}`)
+          .join(" + ");
+        blockMsg = `🔒 الانتقال (${costParts})`;
       }
-    };
+
+      nextBtn.classList.toggle("dk-btn-locked", !canMove);
+      nextBtn.textContent = canMove ? `🚀 الانتقال إلى ${next.name}` : blockMsg;
+      nextBtn.onclick = () => {
+        if (!canMove) {
+          ui.showNotification(blockMsg);
+          return;
+        }
+        if (storyManager && storyManager.canCompleteChapter()) storyManager.completeChapter();
+        if (ui.village.moveToNext()) {
+          ui._landsInitialized = false;
+          ui._initLandsPage();
+          ui.showNotification(`🎉 تم الانتقال إلى ${ui.village.currentVillage.name}!`);
+        }
+      };
+    }
   }
 
   layoutLandsCanvas();
