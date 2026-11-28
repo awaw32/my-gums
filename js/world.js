@@ -252,11 +252,14 @@ export class WorldMap {
 
   // حركة سلسة للوحوش (تُستدعى من updateMonstersAI)
   _lerpMonsterPositions(dt) {
+    const lerp = Math.min(1, dt * 10);
     for (const m of this.monsters) {
-      if (!m._targetX) continue;
+      if (m._targetX == null || m._targetY == null) continue;
       if (m.alive) {
-        m.x += (m._targetX - m.x) * Math.min(1, dt * 8);
-        m.y += (m._targetY - m.y) * Math.min(1, dt * 8);
+        const dx = m._targetX - m.x;
+        if (Math.abs(dx) > 0.5) m.facing = dx >= 0 ? 1 : -1;
+        m.x += dx * lerp;
+        m.y += (m._targetY - m.y) * lerp;
       }
     }
   }
@@ -1489,7 +1492,8 @@ export class WorldMap {
       if (returnBtn && returnBtn._pvpCountdown) { clearInterval(returnBtn._pvpCountdown); returnBtn._pvpCountdown = null; }
     }
     if (this.netSync) {
-      this.netSync.sendWSUpdate();
+      this.netSync.sendWSUpdate({ force: true });
+      this.netSync.send({ type: "leave" }, { queueable: false });
       await this.netSync.sendPositionUpdate();
     }
     this._pvpDisabled = false;

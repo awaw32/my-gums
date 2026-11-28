@@ -72,6 +72,14 @@ const STATIC_EXTS = {
   ".ico": "image/x-icon"
 };
 
+function getClientIp(req) {
+  if (TRUST_PROXY) {
+    const forwarded = req.headers?.["x-forwarded-for"]?.split(",")[0]?.trim();
+    if (forwarded) return forwarded;
+  }
+  return req.socket?.remoteAddress || "127.0.0.1";
+}
+
 module.exports = {
   PORT,
   USE_HTTPS,
@@ -83,6 +91,7 @@ module.exports = {
   VAPID_SUBJECT,
   REDIS_URL,
   TRUST_PROXY,
+  getClientIp,
   SIM_OWNER,
   BUILD_ID,
   DATA_DIR,

@@ -26,7 +26,7 @@ export class NetworkSync {
   start() {
     if (this._ws) return;
     this._connectWS();
-    this._wsInterval = setInterval(() => this.sendWSUpdate(), 200);
+    this._wsInterval = setInterval(() => this.sendWSUpdate(), 80);
     this._posInterval = setInterval(() => this.sendPositionUpdate(), 30000);
     this._boundUnload = () => this.stop();
     window.addEventListener("beforeunload", this._boundUnload);
@@ -90,13 +90,25 @@ export class NetworkSync {
     }
   }
 
-  sendWSUpdate() {
+  sendWSUpdate({ force = false } = {}) {
     const w = this.world;
     if (!w || !w.leader || !this._ws || this._ws.readyState !== WebSocket.OPEN) return;
+    const px = Math.floor(w.leader.x);
+    const py = Math.floor(w.leader.y);
+    const hp = Math.floor(w.leader.hp);
+    const now = Date.now();
+    if (!force && this._lastSentState &&
+        this._lastSentState.x === px && this._lastSentState.y === py &&
+        this._lastSentState.hp === hp &&
+        this._lastSentState.kills === w.sessionStats.kills &&
+        now - this._lastSentState.ts < 1000) {
+      return;
+    }
+    this._lastSentState = { x: px, y: py, hp, kills: w.sessionStats.kills, ts: now };
     const update = {
       type: "update",
-      x_position: Math.floor(w.leader.x),
-      y_position: Math.floor(w.leader.y),
+      x_position: px,
+      y_position: py,
       army_power: w.economy ? w.economy.power : 5000,
       kills: w.sessionStats.kills,
       coinsEarned: w.sessionStats.coinsEarned,

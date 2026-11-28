@@ -89,8 +89,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     });
   }
 
+  const { getClientIp } = require("../config");
   return function handleWorldConnection(ws, req) {
-    const ip = req.socket.remoteAddress;
+    const ip = getClientIp(req);
     let username = null;
     let worldMsgCount = 0;
     let worldLastReset = Date.now();
@@ -305,6 +306,18 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (msg.br_hp !== undefined) c.br_hp = Math.max(0, msg.br_hp);
           if (msg.br_alive !== undefined) c.br_alive = msg.br_alive;
           broadcastWorld(ws);
+        }
+      } else if (msg.type === "leave" && username) {
+        const c = worldClients.get(username);
+        if (c && c.ws === ws) {
+          c._explicitLeave = true;
+          worldClients.delete(username);
+          const despawnMsg = JSON.stringify({ type: "player_despawn", username });
+          worldClients.forEach((cl) => {
+            if (cl.ws.readyState === 1) cl.ws.send(despawnMsg);
+          });
+          broadcastWorld();
+          logger.info({ username }, "[WorldWS] left map explicitly");
         }
       } else if (msg.type === "monster_killed" && username) {
         const mon = worldMonsters.find(m => m.id === msg.id);

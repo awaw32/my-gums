@@ -21,11 +21,20 @@ function createCombatLoop(deps) {
     return Math.floor(total / clients.length);
   }
 
-  function spawnMonster(id) {
+  function spawnMonster(id, nearOasis = false) {
     let x, y;
+    let tries = 0;
     do {
-      x = 150 + Math.random() * (WORLD_W2 - 300);
-      y = 150 + Math.random() * (WORLD_H2 - 300);
+      if (nearOasis && tries < 25) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 260 + Math.random() * 260;
+        x = Math.max(150, Math.min(WORLD_W2 - 150, (WORLD_W2 / 2) + Math.cos(angle) * dist));
+        y = Math.max(150, Math.min(WORLD_H2 - 150, (WORLD_H2 / 2) + Math.sin(angle) * dist));
+      } else {
+        x = 150 + Math.random() * (WORLD_W2 - 300);
+        y = 150 + Math.random() * (WORLD_H2 - 300);
+      }
+      tries++;
     } while (x >= SAFE_ZONE.x && x <= SAFE_ZONE.x + SAFE_ZONE.w && y >= SAFE_ZONE.y && y <= SAFE_ZONE.y + SAFE_ZONE.h);
     const playerLevel = getAveragePlayerLevel();
     const enemy = getEnemyForLevel(playerLevel);
@@ -66,8 +75,9 @@ function createCombatLoop(deps) {
 
   function initWorldMonsters() {
     if (worldMonsters.length > 0) return;
-    for (let i = 0; i < 12; i++) {
-      worldMonsters.push(spawnMonster(i));
+    for (let i = 0; i < 18; i++) {
+      // أول 6 وحوش حول محيط الواحة لتظهر فوراً عند الخروج من المنطقة الآمنة
+      worldMonsters.push(spawnMonster(i, i < 6));
     }
   }
 

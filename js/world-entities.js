@@ -177,8 +177,12 @@ export function injectEntitiesMethods(WorldMap) {
     // رسم الشخصية
     if (useSprites) {
       const flipX = m.facing < 0;
-      const spriteType = m.imageKey === "monster-1" ? "wolf" :
-                          m.imageKey === "monster-2" ? "shadow" : "sandlord";
+      const spriteType =
+        (m.imageKey === "monster-1" || m.imageKey === "desert-scorpion" || m.imageKey === "desert-thief" || m.imageKey === "wadi-boss" || m.imageKey === "scorpion-elite" || m.imageKey === "thief-assassin" || m.imageKey === "mountain-eagle")
+          ? "wolf"
+          : (m.imageKey === "monster-2" || m.imageKey === "palace-ghost" || m.imageKey === "shadow-knight" || m.imageKey === "sand-sorcerer" || m.imageKey === "war-sorcerer" || m.imageKey === "dark-sorcerer" || m.imageKey === "mystic-mage")
+            ? "shadow"
+            : "sandlord";
       const isAttacking = !!(m._chaseTarget && Math.hypot(m.x - m._chaseTarget.x, m.y - m._chaseTarget.y) < 30);
       const animState = this._getAnimState(m, isAttacking);
       spriteFactory.draw(ctx, spriteType, 0, 0, dir, animState, this._spriteFrame, 1.2, flipX);

@@ -8,7 +8,7 @@ const logger = require("./server/logger");
 const {
   PORT, USE_HTTPS, CERT_DIR, DATA_DIR,
   WORLD_W, TICK_MS, RATE_LIMIT_WINDOW, RATE_LIMIT_MAX,
-  SIM_OWNER,
+  SIM_OWNER, getClientIp,
 } = require("./server/config");
 const broadcastBus = require("./server/network/broadcastBus");
 
@@ -227,7 +227,7 @@ wss.on("connection", (ws, req) => {
 
   // 🛡️ حد أقصى لعدد الاتصالات المتزامنة من نفس IP — يمنع مضاعفة معدل الطلبات
   // الكلي عبر فتح عشرات الاتصالات (حسابات ضيوف) من جهاز واحد
-  const connIp = req.socket.remoteAddress;
+  const connIp = getClientIp(req);
   if (!wsConnectionLimiter.tryAcquire(connIp)) {
     ws.close(1008, "Too many connections from this address");
     return;
@@ -343,12 +343,14 @@ process.on("unhandledRejection", (reason, promise) => {
 
 process.on("SIGTERM", () => {
   logger.info("Shutting down...");
+  try { databaseHelper.flushOnShutdown?.(); } catch {}
   wss.clients.forEach((ws) => ws.close());
   server.close(() => process.exit(0));
 });
 
 process.on("SIGINT", () => {
   logger.info("Shutting down...");
+  try { databaseHelper.flushOnShutdown?.(); } catch {}
   wss.clients.forEach((ws) => ws.close());
   server.close(() => process.exit(0));
 });

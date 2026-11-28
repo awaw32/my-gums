@@ -149,6 +149,7 @@ const DATA_DIR = process.env.DATA_DIR || "./data";
 let _dirtyUsernames = null;
 let markDirty = (_username) => {};      // no-op افتراضي
 let flushToSQLite = (_username) => {};  // no-op افتراضي
+let flushOnShutdown = () => {};         // no-op افتراضي
 
 try {
   const path = require("path");
@@ -161,6 +162,10 @@ try {
 
   const Database = require("better-sqlite3");
   sqliteDb = new Database(dbPath);
+  sqliteDb.pragma("journal_mode = WAL");
+  sqliteDb.pragma("synchronous = NORMAL");
+  sqliteDb.pragma("busy_timeout = 5000");
+  sqliteDb.pragma("foreign_keys = ON");
 
   sqliteDb.exec(`
     CREATE TABLE IF NOT EXISTS players (
@@ -249,7 +254,7 @@ try {
   }
 
   // ── حفظ البيانات المتسخة عند إيقاف السيرفر ──
-  const flushOnShutdown = () => {
+  flushOnShutdown = () => {
     if (!_dirtyUsernames || _dirtyUsernames.size === 0) return;
     const stmt = sqliteDb.prepare(
       "INSERT OR REPLACE INTO players (username, data, last_active, updated_at) VALUES (?, ?, ?, strftime('%s','now'))"
@@ -438,6 +443,7 @@ module.exports = {
   sqliteAvailable,
   markDirty,
   flushToSQLite,
+  flushOnShutdown,
   evictInactivePlayers,
   INACTIVE_EVICTION_MS,
   pruneOldBackups,
