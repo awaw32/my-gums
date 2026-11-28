@@ -26,7 +26,7 @@ export class AudioManager {
         this.sfxGain.gain.value = 0.5;
         this.sfxGain.connect(this.ctx.destination);
       } catch {
-        console.warn("[Audio] Web Audio API unavailable");
+        if (import.meta.env?.DEV) console.warn("[Audio] Web Audio API unavailable");
         return;
       }
     }

@@ -97,12 +97,12 @@ export class PerformanceMonitor {
 
       if (duration > 16) {
         // Warn if operation takes longer than a frame (60 FPS)
-        console.warn(`⚠️ [Perf] ${label} took ${duration.toFixed(2)}ms`);
+        if (import.meta.env?.DEV) console.warn(`⚠️ [Perf] ${label} took ${duration.toFixed(2)}ms`);
       }
 
       return result;
     } catch (error) {
-      console.error(`❌ [Perf] ${label} failed:`, error);
+      if (import.meta.env?.DEV) console.error(`❌ [Perf] ${label} failed:`, error);
       throw error;
     }
   }

@@ -1113,14 +1113,26 @@ GameUI.prototype._renderArmyYardPage = function() {
     </div>
   `;
   document.getElementById("ay-unit-btn")?.addEventListener("click", () => {
+    const prevLvl = army.unitLevel;
+    const cost = army.unitUpgradeCost;
     if (army.upgradeUnits()) {
+      window._dkServerActions?.syncArmyUnits?.(prevLvl, cost, () => {
+        this._renderArmyYardPage();
+        this.updateTopBar();
+      });
       this._renderArmyYardPage();
       this.updateTopBar();
       this.showNotification(`⬆️ مستوى الجنود → ${army.unitLevel}`);
     }
   });
   document.getElementById("ay-train-btn")?.addEventListener("click", () => {
+    const prevLvl = army.trainingLevel;
+    const cost = army.trainingUpgradeCost;
     if (army.upgradeTraining()) {
+      window._dkServerActions?.syncArmyTraining?.(prevLvl, cost, () => {
+        this._renderArmyYardPage();
+        this.updateTopBar();
+      });
       this._renderArmyYardPage();
       this.updateTopBar();
       this.showNotification(`⬆️ مستوى التدريب → ${army.trainingLevel}`);

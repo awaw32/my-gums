@@ -6,6 +6,7 @@ const { sanitizePlayerData } = require("../validation/player");
 const { recordEconomyEvent, getIdempotentResult, saveIdempotentResult } = require("../logic/economyAudit");
 const { computeServerOfflineRewards } = require("../logic/offlineRewards");
 const { buyInvestment, collectInvestments, upgradeTreeTrack } = require("../logic/investmentServer");
+const { upgradeArmyUnits, upgradeArmyTraining, useHeroAbilityServer } = require("../logic/armyHeroServer");
 const metrics = require("../metrics");
 const { makeRateLimiter } = require("../network/rateLimiter");
 const { TRUST_PROXY, BUILD_DIR } = require("../config");
@@ -361,8 +362,8 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
     }
 
 
-    // 💰 أفعال الاستثمار وشجرة الترقيات الموثوقة على الخادم (شراء/تحصيل/ترقية ذرية)
-    const actionMatch = req.url.match(/^\/api\/players\/([a-zA-Z0-9_\-\.%\u0600-\u06FF]+)\/(invest|upgrade-tree)$/);
+    // 💰 أفعال الاستثمار وشجرة الترقيات والجيش والبطل الموثوقة على الخادم
+    const actionMatch = req.url.match(/^\/api\/players\/([a-zA-Z0-9_\-\.%\u0600-\u06FF]+)\/(invest|upgrade-tree|army-upgrade|hero-ability)$/);
     if (actionMatch && req.method === "POST") {
       const raw = decodeURIComponent(actionMatch[1]);
       const actionKind = actionMatch[2];
@@ -418,8 +419,14 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             } else {
               result = buyInvestment(player, parsed.investmentId, requestId);
             }
-          } else {
+          } else if (actionKind === "upgrade-tree") {
             result = upgradeTreeTrack(player, parsed.trackId, requestId);
+          } else if (actionKind === "army-upgrade") {
+            result = parsed.action === "training"
+              ? upgradeArmyTraining(player, requestId)
+              : upgradeArmyUnits(player, requestId);
+          } else {
+            result = useHeroAbilityServer(player, parsed.abilityKey, Date.now());
           }
           if (!result.ok) {
             res.writeHead(409, { "Content-Type": "application/json" });
@@ -643,7 +650,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
               return;
             }
             // مكافحة الغش — تحقق من معدل تغير الموارد
-            const { validateResourceDelta, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange, validateInvestmentsChange, validateUpgradesAndResearchChange } = require("../validation/player");
+            const { validateResourceDelta, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange, validateArmyChange, validateInvestmentsChange, validateUpgradesAndResearchChange } = require("../validation/player");
             const deltaCheck = validateResourceDelta(existing, data);
             if (!deltaCheck.ok) {
               logger.warn({ username, reason: deltaCheck.reason }, "AntiCheat rejection");
@@ -691,6 +698,13 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
               logger.warn({ username, reason: heroCheck.reason }, "AntiCheat rejection (hero)");
               res.writeHead(409, { "Content-Type": "application/json" });
               res.end(JSON.stringify({ error: heroCheck.reason }));
+              return;
+            }
+            const armyCheck = validateArmyChange(existing, data);
+            if (!armyCheck.ok) {
+              logger.warn({ username, reason: armyCheck.reason }, "AntiCheat rejection (army)");
+              res.writeHead(409, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: armyCheck.reason }));
               return;
             }
             const investCheck = validateInvestmentsChange(existing, data);

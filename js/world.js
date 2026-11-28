@@ -392,7 +392,7 @@ export class WorldMap {
         window._networkManager.post(endpoint, payload, { timeout: 5000, retries: 1 }).catch(() => { });
       } else {
         const hdrs = { "Content-Type": "application/json" };
-        const tok = localStorage.getItem("player_token");
+        const tok = (typeof window !== "undefined" && window._networkManager?.getAccessToken?.()) || null;
         if (tok) hdrs["Authorization"] = `Bearer ${tok}`;
         fetch(`${this.apiBase}${endpoint}`, {
           method: "POST",
@@ -401,7 +401,7 @@ export class WorldMap {
           body: JSON.stringify(payload)
         });
       }
-    } catch (err) { console.warn("⚠️ [MP] فشل إرسال نتيجة الهجوم:", err.message); }
+    } catch (err) { if (import.meta.env?.DEV) console.warn("⚠️ [MP] فشل إرسال نتيجة الهجوم:", err.message); }
 
     this._pvpAttackTarget = null;
     this._isPvPEngaged = false;

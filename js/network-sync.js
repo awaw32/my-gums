@@ -139,7 +139,7 @@ export class NetworkSync {
 
   _authHeaders() {
     const headers = { "Content-Type": "application/json" };
-    const token = localStorage.getItem("player_token");
+    const token = (typeof window !== "undefined" && window._networkManager?.getAccessToken?.()) || null;
     if (token) headers["Authorization"] = `Bearer ${token}`;
     return headers;
   }
@@ -165,7 +165,7 @@ export class NetworkSync {
         headers: this._authHeaders(),
         body: JSON.stringify(payload)
       });
-    } catch (e) { console.warn("[NetSync] sendPositionUpdate:", e.message); }
+    } catch (e) { if (import.meta.env?.DEV) console.warn("[NetSync] sendPositionUpdate:", e.message); }
   }
 
   async sendLoginNotification() {
@@ -189,7 +189,7 @@ export class NetworkSync {
         headers: this._authHeaders(),
         body: JSON.stringify(payload)
       });
-    } catch (e) { console.warn("[NetSync] sendLoginNotification:", e.message); }
+    } catch (e) { if (import.meta.env?.DEV) console.warn("[NetSync] sendLoginNotification:", e.message); }
   }
 
   syncMonsters(serverMonsters) {
@@ -312,7 +312,7 @@ export class NetworkSync {
     if (this._ws) return;
     const protocol = location.protocol === "https:" ? "wss:" : "ws:";
     const base = this.apiBase ? this.apiBase.replace(/^http/, "ws") : `${protocol}//${location.host}`;
-    const token = localStorage.getItem("player_token") || "";
+    const token = (typeof window !== "undefined" && window._networkManager?.getAccessToken?.()) || "";
     const url = `${base}/ws/world?token=${encodeURIComponent(token)}`;
     this._ws = new WebSocket(url);
 

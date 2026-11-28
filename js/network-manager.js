@@ -7,6 +7,7 @@
 export class NetworkManager {
   constructor(apiBase = '') {
     this.apiBase = apiBase;
+    this._accessToken = null;
     this.saveLock = false;
     this.maxRetries = 3;
     this.retryDelay = 1000; // ms
@@ -15,6 +16,18 @@ export class NetworkManager {
       save: 3000,
       quick: 2000,
     };
+  }
+
+  setAccessToken(token) {
+    this._accessToken = token || null;
+  }
+
+  getAccessToken() {
+    return this._accessToken;
+  }
+
+  clearAccessToken() {
+    this._accessToken = null;
   }
 
   /**
@@ -103,8 +116,8 @@ export class NetworkManager {
         },
       };
 
-      // Add authorization token
-      const token = localStorage.getItem('player_token');
+      // Add authorization token (in-memory only — never localStorage)
+      const token = this.getAccessToken();
       if (token) {
         options.headers['Authorization'] = `Bearer ${token}`;
       }
@@ -118,7 +131,7 @@ export class NetworkManager {
       if (response.status === 401 && !endpoint.startsWith('/api/auth/')) {
         const refreshed = await this._tryRefreshToken();
         if (refreshed) {
-          const newTok = localStorage.getItem('player_token');
+          const newTok = this.getAccessToken();
           if (newTok) options.headers['Authorization'] = `Bearer ${newTok}`;
           response = await fetch(url, options);
         }
@@ -155,7 +168,7 @@ export class NetworkManager {
         if (!res.ok) return false;
         const json = await res.json();
         if (json && json.token) {
-          localStorage.setItem('player_token', json.token);
+          this.setAccessToken(json.token);
           return true;
         }
         return false;

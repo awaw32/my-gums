@@ -356,22 +356,61 @@ function validateLandsStateChange(existing, incoming) {
 const HERO_MAX_LEVEL = 50;
 const HERO_MAX_LEVEL_JUMP_PER_SAVE = 20;
 
+const HERO_ABILITY_REQS = { heal: 5, powerStrike: 10, shield: 15, rally: 20 };
+
 function validateHeroChange(existing, incoming) {
   if (incoming.hero === undefined) return { ok: true };
   if (typeof incoming.hero !== "object" || incoming.hero === null || Array.isArray(incoming.hero)) {
     return { ok: false, reason: "invalid hero format" };
   }
   const newLevel = incoming.hero.level;
-  if (newLevel === undefined) return { ok: true };
-  if (typeof newLevel !== "number" || !Number.isInteger(newLevel) || newLevel < 1) {
-    return { ok: false, reason: "hero.level invalid" };
+  const effectiveLevel = newLevel !== undefined ? newLevel : (existing.hero?.level || 1);
+  if (newLevel !== undefined) {
+    if (typeof newLevel !== "number" || !Number.isInteger(newLevel) || newLevel < 1) {
+      return { ok: false, reason: "hero.level invalid" };
+    }
+    if (newLevel > HERO_MAX_LEVEL) {
+      return { ok: false, reason: "hero.level exceeds max" };
+    }
+    const oldLevel = existing.hero?.level || 1;
+    if (newLevel > oldLevel + HERO_MAX_LEVEL_JUMP_PER_SAVE) {
+      return { ok: false, reason: "hero.level jump rejected" };
+    }
   }
-  if (newLevel > HERO_MAX_LEVEL) {
-    return { ok: false, reason: "hero.level exceeds max" };
+  if (incoming.hero.abilities && typeof incoming.hero.abilities === "object") {
+    for (const [key, ab] of Object.entries(incoming.hero.abilities)) {
+      const req = HERO_ABILITY_REQS[key];
+      if (!req) return { ok: false, reason: `hero.abilities.${key} unknown` };
+      if (ab && ab.unlocked && effectiveLevel < req) {
+        return { ok: false, reason: `hero.abilities.${key} unlocked before level ${req}` };
+      }
+    }
   }
-  const oldLevel = existing.hero?.level || 1;
-  if (newLevel > oldLevel + HERO_MAX_LEVEL_JUMP_PER_SAVE) {
-    return { ok: false, reason: "hero.level jump rejected" };
+  return { ok: true };
+}
+
+const ARMY_MAX_UNIT_LEVEL = 100;
+const ARMY_MAX_TRAINING_LEVEL = 20;
+const ARMY_MAX_JUMP_PER_SAVE = 3;
+
+function validateArmyChange(existing, incoming) {
+  if (incoming.unitLevel !== undefined) {
+    if (typeof incoming.unitLevel !== "number" || !Number.isInteger(incoming.unitLevel) || incoming.unitLevel < 1 || incoming.unitLevel > ARMY_MAX_UNIT_LEVEL) {
+      return { ok: false, reason: "unitLevel invalid" };
+    }
+    const oldUnit = Number(existing.unitLevel) || 1;
+    if (incoming.unitLevel > oldUnit + ARMY_MAX_JUMP_PER_SAVE) {
+      return { ok: false, reason: "unitLevel jump rejected" };
+    }
+  }
+  if (incoming.trainingLevel !== undefined) {
+    if (typeof incoming.trainingLevel !== "number" || !Number.isInteger(incoming.trainingLevel) || incoming.trainingLevel < 1 || incoming.trainingLevel > ARMY_MAX_TRAINING_LEVEL) {
+      return { ok: false, reason: "trainingLevel invalid" };
+    }
+    const oldTrain = Number(existing.trainingLevel) || 1;
+    if (incoming.trainingLevel > oldTrain + ARMY_MAX_JUMP_PER_SAVE) {
+      return { ok: false, reason: "trainingLevel jump rejected" };
+    }
   }
   return { ok: true };
 }
@@ -501,4 +540,4 @@ function validateUpgradesAndResearchChange(existing, incoming) {
   return { ok: true };
 }
 
-module.exports = { sanitizePlayerData, PlayerSaveSchema, validateResourceDelta, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange, validateInvestmentsChange, validateUpgradesAndResearchChange, PLAYER_MAX_LEVEL, OASIS_CAPTURE_DATA, LANDS_BUILDING_MAX_LEVEL, HERO_MAX_LEVEL };
+module.exports = { sanitizePlayerData, PlayerSaveSchema, validateResourceDelta, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange, validateArmyChange, validateInvestmentsChange, validateUpgradesAndResearchChange, PLAYER_MAX_LEVEL, OASIS_CAPTURE_DATA, LANDS_BUILDING_MAX_LEVEL, HERO_MAX_LEVEL };

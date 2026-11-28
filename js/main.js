@@ -54,7 +54,7 @@ function sanitizePassword(pw) {
 //  🛡️ نظام تسجيل الدخول الجديد (2026-07-13)
 //  - يدعم التوافق العكسي للحسابات القديمة (بدون كلمة مرور)
 //  - الحسابات الجديدة تتطلب كلمة مرور (4 أحرف كحد أدنى)
-//  - يتم تخزين كلمة المرور في localStorage لإعادة الدخول التلقائي
+//  - التوكنات محمية: Access Token في الذاكرة فقط + Refresh Token داخل HttpOnly Cookie
 // ═══════════════════════════════════════════════════════════════════
 async function tryLogin(username, password, isGuest = false, mode = null) {
   try {
@@ -62,7 +62,8 @@ async function tryLogin(username, password, isGuest = false, mode = null) {
     // mode: "login" | "register" — يمنع إنشاء حساب صامت عند خطأ إملائي في الاسم
     if (mode) payload.mode = mode;
     const data = await networkManager.post('/api/auth/login', payload, { timeout: 8000 });
-    localStorage.setItem("player_token", data.token);
+    networkManager.setAccessToken(data.token);
+    localStorage.removeItem("player_token");
     return { ok: true, isNew: !!data.isNew, passwordUpgraded: !!data.passwordUpgraded, username: data.username };
   } catch (err) {
     if (err?.name === 'AbortError') return { ok: false, error: 'تعذر الاتصال بالخادم', status: 0 };
@@ -71,25 +72,20 @@ async function tryLogin(username, password, isGuest = false, mode = null) {
 }
 
 async function getOrPromptUsername() {
+  localStorage.removeItem("player_token");
   window.dkLogout = async () => {
     try { await networkManager.post('/api/auth/logout', {}, { timeout: 4000 }); } catch { /* ignore */ }
+    networkManager.clearAccessToken();
     localStorage.removeItem("player_token");
     localStorage.removeItem("player_username");
     window.location.reload();
   };
 
-  // ── محاولة الدخول التلقائي عبر التحقق من صلاحية التوكن المحفوظ (بلا كلمة مرور) ──
+  // ── محاولة الدخول التلقائي عبر HttpOnly Refresh Cookie (بلا أي توكن في localStorage) ──
   const savedUser = localStorage.getItem("player_username");
-  const savedToken = localStorage.getItem("player_token");
 
-  if (savedUser && savedUser.trim() && savedToken) {
+  if (savedUser && savedUser.trim()) {
     const name = sanitizeUsername(savedUser.trim());
-    try {
-      const verifyResult = await networkManager.get('/api/auth/verify', { timeout: 6000 });
-      if (verifyResult?.valid && verifyResult.username === name) {
-        return name;
-      }
-    } catch { /* التوكن غير صالح أو انتهت صلاحيته — جرّب تجديد الجلسة عبر Cookie */ }
     if (await networkManager._tryRefreshToken()) {
       try {
         const verifyAfter = await networkManager.get('/api/auth/verify', { timeout: 6000 });
@@ -98,8 +94,7 @@ async function getOrPromptUsername() {
         }
       } catch { /* fallback failed */ }
     }
-    // إذا فشل التوكن، نزيله ونطلب تسجيل دخول من جديد
-    localStorage.removeItem("player_token");
+    networkManager.clearAccessToken();
   }
 
   // ── إظهار واجهة تسجيل الدخول ──
@@ -272,11 +267,11 @@ async function loadFromDatabase(economy, army, village, username) {
     data = await networkManager.loadFromDatabase(username);
   } catch (err) {
     if (err?.status === 401 || err?.status === 403) {
-      localStorage.removeItem("player_token");
+      networkManager.clearAccessToken();
       try {
         const loginData = await networkManager.post('/api/auth/login', { username, password: '' }, { timeout: 8000 });
         if (loginData?.token) {
-          localStorage.setItem("player_token", loginData.token);
+          networkManager.setAccessToken(loginData.token);
           data = await networkManager.loadFromDatabase(username);
         }
       } catch { /* old account fallback failed */ }
@@ -802,6 +797,55 @@ async function init() {
           if (onSync) onSync();
         }
       });
+    },
+    syncArmyUnits(prevLevel, cost, onSync) {
+      networkManager.post(`/api/players/${encodeURIComponent(PLAYER_USERNAME)}/army-upgrade`, {
+        action: 'units',
+        requestId: makeReqId('au'),
+      }, { timeout: 6000, retries: 1 }).then((srv) => {
+        if (srv && srv.ok) {
+          if (typeof srv.cash === 'number') economy.cash = srv.cash;
+          if (typeof srv.unitLevel === 'number') army.unitLevel = srv.unitLevel;
+          if (typeof srv.saveVersion === 'number') window._playerSaveVersion = srv.saveVersion;
+          if (onSync) onSync();
+        }
+      }).catch((err) => {
+        if (err && err.status === 409) {
+          army.unitLevel = prevLevel;
+          if (cost > 0) economy.addRaw('cash', cost);
+          ui.showNotification('↩️ رُفضت ترقية الجنود — أُعيد النقد');
+          ui.updateTopBar();
+          if (onSync) onSync();
+        }
+      });
+    },
+    syncArmyTraining(prevLevel, cost, onSync) {
+      networkManager.post(`/api/players/${encodeURIComponent(PLAYER_USERNAME)}/army-upgrade`, {
+        action: 'training',
+        requestId: makeReqId('at'),
+      }, { timeout: 6000, retries: 1 }).then((srv) => {
+        if (srv && srv.ok) {
+          if (typeof srv.gold === 'number') economy.gold = srv.gold;
+          if (typeof srv.trainingLevel === 'number') army.trainingLevel = srv.trainingLevel;
+          if (typeof srv.saveVersion === 'number') window._playerSaveVersion = srv.saveVersion;
+          if (onSync) onSync();
+        }
+      }).catch((err) => {
+        if (err && err.status === 409) {
+          army.trainingLevel = prevLevel;
+          if (cost > 0) economy.addRaw('gold', cost);
+          ui.showNotification('↩️ رُفضت ترقية التدريب — أُعيد الذهب');
+          ui.updateTopBar();
+          if (onSync) onSync();
+        }
+      });
+    },
+    syncHeroAbility(abilityKey) {
+      networkManager.post(`/api/players/${encodeURIComponent(PLAYER_USERNAME)}/hero-ability`, {
+        abilityKey,
+      }, { timeout: 5000, retries: 0 }).then((srv) => {
+        if (srv && typeof srv.saveVersion === 'number') window._playerSaveVersion = srv.saveVersion;
+      }).catch(() => { /* fallback: local cooldown still prevents spam */ });
     },
   };
 
@@ -1502,6 +1546,7 @@ async function init() {
     if (btn) {
       btn.onclick = () => {
         if (hero.useAbility(abilityKey)) {
+          window._dkServerActions?.syncHeroAbility?.(abilityKey);
           audio.playSound('ability');
           const abilityNames = {
             heal: '💚 علاج البطل',

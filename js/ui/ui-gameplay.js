@@ -1529,7 +1529,13 @@ GameUI.prototype._renderTrainingGroundModal = function() {
     }
   };
   document.getElementById("train-units-btn").onclick = () => {
+    const prevLvl = army.trainingLevel;
+    const cost = army.trainingUpgradeCost;
     if (army.upgradeTraining()) {
+      window._dkServerActions?.syncArmyTraining?.(prevLvl, cost, () => {
+        this._renderTrainingGroundModal();
+        this.updateTopBar();
+      });
       this._renderTrainingGroundModal();
       this.updateTopBar();
       this.showNotification(`🎓 تدريب المستوى ${army.trainingLevel}`);

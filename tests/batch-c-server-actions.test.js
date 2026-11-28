@@ -3,6 +3,8 @@ import { EventEmitter } from 'node:events';
 
 const { createWarManager } = require('../server/logic/warManager.js');
 const { buyInvestment, collectInvestments, upgradeTreeTrack } = require('../server/logic/investmentServer.js');
+const { upgradeArmyUnits, upgradeArmyTraining, useHeroAbilityServer } = require('../server/logic/armyHeroServer.js');
+const { validateArmyChange, validateHeroChange } = require('../server/validation/player.js');
 
 function makeJsonReq(url, method, bodyObj, headers = {}) {
   const req = new EventEmitter();
@@ -133,5 +135,33 @@ describe('⚔️ Batch C: Server actions (investments, upgradeTree, war double-d
     await res2.done;
     expect(res2.statusCode).toBe(200);
     expect(memStore.get('act_p1').cash).toBe(1800);
+  });
+
+  it('validateArmyChange و validateHeroChange يرفضان قفزات الجنود/التدريب وفتح قدرات قبل المستوى المطلوب', () => {
+    expect(validateArmyChange({ unitLevel: 1 }, { unitLevel: 2 }).ok).toBe(true);
+    expect(validateArmyChange({ unitLevel: 1 }, { unitLevel: 50 }).ok).toBe(false);
+    expect(validateArmyChange({ trainingLevel: 1 }, { trainingLevel: 15 }).ok).toBe(false);
+    expect(validateHeroChange({ hero: { level: 1 } }, { hero: { level: 1, abilities: { rally: { unlocked: true } } } }).ok).toBe(false);
+    expect(validateHeroChange({ hero: { level: 20 } }, { hero: { level: 20, abilities: { rally: { unlocked: true } } } }).ok).toBe(true);
+  });
+
+  it('upgradeArmyUnits و upgradeArmyTraining و useHeroAbilityServer تفرض التكلفة والـ cooldown على الخادم', () => {
+    const p = { username: 'army_p1', cash: 500, gold: 200, unitLevel: 1, trainingLevel: 1, hero: { level: 10 } };
+    const uRes = upgradeArmyUnits(p, 'au-1');
+    expect(uRes.ok).toBe(true);
+    expect(p.unitLevel).toBe(2);
+    expect(p.cash).toBe(500 - Math.floor(20 * 1.08));
+
+    const tRes = upgradeArmyTraining(p, 'at-1');
+    expect(tRes.ok).toBe(true);
+    expect(p.trainingLevel).toBe(2);
+    expect(p.gold).toBe(200 - Math.floor(40 * 1.1));
+
+    const now = 1_000_000;
+    expect(useHeroAbilityServer(p, 'powerStrike', now).ok).toBe(true);
+    // إعادة الاستخدام فوراً خلال مدة التهدئة (20 ثانية) مرفوضة
+    expect(useHeroAbilityServer(p, 'powerStrike', now + 5000).ok).toBe(false);
+    // بعد انتهاء الـ 20 ثانية تُقبل
+    expect(useHeroAbilityServer(p, 'powerStrike', now + 21000).ok).toBe(true);
   });
 });

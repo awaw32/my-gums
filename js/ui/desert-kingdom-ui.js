@@ -1170,14 +1170,26 @@ function renderArmyYard(ui) {
   `;
 
   document.getElementById("ay-unit-btn")?.addEventListener("click", () => {
+    const prevLvl = army.unitLevel;
+    const cost = army.unitUpgradeCost;
     if (army.upgradeUnits()) {
+      window._dkServerActions?.syncArmyUnits?.(prevLvl, cost, () => {
+        renderArmyYard(ui);
+        ui.updateTopBar?.();
+      });
       renderArmyYard(ui);
       ui.updateTopBar?.();
       ui.showNotification?.(`⬆️ مستوى الجنود → ${army.unitLevel}`);
     }
   });
   document.getElementById("ay-train-btn")?.addEventListener("click", () => {
+    const prevLvl = army.trainingLevel;
+    const cost = army.trainingUpgradeCost;
     if (army.upgradeTraining()) {
+      window._dkServerActions?.syncArmyTraining?.(prevLvl, cost, () => {
+        renderArmyYard(ui);
+        ui.updateTopBar?.();
+      });
       renderArmyYard(ui);
       ui.updateTopBar?.();
       ui.showNotification?.(`⬆️ مستوى التدريب → ${army.trainingLevel}`);
