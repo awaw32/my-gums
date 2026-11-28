@@ -4,7 +4,6 @@ const fs = require("fs/promises");
 const path = require("path");
 const { STATIC_EXTS, BUILD_DIR } = require("../config");
 const rootDir = path.resolve(__dirname, "../../", BUILD_DIR);
-const projectRoot = path.resolve(__dirname, "../../");
 
 function cachePolicy(ext) {
   if (ext === ".html") return "no-cache, must-revalidate";
@@ -42,14 +41,8 @@ async function serveStatic(rawUrl, req, res) {
     if (pubPath.startsWith(rootDir)) {
       try { content = await fs.readFile(pubPath); filePath = pubPath; } catch {}
     }
-    if (!content) {
-      const rootPath = path.resolve(projectRoot, cleanPath);
-      if (rootPath.startsWith(projectRoot)) {
-        try { content = await fs.readFile(rootPath); filePath = rootPath; } catch { return false; }
-      } else {
-        return false;
-      }
-    }
+    if (!content) return false;
+
   }
   const etag = await computeETag(filePath);
   if (etag && req.headers["if-none-match"] === etag) {
