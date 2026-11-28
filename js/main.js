@@ -267,6 +267,7 @@ async function loadFromDatabase(economy, army, village, username) {
     }
   }
   if (!data) return;
+  window._playerSaveVersion = data.saveVersion || 0;
   try {
     if (data && data.cash !== undefined) {
       economy.cash = Math.max(economy.cash, data.cash);
@@ -575,65 +576,62 @@ async function init() {
     }, { timeout: 5000, retries: 1 }).catch(() => { });
   }
 
-  // حساب المكافآت غير المتصلة (Offline Rewards)
+  // حساب المكافآت غير المتصلة (Offline Rewards) — عبر الخادم لمنع التلاعب والتكرار
   if (lastSave && lastSave > 0) {
-    // 🛡️ حد أقصى 4 ساعات على حساب المكافأة (نفس نمط save.js) — بدونه غياب طويل
-    // (يوم أو أكثر) كان يمنح ملايين الذهب/المال دفعة واحدة عبر ضرب معدل الدخل
-    // بثوانٍ غير محدودة. realOfflineSeconds يبقى الوقت الحقيقي لعرضه للاعب فقط.
-    const MAX_OFFLINE_SECONDS = 4 * 3600;
-    const realOfflineSeconds = Math.floor((Date.now() - lastSave) / 1000);
-    const offlineSeconds = Math.min(realOfflineSeconds, MAX_OFFLINE_SECONDS);
-    if (offlineSeconds > 60) {
-      const incomeRate = village.getIncomeRate();
-      const oasisIncome = oasisManager.totalIncome;
-      const villageCash = Math.floor((incomeRate.cash || 0) * offlineSeconds * 0.5);
-      const oasisGold = Math.floor((oasisIncome || 0) * offlineSeconds * 0.5);
-      const armyFood = Math.floor(8 * offlineSeconds * 0.02);
+    const reqId = `offline_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    networkManager.post(`/api/players/${encodeURIComponent(PLAYER_USERNAME)}/claim-offline`, {
+      requestId: reqId
+    }, { timeout: 5000, retries: 1 }).then((srv) => {
+      if (!srv || !srv.claimed) return;
+      const villageCash = Number(srv.offlineCash) || 0;
+      const oasisGold = Number(srv.offlineGold) || 0;
+      const armyFood = Number(srv.offlineFood) || 0;
+      const realOfflineSeconds = Number(srv.realOfflineSeconds) || 0;
 
-      if (villageCash > 0 || oasisGold > 0) {
-        economy.addRaw("cash", villageCash);
-        economy.addRaw("gold", oasisGold);
-        if (armyFood > 0) economy.resources.food = Math.max(0, economy.food - armyFood);
+      if (typeof srv.cash === "number") economy.cash = Math.max(economy.cash, srv.cash);
+      if (typeof srv.gold === "number") economy.gold = Math.max(economy.gold, srv.gold);
+      if (typeof srv.food === "number") economy.resources.food = Math.max(0, srv.food);
+      if (typeof srv.saveVersion === "number") window._playerSaveVersion = srv.saveVersion;
 
-        const rewardsList = document.getElementById("offline-rewards-list");
-        const offlineTimeText = document.getElementById("offline-time-text");
-        const offlinePopup = document.getElementById("offline-rewards-popup");
+      const rewardsList = document.getElementById("offline-rewards-list");
+      const offlineTimeText = document.getElementById("offline-time-text");
+      const offlinePopup = document.getElementById("offline-rewards-popup");
 
-        if (offlineTimeText) {
-          const hours = Math.floor(realOfflineSeconds / 3600);
-          const mins = Math.floor((realOfflineSeconds % 3600) / 60);
-          offlineTimeText.textContent = hours > 0
-            ? `لقد غبت لمدة ${hours} ساعة و ${mins} دقيقة`
-            : `لقد غبت لمدة ${mins} دقيقة`;
-        }
-
-        if (rewardsList) {
-          rewardsList.innerHTML = "";
-          if (villageCash > 0) {
-            rewardsList.innerHTML += `<div class="offline-reward-item"><span class="reward-icon">💵</span><span class="reward-label">دخل القرية</span><span class="reward-amount">+${villageCash.toLocaleString()}</span></div>`;
-          }
-          if (oasisGold > 0) {
-            rewardsList.innerHTML += `<div class="offline-reward-item"><span class="reward-icon">🪙</span><span class="reward-label">ذهب الواحات</span><span class="reward-amount">+${oasisGold.toLocaleString()}</span></div>`;
-          }
-          if (armyFood > 0) {
-            rewardsList.innerHTML += `<div class="offline-reward-item"><span class="reward-icon">🌾</span><span class="reward-label">استهلاك الجيش</span><span class="reward-amount">-${armyFood.toLocaleString()}</span></div>`;
-          }
-        }
-
-        if (offlinePopup) {
-          offlinePopup.classList.remove("hidden");
-          const claimBtn = document.getElementById("offline-claim-btn");
-          if (claimBtn) {
-            claimBtn.onclick = () => {
-              offlinePopup.classList.add("hidden");
-              audio.playSound('offline');
-            };
-          }
-        }
-
-        audio.playSound('offline');
+      if (offlineTimeText) {
+        const hours = Math.floor(realOfflineSeconds / 3600);
+        const mins = Math.floor((realOfflineSeconds % 3600) / 60);
+        offlineTimeText.textContent = hours > 0
+          ? `لقد غبت لمدة ${hours} ساعة و ${mins} دقيقة`
+          : `لقد غبت لمدة ${mins} دقيقة`;
       }
-    }
+
+      if (rewardsList) {
+        rewardsList.innerHTML = "";
+        if (villageCash > 0) {
+          rewardsList.innerHTML += `<div class="offline-reward-item"><span class="reward-icon">💵</span><span class="reward-label">دخل القرية</span><span class="reward-amount">+${villageCash.toLocaleString()}</span></div>`;
+        }
+        if (oasisGold > 0) {
+          rewardsList.innerHTML += `<div class="offline-reward-item"><span class="reward-icon">🪙</span><span class="reward-label">ذهب الواحات</span><span class="reward-amount">+${oasisGold.toLocaleString()}</span></div>`;
+        }
+        if (armyFood > 0) {
+          rewardsList.innerHTML += `<div class="offline-reward-item"><span class="reward-icon">🌾</span><span class="reward-label">استهلاك الجيش</span><span class="reward-amount">-${armyFood.toLocaleString()}</span></div>`;
+        }
+      }
+
+      if (offlinePopup) {
+        offlinePopup.classList.remove("hidden");
+        const claimBtn = document.getElementById("offline-claim-btn");
+        if (claimBtn) {
+          claimBtn.onclick = () => {
+            offlinePopup.classList.add("hidden");
+            audio.playSound('offline');
+          };
+        }
+      }
+
+      audio.playSound('offline');
+      ui.updateTopBar();
+    }).catch(() => { /* في حال عدم توفر الشبكة، لا تُضاف مكافأة غير موثقة */ });
   }
 
   setProgress(100);
@@ -914,7 +912,10 @@ async function init() {
       currentChapter: village.currentChapter,
       isNewPlayer: window._isNewPlayer !== false,
       cosmetics: world._myCosmetics || undefined,
+      saveVersion: window._playerSaveVersion || 0,
       last_active: Date.now()
+    }).then(res => {
+      if (res && typeof res.saveVersion === 'number') window._playerSaveVersion = res.saveVersion;
     }).catch(e => errorLogger.logWarning("saveToDB", "فشل حفظ بيانات اللاعب", { error: e.message }));
   };
 

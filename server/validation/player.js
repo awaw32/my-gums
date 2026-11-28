@@ -91,6 +91,9 @@ const PlayerSaveSchema = z.object({
     seasonKey: z.number().int().min(0).optional(),
     premiumUnlocked: z.boolean().optional(),
   }).optional(),
+  saveVersion: z.number().int().min(0).optional(),
+  updatedAt: z.number().int().min(0).optional(),
+  lastOfflineClaimAt: z.number().int().min(0).optional(),
 }).strict();
 
 function sanitizePlayerData(data) {
@@ -392,4 +395,82 @@ function validateProgressionChange(existing, incoming) {
   return { ok: true };
 }
 
-module.exports = { sanitizePlayerData, PlayerSaveSchema, validateResourceDelta, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange, PLAYER_MAX_LEVEL, OASIS_CAPTURE_DATA, LANDS_BUILDING_MAX_LEVEL, HERO_MAX_LEVEL };
+// 🛡️ التحقق من الاستثمارات (investments) — منع قفز المستويات أو قيم غير صالحة
+const INVESTMENT_MAX_LEVEL = 15;
+const INVESTMENT_MAX_JUMP = 3;
+
+function validateInvestmentsChange(existing, incoming) {
+  if (incoming.investments === undefined) return { ok: true };
+  if (typeof incoming.investments !== "object" || incoming.investments === null || Array.isArray(incoming.investments)) {
+    return { ok: false, reason: "invalid investments format" };
+  }
+  const levels = incoming.investments.levels;
+  if (levels !== undefined) {
+    if (typeof levels !== "object" || levels === null || Array.isArray(levels)) {
+      return { ok: false, reason: "invalid investments.levels" };
+    }
+    const oldLevels = existing.investments?.levels || {};
+    for (const [id, lvl] of Object.entries(levels)) {
+      if (typeof lvl !== "number" || !Number.isInteger(lvl) || lvl < 0 || lvl > INVESTMENT_MAX_LEVEL) {
+        return { ok: false, reason: `investments.levels.${id} invalid` };
+      }
+      const prev = Number(oldLevels[id]) || 0;
+      if (lvl > prev + INVESTMENT_MAX_JUMP) {
+        return { ok: false, reason: `investments.levels.${id} jump rejected` };
+      }
+    }
+  }
+  const pending = incoming.investments.pending;
+  if (pending !== undefined) {
+    if (typeof pending !== "object" || pending === null || Array.isArray(pending)) {
+      return { ok: false, reason: "invalid investments.pending" };
+    }
+    for (const [res, val] of Object.entries(pending)) {
+      if (typeof val !== "number" || !Number.isFinite(val) || val < 0) {
+        return { ok: false, reason: `investments.pending.${res} invalid` };
+      }
+    }
+  }
+  return { ok: true };
+}
+
+// 🛡️ التحقق من شجرة الترقيات (upgrades) والبحوث (researchTree)
+function validateUpgradesAndResearchChange(existing, incoming) {
+  if (incoming.upgrades !== undefined) {
+    if (typeof incoming.upgrades !== "object" || incoming.upgrades === null || Array.isArray(incoming.upgrades)) {
+      return { ok: false, reason: "invalid upgrades format" };
+    }
+    const oldUpgrades = existing.upgrades || {};
+    for (const [track, lvl] of Object.entries(incoming.upgrades)) {
+      if (typeof lvl !== "number" || !Number.isInteger(lvl) || lvl < 0 || lvl > 5) {
+        return { ok: false, reason: `upgrades.${track} invalid` };
+      }
+      const prev = Number(oldUpgrades[track]) || 0;
+      if (lvl > prev + 3) {
+        return { ok: false, reason: `upgrades.${track} jump rejected` };
+      }
+    }
+  }
+  if (incoming.researchTree !== undefined) {
+    if (typeof incoming.researchTree !== "object" || incoming.researchTree === null || Array.isArray(incoming.researchTree)) {
+      return { ok: false, reason: "invalid researchTree format" };
+    }
+    const levels = incoming.researchTree.levels || incoming.researchTree;
+    if (typeof levels === "object" && levels !== null && !Array.isArray(levels)) {
+      const oldLevels = existing.researchTree?.levels || existing.researchTree || {};
+      for (const [k, v] of Object.entries(levels)) {
+        if (typeof v !== "number") continue;
+        if (!Number.isInteger(v) || v < 0 || v > 30) {
+          return { ok: false, reason: `researchTree.${k} invalid` };
+        }
+        const prev = typeof oldLevels[k] === "number" ? oldLevels[k] : 0;
+        if (v > prev + 5) {
+          return { ok: false, reason: `researchTree.${k} jump rejected` };
+        }
+      }
+    }
+  }
+  return { ok: true };
+}
+
+module.exports = { sanitizePlayerData, PlayerSaveSchema, validateResourceDelta, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange, validateInvestmentsChange, validateUpgradesAndResearchChange, PLAYER_MAX_LEVEL, OASIS_CAPTURE_DATA, LANDS_BUILDING_MAX_LEVEL, HERO_MAX_LEVEL };

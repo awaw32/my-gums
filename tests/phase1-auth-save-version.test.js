@@ -1,0 +1,153 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import { EventEmitter } from 'node:events';
+
+function makeJsonReq(url, method, bodyObj, { headers = {}, remoteAddress = '198.51.100.10' } = {}) {
+  const req = new EventEmitter();
+  req.url = url;
+  req.method = method;
+  req.headers = { ...headers };
+  req.socket = { remoteAddress };
+  req.destroy = () => {};
+  const payload = bodyObj !== undefined ? JSON.stringify(bodyObj) : '';
+  process.nextTick(() => {
+    if (payload) req.emit('data', Buffer.from(payload));
+    req.emit('end');
+  });
+  return req;
+}
+
+function makeRes() {
+  let resolveDone;
+  const done = new Promise(r => { resolveDone = r; });
+  const res = {
+    statusCode: null,
+    headers: {},
+    body: '',
+    writeHead(code, h) { this.statusCode = code; Object.assign(this.headers, h || {}); },
+    setHeader(k, v) { this.headers[k] = v; },
+    end(body) { this.body = body || ''; resolveDone(); },
+    done,
+  };
+  return res;
+}
+
+describe('🔒 Phase 1: Auth hardening, logout revocation & save versioning', () => {
+  const ORIGINAL_ENV = { ...process.env };
+
+  afterEach(() => {
+    process.env = { ...ORIGINAL_ENV };
+  });
+
+  function setupApi() {
+    const path = require('node:path');
+    for (const rel of ['../server/config.js', '../server/routes/api.js', '../server/metrics.js', '../server/network/auth.js']) {
+      delete require.cache[path.resolve(__dirname, rel)];
+    }
+    const { createApiRoutes } = require('../server/routes/api.js');
+    const { hashPassword } = require('../server/network/auth.js');
+    const memStore = new Map();
+    const handler = createApiRoutes({
+      databaseHelper: { mongoConnected: false },
+      memStore,
+      Player: {},
+      getDefaultPlayer: (username) => ({
+        username, cash: 0, gems: 0, gold: 0, hammers: 0, scrolls: 0, food: 50,
+        army_power: 5000, last_active: 0, tokenVersion: 1, saveVersion: 0, updatedAt: 0,
+      }),
+      markDirty: () => {},
+      BUILDING_DEFS: {},
+      TICK_MS: 50,
+      claimReward: () => ({}),
+      analytics: null,
+    });
+    return { handler, memStore, hashPassword };
+  }
+
+  it('يقفل اسم المستخدم مؤقتاً بعد 5 محاولات فاشلة حتى مع اختلاف عناوين IP', async () => {
+    process.env.TRUST_PROXY = 'true';
+    const { handler, memStore, hashPassword } = setupApi();
+    const pwHash = await hashPassword('secret123');
+    memStore.set('hero1', { username: 'hero1', password: pwHash, tokenVersion: 1, saveVersion: 0 });
+
+    for (let i = 0; i < 5; i++) {
+      const req = makeJsonReq('/api/auth/login', 'POST', { username: 'hero1', password: 'wrong' }, {
+        headers: { 'x-forwarded-for': `10.1.1.${i}` },
+      });
+      const res = makeRes();
+      await handler(req, res);
+      await res.done;
+      expect(res.statusCode).toBe(401);
+    }
+
+    const lockedReq = makeJsonReq('/api/auth/login', 'POST', { username: 'hero1', password: 'secret123' }, {
+      headers: { 'x-forwarded-for': '10.1.1.99' },
+    });
+    const lockedRes = makeRes();
+    await handler(lockedReq, lockedRes);
+    await lockedRes.done;
+    expect(lockedRes.statusCode).toBe(429);
+  }, 15000);
+
+  it('POST /api/auth/logout يبطل التوكن القديم فوراً', async () => {
+    const { handler, memStore, hashPassword } = setupApi();
+    const pwHash = await hashPassword('secret123');
+    memStore.set('hero2', { username: 'hero2', password: pwHash, tokenVersion: 1, saveVersion: 0 });
+
+    const loginReq = makeJsonReq('/api/auth/login', 'POST', { username: 'hero2', password: 'secret123' });
+    const loginRes = makeRes();
+    await handler(loginReq, loginRes);
+    await loginRes.done;
+    expect(loginRes.statusCode).toBe(200);
+    const { token } = JSON.parse(loginRes.body);
+
+    const logoutReq = makeJsonReq('/api/auth/logout', 'POST', {}, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const logoutRes = makeRes();
+    await handler(logoutReq, logoutRes);
+    await logoutRes.done;
+    expect(logoutRes.statusCode).toBe(200);
+
+    const verifyReq = makeJsonReq('/api/auth/verify', 'GET', undefined, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const verifyRes = makeRes();
+    await handler(verifyReq, verifyRes);
+    await verifyRes.done;
+    expect(verifyRes.statusCode).toBe(401);
+    expect(JSON.parse(verifyRes.body).valid).toBe(false);
+  });
+
+  it('يرفض حفظاً قديماً (stale_save) عند إرسال saveVersion أقل من نسخة الخادم', async () => {
+    const { handler, memStore, hashPassword } = setupApi();
+    const pwHash = await hashPassword('secret123');
+    memStore.set('hero3', {
+      username: 'hero3', password: pwHash, tokenVersion: 1, saveVersion: 0,
+      cash: 100, last_active: Date.now() - 5000,
+    });
+
+    const loginReq = makeJsonReq('/api/auth/login', 'POST', { username: 'hero3', password: 'secret123' });
+    const loginRes = makeRes();
+    await handler(loginReq, loginRes);
+    await loginRes.done;
+    const { token } = JSON.parse(loginRes.body);
+
+    const save1Req = makeJsonReq('/api/players/hero3', 'POST', { cash: 120, saveVersion: 0 }, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const save1Res = makeRes();
+    await handler(save1Req, save1Res);
+    await save1Res.done;
+    expect(save1Res.statusCode).toBe(200);
+    expect(JSON.parse(save1Res.body).saveVersion).toBe(1);
+
+    const staleReq = makeJsonReq('/api/players/hero3', 'POST', { cash: 90, saveVersion: 0 }, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const staleRes = makeRes();
+    await handler(staleReq, staleRes);
+    await staleRes.done;
+    expect(staleRes.statusCode).toBe(409);
+    expect(JSON.parse(staleRes.body).error).toBe('stale_save');
+  });
+});

@@ -128,6 +128,10 @@ function getDefaultPlayer(username) {
     isNewPlayer: true,
     cosmetics: { swordSkin: "", camelSkin: "", titleColor: "", owned: [] },
     seasonPass: { seasonKey: 0, premiumUnlocked: false },
+    tokenVersion: 1,
+    saveVersion: 0,
+    updatedAt: 0,
+    lastOfflineClaimAt: 0,
   };
 }
 

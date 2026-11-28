@@ -216,10 +216,10 @@ wss.on("connection", (ws, req) => {
     return;
   }
 
-  // Require valid token for world connections
-  const { wsAuth } = require("./server/network/auth");
+  // Require valid, non-revoked token for world connections
+  const { wsAuth, isTokenCurrent } = require("./server/network/auth");
   const authResult = wsAuth(req);
-  if (!authResult.authenticated) {
+  if (!authResult.authenticated || !isTokenCurrent({ valid: true, username: authResult.username, tokenVersion: authResult.tokenVersion }, memStore.get(authResult.username))) {
     ws.close(4001, "Authentication required");
     return;
   }

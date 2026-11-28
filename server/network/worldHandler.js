@@ -4,6 +4,7 @@ const { PLAYER_COLORS } = require("../config");
 const logger = require("../logger");
 const { captureException } = require("../sentry");
 const { resolveMonsterKill, simulatePvPFull, computeLoot, computeMonsterReward } = require("../logic/combatResolver");
+const { recordEconomyEvent, getIdempotentResult, saveIdempotentResult } = require("../logic/economyAudit");
 const { sendPush } = require("../push");
 const { customAlphabet } = require("nanoid");
 const generatePartyCode = customAlphabet("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", 6);
@@ -447,6 +448,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           winnerData.cash = (winnerData.cash || 0) + winnerGain;
           memStore.set(winnerName, winnerData);
           markDirty(winnerName);
+          recordEconomyEvent({ username: winnerName, action: "pvp_win", deltas: { cash: winnerGain } });
         }
         if (loserData) {
           loserData.cash = Math.max(0, (loserData.cash || 0) - loserLoss);
@@ -818,6 +820,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       } else if (msg.type === "weapon_upgrade" && username) {
         const c = worldClients.get(username);
         if (c) {
+          const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
+          if (requestId) {
+            const cached = getIdempotentResult(username, `wu:${requestId}`);
+            if (cached) {
+              if (c.ws.readyState === 1) c.ws.send(JSON.stringify(cached));
+              return;
+            }
+          }
           const weaponId = msg.weaponId || c.equippedWeapon || "";
           if (!weaponId) {
             if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ type: "weapon_upgrade_ack", ok: false, reason: "اختر سلاحاً أولاً" }));
@@ -828,6 +838,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           memStore.set(username, pData);
           markDirty(username);
           if (result.ok) {
+            recordEconomyEvent({ username, action: "weapon_upgrade", deltas: { weaponId, starLevel: result.starLevel } , requestId });
             c.weaponStarLevel = result.starLevel;
             c.weaponGemLevel = result.gemLevel;
             c.weapons = pData.weapons; // مزامنة فورية — بدون هذا يبقى ضرر السلاح المُرقّى قديماً حتى إعادة الاتصال
@@ -841,7 +852,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             worldClients.forEach((cl) => { if (cl.ws.readyState === 1) cl.ws.send(glowMsg); });
           }
           const stats = computeWeaponDamageWithUpgrades(pData);
-          const reply = JSON.stringify({ type: "weapon_upgrade_ack", ...result, ...stats });
+          const replyObj = { type: "weapon_upgrade_ack", ...result, ...stats };
+          if (requestId) saveIdempotentResult(username, `wu:${requestId}`, replyObj);
+          const reply = JSON.stringify(replyObj);
           if (c.ws.readyState === 1) c.ws.send(reply);
         }
       } else if (msg.type === "upgrade_building" && username) {

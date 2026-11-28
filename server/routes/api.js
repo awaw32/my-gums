@@ -3,6 +3,8 @@
 const logger = require("../logger");
 const { captureException } = require("../sentry");
 const { sanitizePlayerData } = require("../validation/player");
+const { recordEconomyEvent, getIdempotentResult, saveIdempotentResult } = require("../logic/economyAudit");
+const { computeServerOfflineRewards } = require("../logic/offlineRewards");
 const metrics = require("../metrics");
 const { makeRateLimiter } = require("../network/rateLimiter");
 const { TRUST_PROXY, BUILD_DIR } = require("../config");
@@ -36,6 +38,7 @@ function getClientIp(req) {
 }
 
 const loginLimiters = new Map();
+const usernameFailLimiters = new Map(); // username -> { count, lockedUntil, lastAttempt }
 const clientLogLimiters = new Map();
 const clientLogLimitersLastUsed = new Map(); // IP -> آخر وقت استُخدم فيه limiter الخاص به
 
@@ -52,6 +55,11 @@ setInterval(() => {
       const ip = key.slice(0, -"_time".length);
       loginLimiters.delete(ip + "_time");
       loginLimiters.delete(ip + "_count");
+    }
+  }
+  for (const [uname, entry] of usernameFailLimiters) {
+    if (now - entry.lastAttempt > 20 * 60 * 1000 && now > (entry.lockedUntil || 0)) {
+      usernameFailLimiters.delete(uname);
     }
   }
   for (const [ip, lastUsed] of clientLogLimitersLastUsed) {
@@ -125,6 +133,13 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           }
           const { generateToken, hashPassword, comparePassword } = require("../network/auth");
           const sanitized = username.slice(0, 30);
+          const failEntry = usernameFailLimiters.get(sanitized);
+          if (failEntry && failEntry.lockedUntil && Date.now() < failEntry.lockedUntil) {
+            const waitSec = Math.ceil((failEntry.lockedUntil - Date.now()) / 1000);
+            res.writeHead(429, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: `تم قفل المحاولات مؤقتاً. انتظر ${waitSec} ثانية.` }));
+            return;
+          }
           const existing = memStore.get(sanitized);
 
           if (existing && existing.password) {
@@ -166,10 +181,21 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             }
 
             if (!pwOk) {
+              const prev = usernameFailLimiters.get(sanitized) || { count: 0, lockedUntil: 0, lastAttempt: 0 };
+              const nextCount = prev.count + 1;
+              const nowMs = Date.now();
+              const lockMs = nextCount >= 5 ? Math.min(15 * 60 * 1000, 30 * 1000 * Math.pow(2, nextCount - 5)) : 0;
+              usernameFailLimiters.set(sanitized, {
+                count: nextCount,
+                lockedUntil: lockMs > 0 ? nowMs + lockMs : 0,
+                lastAttempt: nowMs,
+              });
               res.writeHead(401, { "Content-Type": "application/json" });
               res.end(JSON.stringify({ error: "كلمة المرور خاطئة" }));
               return;
             }
+
+            usernameFailLimiters.delete(sanitized);
 
             // ترقية كلمة المرور للحسابات القديمة
             if (isLegacyEmpty && password && password.length > 0) {
@@ -178,7 +204,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
               await require("../db/databaseHelper").savePlayer(sanitized, existing);
             }
 
-            const token = generateToken(sanitized);
+            const token = generateToken(sanitized, existing.tokenVersion || 1);
             const response = { token, username: sanitized };
             if (isLegacyEmpty) {
               response.passwordUpgraded = true;
@@ -230,13 +256,144 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
         res.end(JSON.stringify({ valid: false }));
         return true;
       }
-      const { verifyToken } = require("../network/auth");
+      const { verifyToken, isTokenCurrent } = require("../network/auth");
       const result = verifyToken(authHeader.slice(7));
-      res.writeHead(result.valid ? 200 : 401, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ valid: result.valid, username: result.username || null }));
+      const playerRecord = result.valid ? memStore.get(result.username) : null;
+      const isValid = result.valid && isTokenCurrent(result, playerRecord);
+      res.writeHead(isValid ? 200 : 401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ valid: isValid, username: isValid ? (result.username || null) : null }));
       return true;
     }
 
+    // 🚪 تسجيل الخروج — إبطال جميع التوكنات السابقة برفع tokenVersion
+    if (req.url.split("?")[0] === "/api/auth/logout" && req.method === "POST") {
+      const authHeader = req.headers["authorization"];
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "auth required" }));
+        return true;
+      }
+      const { verifyToken, isTokenCurrent } = require("../network/auth");
+      const result = verifyToken(authHeader.slice(7));
+      const playerRecord = result.valid ? memStore.get(result.username) : null;
+      if (!result.valid || !isTokenCurrent(result, playerRecord)) {
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "invalid token" }));
+        return true;
+      }
+      if (playerRecord) {
+        playerRecord.tokenVersion = (playerRecord.tokenVersion || 1) + 1;
+        memStore.set(result.username, playerRecord);
+        markDirty(result.username);
+        if (databaseHelper.mongoConnected) {
+          await Player.updateOne({ username: result.username }, { $set: { tokenVersion: playerRecord.tokenVersion } });
+        }
+      }
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true }));
+      return true;
+    }
+
+
+    // 🌙 المطالبة بمكافآت اللعب أثناء الغياب (حساب وصرف على الخادم مع منع التكرار)
+    const offlineMatch = req.url.match(/^\/api\/players\/([a-zA-Z0-9_\-\.%\u0600-\u06FF]+)\/claim-offline$/);
+    if (offlineMatch && req.method === "POST") {
+      const raw = decodeURIComponent(offlineMatch[1]);
+      if (/[\/:;<>"']/.test(raw)) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "invalid username" }));
+        return true;
+      }
+      const username = raw;
+      const authHeader = req.headers["authorization"];
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "auth required" }));
+        return true;
+      }
+      const { verifyToken, isTokenCurrent } = require("../network/auth");
+      const auth = verifyToken(authHeader.slice(7));
+      if (!auth.valid || auth.username !== username) {
+        res.writeHead(403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "forbidden" }));
+        return true;
+      }
+      const existing = memStore.get(username);
+      if (!isTokenCurrent(auth, existing)) {
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "token revoked" }));
+        return true;
+      }
+      let body = "";
+      let size = 0;
+      req.on("data", chunk => {
+        size += chunk.length;
+        if (size > 8192) { req.destroy(); return; }
+        body += chunk;
+      });
+      req.on("end", async () => {
+        try {
+          const parsed = body ? JSON.parse(body) : {};
+          const requestId = typeof parsed.requestId === "string" ? parsed.requestId : null;
+          if (requestId) {
+            const cached = getIdempotentResult(username, requestId);
+            if (cached) {
+              res.writeHead(200, { "Content-Type": "application/json" });
+              res.end(JSON.stringify(cached));
+              return;
+            }
+          }
+          const player = existing || getDefaultPlayer(username);
+          const now = Date.now();
+          const reward = computeServerOfflineRewards(player, now);
+          if (!reward.eligible) {
+            const resp = { ok: true, claimed: false, offlineCash: 0, offlineGold: 0, offlineFood: 0, realOfflineSeconds: reward.realOfflineSeconds };
+            if (requestId) saveIdempotentResult(username, requestId, resp);
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify(resp));
+            return;
+          }
+          player.cash = (Number(player.cash) || 0) + reward.offlineCash;
+          player.gold = (Number(player.gold) || 0) + reward.offlineGold;
+          player.food = Math.max(0, (Number(player.food) || 0) - reward.offlineFood);
+          player.lastOfflineClaimAt = now;
+          player.last_active = now;
+          player.saveVersion = (player.saveVersion || 0) + 1;
+          player.updatedAt = now;
+          memStore.set(username, player);
+          markDirty(username);
+          if (databaseHelper.mongoConnected) {
+            await Player.updateOne({ username }, { $set: player }, { upsert: true });
+          }
+          recordEconomyEvent({
+            username,
+            action: "claim_offline",
+            deltas: { cash: reward.offlineCash, gold: reward.offlineGold, food: -reward.offlineFood },
+            requestId,
+          });
+          const resp = {
+            ok: true,
+            claimed: true,
+            offlineCash: reward.offlineCash,
+            offlineGold: reward.offlineGold,
+            offlineFood: reward.offlineFood,
+            realOfflineSeconds: reward.realOfflineSeconds,
+            cash: player.cash,
+            gold: player.gold,
+            food: player.food,
+            lastOfflineClaimAt: now,
+            saveVersion: player.saveVersion,
+          };
+          if (requestId) saveIdempotentResult(username, requestId, resp);
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(resp));
+        } catch {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "invalid json" }));
+        }
+      });
+      return true;
+    }
 
     const playerMatch = req.url.match(/^\/api\/players\/([a-zA-Z0-9_\-\.%\u0600-\u06FF]+)$/);
     if (playerMatch) {
@@ -253,6 +410,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           let data = { ...(memStore.get(username) || getDefaultPlayer(username)) };
           delete data.password;
           delete data.token;
+          delete data.tokenVersion;
           if (data.weapons) {
             data.weapons = data.weapons.map(w => ({
               id: w.id,
@@ -271,6 +429,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           if (!data) data = getDefaultPlayer(username);
           delete data.password;
           delete data.token;
+          delete data.tokenVersion;
           if (data.weapons) {
             data.weapons = data.weapons.map(w => ({
               id: w.id,
@@ -299,11 +458,16 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           res.end(JSON.stringify({ error: "auth required" }));
           return true;
         }
-        const { verifyToken } = require("../network/auth");
+        const { verifyToken, isTokenCurrent } = require("../network/auth");
         const auth = verifyToken(authHeader.slice(7));
         if (!auth.valid || auth.username !== username) {
           res.writeHead(403, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ error: "forbidden" }));
+          return true;
+        }
+        if (!isTokenCurrent(auth, memStore.get(username))) {
+          res.writeHead(401, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "token revoked" }));
           return true;
         }
         let body = "";
@@ -319,8 +483,17 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             const data = sanitizePlayerData(rawData);
             const lastActive = data.last_active || Date.now();
             const existing = memStore.get(username) || getDefaultPlayer(username);
+            if (
+              data.saveVersion !== undefined &&
+              (existing.saveVersion || 0) > 0 &&
+              data.saveVersion < existing.saveVersion
+            ) {
+              res.writeHead(409, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "stale_save", serverVersion: existing.saveVersion }));
+              return;
+            }
             // مكافحة الغش — تحقق من معدل تغير الموارد
-            const { validateResourceDelta, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange } = require("../validation/player");
+            const { validateResourceDelta, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange, validateInvestmentsChange, validateUpgradesAndResearchChange } = require("../validation/player");
             const deltaCheck = validateResourceDelta(existing, data);
             if (!deltaCheck.ok) {
               logger.warn({ username, reason: deltaCheck.reason }, "AntiCheat rejection");
@@ -370,6 +543,20 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
               res.end(JSON.stringify({ error: heroCheck.reason }));
               return;
             }
+            const investCheck = validateInvestmentsChange(existing, data);
+            if (!investCheck.ok) {
+              logger.warn({ username, reason: investCheck.reason }, "AntiCheat rejection (investments)");
+              res.writeHead(409, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: investCheck.reason }));
+              return;
+            }
+            const upgResCheck = validateUpgradesAndResearchChange(existing, data);
+            if (!upgResCheck.ok) {
+              logger.warn({ username, reason: upgResCheck.reason }, "AntiCheat rejection (upgrades/research)");
+              res.writeHead(409, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: upgResCheck.reason }));
+              return;
+            }
             // 📊 تحليل مجهول: انتقال isNewPlayer من true إلى false = أكمل FTUE فعلاً لأول مرة
             if (analytics && existing.isNewPlayer !== false && data.isNewPlayer === false) {
               analytics.track("ftue_completed");
@@ -379,6 +566,18 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
               if (v !== undefined) merged[k] = v;
             }
             merged.last_active = lastActive;
+            merged.lastOfflineClaimAt = Math.max(existing.lastOfflineClaimAt || 0, data.lastOfflineClaimAt || 0);
+            merged.saveVersion = (existing.saveVersion || 0) + 1;
+            merged.updatedAt = Date.now();
+            if (data.cash !== undefined || data.gold !== undefined || data.gems !== undefined) {
+              const deltas = {};
+              if (data.cash !== undefined && data.cash !== existing.cash) deltas.cash = data.cash - (existing.cash || 0);
+              if (data.gold !== undefined && data.gold !== existing.gold) deltas.gold = data.gold - (existing.gold || 0);
+              if (data.gems !== undefined && data.gems !== existing.gems) deltas.gems = data.gems - (existing.gems || 0);
+              if (Object.keys(deltas).length > 0) {
+                recordEconomyEvent({ username, action: "player_save", deltas });
+              }
+            }
             // 🔥 تتبع قتلات الأسبوع (للترتيب الأسبوعي) — يُصفَّر تلقائياً عند أسبوع جديد
             {
               const nowWeek = Math.floor(Date.now() / (7 * 24 * 3600 * 1000));
@@ -397,7 +596,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
               );
             }
             res.writeHead(200, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ ok: true }));
+            res.end(JSON.stringify({ ok: true, saveVersion: merged.saveVersion, updatedAt: merged.updatedAt }));
         } catch (err) {
             logger.warn({ err: err.message }, "API save validation error");
             res.writeHead(400, { "Content-Type": "application/json" });

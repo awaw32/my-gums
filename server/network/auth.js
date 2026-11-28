@@ -6,17 +6,23 @@ const { JWT_SECRET } = require("../config");
 const JWT_EXPIRES = "24h";
 const BCRYPT_ROUNDS = 10;
 
-function generateToken(username) {
-  return jwt.sign({ username: String(username).slice(0, 30) }, JWT_SECRET, { expiresIn: JWT_EXPIRES });
+function generateToken(username, tokenVersion = 1) {
+  return jwt.sign({ username: String(username).slice(0, 30), tv: tokenVersion }, JWT_SECRET, { expiresIn: JWT_EXPIRES });
 }
 
 function verifyToken(token) {
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
-    return { valid: true, username: decoded.username };
+    return { valid: true, username: decoded.username, tokenVersion: decoded.tv ?? 1 };
   } catch {
-    return { valid: false, username: null };
+    return { valid: false, username: null, tokenVersion: 0 };
   }
+}
+
+function isTokenCurrent(authResult, player) {
+  if (!authResult || !authResult.valid) return false;
+  if (!player) return true;
+  return (authResult.tokenVersion ?? 1) >= (player.tokenVersion ?? 1);
 }
 
 async function hashPassword(plain) {
@@ -50,9 +56,9 @@ function authMiddleware(req, res, next) {
 function wsAuth(req) {
   const params = new URL(req.url, "http://localhost").searchParams;
   const token = params.get("token");
-  if (!token) return { authenticated: false, username: null };
+  if (!token) return { authenticated: false, username: null, tokenVersion: 0 };
   const result = verifyToken(token);
-  return { authenticated: result.valid, username: result.username };
+  return { authenticated: result.valid, username: result.username, tokenVersion: result.tokenVersion };
 }
 
-module.exports = { generateToken, verifyToken, hashPassword, comparePassword, authMiddleware, wsAuth, JWT_SECRET };
+module.exports = { generateToken, verifyToken, isTokenCurrent, hashPassword, comparePassword, authMiddleware, wsAuth, JWT_SECRET };
