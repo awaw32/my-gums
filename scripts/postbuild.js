@@ -53,4 +53,17 @@ if (failed) {
   console.error("[postbuild] انتهى بتحذيرات — تحقّق من الملفات أعلاه.");
   process.exit(1);
 }
+
+// بصمة البناء — تُقرأ من /health. بلا امتداد، فلا تُخدم عبر HTTP.
+try {
+  const { execSync } = require("child_process");
+  let commit = "unknown";
+  try { commit = execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim(); } catch {}
+  const info = { commit, builtAt: new Date().toISOString() };
+  fs.writeFileSync(path.join(DIST, ".build-info"), JSON.stringify(info), "utf8");
+  console.log(`[postbuild] .build-info ${commit}`);
+} catch (err) {
+  console.warn(`[postbuild] تعذّر كتابة .build-info: ${err.message}`);
+}
+
 console.log("[postbuild] تمّ.");

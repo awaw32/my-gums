@@ -5,7 +5,24 @@ const { captureException } = require("../sentry");
 const { sanitizePlayerData } = require("../validation/player");
 const metrics = require("../metrics");
 const { makeRateLimiter } = require("../network/rateLimiter");
-const { TRUST_PROXY } = require("../config");
+const { TRUST_PROXY, BUILD_DIR } = require("../config");
+const path = require("path");
+const fs = require("fs");
+
+/** بصمة البناء — يكتبها scripts/postbuild.js باسم .build-info
+ *  (بلا امتداد مسجّل في STATIC_EXTS، فلا يمكن تنزيلها عبر HTTP).
+ *  وجودها في /health يتيح التحقق من الالتزام المنشور بلا أي وصول للسيرفر. */
+let _buildInfo = null;
+function getBuildInfo() {
+  if (_buildInfo) return _buildInfo;
+  try {
+    const p = path.resolve(__dirname, "../../", BUILD_DIR, ".build-info");
+    _buildInfo = JSON.parse(fs.readFileSync(p, "utf8"));
+  } catch {
+    _buildInfo = { commit: null, builtAt: null };
+  }
+  return _buildInfo;
+}
 
 /** عنوان IP الحقيقي للطلب — لا يثق بـ X-Forwarded-For إلا إذا TRUST_PROXY=true
  *  صراحة (يعني وجود reverse proxy موثوق يُصفّي هذا الهيدر من الزوار فعلياً).
@@ -699,11 +716,14 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
     }
 
     if (req.url === "/health") {
+      const buildInfo = getBuildInfo();
       const healthData = {
         status: "ok",
         mongo: databaseHelper.mongoConnected ? "connected" : "unavailable",
         uptime: process.uptime(),
         tickRate: 1000 / TICK_MS,
+        build: buildInfo.commit || "unknown",
+        builtAt: buildInfo.builtAt || null,
       };
       if (metrics.enabled) {
         healthData.p95_latency_ms = metrics.getP95Latency();
