@@ -76,3 +76,13 @@ description: Strict architectural rules, red lines, story progression, economy (
 npx vitest run    # التأكد من نجاح الاختبارات (خاصة power-score, progression, story-system, parity)
 npm run build     # التأكد من نجاح حزمة Vite بدون أخطاء
 ```
+
+---
+
+## 6. 🚀 بيئة الإنتاج والاستضافة (مرجع `docs/DEPLOYMENT.md`)
+
+- **الدومين:** `https://d-king.online` و `https://www.d-king.online` (توافق `https://` و `wss://` خلف Caddy Reverse Proxy).
+- **السيرفر:** Hostinger VPS `KVM 1` (`1 vCPU`, `4 GB RAM`, Ubuntu 24.04, Node.js v22, PM2 باسم `my-gums` على `localhost:3000`).
+- **قاعدة البيانات:** SQLite محلية مع نسخ احتياطي في `data/backups/` (بدون MongoDB).
+- **الشات الصوتي المستقبلي:** ممنوع تمرير بث الصوت عبر Node.js — استخدم WebRTC (P2P) أو خدمة خارجية (LiveKit / Agora).
+- **أمر التحديث على السيرفر:** `cd /var/www/my-gums && git pull && npm install && npm run build && pm2 restart my-gums`.
