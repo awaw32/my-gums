@@ -85,6 +85,20 @@ export function injectMonstersMethods(WorldMap) {
     if (enemyId.includes("giant_sand")) return "giant-sand";
     if (enemyId.includes("mystic_mage")) return "mystic-mage";
     if (enemyId.includes("thief_assassin")) return "thief-assassin";
+    // الزعماء الـ 5 والأعداء الـ 8 المثبّتون في assets/images/{bosses,monsters}/
+    if (enemyId.includes("wadi_boss")) return "wadi-boss";
+    if (enemyId.includes("palace_boss")) return "palace-boss";
+    if (enemyId.includes("mountain_boss")) return "mountain-boss";
+    if (enemyId.includes("plains_boss")) return "plains-boss";
+    if (enemyId.includes("final_boss")) return "final-boss";
+    if (enemyId.includes("desert_scorpion")) return "desert-scorpion";
+    if (enemyId.includes("desert_thief")) return "desert-thief";
+    if (enemyId.includes("palace_ghost")) return "palace-ghost";
+    if (enemyId.includes("shadow_knight")) return "shadow-knight";
+    if (enemyId.includes("mountain_eagle")) return "mountain-eagle";
+    if (enemyId.includes("armored_knight")) return "armored-knight";
+    if (enemyId.includes("war_sorcerer")) return "war-sorcerer";
+    if (enemyId.includes("royal_rebel")) return "royal-rebel";
     if (enemyId.includes("wolf") || enemyId.includes("scorpion") || enemyId.includes("thief")) return "monster-1";
     if (enemyId.includes("ghost") || enemyId.includes("shadow") || enemyId.includes("sorcerer")) return "monster-2";
     if (enemyId.includes("dragon") || enemyId.includes("boss") || enemyId.includes("eagle")) return "monster-3";

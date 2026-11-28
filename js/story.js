@@ -8,7 +8,7 @@
 // خلفيات القرى
 export const VILLAGE_BACKGROUNDS = {
   wadi: 'assets/images/village/wadi-bg.webp',
-  palace_ruins: 'assets/images/bg/bg-palace_ruins.svg',
+  palace_ruins: 'assets/images/village/palace_ruins-bg.webp',
   mountain: 'assets/images/bg/bg-mountain.svg',
   plains: 'assets/images/bg/bg-plains.svg',
   throne: 'assets/images/bg/bg-throne.svg'
@@ -16,7 +16,7 @@ export const VILLAGE_BACKGROUNDS = {
 
 // صور المباني حسب القرية والحالة
 // 🎨 القرى التي اكتملت لها أصول 2.5D جديدة (صور شفافة webp بدل SVG التجريبي)
-const VILLAGE_ART_25D = { wadi: true };
+const VILLAGE_ART_25D = { wadi: true, palace_ruins: true };
 
 export function getBuildingImages(villageId, buildingId) {
   if (VILLAGE_ART_25D[villageId]) {
@@ -588,7 +588,7 @@ export const STORY_VILLAGES = [
         description: "دراسة الكتب القديمة",
         icon: "📜",
         x: 72, y: 35,
-        img: BUILDING_IMAGES.b1,
+        img: getBuildingImages('palace_ruins', 'b1'),
         cost: { cash: 2000, gold: 500, scrolls: 10 },
         production: { scrolls: 3, gold: 10 },
         upgradeCost: { cash: 1000, gold: 250, scrolls: 5 },
@@ -604,7 +604,7 @@ export const STORY_VILLAGES = [
         description: "صنع أسلحة متطورة",
         icon: "🔨",
         x: 20, y: 55,
-        img: BUILDING_IMAGES.b2,
+        img: getBuildingImages('palace_ruins', 'b2'),
         cost: { cash: 3000, gold: 800, hammers: 20 },
         production: { hammers: 5, cash: 20 },
         upgradeCost: { cash: 1500, gold: 400, hammers: 10 },
@@ -620,7 +620,7 @@ export const STORY_VILLAGES = [
         description: "احترام الأجداد والأسلاف",
         icon: "🏛️",
         x: 78, y: 70,
-        img: BUILDING_IMAGES.b3,
+        img: getBuildingImages('palace_ruins', 'b3'),
         cost: { cash: 2500, gold: 600, scrolls: 15 },
         production: { gold: 15, cash: 10 },
         upgradeCost: { cash: 1250, gold: 300, scrolls: 7 },
@@ -636,7 +636,7 @@ export const STORY_VILLAGES = [
         description: "حفظ الكنوز والمصاغ",
         icon: "💰",
         x: 45, y: 30,
-        img: BUILDING_IMAGES.b4,
+        img: getBuildingImages('palace_ruins', 'b4'),
         cost: { cash: 5000, gold: 1000 },
         production: { gold: 25, cash: 30 },
         upgradeCost: { cash: 2500, gold: 500 },
