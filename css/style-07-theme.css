@@ -774,6 +774,28 @@ button {
   border-color: #8f2a18 !important;
 }
 
+@media (max-height: 540px) and (orientation: landscape) {
+  #zoom-in-btn,
+  #zoom-out-btn,
+  #world-buttons .chat-toggle-btn,
+  #chat-toggle-btn,
+  #recenter-btn,
+  #party-world-btn,
+  #pvp-targets-btn,
+  #tribe-help-btn {
+    width: 36px !important;
+    height: 36px !important;
+    font-size: 0.9rem !important;
+  }
+  #zoom-in-btn { bottom: calc(150px + var(--safe-b)) !important; }
+  #zoom-out-btn { bottom: calc(194px + var(--safe-b)) !important; }
+  #recenter-btn { bottom: calc(78px + var(--safe-b)) !important; }
+  #chat-toggle-btn { bottom: calc(120px + var(--safe-b)) !important; }
+  #tribe-help-btn { bottom: calc(162px + var(--safe-b)) !important; }
+  #party-world-btn { bottom: calc(204px + var(--safe-b)) !important; }
+  #pvp-targets-btn { bottom: calc(246px + var(--safe-b)) !important; }
+}
+
 /* شريط «خطواتك الأولى»: شريط رفيع أعلى المحتوى بدل تغطية أزرار اللعب */
 .first-steps-banner {
   top: calc(var(--top-h) + 8px) !important;

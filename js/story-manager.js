@@ -183,8 +183,10 @@ export class StoryManager {
       }
     }
 
-    // منح مكافآت إكمال القرية
-    const villageReward = STORY_REWARDS.village_complete[chapter.village];
+    // منح مكافآت إكمال القرية (لا تتكرر في فصل الخاتمة الذي يعيد استخدام قرية العرش)
+    const villageReward = !chapter.isEpilogue
+      ? STORY_REWARDS.village_complete[chapter.village]
+      : null;
     if (villageReward) {
       for (const [resource, amount] of Object.entries(villageReward)) {
         if (resource === 'xp') {

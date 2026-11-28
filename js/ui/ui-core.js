@@ -1160,6 +1160,10 @@ export class GameUI {
     this.closeQuickPanel();
     const canvas = document.getElementById("gameCanvas");
     if (canvas) canvas.classList.add("hidden");
+    const worldButtons = document.getElementById("world-buttons");
+    if (worldButtons) worldButtons.classList.add("hidden");
+    const miniMap = document.getElementById("mini-map");
+    if (miniMap) miniMap.classList.add("hidden");
     this.currentScreen = name;
     const content = this.els.content;
     content.textContent = "";

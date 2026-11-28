@@ -24,7 +24,7 @@
   --dk-green: #4f9c2f;
   --dk-shadow-soft: 0 4px 0 rgba(90, 52, 24, 0.18), 0 10px 22px rgba(38, 21, 9, 0.24);
   --dk-frame-inset: inset 0 0 0 1px rgba(255, 255, 255, 0.55),
-                    inset 0 0 0 4px rgba(201, 162, 74, 0.18);
+    inset 0 0 0 4px rgba(201, 162, 74, 0.18);
 }
 
 /* ─────────────────── 1) هيكل الشاشات  ─────────────────── */
@@ -132,8 +132,13 @@
   flex-wrap: nowrap;
 }
 
-#top-bar .top-res-primary { justify-content: flex-start; }
-#top-bar .top-res-minor { justify-content: space-between; }
+#top-bar .top-res-primary {
+  justify-content: flex-start;
+}
+
+#top-bar .top-res-minor {
+  justify-content: space-between;
+}
 
 #top-bar .top-res {
   display: inline-flex;
@@ -149,7 +154,9 @@
   height: 23px;
 }
 
-#top-bar .top-res-minor .top-res { padding: 2px 6px 2px 4px; }
+#top-bar .top-res-minor .top-res {
+  padding: 2px 6px 2px 4px;
+}
 
 #top-bar .top-res .res-icon {
   font-size: 0.8rem;
@@ -173,7 +180,9 @@
 }
 
 /* أزرار قديمة لا مكان مرئي لها */
-.legacy-actions { display: none !important; }
+.legacy-actions {
+  display: none !important;
+}
 
 #top-bar .top-player-section {
   display: flex;
@@ -272,7 +281,9 @@
   box-shadow: inset 0 1px 0 rgba(255, 235, 190, 0.2);
 }
 
-#sub-bar .circular-sub-btn:active { transform: translateY(1px); }
+#sub-bar .circular-sub-btn:active {
+  transform: translateY(1px);
+}
 
 #sub-bar .csb-icon {
   width: 30px;
@@ -317,7 +328,9 @@
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
 
-#sub-bar .csb-badge.hidden { display: none; }
+#sub-bar .csb-badge.hidden {
+  display: none;
+}
 
 /* ─────────────────── 3) بطاقات كبيرة مصوّرة  ─────────────────── */
 
@@ -423,8 +436,15 @@
   opacity: 0.8;
 }
 
-.dk-cta:active { transform: translateY(2px); box-shadow: 0 1px 0 #8a5406, 0 3px 8px rgba(0, 0, 0, 0.3); }
-.dk-cta:disabled { filter: grayscale(0.5) brightness(0.9); cursor: default; }
+.dk-cta:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #8a5406, 0 3px 8px rgba(0, 0, 0, 0.3);
+}
+
+.dk-cta:disabled {
+  filter: grayscale(0.5) brightness(0.9);
+  cursor: default;
+}
 
 .dk-cta-green {
   border-color: #2f6b16;
@@ -433,9 +453,13 @@
   box-shadow: 0 3px 0 #2a5c10, 0 6px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 
-.dk-cta-green::before { content: none; }
+.dk-cta-green::before {
+  content: none;
+}
 
-.dk-cta-wide { width: 100%; }
+.dk-cta-wide {
+  width: 100%;
+}
 
 /* شارة العدّاد (179/218) وعلامة التنبيه */
 .dk-count {
@@ -532,7 +556,9 @@
   transform: translateY(-2px);
 }
 
-#bottom-bar .nav-btn.active .nav-label { color: #4a2a06; }
+#bottom-bar .nav-btn.active .nav-label {
+  color: #4a2a06;
+}
 
 #bottom-bar .nav-btn-center .nav-center-glow {
   position: absolute;
@@ -544,7 +570,9 @@
   transition: opacity 0.15s ease;
 }
 
-#bottom-bar .nav-btn-center.active .nav-center-glow { opacity: 1; }
+#bottom-bar .nav-btn-center.active .nav-center-glow {
+  opacity: 1;
+}
 
 #bottom-bar .nav-btn .nav-badge {
   position: absolute;
@@ -619,7 +647,9 @@
   flex: 0 0 auto;
 }
 
-.dk-mission-row::-webkit-scrollbar { display: none; }
+.dk-mission-row::-webkit-scrollbar {
+  display: none;
+}
 
 .dk-mission {
   display: flex;
@@ -635,7 +665,9 @@
   overflow: hidden;
 }
 
-.dk-mission[data-bid] { cursor: pointer; }
+.dk-mission[data-bid] {
+  cursor: pointer;
+}
 
 .dk-mission-icon {
   width: 26px;
@@ -650,7 +682,10 @@
   flex: 0 0 auto;
 }
 
-.dk-mission-body { flex: 1 1 auto; min-width: 0; }
+.dk-mission-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 
 .dk-mission-label {
   font-size: 0.54rem;
@@ -735,7 +770,9 @@
   transition: transform 0.16s ease;
 }
 
-.dk-building:active .dk-b-art img { transform: translateX(-50%) scale(0.97); }
+.dk-building:active .dk-b-art img {
+  transform: translateX(-50%) scale(0.97);
+}
 
 .dk-building .dk-b-empty {
   width: 72px;
@@ -789,11 +826,22 @@
   animation: dk-bob 1.6s ease-in-out infinite;
 }
 
-.dk-b-arrow svg { width: 26px; height: 30px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5)); }
+.dk-b-arrow svg {
+  width: 26px;
+  height: 30px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
+}
 
 @keyframes dk-bob {
-  0%, 100% { transform: translateX(-50%) translateY(0); }
-  50% { transform: translateX(-50%) translateY(-5px); }
+
+  0%,
+  100% {
+    transform: translateX(-50%) translateY(0);
+  }
+
+  50% {
+    transform: translateX(-50%) translateY(-5px);
+  }
 }
 
 /* لوحة اسم المبنى */
@@ -851,7 +899,9 @@
   color: var(--dk-ink);
 }
 
-.dk-village-pill .dk-vp-count { color: var(--dk-teal-d); }
+.dk-village-pill .dk-vp-count {
+  color: var(--dk-teal-d);
+}
 
 /* ─────────────────── 6) لوحة المبنى السفلية (Bottom Sheet)  ─────────────────── */
 
@@ -866,11 +916,19 @@
   animation: dk-fade 0.16s ease;
 }
 
-@keyframes dk-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dk-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
 
 .dk-sheet {
   width: 100%;
-  max-width: 520px;
+  max-width: 480px;
   margin: 0 auto;
   border-radius: 20px 20px 0 0;
   border: 2.5px solid var(--dk-line);
@@ -885,8 +943,15 @@
 }
 
 @keyframes dk-sheet-up {
-  from { transform: translateY(24px); opacity: 0.6; }
-  to { transform: translateY(0); opacity: 1; }
+  from {
+    transform: translateY(24px);
+    opacity: 0.6;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
 }
 
 .dk-sheet-title {
@@ -970,7 +1035,10 @@
   align-items: center;
 }
 
-.dk-sheet-stats { flex: 1 1 auto; min-width: 0; }
+.dk-sheet-stats {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 
 .dk-stars {
   display: flex;
@@ -1034,7 +1102,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-.dk-sheet-costs .dk-cost-item.bad { color: var(--dk-red); }
+.dk-sheet-costs .dk-cost-item.bad {
+  color: var(--dk-red);
+}
 
 .dk-sheet-art {
   position: relative;
@@ -1092,7 +1162,9 @@
   box-shadow: 0 1px 3px rgba(90, 60, 20, 0.35);
 }
 
-.dk-sheet-actions .dk-cta { flex: 1 1 auto; }
+.dk-sheet-actions .dk-cta {
+  flex: 1 1 auto;
+}
 
 .dk-sheet-note {
   margin-top: 7px;
@@ -1104,9 +1176,13 @@
 
 /* ─────────────────── 7) شاشة الحرب  ─────────────────── */
 
-.dk-war-card { margin-bottom: 10px; }
+.dk-war-card {
+  margin-bottom: 10px;
+}
 
-.dk-war-card .dk-card-art { min-height: 148px; }
+.dk-war-card .dk-card-art {
+  min-height: 148px;
+}
 
 .dk-war-card .dk-card-actions {
   position: relative;
@@ -1124,7 +1200,9 @@
   left: 8px;
 }
 
-.dk-war-card-locked { filter: saturate(0.6) brightness(0.92); }
+.dk-war-card-locked {
+  filter: saturate(0.6) brightness(0.92);
+}
 
 /* شريط الحملة القبلي */
 .dk-campaign {
@@ -1173,7 +1251,9 @@
   min-width: 74px;
 }
 
-.dk-campaign-side .dk-cs-icon { font-size: 1.1rem; }
+.dk-campaign-side .dk-cs-icon {
+  font-size: 1.1rem;
+}
 
 /* ─────────────────── 8) شاشة الترقية  ─────────────────── */
 
@@ -1218,8 +1298,18 @@
   filter: drop-shadow(0 5px 6px rgba(90, 55, 20, 0.35));
 }
 
-.dk-tile-art img { max-height: 78px; max-width: 84%; object-fit: contain; }
-.dk-tile-art svg { max-height: 82px; max-width: 88%; height: auto; width: auto; }
+.dk-tile-art img {
+  max-height: 78px;
+  max-width: 84%;
+  object-fit: contain;
+}
+
+.dk-tile-art svg {
+  max-height: 82px;
+  max-width: 88%;
+  height: auto;
+  width: auto;
+}
 
 .dk-tile-label {
   width: calc(100% - 12px);
@@ -1263,8 +1353,13 @@
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
 }
 
-.dk-tile-badge.green { background: linear-gradient(180deg, #5fd35f, #2c8a2c); }
-.dk-tile-badge.red { background: linear-gradient(180deg, #e8563c, #a8271a); }
+.dk-tile-badge.green {
+  background: linear-gradient(180deg, #5fd35f, #2c8a2c);
+}
+
+.dk-tile-badge.red {
+  background: linear-gradient(180deg, #e8563c, #a8271a);
+}
 
 /* بطاقة الموسم العريضة */
 .dk-season {
@@ -1295,7 +1390,10 @@
   margin-top: 6px;
 }
 
-.dk-season-art { font-size: 2.2rem; filter: drop-shadow(0 4px 5px rgba(120, 80, 20, 0.4)); }
+.dk-season-art {
+  font-size: 2.2rem;
+  filter: drop-shadow(0 4px 5px rgba(120, 80, 20, 0.4));
+}
 
 /* البطاقة الأسطورية العريضة */
 .dk-legendary {
@@ -1319,7 +1417,10 @@
   pointer-events: none;
 }
 
-.dk-legendary .dk-legendary-art svg { width: 86%; height: 86%; }
+.dk-legendary .dk-legendary-art svg {
+  width: 86%;
+  height: 86%;
+}
 
 .dk-legendary-label {
   position: relative;
@@ -1378,7 +1479,9 @@
   padding: 10px 4px 12px;
 }
 
-.wl-title { font-size: 1.22rem; }
+.wl-title {
+  font-size: 1.22rem;
+}
 
 .wl-title {
   flex: 1 1 auto;
@@ -1427,7 +1530,10 @@
   overflow: hidden;
 }
 
-.dk-weapon-art svg { width: 74px; height: 80px; }
+.dk-weapon-art svg {
+  width: 74px;
+  height: 80px;
+}
 
 .dk-weapon-name {
   font-size: 0.86rem;
@@ -1441,8 +1547,16 @@
   margin-top: 1px;
 }
 
-.dk-weapon-stars { font-size: 0.9rem; letter-spacing: 1px; color: #d9c9a4; }
-.dk-weapon-stars .on { color: #ffc02e; text-shadow: 0 0 5px rgba(255, 190, 40, 0.55); }
+.dk-weapon-stars {
+  font-size: 0.9rem;
+  letter-spacing: 1px;
+  color: #d9c9a4;
+}
+
+.dk-weapon-stars .on {
+  color: #ffc02e;
+  text-shadow: 0 0 5px rgba(255, 190, 40, 0.55);
+}
 
 .dk-weapon-tier {
   display: inline-flex;
@@ -1491,7 +1605,11 @@
   box-shadow: 0 2px 0 rgba(141, 101, 34, 0.35);
 }
 
-.dk-mini-btn:disabled { filter: grayscale(0.55); opacity: 0.75; cursor: default; }
+.dk-mini-btn:disabled {
+  filter: grayscale(0.55);
+  opacity: 0.75;
+  cursor: default;
+}
 
 .dk-tier-preview {
   grid-column: 1 / -1;
@@ -1505,9 +1623,22 @@
   border: 1px dashed rgba(141, 101, 34, 0.5);
 }
 
-.dk-tier-preview svg { width: 56px; height: 62px; }
-.dk-tier-preview .dk-tp-arrow { font-size: 0.85rem; color: var(--dk-line-d); font-weight: 900; }
-.dk-tier-preview .dk-tp-label { font-size: 0.58rem; font-weight: 900; color: var(--dk-ink-2); }
+.dk-tier-preview svg {
+  width: 56px;
+  height: 62px;
+}
+
+.dk-tier-preview .dk-tp-arrow {
+  font-size: 0.85rem;
+  color: var(--dk-line-d);
+  font-weight: 900;
+}
+
+.dk-tier-preview .dk-tp-label {
+  font-size: 0.58rem;
+  font-weight: 900;
+  color: var(--dk-ink-2);
+}
 
 /* ─────────────────── 11) أدوات عامة  ─────────────────── */
 
@@ -1529,9 +1660,13 @@
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
 }
 
-.dk-toast.hidden { display: none; }
+.dk-toast.hidden {
+  display: none;
+}
 
-.dk-hidden { display: none !important; }
+.dk-hidden {
+  display: none !important;
+}
 
 .dk-hint {
   text-align: center;
@@ -1542,14 +1677,27 @@
 
 /* على الشاشات الأطول: تكبير لمسة بسيط */
 @media (min-height: 760px) {
-  .dk-card-art { min-height: 160px; }
-  .dk-title-text { font-size: 1.45rem; }
+  .dk-card-art {
+    min-height: 160px;
+  }
+
+  .dk-title-text {
+    font-size: 1.45rem;
+  }
 }
 
 @media (max-width: 360px) {
-  .dk-grid-2 { gap: 6px; }
-  .dk-tile { min-height: 124px; }
-  #sub-bar { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); }
+  .dk-grid-2 {
+    gap: 6px;
+  }
+
+  .dk-tile {
+    min-height: 124px;
+  }
+
+  #sub-bar {
+    grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  }
 }
 
 .dk-sheet-desc {
@@ -1560,6 +1708,7 @@
   opacity: 0.85;
   margin-top: 1px;
 }
+
 /* التبويب الأوسط: لا خلفية دائمة، فقط عند التفعيل */
 #bottom-bar .nav-btn-center:not(.active) {
   background: transparent;
@@ -1567,7 +1716,10 @@
   box-shadow: none;
 }
 
-#bottom-bar .nav-btn-center:not(.active) .nav-label { color: #6d4a26; }
+#bottom-bar .nav-btn-center:not(.active) .nav-label {
+  color: #6d4a26;
+}
+
 /* ─────────────────── 12) المرتبة والتحالف  ─────────────────── */
 
 .ranking-tabs {
@@ -1615,12 +1767,41 @@
   background: linear-gradient(180deg, #fff8e0, #f6e2b4);
 }
 
-.dk-screen .rank-num { font-size: 1.05rem; font-weight: 900; color: #8a5a12; min-width: 22px; text-align: center; }
-.dk-screen .rank-avatar { font-size: 1.35rem; }
-.dk-screen .rank-info { flex: 1 1 auto; min-width: 0; }
-.dk-screen .rank-name { font-size: 0.78rem; font-weight: 900; color: var(--dk-ink); }
-.dk-screen .rank-power { font-size: 0.62rem; color: var(--dk-ink-2); margin-top: 1px; }
-.dk-screen .ranking-weekly-note { font-size: 0.62rem; color: var(--dk-ink-2); text-align: center; padding: 4px; }
+.dk-screen .rank-num {
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: #8a5a12;
+  min-width: 22px;
+  text-align: center;
+}
+
+.dk-screen .rank-avatar {
+  font-size: 1.35rem;
+}
+
+.dk-screen .rank-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dk-screen .rank-name {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: var(--dk-ink);
+}
+
+.dk-screen .rank-power {
+  font-size: 0.62rem;
+  color: var(--dk-ink-2);
+  margin-top: 1px;
+}
+
+.dk-screen .ranking-weekly-note {
+  font-size: 0.62rem;
+  color: var(--dk-ink-2);
+  text-align: center;
+  padding: 4px;
+}
 
 .dk-screen .alliance-card {
   border-radius: 12px;
@@ -1630,9 +1811,22 @@
   color: var(--dk-ink);
 }
 
-.dk-screen .alliance-tier-name { color: var(--dk-ink); font-weight: 900; }
-.dk-screen .alliance-tier-level { color: var(--dk-ink-2); }
-.dk-screen .version-badge { text-align: center; font-size: 0.6rem; color: rgba(255, 233, 190, 0.6); padding: 6px 0; }
+.dk-screen .alliance-tier-name {
+  color: var(--dk-ink);
+  font-weight: 900;
+}
+
+.dk-screen .alliance-tier-level {
+  color: var(--dk-ink-2);
+}
+
+.dk-screen .version-badge {
+  text-align: center;
+  font-size: 0.6rem;
+  color: rgba(255, 233, 190, 0.6);
+  padding: 6px 0;
+}
+
 /* ─────────────────── 13) صف الأيقونات الدائم فوق الخريطة  ─────────────────── */
 
 .dk-icon-row {
@@ -1672,7 +1866,9 @@
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 226, 160, 0.35);
 }
 
-.dk-icon-btn:active .dk-icon-frame { transform: translateY(1px); }
+.dk-icon-btn:active .dk-icon-frame {
+  transform: translateY(1px);
+}
 
 .dk-icon-label {
   font-size: 0.5rem;
@@ -1694,6 +1890,7 @@
   border: 1.5px solid #ffe3b0;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
+
 /* ─────────────────── 14) زر إخفاء/إظهار الواجهة العلوية  ─────────────────── */
 
 .dk-hud-block {
@@ -1730,9 +1927,17 @@
   transition: transform 0.15s ease;
 }
 
-.dk-hud-toggle svg { transition: transform 0.2s ease; }
-.dk-hud-toggle.is-collapsed svg { transform: rotate(180deg); }
-.dk-hud-toggle:active { transform: translateY(1px); }
+.dk-hud-toggle svg {
+  transition: transform 0.2s ease;
+}
+
+.dk-hud-toggle.is-collapsed svg {
+  transform: rotate(180deg);
+}
+
+.dk-hud-toggle:active {
+  transform: translateY(1px);
+}
 
 /* أيقونات مفتوحة على خلفية اللعبة — بلا صندوق أسود ولا زجاج */
 .dk-icon-frame {
@@ -1747,7 +1952,9 @@
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
 }
 
-.dk-icon-row { padding-left: 22px; }
+.dk-icon-row {
+  padding-left: 22px;
+}
 
 /* شرائح المهام: بلا صندوق داكن، بتدرّج عاجي شفيف */
 .dk-mission {
@@ -1773,6 +1980,7 @@ body.dk-lands-mode #screen-content {
 body.dk-lands-mode #screen-content {
   padding-top: 0 !important;
 }
+
 /* ─────────────────── 15) المحفظة — كل العملات المستخدمة  ─────────────────── */
 
 .dk-wallet-btn {
@@ -1794,7 +2002,10 @@ body.dk-lands-mode #screen-content {
   padding: 0;
 }
 
-.dk-wallet-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 #7a5312; }
+.dk-wallet-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #7a5312;
+}
 
 .dk-wallet-sheet {
   position: fixed;
@@ -1807,7 +2018,9 @@ body.dk-lands-mode #screen-content {
   backdrop-filter: blur(2px);
 }
 
-.dk-wallet-sheet.is-open { display: flex; }
+.dk-wallet-sheet.is-open {
+  display: flex;
+}
 
 .dk-wallet-panel {
   width: 100%;
@@ -1883,7 +2096,10 @@ body.dk-lands-mode #screen-content {
   border: 1.5px solid var(--rc, #c99a44);
 }
 
-.dk-wallet-main { flex: 1 1 auto; min-width: 0; }
+.dk-wallet-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 
 .dk-wallet-name {
   font-size: 12.5px;
@@ -1901,8 +2117,13 @@ body.dk-lands-mode #screen-content {
   color: #7b6034;
 }
 
-.dk-wallet-flow .up { color: #1d7a3c; }
-.dk-wallet-flow .down { color: #a5501a; }
+.dk-wallet-flow .up {
+  color: #1d7a3c;
+}
+
+.dk-wallet-flow .down {
+  color: #a5501a;
+}
 
 .dk-wallet-val {
   flex: 0 0 auto;
@@ -1920,6 +2141,7 @@ body.dk-lands-mode #screen-content {
   border-top: 1px dashed #dcc08c;
   margin-top: 4px;
 }
+
 /* ─────────────────── 16) تثبيت اللوحة المنبثقة فوق شريط التنقل  ───────────────────
    #screen-content يحمل z-index:1 فيُنشئ سياق تكديس يحبس أي طفل تحته، مهما
    كبر z-index — لذلك كانت لوحة الترقية تمرّ خلف الأزرار السفلية. الحل:
@@ -1934,12 +2156,17 @@ body.dk-lands-mode #screen-content {
 .dk-sheet {
   max-height: 82vh;
 }
+
 /* ─────────────────── 17) الأراضي: الخريطة خلف الأيقونات  ───────────────────
    صفّ الأيقونات والشرائح يطفو فوق الخريطة (لا صندوق داكن خلفه). */
 
-#top-bar { height: auto !important; }
+#top-bar {
+  height: auto !important;
+}
 
-.dk-lands { position: relative; }
+.dk-lands {
+  position: relative;
+}
 
 .dk-lands-stage {
   position: absolute;
@@ -1983,24 +2210,40 @@ body.dk-lands-mode #screen-content {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
 /* ضبط دقيق: صفّا أيقونات بلا تراكب مع شرائح المهام */
-.dk-hud-block { max-height: 400px; }
-.dk-hud-block.dk-collapsed { max-height: 0; }
+.dk-hud-block {
+  max-height: 400px;
+}
+
+.dk-hud-block.dk-collapsed {
+  max-height: 0;
+}
 
 .dk-icon-row {
-  padding-left: 20px !important;
+  padding-left: 34px !important;
   padding-right: 3px;
   row-gap: 7px !important;
   align-items: start;
 }
 
-.dk-icon-frame { width: 31px !important; height: 31px !important; font-size: 0.95rem !important; }
+.dk-icon-frame {
+  width: 31px !important;
+  height: 31px !important;
+  font-size: 0.95rem !important;
+}
 
-.dk-icon-label { font-size: 0.55rem !important; }
+.dk-icon-label {
+  font-size: 0.55rem !important;
+}
 
-.dk-icon-btn { padding: 0 !important; }
+.dk-icon-btn {
+  padding: 0 !important;
+}
 
-.dk-mission-row { margin-top: 4px; }
+.dk-mission-row {
+  margin-top: 4px;
+}
 
 .dk-village-pill {
   position: fixed !important;
@@ -2008,6 +2251,7 @@ body.dk-lands-mode #screen-content {
   left: 50%;
   transform: translateX(-50%);
 }
+
 /* تثبيت بطاقة القرية أسفل الخريطة مباشرةً (كانت قاعدة top قديمة تسحبها للوسط) */
 .dk-village-pill {
   position: absolute !important;
@@ -2019,8 +2263,14 @@ body.dk-lands-mode #screen-content {
 }
 
 /* مساحة تنفّس بين صف الأيقونات وشرائح المهام */
-.dk-icon-row { margin-bottom: 8px; }
-.dk-mission-row { margin-top: 0 !important; }
+.dk-icon-row {
+  margin-bottom: 8px;
+}
+
+.dk-mission-row {
+  margin-top: 0 !important;
+}
+
 /* تغليب على قاعدة #lands-village-info في style-07 (أولوية id) */
 #lands-village-info.dk-village-pill {
   top: auto !important;
@@ -2028,6 +2278,7 @@ body.dk-lands-mode #screen-content {
   left: 50% !important;
   right: auto !important;
 }
+
 /* تسميات الأيقونات بعرض العمود كاملاً — كانت تنقّط ('المخز…') */
 .dk-icon-label {
   width: 100% !important;
@@ -2036,18 +2287,34 @@ body.dk-lands-mode #screen-content {
   letter-spacing: -0.2px;
 }
 
-.dk-icon-frame { width: 29px !important; height: 29px !important; font-size: 0.9rem !important; }
+.dk-icon-frame {
+  width: 29px !important;
+  height: 29px !important;
+  font-size: 0.9rem !important;
+}
 
 /* شرائح المهام: أنحف قليلاً لإفساح صفّي الأيقونات */
-.dk-mission { min-height: 36px; }
-.dk-icon-row { margin-bottom: 12px !important; }
-.dk-wallet-ico img { width: 22px; height: 22px; object-fit: contain; }
+.dk-mission {
+  min-height: 36px;
+}
+
+.dk-icon-row {
+  margin-bottom: 12px !important;
+}
+
+.dk-wallet-ico img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
 /* تباين تسميات الأيقونات فوق الخريطة */
 .dk-icon-label {
   color: #fff6de !important;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 5px rgba(0, 0, 0, 0.85) !important;
   font-weight: 800;
 }
+
 /* ─────────────────── 18) صور الأسلحة: طبقة مظهر لكل نجمة  ─────────────────── */
 
 .dk-wa {
@@ -2112,7 +2379,11 @@ body.dk-lands-mode #screen-content {
   animation: dk-wa-spin 14s linear infinite;
 }
 
-@keyframes dk-wa-spin { to { transform: rotate(360deg); } }
+@keyframes dk-wa-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 
 .dk-wa .dk-wa-trim {
   inset: 2%;
@@ -2135,8 +2406,17 @@ body.dk-lands-mode #screen-content {
 }
 
 @keyframes dk-wa-twinkle {
-  0%, 100% { opacity: 0.25; transform: scale(1); }
-  50% { opacity: 0.95; transform: scale(1.04); }
+
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.95;
+    transform: scale(1.04);
+  }
 }
 
 .dk-wa .dk-wa-crown {
@@ -2151,46 +2431,138 @@ body.dk-lands-mode #screen-content {
 }
 
 /* ── تدرّج المظهر: كل نجمة تُضيف شيئاً مرئياً ── */
-.dk-wa[data-tier="0"] .dk-wa-img { filter: grayscale(0.75) brightness(0.62) contrast(0.9); }
-.dk-wa[data-tier="0"] .dk-wa-halo { opacity: 0.12; --wa-glow: rgba(120, 110, 100, 0.6); }
+.dk-wa[data-tier="0"] .dk-wa-img {
+  filter: grayscale(0.75) brightness(0.62) contrast(0.9);
+}
 
-.dk-wa[data-tier="1"] .dk-wa-img { filter: saturate(1) brightness(0.9); }
-.dk-wa[data-tier="1"] .dk-wa-halo { opacity: 0.2; --wa-glow: rgba(160, 200, 220, 0.5); }
+.dk-wa[data-tier="0"] .dk-wa-halo {
+  opacity: 0.12;
+  --wa-glow: rgba(120, 110, 100, 0.6);
+}
 
-.dk-wa[data-tier="2"] .dk-wa-img { filter: saturate(1.08) brightness(1); }
-.dk-wa[data-tier="2"] .dk-wa-halo { opacity: 0.55; --wa-glow: rgba(46, 214, 226, 0.75); }
-.dk-wa[data-tier="2"] .dk-wa-trim { opacity: 0.8; box-shadow: inset 0 0 0 2px rgba(96, 232, 240, 0.9); }
+.dk-wa[data-tier="1"] .dk-wa-img {
+  filter: saturate(1) brightness(0.9);
+}
 
-.dk-wa[data-tier="3"] .dk-wa-img { filter: saturate(1.14) brightness(1.05); }
-.dk-wa[data-tier="3"] .dk-wa-halo { opacity: 0.7; --wa-glow: rgba(255, 206, 110, 0.8); }
-.dk-wa[data-tier="3"] .dk-wa-trim { opacity: 1; box-shadow: inset 0 0 0 2.5px #ffd76a, inset 0 0 12px rgba(255, 200, 90, 0.5); }
-.dk-wa[data-tier="3"] .dk-wa-sparks { opacity: 0.35; }
+.dk-wa[data-tier="1"] .dk-wa-halo {
+  opacity: 0.2;
+  --wa-glow: rgba(160, 200, 220, 0.5);
+}
 
-.dk-wa[data-tier="4"] .dk-wa-img { filter: saturate(1.2) brightness(1.1); }
-.dk-wa[data-tier="4"] .dk-wa-halo { opacity: 0.95; --wa-glow: rgba(255, 150, 60, 0.9); }
-.dk-wa[data-tier="4"] .dk-wa-trim { opacity: 1; box-shadow: inset 0 0 0 3px #ffb347, inset 0 0 22px rgba(255, 140, 40, 0.75); }
-.dk-wa[data-tier="4"] .dk-wa-sparks { opacity: 0.7; }
+.dk-wa[data-tier="2"] .dk-wa-img {
+  filter: saturate(1.08) brightness(1);
+}
+
+.dk-wa[data-tier="2"] .dk-wa-halo {
+  opacity: 0.55;
+  --wa-glow: rgba(46, 214, 226, 0.75);
+}
+
+.dk-wa[data-tier="2"] .dk-wa-trim {
+  opacity: 0.8;
+  box-shadow: inset 0 0 0 2px rgba(96, 232, 240, 0.9);
+}
+
+.dk-wa[data-tier="3"] .dk-wa-img {
+  filter: saturate(1.14) brightness(1.05);
+}
+
+.dk-wa[data-tier="3"] .dk-wa-halo {
+  opacity: 0.7;
+  --wa-glow: rgba(255, 206, 110, 0.8);
+}
+
+.dk-wa[data-tier="3"] .dk-wa-trim {
+  opacity: 1;
+  box-shadow: inset 0 0 0 2.5px #ffd76a, inset 0 0 12px rgba(255, 200, 90, 0.5);
+}
+
+.dk-wa[data-tier="3"] .dk-wa-sparks {
+  opacity: 0.35;
+}
+
+.dk-wa[data-tier="4"] .dk-wa-img {
+  filter: saturate(1.2) brightness(1.1);
+}
+
+.dk-wa[data-tier="4"] .dk-wa-halo {
+  opacity: 0.95;
+  --wa-glow: rgba(255, 150, 60, 0.9);
+}
+
+.dk-wa[data-tier="4"] .dk-wa-trim {
+  opacity: 1;
+  box-shadow: inset 0 0 0 3px #ffb347, inset 0 0 22px rgba(255, 140, 40, 0.75);
+}
+
+.dk-wa[data-tier="4"] .dk-wa-sparks {
+  opacity: 0.7;
+}
 
 .dk-wa[data-tier="5"] .dk-wa-img {
   filter: saturate(1.25) brightness(1.14) drop-shadow(0 0 10px rgba(255, 200, 90, 0.9));
   animation: dk-wa-legend 3.2s ease-in-out infinite;
 }
-.dk-wa[data-tier="5"] .dk-wa-halo { opacity: 1; --wa-glow: rgba(255, 224, 140, 1); inset: -12%; }
-.dk-wa[data-tier="5"] .dk-wa-rays { opacity: 0.95; inset: -22%; }
-.dk-wa[data-tier="5"] .dk-wa-trim { opacity: 1; box-shadow: inset 0 0 0 3.5px #ffe89a, inset 0 0 26px rgba(255, 200, 90, 0.9); border-radius: 16px; }
-.dk-wa[data-tier="5"] .dk-wa-sparks { opacity: 1; }
+
+.dk-wa[data-tier="5"] .dk-wa-halo {
+  opacity: 1;
+  --wa-glow: rgba(255, 224, 140, 1);
+  inset: -12%;
+}
+
+.dk-wa[data-tier="5"] .dk-wa-rays {
+  opacity: 0.95;
+  inset: -22%;
+}
+
+.dk-wa[data-tier="5"] .dk-wa-trim {
+  opacity: 1;
+  box-shadow: inset 0 0 0 3.5px #ffe89a, inset 0 0 26px rgba(255, 200, 90, 0.9);
+  border-radius: 16px;
+}
+
+.dk-wa[data-tier="5"] .dk-wa-sparks {
+  opacity: 1;
+}
 
 @keyframes dk-wa-legend {
-  0%, 100% { filter: saturate(1.25) brightness(1.1) drop-shadow(0 0 8px rgba(255, 200, 90, 0.8)); }
-  50% { filter: saturate(1.35) brightness(1.2) drop-shadow(0 0 16px rgba(255, 226, 140, 1)); }
+
+  0%,
+  100% {
+    filter: saturate(1.25) brightness(1.1) drop-shadow(0 0 8px rgba(255, 200, 90, 0.8));
+  }
+
+  50% {
+    filter: saturate(1.35) brightness(1.2) drop-shadow(0 0 16px rgba(255, 226, 140, 1));
+  }
 }
 
 /* أحجام الاستخدام */
-.dk-wa-sm { width: 34px; height: 34px; }
-.dk-wa-md { width: 58px; height: 58px; }
-.dk-wa-tile { width: 30px; height: 30px; }
-.dk-legendary-art .dk-wa { width: 108px; height: 108px; }
-.dk-weapon-art .dk-wa { width: 78px; height: 78px; }
+.dk-wa-sm {
+  width: 34px;
+  height: 34px;
+}
+
+.dk-wa-md {
+  width: 58px;
+  height: 58px;
+}
+
+.dk-wa-tile {
+  width: 30px;
+  height: 30px;
+}
+
+.dk-legendary-art .dk-wa {
+  width: 108px;
+  height: 108px;
+}
+
+.dk-weapon-art .dk-wa {
+  width: 78px;
+  height: 78px;
+}
+
 /* ─────────────────── 19) ساحة الجيش  ─────────────────── */
 
 .dk-ay-hero {
@@ -2221,7 +2593,9 @@ body.dk-lands-mode #screen-content {
   margin: 2px 0 6px;
 }
 
-.dk-ay-hero-val span { font-size: 1.1rem; }
+.dk-ay-hero-val span {
+  font-size: 1.1rem;
+}
 
 .dk-ay-hero-split {
   display: grid;
@@ -2238,8 +2612,16 @@ body.dk-lands-mode #screen-content {
   text-align: right;
 }
 
-.dk-ay-split span { font-size: 0.58rem; color: #d9c19a; display: block; }
-.dk-ay-split b { font-size: 0.82rem; color: #ffeec4; }
+.dk-ay-split span {
+  font-size: 0.58rem;
+  color: #d9c19a;
+  display: block;
+}
+
+.dk-ay-split b {
+  font-size: 0.82rem;
+  color: #ffeec4;
+}
 
 .dk-ay-bar {
   height: 5px;
@@ -2249,7 +2631,11 @@ body.dk-lands-mode #screen-content {
   margin-top: 3px;
 }
 
-.dk-ay-bar i { display: block; height: 100%; border-radius: 99px; }
+.dk-ay-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+}
 
 .dk-ay-hero-foot {
   font-size: 0.58rem;
@@ -2310,7 +2696,12 @@ body.dk-lands-mode #screen-content {
   filter: drop-shadow(0 2px 2px rgba(90, 60, 20, 0.35));
 }
 
-.dk-ay-unit-name { font-size: 0.66rem; font-weight: 900; color: #3f2408; margin-top: 1px; }
+.dk-ay-unit-name {
+  font-size: 0.66rem;
+  font-weight: 900;
+  color: #3f2408;
+  margin-top: 1px;
+}
 
 .dk-ay-unit-stats {
   display: flex;
@@ -2325,7 +2716,11 @@ body.dk-lands-mode #screen-content {
   color: #6b4a1c;
 }
 
-.dk-ay-ups { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dk-ay-ups {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
 
 .dk-ay-up {
   border-radius: 14px;
@@ -2345,7 +2740,10 @@ body.dk-lands-mode #screen-content {
   margin-bottom: 4px;
 }
 
-.dk-ay-up-head b { font-size: 0.8rem; color: #8a2b1c; }
+.dk-ay-up-head b {
+  font-size: 0.8rem;
+  color: #8a2b1c;
+}
 
 .dk-ay-up-row {
   display: flex;
@@ -2355,7 +2753,10 @@ body.dk-lands-mode #screen-content {
   margin-top: 4px;
 }
 
-.dk-ay-up-row b { color: #3f2408; font-size: 0.62rem; }
+.dk-ay-up-row b {
+  color: #3f2408;
+  font-size: 0.62rem;
+}
 
 .dk-ay-btn {
   width: 100%;
@@ -2371,7 +2772,10 @@ body.dk-lands-mode #screen-content {
   cursor: pointer;
 }
 
-.dk-ay-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 #7a5312; }
+.dk-ay-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #7a5312;
+}
 
 .dk-ay-btn.off {
   background: linear-gradient(180deg, #e8dcc4, #cfbd9b);
@@ -2400,15 +2804,27 @@ body.dk-lands-mode #screen-content {
   cursor: pointer;
 }
 
-.dk-ay-wpn.locked { filter: grayscale(0.85) brightness(0.6); }
+.dk-ay-wpn.locked {
+  filter: grayscale(0.85) brightness(0.6);
+}
 
 .dk-ay-wpn.on {
   border-color: #ffe08a;
   box-shadow: 0 0 0 2px rgba(255, 214, 120, 0.55), 0 0 14px rgba(255, 190, 80, 0.45);
 }
 
-.dk-ay-wpn-name { font-size: 0.54rem; font-weight: 800; color: #ffe3b0; }
-.dk-ay-wpn-stars { font-size: 0.5rem; color: #ffd76a; letter-spacing: -0.5px; }
+.dk-ay-wpn-name {
+  font-size: 0.54rem;
+  font-weight: 800;
+  color: #ffe3b0;
+}
+
+.dk-ay-wpn-stars {
+  font-size: 0.5rem;
+  color: #ffd76a;
+  letter-spacing: -0.5px;
+}
+
 /* معاينة الترقية: عمودان + رقم القوة + شارة الشكل الجديد */
 .dk-tier-preview {
   display: flex;
@@ -2430,12 +2846,30 @@ body.dk-lands-mode #screen-content {
   min-width: 52px;
 }
 
-.dk-tp-side.after .dk-wa { filter: drop-shadow(0 0 6px rgba(255, 200, 90, 0.7)); }
+.dk-tp-side.after .dk-wa {
+  filter: drop-shadow(0 0 6px rgba(255, 200, 90, 0.7));
+}
 
-.dk-tp-label { font-size: 0.52rem; font-weight: 800; color: #7b6034; }
-.dk-tp-power { font-size: 0.62rem; font-weight: 900; color: #3f2408; }
-.dk-tp-side.after .dk-tp-power { color: #1d7a3c; }
-.dk-tp-arrow { color: #b98d3f; font-size: 0.9rem; }
+.dk-tp-label {
+  font-size: 0.52rem;
+  font-weight: 800;
+  color: #7b6034;
+}
+
+.dk-tp-power {
+  font-size: 0.62rem;
+  font-weight: 900;
+  color: #3f2408;
+}
+
+.dk-tp-side.after .dk-tp-power {
+  color: #1d7a3c;
+}
+
+.dk-tp-arrow {
+  color: #b98d3f;
+  font-size: 0.9rem;
+}
 
 .dk-tp-new {
   position: absolute;
@@ -2451,34 +2885,311 @@ body.dk-lands-mode #screen-content {
   box-shadow: 0 1px 0 #7a5312;
 }
 
-.dk-weapon-art .dk-wa { width: 92px; height: 92px; }
+.dk-weapon-art .dk-wa {
+  width: 92px;
+  height: 92px;
+}
+
 /* ══════════════════════════════════════════════════════════════
    💪 تفصيل القوة داخل المحفظة + 🏛️ مباني المملكة
    (أُضيفتا بلا أي عنصر جديد في الشريط العلوي)
    ══════════════════════════════════════════════════════════════ */
-.dk-wallet-power { margin: 10px 2px 4px; padding: 12px; border-radius: 16px;
-  background: linear-gradient(180deg, rgba(255,200,120,0.10), rgba(255,200,120,0.03));
-  border: 1px solid rgba(255,200,120,0.22); }
-.dk-pw-head { font-weight: 800; font-size: 0.9rem; color: #ffd89b; margin-bottom: 8px; }
-.dk-pw-head span { font-size: 0.6rem; opacity: 0.6; }
-.dk-pw-row { display: flex; align-items: center; gap: 8px; font-size: 0.72rem; margin-bottom: 6px; color: #e8c89a; }
-.dk-pw-ico { width: 18px; text-align: center; }
-.dk-pw-name { min-width: 88px; }
-.dk-pw-bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(0,0,0,0.35); overflow: hidden; }
-.dk-pw-bar i { display: block; height: 100%; border-radius: 3px;
-  background: linear-gradient(90deg, #f39c12, #ffd89b); }
-.dk-pw-val { min-width: 56px; text-align: left; font-variant-numeric: tabular-nums; color: #fff3d6; }
-.dk-pw-note { font-size: 0.66rem; color: #ff9b9b; margin-top: 6px; }
+.dk-wallet-power {
+  margin: 10px 2px 4px;
+  padding: 12px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #4b2f16, #351f0c);
+  border: 1.5px solid #9c6b2e;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 160, 0.16);
+}
 
-.kb-grid { display: flex; flex-direction: column; gap: 10px; }
-.kb-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px;
-  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,200,120,0.18); }
-.kb-card.kb-maxed { border-color: rgba(46,204,113,0.45); }
-.kb-icon { font-size: 1.5rem; min-width: 34px; text-align: center; }
-.kb-main { flex: 1; min-width: 0; }
-.kb-name { font-size: 0.82rem; font-weight: 700; color: #ffe9c2; }
-.kb-lvl { font-size: 0.66rem; opacity: 0.7; }
-.kb-desc { font-size: 0.66rem; color: #cdb08a; line-height: 1.35; margin: 2px 0 4px; }
-.kb-cost { font-size: 0.68rem; color: #ffd89b; }
-.kb-blocked { font-size: 0.64rem; color: #ff9b9b; margin-top: 2px; }
-.kb-up-btn { font-size: 0.7rem; padding: 6px 10px; white-space: nowrap; }
+.dk-pw-head {
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: #ffd89b;
+  margin-bottom: 8px;
+}
+
+.dk-pw-head span {
+  font-size: 0.65rem;
+  color: #e8c89a;
+  opacity: 0.85;
+}
+
+.dk-pw-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+  margin-bottom: 6px;
+  color: #f6e0bc;
+}
+
+.dk-pw-ico {
+  width: 18px;
+  text-align: center;
+}
+
+.dk-pw-name {
+  min-width: 88px;
+  color: #f6e0bc;
+}
+
+.dk-pw-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+}
+
+.dk-pw-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #f39c12, #ffd89b);
+}
+
+.dk-pw-val {
+  min-width: 56px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  color: #fff3d6;
+  font-weight: 700;
+}
+
+.dk-pw-note {
+  font-size: 0.66rem;
+  color: #ff9b9b;
+  margin-top: 6px;
+}
+
+.kb-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kb-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 200, 120, 0.22);
+}
+
+.kb-card.kb-maxed {
+  border-color: rgba(46, 204, 113, 0.45);
+}
+
+.kb-icon {
+  font-size: 1.5rem;
+  min-width: 34px;
+  flex-shrink: 0;
+  text-align: center;
+}
+
+.kb-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.kb-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #ffe9c2;
+}
+
+.kb-lvl {
+  font-size: 0.66rem;
+  opacity: 0.8;
+  color: #f4d59c;
+}
+
+.kb-desc {
+  font-size: 0.66rem;
+  color: #e2c79d;
+  line-height: 1.35;
+  margin: 2px 0 4px;
+  white-space: normal;
+}
+
+.kb-cost {
+  font-size: 0.68rem;
+  color: #ffd89b;
+}
+
+.kb-blocked {
+  font-size: 0.64rem;
+  color: #ff9b9b;
+  margin-top: 2px;
+}
+
+.kb-up-btn {
+  width: auto !important;
+  flex: 0 0 auto;
+  font-size: 0.7rem;
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   🛡️ إصلاحات فحص المتصفح (QA): التمركز، إخفاء أزرار العالم، التباين، الوضع الأفقي
+   ══════════════════════════════════════════════════════════════ */
+
+/* إخفاء أزرار العالم والخريطة المصغرة دائماً خارج خريطة العالم */
+body:has(#gameCanvas.hidden) #world-buttons,
+body:has(#gameCanvas.hidden) #mini-map {
+  display: none !important;
+}
+
+/* تمركز الشريط السفلي على الشاشات العريضة (>480px) مطابقاً لـ .app-shell */
+#bottom-bar {
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  margin: 0 !important;
+}
+
+/* الوضع الأفقي القصير: تقليص ارتفاع الشريط السفلي لمنع قصّ التسميات */
+@media (max-height: 450px) and (orientation: landscape) {
+  #bottom-bar {
+    height: calc(48px + var(--safe-b)) !important;
+    padding: 2px 4px var(--safe-b) !important;
+  }
+
+  #bottom-bar .nav-btn .nav-icon {
+    font-size: 1.05rem !important;
+  }
+
+  #bottom-bar .nav-btn .nav-label {
+    font-size: 0.54rem !important;
+  }
+
+  #bottom-bar .nav-center-glow {
+    width: 36px !important;
+    height: 36px !important;
+  }
+}
+
+/* صف العملات الثانوي في الشريط العلوي: عدم قصّ الأرقام عند 8 عناصر في وضع العالم */
+#top-bar .top-res-minor {
+  flex-wrap: wrap !important;
+  gap: 3px !important;
+  justify-content: flex-start !important;
+}
+
+#top-bar .top-res-minor .top-res {
+  flex: 0 0 auto !important;
+  padding: 2px 5px !important;
+}
+
+#top-bar .top-res-minor .res-val {
+  max-width: none !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+
+/* تباين بطاقات التحالف والمراتب والمهام وبانر واحة البداية */
+.dk-screen .rank-card {
+  background: linear-gradient(180deg, #fffdf5, #f4e6c7) !important;
+  color: #3d2606 !important;
+}
+
+.dk-screen .rank-card-me {
+  background: linear-gradient(180deg, #fff8e0, #f6e2b4) !important;
+}
+
+.dk-screen .rank-card .rank-name {
+  color: #3d2606 !important;
+}
+
+.dk-screen .rank-card .rank-power {
+  color: #6b4c24 !important;
+}
+
+.tribal-onboarding-card {
+  background: linear-gradient(180deg, #fffdf5, #f4e6c7) !important;
+  border: 2px solid var(--dk-line) !important;
+  border-radius: 14px !important;
+  color: #3d2606 !important;
+  padding: 14px !important;
+}
+
+.tribal-onboarding-title {
+  color: #3d2606 !important;
+  font-weight: 900 !important;
+}
+
+.tribal-onboarding-desc {
+  color: #6b4c24 !important;
+}
+
+.tribal-tab-btn:not(.active) {
+  color: #f6e4be !important;
+  background: rgba(255, 232, 180, 0.14) !important;
+  border: 1.5px solid rgba(255, 214, 130, 0.35) !important;
+}
+
+.story-chapter-card,
+.quest-story-card,
+.quests-card,
+.quest-card {
+  background: linear-gradient(180deg, #fffdf5, #f4e6c7) !important;
+  border: 2px solid var(--dk-line) !important;
+  border-radius: 14px !important;
+  color: #3d2606 !important;
+}
+
+.story-chapter-card *,
+.quest-story-card *,
+.quests-card * {
+  color: #3d2606;
+}
+
+.quest-story-header {
+  color: #3d2606 !important;
+  font-weight: 900 !important;
+}
+
+.quest-story-desc {
+  color: #5d3f18 !important;
+}
+
+.quest-story-reward {
+  color: #8a5406 !important;
+  font-weight: 800 !important;
+}
+
+.quest-story-complete,
+.dk-modal-body .empty-state-title,
+.dk-modal-body .empty-state-desc {
+  color: #f6e4be !important;
+}
+
+.quests-section-title,
+.dk-modal-body h3,
+.dk-modal-body h4 {
+  color: #ffe4a8 !important;
+}
+
+/* بانر واحة البداية في وضع العالم */
+#oasis-title,
+.map-oasis-banner {
+  background: linear-gradient(180deg, rgba(46, 28, 12, 0.94), rgba(30, 17, 7, 0.94)) !important;
+  border: 1.5px solid #c9923b !important;
+  color: #ffe6aa !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65) !important;
+}
+
+#first-steps-banner .fs-goal,
+#first-steps-banner .fs-hint {
+  color: #fff4d8 !important;
+}
+
+#first-steps-banner {
+  background: linear-gradient(180deg, rgba(46, 28, 12, 0.94), rgba(30, 17, 7, 0.94)) !important;
+  border: 1.5px solid #c9923b !important;
+}
