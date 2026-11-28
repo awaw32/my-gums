@@ -142,7 +142,7 @@ GameUI.prototype._openInvestments = function () {
           <div class="iv-main">
             <div class="iv-name">${def.name}<span class="iv-lvl">${lvl}/${def.maxLevel}</span></div>
             <div class="iv-desc">${def.desc}</div>
-            <div class="iv-row"><span>لكل مستوى: ${perLevel}/س</span></div>
+            <div class="iv-row"><span>لكل مستوى: ${perLevel}</span></div>
             ${lvl > 0 ? `<div class="iv-row"><span>الإجمالي الآن: ${yieldText(
               Object.fromEntries(Object.entries(def.hourly).map(([r, v]) => [r, v * lvl]))
             )}</span></div>` : ""}
