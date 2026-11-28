@@ -72,7 +72,13 @@ export function injectBRMethods(WorldMap) {
       this.leader.hp = 120;
       this.leader.maxHp = 120;
     }
-    this._sendWS({ type: "br_match_start", mapSize: this.brMapSize, matchDuration: this.matchDuration });
+    this._sendWS({
+      type: "br_match_start",
+      mapSize: this.brMapSize,
+      matchDuration: this.matchDuration,
+      x_position: this.leader ? Math.floor(this.leader.x) : undefined,
+      y_position: this.leader ? Math.floor(this.leader.y) : undefined,
+    });
     if (this.store) this.store.set('notification', { text: "🚀 بدأت المعركة الملكية! كن آخر من يبقى!", t: Date.now() });
   };
 

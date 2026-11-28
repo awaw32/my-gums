@@ -616,10 +616,9 @@ export class NetworkSync {
         }
         break;
       case "move_rejected":
-        // 🛡️ الخادم رفض تحديث الموقع (سرعة غير منطقية أو إحداثيات غير صالحة) —
-        // كان اللاعب يُعاد لمكانه بصمت بلا أي تفسير. رسالة عامة غير اتهامية
-        // لأن هذا قد يحدث لأسباب طبيعية (تأخر شبكة) وليس فقط محاولة غش.
-        if (w.store) {
+        // 🛡️ تهدئة الإشعار (مرة كل 4 ثوانٍ كحد أقصى) حتى لا يغرق الشاشة أثناء التذبذب
+        if (w.store && Date.now() - (this._lastMoveRejectToastAt || 0) > 4000) {
+          this._lastMoveRejectToastAt = Date.now();
           w.store.set('notification', { text: '🌪️ تأخر بالاتصال — أُعيد موقعك لآخر نقطة موثوقة', t: Date.now() });
         }
         break;

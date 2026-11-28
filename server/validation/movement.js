@@ -1,8 +1,9 @@
 "use strict";
 
 const { WORLD_W, WORLD_H } = require("../config");
-const MAX_SPEED_PX_PER_TICK = 15;
-const MAX_SPEED_PER_UPDATE_5S = 750;
+const MAX_SPEED_PX_PER_SEC = 450; // يغطي سرعة البطل (140) + البونص + تذبذب حزم الشبكة
+const MAX_SPEED_PER_UPDATE_5S = 1200;
+const MIN_BURST_WINDOW_SEC = 0.25; // يمنع الرفض الوهمي عند وصول حزمتين متلاصقتين (5-20ms)
 const WORLD_W2 = WORLD_W / 2;
 const WORLD_H2 = WORLD_H / 2;
 
@@ -20,13 +21,12 @@ function validatePosition(newX, newY, lastX, lastY, timeDeltaMs) {
   const dx = newX - lastX;
   const dy = newY - lastY;
   const dist = Math.sqrt(dx * dx + dy * dy);
-  const maxDist = timeDeltaMs > 0
-    ? Math.min(MAX_SPEED_PER_UPDATE_5S, (timeDeltaMs / 1000) * MAX_SPEED_PX_PER_TICK * 20)
-    : MAX_SPEED_PER_UPDATE_5S;
+  const effectiveSec = Math.max(MIN_BURST_WINDOW_SEC, (Number(timeDeltaMs) || 0) / 1000);
+  const maxDist = Math.min(MAX_SPEED_PER_UPDATE_5S, effectiveSec * MAX_SPEED_PX_PER_SEC);
   if (dist > maxDist) {
     return { valid: false, reason: `movement too fast: ${Math.round(dist)} > ${Math.round(maxDist)}` };
   }
   return { valid: true, clamped: clampPosition(newX, newY) };
 }
 
-module.exports = { validatePosition, clampPosition, MAX_SPEED_PER_UPDATE_5S };
+module.exports = { validatePosition, clampPosition, MAX_SPEED_PER_UPDATE_5S, MAX_SPEED_PX_PER_SEC };

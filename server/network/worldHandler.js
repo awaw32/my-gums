@@ -675,6 +675,13 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       } else if (msg.type === "br_match_start" && username) {
         const brClient = worldClients.get(username);
         if (!brClient || !brClient.br_alive) return;
+        if (Number.isFinite(msg.x_position) && Number.isFinite(msg.y_position)) {
+          const { clampPosition } = require("../validation/movement");
+          const clamped = clampPosition(msg.x_position, msg.y_position);
+          brClient.x = clamped.x;
+          brClient.y = clamped.y;
+          brClient._lastMoveTs = Date.now();
+        }
         const matchId = `br_${Date.now()}_${generatePartyCode()}`;
         const brMsg = JSON.stringify({ type: "br_match_start", matchId, mapSize: msg.mapSize, matchDuration: msg.matchDuration });
         worldClients.forEach((c) => {
