@@ -149,6 +149,24 @@ describe('🔒 Phase 1: Auth hardening, logout revocation & save versioning', ()
     await staleRes.done;
     expect(staleRes.statusCode).toBe(409);
     expect(JSON.parse(staleRes.body).error).toBe('stale_save');
+
+    // تحديث جزئي بلا saveVersion (مثل sendPositionUpdate) لا يكسر saveVersion الخاص بالعميل
+    const posReq = makeJsonReq('/api/players/hero3', 'POST', { x_position: 10, y_position: 10, last_active: Date.now() }, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const posRes = makeRes();
+    await handler(posReq, posRes);
+    await posRes.done;
+    expect(posRes.statusCode).toBe(200);
+
+    const save2Req = makeJsonReq('/api/players/hero3', 'POST', { cash: 130, saveVersion: 1 }, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const save2Res = makeRes();
+    await handler(save2Req, save2Res);
+    await save2Res.done;
+    expect(save2Res.statusCode).toBe(200);
+    expect(JSON.parse(save2Res.body).saveVersion).toBe(2);
   });
 
   it('يصدر HttpOnly Refresh Cookie عند الدخول ويجدد التوكن عبر /api/auth/refresh ويوحد خطأ الدخول', async () => {

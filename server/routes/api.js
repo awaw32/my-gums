@@ -743,7 +743,12 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             }
             merged.last_active = lastActive;
             merged.lastOfflineClaimAt = Math.max(existing.lastOfflineClaimAt || 0, data.lastOfflineClaimAt || 0);
-            merged.saveVersion = (existing.saveVersion || 0) + 1;
+            // نرفع saveVersion فقط في الحفظات المُعنونة بـ saveVersion (مثل saveToDB) —
+            // التحديثات الجزئية السريعة مثل الموقع (sendPositionUpdate) لا ترفع الإصدار
+            // حتى لا تُفسد نسخة تبويب العميل النشط وتُسبّب رفض 409 دائم لكل الحفظات اللاحقة.
+            if (data.saveVersion !== undefined) {
+              merged.saveVersion = (existing.saveVersion || 0) + 1;
+            }
             merged.updatedAt = Date.now();
             if (data.cash !== undefined || data.gold !== undefined || data.gems !== undefined) {
               const deltas = {};
