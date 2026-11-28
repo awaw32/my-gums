@@ -646,13 +646,20 @@ export class NetworkSync {
           if (w.army && w.army.weapons) {
             const existing = w.army.weapons.find(x => x.id === msg.weaponId);
             if (existing) {
+              existing.owned = true;
               existing.level = msg.level;
               existing.starLevel = msg.starLevel;
               existing.gemLevel = msg.gemLevel;
             }
           }
+          if (msg.balances && w.economy?.resources) {
+            for (const k of ["cash", "gems", "artifacts", "desertGem"]) {
+              if (Number.isFinite(msg.balances[k])) w.economy.resources[k] = msg.balances[k];
+            }
+          }
           if (w.store) w.store.set('notification', { text: `⬆️ السلاح → المستوى ${msg.level} ⭐ (${msg.damageMult ? 'ضرر ×'+msg.damageMult.toFixed(2) : ''})`, t: Date.now() });
           if (w._onWeaponUpgraded) w._onWeaponUpgraded(msg);
+          if (this._onWeaponUpgraded) this._onWeaponUpgraded(msg);
         } else if (w.store) {
           w.store.set('notification', { text: `❌ ${msg.reason}`, t: Date.now() });
         }

@@ -300,8 +300,16 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           // كانت لوحة الترتيب الحية وPvP يعرضان قوة الجلسة القديمة حتى إعادة الدخول.
           {
             const savedPower = memStore.get(username);
-            if (savedPower && Number.isFinite(savedPower.army_power) && savedPower.army_power >= 0) {
-              c.army_power = savedPower.army_power;
+            if (savedPower) {
+              if (Number.isFinite(savedPower.army_power) && savedPower.army_power >= 0) {
+                c.army_power = savedPower.army_power;
+              }
+              if (typeof savedPower.equippedWeapon === "string") {
+                c.equippedWeapon = savedPower.equippedWeapon;
+              }
+              if (Array.isArray(savedPower.weapons)) {
+                c.weapons = savedPower.weapons;
+              }
             }
           }
           if (msg.br_hp !== undefined) c.br_hp = Math.max(0, msg.br_hp);
@@ -933,10 +941,34 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             worldClients.forEach((cl) => { if (cl.ws.readyState === 1) cl.ws.send(glowMsg); });
           }
           const stats = computeWeaponDamageWithUpgrades(pData);
-          const replyObj = { type: "weapon_upgrade_ack", ...result, ...stats };
+          const balances = result.ok ? {
+            cash: pData.cash || 0,
+            gems: pData.gems || 0,
+            artifacts: pData.artifacts || 0,
+            desertGem: pData.desertGem || 0,
+          } : undefined;
+          const replyObj = { type: "weapon_upgrade_ack", ...result, ...stats, ...(balances ? { balances } : {}) };
           if (requestId) saveIdempotentResult(username, `wu:${requestId}`, replyObj);
           const reply = JSON.stringify(replyObj);
           if (c.ws.readyState === 1) c.ws.send(reply);
+        }
+      } else if (msg.type === "equip_weapon" && username) {
+        const c = worldClients.get(username);
+        if (c) {
+          const wid = typeof msg.weaponId === "string" ? msg.weaponId : "";
+          const pData = memStore.get(username);
+          const hasWeapon = wid && (pData?.weapons || []).some(w => w.id === wid);
+          c.equippedWeapon = hasWeapon ? wid : "";
+          if (hasWeapon) {
+            const wDef = (pData?.weapons || []).find(w => w.id === wid);
+            c.weaponStarLevel = wDef?.starLevel || Math.max(1, wDef?.level || 1);
+            c.weaponGemLevel = wDef?.gemLevel || 1;
+          }
+          if (pData) {
+            pData.equippedWeapon = c.equippedWeapon;
+            memStore.set(username, pData);
+            markDirty(username);
+          }
         }
       } else if (msg.type === "upgrade_building" && username) {
         const c = worldClients.get(username);

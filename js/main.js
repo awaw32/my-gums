@@ -1221,6 +1221,7 @@ async function init() {
       if (weapon && weapon.owned) {
         world._equippedWeapon = wid;
         world.syncWeaponVisuals();
+        world.netSync?.send({ type: "equip_weapon", weaponId: wid });
         audio.playWeaponSound(wid, 'equip');
         ui.showNotification(`🗡️ تم تجهيز ${weapon.name}`);
         window._firstSteps?.notify('equip');
@@ -1234,6 +1235,7 @@ async function init() {
     if (item === 'unequip') {
       world._equippedWeapon = '';
       world.syncWeaponVisuals();
+      world.netSync?.send({ type: "equip_weapon", weaponId: "" });
       audio.playSound('click');
       ui.showNotification('✕ تم إلغاء تجهيز السلاح');
       saveToDB(); persistGameSession(economy, village, army);
@@ -1285,6 +1287,9 @@ async function init() {
           world.syncWeaponVisuals();
           saveToDB(); persistGameSession(economy, village, army);
           ui.updateTopBar();
+          if (document.getElementById('weapon-grid') && typeof ui._renderWeaponsLibraryPage === 'function') {
+            ui._renderWeaponsLibraryPage();
+          }
           ui.showNotification(`⬆️ ${weapon.name} → المستوى ${weapon.level}/5 ⭐`);
         };
         world.netSync.send({ type: "weapon_upgrade", weaponId: weapon.id });
