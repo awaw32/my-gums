@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /$
+Allow: /privacy.html
+Allow: /terms.html
+Disallow: /api/
+Disallow: /metrics
+Disallow: /health
+Disallow: /version
+
+Sitemap: https://d-king.online/sitemap.xml

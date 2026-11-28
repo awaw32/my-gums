@@ -37,6 +37,8 @@ server-err.txt
 
 # MCP generation scripts
 *.txt
+!robots.txt
+!sitemap.xml
 
 # Session summaries
 ملخص-الجلسة.md
