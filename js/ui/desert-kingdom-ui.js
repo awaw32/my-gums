@@ -581,7 +581,9 @@ function renderLandsBuildings(ui) {
     const next = ui.village.nextVillage;
     const isComplete = ui.village.isVillageComplete();
     const storyManager = window._storyManager;
-    const bossPending = !!(storyManager && storyManager.currentChapterData?.village === ui.village.currentVillageId && storyManager.isBossPending());
+    const allMaxed = ui.village.buildings.length > 0 && ui.village.buildings.every(b => b.level >= (b.maxLevel || 1));
+    const isBossDefeated = !storyManager?.isBossPending?.() || !!(storyManager?.currentChapterData && storyManager.bossDefeated?.[storyManager.currentChapterData.id]);
+    const bossPending = !allMaxed && !isBossDefeated && !!(storyManager && storyManager.currentChapterData?.village === ui.village.currentVillageId && storyManager.isBossPending());
     const showBtn = !!(next && isComplete);
     nextBtn.classList.toggle("dk-hidden", !showBtn);
     nextBtn.classList.toggle("hidden", !showBtn);
@@ -592,7 +594,7 @@ function renderLandsBuildings(ui) {
       if (bossPending) {
         const bossName = storyManager.currentBoss?.name || "زعيم الفصل";
         blockMsg = `⚔️ اهزم ${bossName} أولاً`;
-      } else if (ui.economy.level < next.levelRequired) {
+      } else if (ui.economy.level < next.levelRequired && !allMaxed) {
         blockMsg = `🔒 يتطلب المستوى ${next.levelRequired}`;
       } else if (!ui.village.canMoveToNext()) {
         const costParts = Object.entries(next.moveCost || {})
@@ -615,6 +617,7 @@ function renderLandsBuildings(ui) {
           ui._initLandsPage();
           ui._markDirty?.();
           ui._onSave?.();
+          window._onScreenSave?.(true);
           ui.showNotification(`🎉 تم الانتقال إلى ${ui.village.currentVillage.name}!`);
         }
       };
@@ -800,9 +803,13 @@ function openBuildingSheet(ui, id) {
     }
     if (done > 0) {
       if (st) st.level = b.level;
+      if (ui.village && typeof ui.village.snapshotVillageLevels === "function") {
+        ui.village.snapshotVillageLevels();
+      }
       ui.updateTopBar?.();
       ui._markDirty?.();
       ui._onSave?.();
+      window._onScreenSave?.(true);
       ui._renderLandsBuildings();
       renderMissionChips(ui);
       window._audio?.playSound?.("buy");

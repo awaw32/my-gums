@@ -1078,7 +1078,9 @@ async function init() {
     if (!_saveDirty) return; // ما في تغيير — لا نحفظ
     _saveDirty = false;
 
-    const landsState = ui._landsState || {};
+    if (village && typeof village.snapshotVillageLevels === "function") {
+      village.snapshotVillageLevels();
+    }
     // نسخة احتياطية محلية دائماً
     saveGame(economy, village, army);
     networkManager.saveToDatabase(PLAYER_USERNAME, {
@@ -1129,7 +1131,7 @@ async function init() {
       story: storyManager.getSaveData(),
       brWins: window._brWinsGlobal || 0,
       brKills: window._brKillsGlobal || 0,
-      landsState: landsState,
+      landsState: village.getLandsState(),
       hero: hero.getSaveData(),
       loadout: loadoutManager.getSaveData(),
       market: tradeMarket.getSaveData(),
@@ -1198,12 +1200,13 @@ async function init() {
     persistGameSession(economy, village, army);
   };
 
-  // 💾 حفظ سريع عند التنقل بين الشاشات (مخفّف للخادم + فوري محلياً)
+  // 💾 حفظ سريع عند التنقل بين الشاشات أو الاستلام والترقيات (فوري وموثوق)
   let lastNavSaveAt = 0;
-  window._onScreenSave = () => {
+  window._onScreenSave = (force = false) => {
+    markDirty();
     try { persistGameSession(economy, village, army); } catch { /* تجاهل */ }
     const now = Date.now();
-    if (now - lastNavSaveAt >= 2500) {
+    if (force || now - lastNavSaveAt >= 1500) {
       lastNavSaveAt = now;
       try { saveToDB(); } catch { /* تجاهل */ }
     }
@@ -1364,6 +1367,9 @@ async function init() {
       audio.playSound('levelup');
       const chapter = storyManager.markBossDefeated(_monster.enemyId);
       if (chapter) ui.showNotification(`📖 الفصل ${chapter.id} صار قابلًا للإكمال — افتح المهام واضغط «أكمل الفصل»`);
+      markDirty();
+      saveToDB();
+      persistGameSession(economy, village, army);
     }
     // 💠 فرصة جوهرة الصحراء من بحوث crystalProduction
     const crystalPct = researchTree ? (researchTree.getEffects().crystalProduction || 0) : 0;
@@ -1417,6 +1423,9 @@ async function init() {
       if (chapter) {
         ui.showNotification(`🏆 هزمت ${mon.name}! الفصل ${chapter.id} صار قابلًا للإكمال`);
         audio.playSound('levelup');
+        markDirty();
+        saveToDB();
+        persistGameSession(economy, village, army);
       }
     }
   };

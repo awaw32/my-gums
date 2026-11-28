@@ -162,6 +162,9 @@ export class VillageBuilding {
       economy.spend(resource, amount);
     }
     this.level++;
+    if (this.village && typeof this.village.snapshotVillageLevels === "function") {
+      this.village.snapshotVillageLevels();
+    }
     if (this._onUpgraded) this._onUpgraded(this);
     return true;
   }

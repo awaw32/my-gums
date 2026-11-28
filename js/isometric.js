@@ -219,14 +219,14 @@ class IsometricSystem {
     const { x, y } = this.isoToScreen(col * tileW, row * tileH);
     const hw = tileW / 2;
     const hh = tileH / 2;
-    const depth = Math.max(6, tileH * 0.2);
+    const depth = Math.max(10, tileH * 0.32);
     const variance = tileVariance(col, row);
 
     // الوجه العلوي — تدرّج خفيف (إضاءة من أعلى-اليسار) بدل تلوين مسطّح بالكامل
     const grad = ctx.createLinearGradient(x - hw, y - hh, x + hw, y + hh);
-    grad.addColorStop(0, shadeHexColor(colors.top, 0.045 + variance * 0.02));
+    grad.addColorStop(0, shadeHexColor(colors.top, 0.06 + variance * 0.03));
     grad.addColorStop(0.55, colors.top);
-    grad.addColorStop(1, shadeHexColor(colors.top, -0.045 - variance * 0.02));
+    grad.addColorStop(1, shadeHexColor(colors.top, -0.06 - variance * 0.03));
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(x, y - hh);
@@ -236,13 +236,23 @@ class IsometricSystem {
     ctx.closePath();
     ctx.fill();
 
-    // حدّ رفيع لإبراز حواف البلاطة — لكن ليس على الرمل: الشبكة القوية
-    // تجعل الأرضية تبدو بلوكات منفصلة بدل صحراء ممتدة.
-    if (type !== TILE_SAND && type !== TILE_DARK_SAND) {
-      ctx.strokeStyle = "rgba(0,0,0,0.05)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
+    // 🌟 حافة إضاءة ثلاثية الأبعاد 2.5D على الأوجه المعرضة للشمس (أعلى اليسار)
+    ctx.strokeStyle = "rgba(255, 248, 225, 0.25)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x - hw, y);
+    ctx.lineTo(x, y - hh);
+    ctx.lineTo(x + hw, y);
+    ctx.stroke();
+
+    // ظل خفيف على الحافة السفلية للوجه العلوي لتعميق الإحساس بالمجسم
+    ctx.strokeStyle = "rgba(60, 35, 10, 0.12)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x - hw, y);
+    ctx.lineTo(x, y + hh);
+    ctx.lineTo(x + hw, y);
+    ctx.stroke();
 
     if (type === TILE_WATER) {
       // 🌊 خطوط تموّج ماء خفيفة — بديل ثابت (البلاطة مطبوعة مرة واحدة فقط)
@@ -293,43 +303,78 @@ class IsometricSystem {
         ctx.stroke();
       }
     } else {
-      // 🏜️ نسيج رمل: قوسا كثيب (لمعة أعلاه وظلّه تحته) + حصى صغير.
-      // البلاطة تُطبع مرة واحدة عند التوليد، فالتفاصيل هنا مجانية في اللعب.
-      // كثيب واحد ناعم على ثلث البلاطات فقط، بشفافية خفيفة جداً —
-      // التكرار القوي كان يبدو كحبوب أرز مرصوصة على الرمل.
-      if (variance > 0.78) {
+      // 🏜️ تفاصيل أرضية 2.5D: تموجات كثبان رملية مجسمة + حصى وظلال ساقطة + شجيرات جافة
+      if (variance > 0.45) {
         const dv = tileVariance(col * 23, row * 31);
         const dx0 = x + (dv - 0.5) * hw * 0.4;
         const dy0 = y + (tileVariance(row * 17, col * 29) - 0.5) * hh * 0.4;
-        const drw = hw * (0.62 + dv * 0.3);
-        ctx.strokeStyle = "rgba(255,249,228,0.08)";
-        ctx.lineWidth = Math.max(2, hw * 0.09);
+        const drw = hw * (0.55 + dv * 0.35);
+
+        // خط ظل تموج الكثيب (أسفل التموج)
+        ctx.strokeStyle = "rgba(145, 105, 55, 0.16)";
+        ctx.lineWidth = Math.max(1.5, hw * 0.07);
+        ctx.beginPath();
+        ctx.moveTo(dx0 - drw * 0.9, dy0 + hh * 0.1);
+        ctx.quadraticCurveTo(dx0 + drw * 0.05, dy0 - hh * 0.02, dx0 + drw * 0.9, dy0 + hh * 0.08);
+        ctx.stroke();
+
+        // خط إشراق قمة الكثيب (أعلى التموج)
+        ctx.strokeStyle = "rgba(255, 250, 230, 0.22)";
+        ctx.lineWidth = Math.max(1.8, hw * 0.08);
         ctx.beginPath();
         ctx.moveTo(dx0 - drw, dy0);
-        ctx.quadraticCurveTo(dx0, dy0 - hh * 0.24, dx0 + drw, dy0);
-        ctx.stroke();
-        ctx.strokeStyle = "rgba(168,126,72,0.045)";
-        ctx.lineWidth = Math.max(1.5, hw * 0.06);
-        ctx.beginPath();
-        ctx.moveTo(dx0 - drw * 0.9, dy0 + hh * 0.14);
-        ctx.quadraticCurveTo(dx0 + drw * 0.05, dy0 - hh * 0.02, dx0 + drw * 0.9, dy0 + hh * 0.12);
+        ctx.quadraticCurveTo(dx0, dy0 - hh * 0.18, dx0 + drw, dy0);
         ctx.stroke();
       }
 
-      // حصى نادر جداً — حبّة واحدة على بعض البلاطات
-      if (variance > 0.86) {
+      // 🪨 حصى وصخور صحراوية 2.5D مع ظل ساقط وبريق إضاءة
+      if (variance > 0.72) {
         const pv = tileVariance(col * 13, row * 11);
-        const px = x + (pv - 0.5) * hw * 0.7;
-        const py = y + (tileVariance(row * 7, col * 19) - 0.5) * hh * 0.7;
-        const pr = hw * 0.05;
-        ctx.fillStyle = "rgba(150,112,62,0.26)";
+        const px = x + (pv - 0.5) * hw * 0.65;
+        const py = y + (tileVariance(row * 7, col * 19) - 0.5) * hh * 0.65;
+        const pr = Math.max(2, hw * 0.06);
+
+        // ظل ساقط للصخرة إلى اليمين والأسفل
+        ctx.fillStyle = "rgba(45, 25, 10, 0.25)";
         ctx.beginPath();
-        ctx.ellipse(px, py, pr, pr * 0.68, 0, 0, Math.PI * 2);
+        ctx.ellipse(px + pr * 0.4, py + pr * 0.35, pr * 1.1, pr * 0.55, 0.2, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = "rgba(255,247,224,0.32)";
+
+        // جسم الحصوة
+        ctx.fillStyle = variance > 0.85 ? "#9e7d58" : "#876646";
         ctx.beginPath();
-        ctx.ellipse(px - pr * 0.2, py - pr * 0.24, pr * 0.45, pr * 0.3, 0, 0, Math.PI * 2);
+        ctx.ellipse(px, py, pr, pr * 0.72, 0, 0, Math.PI * 2);
         ctx.fill();
+
+        // نقطة بريق شمس على قمة الحصوة
+        ctx.fillStyle = "rgba(255, 248, 225, 0.5)";
+        ctx.beginPath();
+        ctx.ellipse(px - pr * 0.25, py - pr * 0.25, pr * 0.4, pr * 0.28, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 🌾 شجيرات صحراوية جافة نادرة تعطي بعداً وتضاريس للأرضية
+      if (variance > 0.88) {
+        const sx = x + (tileVariance(col * 41, row * 43) - 0.5) * hw * 0.6;
+        const sy = y + (tileVariance(row * 37, col * 47) - 0.5) * hh * 0.6;
+
+        // ظل الشجيرة
+        ctx.fillStyle = "rgba(50, 30, 10, 0.2)";
+        ctx.beginPath();
+        ctx.ellipse(sx + 3, sy + 2, 7, 3, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // فروع جافة
+        ctx.strokeStyle = "rgba(165, 130, 80, 0.7)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx - 3, sy - 6);
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + 2, sy - 8);
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + 5, sy - 5);
+        ctx.stroke();
       }
     }
 

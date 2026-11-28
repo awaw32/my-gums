@@ -330,7 +330,11 @@ function validateLandsStateChange(existing, incoming) {
   if (typeof incoming.landsState !== "object" || incoming.landsState === null || Array.isArray(incoming.landsState)) {
     return { ok: false, reason: "invalid landsState format" };
   }
-  const existingLands = existing.landsState || {};
+  const existingLands = (existing && typeof existing.landsState === "object" && !Array.isArray(existing.landsState))
+    ? existing.landsState
+    : {};
+  const maxAllowedJump = (typeof incoming.maxUpgradeJump === "number") ? incoming.maxUpgradeJump : 3;
+
   for (const [buildingId, entry] of Object.entries(incoming.landsState)) {
     if (!entry || typeof entry !== "object") continue;
     const newLevel = entry.level;
@@ -341,13 +345,9 @@ function validateLandsStateChange(existing, incoming) {
     if (newLevel > LANDS_BUILDING_MAX_LEVEL) {
       return { ok: false, reason: `landsState.${buildingId}.level exceeds max` };
     }
-    const isNewVillage = incoming.currentVillageId && existing.currentVillageId && incoming.currentVillageId !== existing.currentVillageId;
-    if (!isNewVillage) {
-      const oldLevel = existingLands[buildingId]?.level || 0;
-      const maxJump = (typeof incoming.maxUpgradeJump === "number" && incoming.maxUpgradeJump <= 15) ? incoming.maxUpgradeJump : 3;
-      if (newLevel > oldLevel + maxJump) {
-        return { ok: false, reason: `landsState.${buildingId}.level jump rejected` };
-      }
+    const oldLevel = Number(existingLands[buildingId]?.level) || 0;
+    if (newLevel > oldLevel + maxAllowedJump) {
+      return { ok: false, reason: `landsState.${buildingId}.level jump rejected: ${oldLevel} -> ${newLevel}` };
     }
   }
   return { ok: true };

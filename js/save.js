@@ -11,7 +11,9 @@ export function saveGame(economy, village, army) {
   const sm = typeof window !== "undefined" && window._storyManager;
   const w = typeof window !== "undefined" && window._world;
   
-  // حفظ تقدم الأنماط من الكائنات الحية
+  if (village && typeof village.snapshotVillageLevels === "function") {
+    village.snapshotVillageLevels();
+  }
   let modeData = {};
   if (w && w._activeMode && typeof w._activeMode.getSaveData === 'function') {
     modeData = {

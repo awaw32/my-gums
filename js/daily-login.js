@@ -160,6 +160,9 @@ export class DailyLoginManager {
       if (premiumReward.reward?.food) eco.addRaw("food", Math.floor(premiumReward.reward.food * mult));
     }
     if (this._onClaim) this._onClaim(this.currentDay, reward, premiumReward);
+    if (typeof window !== "undefined" && window._onScreenSave) {
+      try { window._onScreenSave(true); } catch {}
+    }
   }
 
   /** يُستدعى عند الاتصال إن كان للخادم حالة محفوظة (lastClaimDate/streak) —

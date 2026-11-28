@@ -628,7 +628,7 @@
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  background: #24160a;
+  background: transparent !important;
   direction: rtl;
 }
 
@@ -655,12 +655,7 @@
 }
 
 .dk-lands-vignette {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(120% 80% at 50% 42%, transparent 45%, rgba(20, 10, 3, 0.58) 100%),
-    linear-gradient(180deg, rgba(20, 10, 3, 0.42) 0%, transparent 22%, transparent 72%, rgba(20, 10, 3, 0.62) 100%);
+  display: none !important;
 }
 
 /* صف شرائح المهام العائمة (ترقية مزرعة الإبل / المستوى الإجمالي / ترقية المصهر) */
@@ -2016,22 +2011,23 @@
 
 .dk-hud-toggle {
   position: absolute;
-  z-index: 9;
-  top: 6px;
-  left: 0;
-  width: 20px;
-  height: 34px;
+  z-index: 25;
+  top: calc(var(--safe-t, 0px) + 76px);
+  left: 8px;
+  width: 32px;
+  height: 32px;
   margin-top: 0;
-  border-radius: 0 10px 10px 0;
+  border-radius: 10px;
   display: grid;
   place-items: center;
-  color: #4a2a06;
-  background: linear-gradient(180deg, #ffeda9, #e2ab3d 55%, #c98c25);
-  border: 1.5px solid var(--dk-line-d);
-  border-left: none;
-  box-shadow: 0 2px 0 #7a5312, 0 3px 8px rgba(0, 0, 0, 0.4), inset 0 1px 0 #fff8dd;
+  color: #2b1d0e;
+  background: rgba(254, 248, 235, 0.95);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1.5px solid #c9a24a;
+  box-shadow: 0 3px 8px rgba(43, 29, 14, 0.18), inset 0 1px 0 #ffffff;
   cursor: pointer;
-  transition: transform 0.15s ease;
+  transition: transform 0.15s ease, background 0.15s ease;
 }
 
 .dk-hud-toggle svg {
@@ -2043,7 +2039,7 @@
 }
 
 .dk-hud-toggle:active {
-  transform: translateY(1px);
+  transform: scale(0.92);
 }
 
 /* أيقونات مفتوحة على خلفية اللعبة — بلا صندوق أسود ولا زجاج */
@@ -2091,27 +2087,26 @@ body.dk-lands-mode #screen-content {
 /* ─────────────────── 15) المحفظة — كل العملات المستخدمة  ─────────────────── */
 
 .dk-wallet-btn {
-  flex: 0 0 26px;
-  align-self: center;
-  width: 26px;
-  height: 26px;
-  margin: 0;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  font-size: 15px;
-  line-height: 1;
-  cursor: pointer;
-  color: #4a2a06;
-  background: linear-gradient(180deg, #ffeeb0, #e2ab3d 60%, #c98c25);
-  border: 1.5px solid var(--dk-line-d);
-  box-shadow: 0 2px 0 #7a5312, inset 0 1px 0 #fff8dd;
-  padding: 0;
+  flex: 0 0 34px !important;
+  width: 34px !important;
+  height: 34px !important;
+  margin: 0 !important;
+  border-radius: 12px !important;
+  display: grid !important;
+  place-items: center !important;
+  font-size: 1.15rem !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  color: #2b1d0e !important;
+  background: radial-gradient(circle at 35% 30%, #fff7d6, #e5ae3f 65%, #c88a22) !important;
+  border: 1.8px solid #c9a24a !important;
+  box-shadow: 0 3px 8px rgba(43, 29, 14, 0.22), inset 0 1px 1px #ffffff !important;
+  padding: 0 !important;
+  transition: transform 0.15s ease, filter 0.15s ease !important;
 }
 
 .dk-wallet-btn:active {
-  transform: translateY(1px);
-  box-shadow: 0 1px 0 #7a5312;
+  transform: scale(0.92) !important;
 }
 
 .dk-wallet-sheet {
@@ -2268,7 +2263,22 @@ body.dk-lands-mode #screen-content {
    صفّ الأيقونات والشرائح يطفو فوق الخريطة (لا صندوق داكن خلفه). */
 
 #top-bar {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  z-index: 100 !important;
+  pointer-events: none;
+  background: transparent !important;
+  border-bottom: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 6px 8px 4px !important;
   height: auto !important;
+}
+#top-bar * {
+  pointer-events: auto;
 }
 
 .dk-lands {
@@ -2283,30 +2293,57 @@ body.dk-lands-mode #screen-content {
 
 .dk-hud-block {
   position: absolute;
-  top: 0;
+  top: calc(var(--safe-t, 0px) + 72px);
   left: 0;
   right: 0;
-  z-index: 8;
+  z-index: 15;
   padding-top: 4px;
-  background: linear-gradient(180deg, rgba(24, 14, 5, 0.55) 0%, rgba(24, 14, 5, 0.18) 62%, transparent 100%);
-  box-shadow: none;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 .dk-village-pill {
   position: absolute;
-  bottom: 8px;
+  top: calc(var(--safe-t, 0px) + 72px) !important;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 6;
+  z-index: 18;
   margin: 0;
 }
 
 #lands-next-village-btn {
-  position: absolute;
-  bottom: 42px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 7;
+  position: absolute !important;
+  bottom: calc(var(--bottom-h, 72px) + 14px) !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  z-index: 35 !important;
+  min-height: 48px !important;
+  padding: 10px 26px !important;
+  font-size: 0.95rem !important;
+  font-weight: 900 !important;
+  border-radius: 999px !important;
+  background: linear-gradient(135deg, #fce085 0%, #e6a839 50%, #c8871b 100%) !important;
+  color: #2b1d0e !important;
+  border: 2px solid #fff5cf !important;
+  box-shadow: 0 4px 16px rgba(184, 134, 11, 0.4), 0 0 12px rgba(255, 215, 0, 0.35) !important;
+  cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  white-space: nowrap !important;
+}
+
+#lands-next-village-btn.dk-btn-locked {
+  background: linear-gradient(135deg, #eee5d7, #ded0be) !important;
+  color: #5c4326 !important;
+  border-color: #cbbba4 !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12) !important;
+}
+
+#lands-next-village-btn.dk-hidden,
+#lands-next-village-btn.hidden {
+  display: none !important;
 }
 
 .dk-icon-label {
@@ -2328,8 +2365,8 @@ body.dk-lands-mode #screen-content {
 }
 
 .dk-icon-row {
-  padding-left: 34px !important;
-  padding-right: 3px;
+  padding-left: 42px !important;
+  padding-right: 6px;
   row-gap: 7px !important;
   align-items: start;
 }
@@ -2352,23 +2389,6 @@ body.dk-lands-mode #screen-content {
   margin-top: 4px;
 }
 
-.dk-village-pill {
-  position: fixed !important;
-  bottom: calc(var(--bottom-h, 72px) + 8px) !important;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-/* تثبيت بطاقة القرية أسفل الخريطة مباشرةً (كانت قاعدة top قديمة تسحبها للوسط) */
-.dk-village-pill {
-  position: absolute !important;
-  top: auto !important;
-  bottom: 10px !important;
-  left: 50% !important;
-  transform: translateX(-50%) !important;
-  z-index: 6;
-}
-
 /* مساحة تنفّس بين صف الأيقونات وشرائح المهام */
 .dk-icon-row {
   margin-bottom: 8px;
@@ -2378,13 +2398,17 @@ body.dk-lands-mode #screen-content {
   margin-top: 0 !important;
 }
 
-/* شريط عنوان ورقم القرية في الجزء العلوي من الشاشة */
+/* شريط عنوان ورقم القرية في الجزء العلوي أسفل شريط العملات */
 #lands-village-info.dk-village-pill {
-  top: 12px !important;
+  top: calc(var(--safe-t, 0px) + 72px) !important;
   bottom: auto !important;
   left: 50% !important;
   right: auto !important;
   transform: translateX(-50%) !important;
+  background: rgba(254, 248, 235, 0.95) !important;
+  border: 1.5px solid #c9a24a !important;
+  box-shadow: 0 3px 10px rgba(43, 29, 14, 0.15) !important;
+  color: #2b1d0e !important;
 }
 
 /* تسميات الأيقونات بعرض العمود كاملاً — كانت تنقّط ('المخز…') */

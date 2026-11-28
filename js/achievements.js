@@ -172,7 +172,7 @@ export class AchievementManager {
     if (granted.cash) eco.addRaw("cash", granted.cash);
     if (this._onClaimResponse) this._onClaimResponse(msg);
     if (typeof window !== "undefined" && window._onScreenSave) {
-      try { window._onScreenSave(); } catch {}
+      try { window._onScreenSave(true); } catch {}
     }
   }
 

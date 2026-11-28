@@ -1165,17 +1165,17 @@ export class WorldMap {
       }
     }
 
-    // 🚀 Unstuck: دفع القائد خارج أي صخرة إن كان متداخلاً معها
+    // 🚀 Unstuck: دفع هادئ بدون ارتداد إن حدث اختراق عميق (>1px)
     for (let i = 0; i < obstacles.length; i++) {
       const rock = obstacles[i];
       const dx = h.x - rock.x;
       const dy = h.y - rock.y;
       const dist = Math.hypot(dx, dy);
       const minD = rock.r + hr;
-      if (dist < minD) {
+      if (dist < minD - 1) {
         const ang = dist > 0.001 ? Math.atan2(dy, dx) : 0;
-        h.x = rock.x + Math.cos(ang) * (minD + 1);
-        h.y = rock.y + Math.sin(ang) * (minD + 1);
+        h.x = rock.x + Math.cos(ang) * minD;
+        h.y = rock.y + Math.sin(ang) * minD;
       }
     }
   }
@@ -1218,7 +1218,6 @@ export class WorldMap {
     const h = this.leader;
     const history = h._posHistory;
     const len = history.length;
-    const time = Date.now();
 
     // ── في BR: الجيش يهاجم قطاع الطرق ──
     if (this.mode === "battle_royale") {
@@ -1293,19 +1292,19 @@ export class WorldMap {
         continue;
       }
 
-      // ── Leader Following (بدون path فردي) ──
+      // ── Leader Following (سلس بلا اهتزاز) ──
       const delay = (i + 1) * 3 + 2;
       const idx = Math.max(0, len - delay);
 
       let tx, ty;
 
       if (this.leader.path && this.leader.pathIdx < this.leader.path.length) {
-        // القائد يتحرك → اتباع المسار المتأخر مع تشتت بسيط
+        // القائد يتحرك → اتباع المسار المتأخر مع تشتت ثابت ناعم
         if (len > delay && idx > 0 && idx < len - 1) {
           const scatter = 5;
           const angleOff = i * 1.3;
-          tx = history[idx].x + Math.sin(angleOff + time * 0.002) * scatter;
-          ty = history[idx].y + Math.cos(angleOff + time * 0.002) * scatter;
+          tx = history[idx].x + Math.sin(angleOff) * scatter;
+          ty = history[idx].y + Math.cos(angleOff) * scatter;
         } else {
           const aliveLen = Math.max(1, this.armyUnits.length);
           const a = (i / aliveLen) * Math.PI * 2;
@@ -1313,35 +1312,36 @@ export class WorldMap {
           ty = h.y + Math.sin(a) * 30;
         }
       } else {
-        // القائد متوقف → تشكيل دائري طبيعي
+        // القائد متوقف → تشكيل دائري ثابت بلا تذبذب
         const aliveLen = Math.max(1, this.armyUnits.length);
-        const a = (i / aliveLen) * Math.PI * 2 + Math.sin(i * 2.3) * 0.15;
-        const r = 26 + Math.sin(i * 1.7) * 6;
+        const a = (i / aliveLen) * Math.PI * 2;
+        const r = 26 + (i % 3) * 5;
         tx = h.x + Math.cos(a) * r;
         ty = h.y + Math.sin(a) * r;
+      }
+
+      // إبعاد الهدف عن الصخور مسبقاً لمنع التدافع الاهتزازي
+      const obstacles = this.MAP_OBSTACLES || [];
+      for (let j = 0; j < obstacles.length; j++) {
+        const rock = obstacles[j];
+        const td = Math.hypot(tx - rock.x, ty - rock.y);
+        if (td < rock.r + 14) {
+          const ang = td > 0.001 ? Math.atan2(ty - rock.y, tx - rock.x) : 0;
+          tx = rock.x + Math.cos(ang) * (rock.r + 15);
+          ty = rock.y + Math.sin(ang) * (rock.r + 15);
+        }
       }
 
       const dx = tx - unit.x;
       const dy = ty - unit.y;
       const dist = Math.hypot(dx, dy);
 
-      if (dist > 3) {
+      if (dist > 5) {
         unit.facing = dx >= 0 ? 1 : -1;
-        const step = Math.min(unit.speed * dt, dist);
-        let ux = unit.x + (dx / dist) * step;
-        let uy = unit.y + (dy / dist) * step;
-        const obstacles = this.MAP_OBSTACLES || [];
-        for (let j = 0; j < obstacles.length; j++) {
-          const rock = obstacles[j];
-          const rd = Math.hypot(ux - rock.x, uy - rock.y);
-          if (rd < rock.r + 12) {
-            const ang = rd > 0.001 ? Math.atan2(uy - rock.y, ux - rock.x) : 0;
-            ux = rock.x + Math.cos(ang) * (rock.r + 13);
-            uy = rock.y + Math.sin(ang) * (rock.r + 13);
-          }
-        }
-        unit.x = ux;
-        unit.y = uy;
+        const damping = dist < 25 ? (dist / 25) : 1;
+        const step = Math.min(unit.speed * dt * damping, dist);
+        unit.x += (dx / dist) * step;
+        unit.y += (dy / dist) * step;
       }
     }
   }
