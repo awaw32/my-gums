@@ -1048,6 +1048,7 @@ async function init() {
   // 🔥 تحسين: dirty flag — نحفظ فقط عندما يكون هناك تغيير حقيقي
   let _saveDirty = false;
   const markDirty = () => { _saveDirty = true; };
+  let _staleRetryDone = false;
 
   const saveToDB = () => {
     if (!_saveDirty) return; // ما في تغيير — لا نحفظ
@@ -1117,7 +1118,26 @@ async function init() {
       last_active: Date.now()
     }).then(res => {
       if (res && typeof res.saveVersion === 'number') window._playerSaveVersion = res.saveVersion;
-    }).catch(e => errorLogger.logWarning("saveToDB", "فشل حفظ بيانات اللاعب", { error: e.message }));
+    }).catch(e => {
+      // 🛡️ 409 stale_save: نسخة الخادم تقدمت (تبويب آخر أو ردّ فعل مفقود).
+      // نتبنّى serverVersion ونعيد المحاولة مرة واحدة؛ بلا هذا كان الحفظ يتوقف
+      // صامتاً إلى الأبد ويضيع كل تقدّم اللاعب بعد أول تخلّف في النسخة.
+      const body = e && e.body;
+      if (
+        e && e.status === 409 && body && body.error === 'stale_save' &&
+        typeof body.serverVersion === 'number' && !_staleRetryDone
+      ) {
+        window._playerSaveVersion = body.serverVersion;
+        _staleRetryDone = true;
+        markDirty();
+        setTimeout(() => {
+          _staleRetryDone = false;
+          saveToDB();
+        }, 800);
+        return;
+      }
+      errorLogger.logWarning("saveToDB", "فشل حفظ بيانات اللاعب", { error: e.message });
+    });
   };
 
   // 🏜️ يُستدعى مرة واحدة عند اكتمال FTUE — يحفظ isNewPlayer=false فوراً (محلياً وسيرفرياً)

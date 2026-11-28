@@ -141,6 +141,8 @@ export class NetworkManager {
       if (!response.ok) {
         const error = new Error(`HTTP ${response.status}`);
         error.status = response.status;
+        // 🛡️ نرفق جسم الرد (مثل stale_save/serverVersion) ليستطيع المستدعي التعافي
+        try { error.body = await response.clone().json(); } catch { error.body = null; }
         throw error;
       }
 
@@ -289,6 +291,6 @@ export class NetworkManager {
 // Global singleton
 export const networkManager = new NetworkManager();
 
-if (import.meta.env?.DEV) {
+if (import.meta.env?.DEV && typeof window !== "undefined") {
   window.__networkManager = networkManager;
 }

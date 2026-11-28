@@ -711,9 +711,13 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       } else if (msg.type === "br_claim_reward" && username && battleRoyaleRewards) {
         // 🛡️ حد أقصى يومي سيرفري + معرف مباراة فريد matchId لمنع تكرار المكافأة
         const brClient = worldClients.get(username);
-        const matchId = (typeof msg.matchId === "string" && msg.matchId) ? msg.matchId : (brClient?._activeBrMatchId || null);
+        // 🛡️ المعرّف من الخادم فقط: قبول msg.matchId كان يسمح بإرسال معرّف جديد
+        // كل مرة، فتسقط حماية «مباراة واحدة = مكافأة واحدة» بالكامل.
+        const matchId = brClient?._activeBrMatchId || null;
         const result = battleRoyaleRewards.claimReward(username, msg.gems, msg.gold, matchId);
-        if (result && result.ok && brClient) brClient._activeBrMatchId = null;
+        // 🛡️ لا نصفّر المعرّف بعد الصرف: يُستبدل تلقائياً عند بداية المباراة التالية،
+        // وبقاؤه يمنع إعادة صرف نفس المباراة عبر claimedMatches (كان التصفير
+        // يسمح بمطالبة ثانية لنفس المباراة بعد تجاوز مهلة الـ5 ثوان).
         if (ws.readyState === 1) {
           ws.send(JSON.stringify({ type: "br_claim_reward_response", ...result }));
         }

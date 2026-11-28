@@ -131,12 +131,14 @@ const MAX_RESOURCE_GAIN_PER_SEC = {
   artifacts: 50, desertGem: 10,
 };
 
-function validateResourceDelta(existing, incoming) {
-  // تخطي التحقق لأول حفظ (لاعب جديد — لا توجد بيانات سابقة)
-  if (!existing.last_active) return { ok: true };
-  const now = Date.now();
-  const lastTime = existing.last_active;
-  const elapsedSec = Math.max(1, (now - lastTime) / 1000);
+function validateResourceDelta(existing, incoming, serverNow = Date.now()) {
+  // 🛡️ النافذة الزمنية من ساعة الخادم فقط (updatedAt يكتبه الخادم، وlast_active
+  // احتياط للصفوف القديمة). كان الفارق يُحسب من last_active القادم من العميل،
+  // فيكفي إرسال last_active=1 لفتح سقف لا نهائي لكل الموارد.
+  const lastTrusted = Number(existing.updatedAt) || Number(existing.last_active) || 0;
+  if (!lastTrusted) return { ok: true };
+  const now = serverNow;
+  const elapsedSec = Math.min(86400, Math.max(1, (now - lastTrusted) / 1000));
   for (const res of RESOURCE_NAMES) {
     if (incoming[res] === undefined) continue;
     const oldVal = existing[res] || 0;
@@ -246,18 +248,18 @@ function validateWeaponsChange(existing, incoming) {
 //  🛡️ مكافحة الغش — التحقق من السيطرة على الواحات (oases)
 //  js/oasis-manager.js لا مسار WS له إطلاقاً — capture() تُحسب بالكامل محلياً
 //  (قوة + خصم ذهب) ثم تُحفَظ عبر /api/players مباشرة (captured:true). عميل
-//  خبيث يستطيع إرسال captured:true لكل الواحات المعادية (حتى 3000 قوة مطلوبة
-//  واقعياً) بلا دفع الذهب فعلياً ولا امتلاك القوة الحقيقية — دخل إضافي حتى
-//  ~500/ثانية إضافية بلا أي تكلفة، لا يُكتشف بسقف معدل الموارد العام لأنه
-//  يبدو كدخل طبيعي مرتفع. الجدول أدناه مطابق حرفياً لـ OASIS_DATA في
-//  js/oasis-manager.js.
+//  خبيث يستطيع إرسال captured:true لكل الواحات المعادية (أعلاها 150,000 قوة
+//  مطلوبة واقعياً) بلا دفع الذهب/الماء فعلياً ولا امتلاك القوة الحقيقية — دخل
+//  إضافي حتى ~500/ثانية إضافية بلا أي تكلفة، لا يُكتشف بسقف معدل الموارد العام
+//  لأنه يبدو كدخل طبيعي مرتفع. الجدول أدناه مطابق حرفياً لـ OASIS_DATA في
+//  js/oasis-manager.js (قوة/ذهب id×100/ماء) — ويحرس التطابق اختبار انحدار.
 // ═══════════════════════════════════════════════════════════════════
 const OASIS_CAPTURE_DATA = {
-  1: { status: "free", capturePower: 0, cost: 0 },
-  2: { status: "hostile", capturePower: 200, cost: 200 },
-  3: { status: "hostile", capturePower: 500, cost: 300 },
-  4: { status: "hostile", capturePower: 1200, cost: 400 },
-  5: { status: "hostile", capturePower: 3000, cost: 500 },
+  1: { status: "free", capturePower: 0, cost: 0, water: 0 },
+  2: { status: "hostile", capturePower: 8000, cost: 200, water: 40 },
+  3: { status: "hostile", capturePower: 20000, cost: 300, water: 60 },
+  4: { status: "hostile", capturePower: 60000, cost: 400, water: 80 },
+  5: { status: "hostile", capturePower: 150000, cost: 500, water: 100 },
 };
 
 function validateOasesChange(existing, incoming) {
@@ -281,15 +283,23 @@ function validateOasesChange(existing, incoming) {
   const oldGold = existing.gold || 0;
   const newGold = incoming.gold !== undefined ? incoming.gold : oldGold;
   const goldSpent = oldGold - newGold;
+  const oldWater = Number(existing.water) || 0;
+  const newWater = incoming.water !== undefined ? incoming.water : oldWater;
+  const waterSpent = oldWater - newWater;
   let requiredCost = 0;
+  let requiredWater = 0;
   for (const { id, def } of newlyCaptured) {
     if (power < def.capturePower) {
       return { ok: false, reason: `oasis ${id} capture rejected — insufficient power` };
     }
     requiredCost += def.cost;
+    requiredWater += def.water || 0;
   }
   if (goldSpent < requiredCost - 0.01) {
     return { ok: false, reason: "insufficient gold decrease for oasis capture" };
+  }
+  if (waterSpent < requiredWater - 0.01) {
+    return { ok: false, reason: "insufficient water decrease for oasis capture" };
   }
   return { ok: true };
 }
@@ -540,4 +550,21 @@ function validateUpgradesAndResearchChange(existing, incoming) {
   return { ok: true };
 }
 
-module.exports = { sanitizePlayerData, PlayerSaveSchema, validateResourceDelta, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange, validateArmyChange, validateInvestmentsChange, validateUpgradesAndResearchChange, PLAYER_MAX_LEVEL, OASIS_CAPTURE_DATA, LANDS_BUILDING_MAX_LEVEL, HERO_MAX_LEVEL };
+const ARMY_POWER_MAX_GAIN_PER_SEC = 300;
+const ARMY_POWER_JUMP_ALLOWANCE = 60000;
+
+function validateArmyPowerChange(existing, incoming, elapsedSec) {
+  if (incoming.army_power === undefined) return { ok: true };
+  const next = Number(incoming.army_power);
+  if (!Number.isFinite(next) || next < 0) return { ok: false, reason: "army_power invalid" };
+  const prev = Number(existing.army_power) || 0;
+  if (next <= prev) return { ok: true }; // الانخفاض شرعي (عقوبة PvP / إعادة توزيع القوة)
+  const windowSec = Math.min(3600, Math.max(1, Number(elapsedSec) || 1));
+  const maxGain = Math.max(prev * 0.5, ARMY_POWER_JUMP_ALLOWANCE) + ARMY_POWER_MAX_GAIN_PER_SEC * windowSec;
+  if (next - prev > maxGain) {
+    return { ok: false, reason: `army_power jump ${Math.floor(next - prev)} exceeds max ${Math.floor(maxGain)}` };
+  }
+  return { ok: true };
+}
+
+module.exports = { sanitizePlayerData, PlayerSaveSchema, validateResourceDelta, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange, validateArmyChange, validateArmyPowerChange, validateInvestmentsChange, validateUpgradesAndResearchChange, PLAYER_MAX_LEVEL, OASIS_CAPTURE_DATA, LANDS_BUILDING_MAX_LEVEL, HERO_MAX_LEVEL };

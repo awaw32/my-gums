@@ -287,10 +287,28 @@ setInterval(() => {
 }, 300_000);
 
 const { serveStatic } = require("./server/network/staticServer");
+
+// 🛡️ عند تسجيل الخروج/إبطال التوكن يُغلق اتصال World WS الخاص بالمستخدم فوراً.
+// بدونها يبقى التوكن الملغى صالحاً داخل جلسة WebSocket قائمة (الفحص عند الاتصال فقط).
+function revokeUserWorldSockets(username) {
+  if (!username) return 0;
+  let closed = 0;
+  for (const [name, client] of worldClients) {
+    if (name !== username) continue;
+    try {
+      if (client && client.ws && client.ws.readyState === 1) {
+        client.ws.close(4001, "session revoked");
+        closed += 1;
+      }
+    } catch { /* لا نُفشل الخروج بسبب إغلاق اتصال */ }
+  }
+  return closed;
+}
 const { createApiRoutes } = require("./server/routes/api");
 const handleApiRequest = createApiRoutes({
   databaseHelper, memStore, Player, getDefaultPlayer, markDirty,
   BUILDING_DEFS, TICK_MS, claimReward, analytics,
+  onSessionRevoked: revokeUserWorldSockets,
 });
 
 server.on("request", async (req, res) => {

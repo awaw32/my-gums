@@ -73,7 +73,7 @@ setInterval(() => {
   }
 }, LIMITER_CLEANUP_INTERVAL_MS).unref();
 
-function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, markDirty, BUILDING_DEFS, TICK_MS, claimReward, analytics }) {
+function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, markDirty, BUILDING_DEFS, TICK_MS, claimReward, analytics, onSessionRevoked }) {
 
   return async function handleApiRequest(req, res) {
     if (req.headers.upgrade === "websocket") return false;
@@ -355,6 +355,11 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
         if (databaseHelper.mongoConnected) {
           await Player.updateOne({ username: result.username }, { $set: { tokenVersion: playerRecord.tokenVersion } });
         }
+      }
+      // 🛡️ إبطال الجلسة يشمل الاتصالات الحية: إغلاق مقاعد WebSocket لنفس المستخدم
+      // (كانToken الملغى يبقى صالحاً داخل اتصال قائم لأن الفحص عند الاتصال فقط).
+      if (typeof onSessionRevoked === "function") {
+        try { onSessionRevoked(result.username); } catch { /* لا نُفشل الخروج بسبب الإغلاق */ }
       }
       clearRefreshCookie();
       res.writeHead(200, { "Content-Type": "application/json" });
@@ -650,8 +655,12 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           try {
             const rawData = JSON.parse(body);
             const data = sanitizePlayerData(rawData);
-            const lastActive = data.last_active || Date.now();
             const existing = memStore.get(username) || getDefaultPlayer(username);
+            // 🛡️ ساعة الخادم هي المرجع الزمني — لا نثق بـlast_active القادم من العميل
+            const serverNow = Date.now();
+            const lastTrusted = Number(existing.updatedAt) || Number(existing.last_active) || 0;
+            const elapsedSec = lastTrusted > 0 ? Math.min(86400, Math.max(1, (serverNow - lastTrusted) / 1000)) : 1;
+            const lastActive = serverNow;
             if (
               data.saveVersion !== undefined &&
               (existing.saveVersion || 0) > 0 &&
@@ -662,8 +671,8 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
               return;
             }
             // مكافحة الغش — تحقق من معدل تغير الموارد
-            const { validateResourceDelta, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange, validateArmyChange, validateInvestmentsChange, validateUpgradesAndResearchChange } = require("../validation/player");
-            const deltaCheck = validateResourceDelta(existing, data);
+            const { validateResourceDelta, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange, validateArmyChange, validateArmyPowerChange, validateInvestmentsChange, validateUpgradesAndResearchChange } = require("../validation/player");
+            const deltaCheck = validateResourceDelta(existing, data, serverNow);
             if (!deltaCheck.ok) {
               logger.warn({ username, reason: deltaCheck.reason }, "AntiCheat rejection");
               res.writeHead(409, { "Content-Type": "application/json" });
@@ -717,6 +726,13 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
               logger.warn({ username, reason: armyCheck.reason }, "AntiCheat rejection (army)");
               res.writeHead(409, { "Content-Type": "application/json" });
               res.end(JSON.stringify({ error: armyCheck.reason }));
+              return;
+            }
+            const powerCheck = validateArmyPowerChange(existing, data, elapsedSec);
+            if (!powerCheck.ok) {
+              logger.warn({ username, reason: powerCheck.reason }, "AntiCheat rejection (army_power)");
+              res.writeHead(409, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: powerCheck.reason }));
               return;
             }
             const investCheck = validateInvestmentsChange(existing, data);

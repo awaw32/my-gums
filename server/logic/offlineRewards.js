@@ -4,13 +4,20 @@ const MAX_OFFLINE_SECONDS = 4 * 3600;
 const MIN_OFFLINE_SECONDS = 60;
 
 // معدلات تقريبية مطابقة لبنية القرى والواحات على الخادم
+// 🛡️ المعرّفات الحقيقية في js/oasis-manager.js أرقام (1..5)، وكانت هذه الخريطة
+// بمفاتيح "oasis_1" فلا تطابق شيئاً، فيأخذ كل واحة الحد الأدنى 5/15ث (خسارة 40×).
 const OASIS_INCOME_MAP = {
-  oasis_1: 5,
-  oasis_2: 15,
-  oasis_3: 35,
-  oasis_4: 80,
-  oasis_5: 200,
+  1: 5,
+  2: 15,
+  3: 35,
+  4: 80,
+  5: 200,
 };
+
+function oasisIdKey(id) {
+  if (typeof id === "number") return id;
+  return Number(String(id || "").replace(/^oasis_/, ""));
+}
 
 /**
  * يحسب مكافآت اللعب أثناء الغياب من حالة اللاعب الموثوقة على الخادم فقط.
@@ -50,7 +57,7 @@ function computeServerOfflineRewards(player, now = Date.now()) {
   const oases = Array.isArray(player.oases) ? player.oases : [];
   for (const o of oases) {
     if (o && o.captured) {
-      const base = OASIS_INCOME_MAP[o.id] || 5;
+      const base = OASIS_INCOME_MAP[oasisIdKey(o.id)] || 5;
       oasisGoldPerSec += base / 15; // دورة الواحات كل 15 ثانية
     }
   }

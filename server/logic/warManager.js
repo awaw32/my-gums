@@ -210,20 +210,24 @@ function createWarManager(deps) {
       return { ok: false, reason: "war_not_active" };
     }
 
-    // 🛡️ منع إرسال نفس الجيش مرتين في نفس الحرب أو في حربين نشطتين معاً
-    if (!Array.isArray(war.deployedLeaders)) war.deployedLeaders = [];
+    war.deployedLeaders = Array.isArray(war.deployedLeaders) ? war.deployedLeaders : [];
     for (const [, otherWar] of activeWars) {
       if (otherWar.status !== "active") continue;
       if (Array.isArray(otherWar.deployedLeaders) && otherWar.deployedLeaders.includes(leader)) {
         return { ok: false, reason: "army_already_deployed", warId: otherWar.id };
       }
     }
-    war.deployedLeaders.push(leader);
 
     // 🛡️ قوة الجيش تُقرأ من worldClients الموثوقة (memStore عند join) وليس من
     // رسالة العميل — تمنع تضخيم نقاط الحرب القبلية عبر قيم قوة وهمية.
     const leaderClient = worldClients.get(leader);
     const armyPower = leaderClient?.army_power || 0;
+    // لا نستهلك النشرة الوحيدة لقائد غير متصل/بقوة صفرية: كان الحجز يحدث قبل
+    // قراءة القوة، فيبقى اللاعب مقفلاً بمساهمة صفرية طوال الحرب.
+    if (!leaderClient || armyPower <= 0) {
+      return { ok: false, reason: "army_unavailable" };
+    }
+    war.deployedLeaders.push(leader);
 
     // التحقق من القائد
     const mySide = side || (war.attacker.name === leader ? "attacker" : "defender");
