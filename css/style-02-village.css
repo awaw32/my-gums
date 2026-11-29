@@ -526,15 +526,15 @@
 /* ====== لوحة اللاعبين ====== */
 .player-panel {
   position: fixed;
-  top: calc(56px + var(--safe-t));
+  top: calc(70px + var(--safe-t));
   right: 8px;
   z-index: 65;
   background: #FAF3E0 !important;
   border: 1.5px solid #C8A25A !important;
   border-radius: 12px;
-  min-width: 170px;
-  max-width: 210px;
-  max-height: 45vh;
+  min-width: 148px;
+  max-width: 185px;
+  max-height: 40vh;
   overflow-y: auto;
   box-shadow: 0 4px 12px rgba(43, 29, 14, 0.18) !important;
   direction: rtl;

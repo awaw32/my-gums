@@ -389,9 +389,10 @@ export class ExtractionMode {
     const oy = 62;
 
     // شريط الحالة أعلى اليسار (بمنأى عن لوحة اللاعبين/الخريطة المصغّرة على اليمين)
-    ctx.fillStyle = "rgba(0,0,0,0.6)";
-    const panelW = 220;
-    ctx.fillRect(8, 8 + oy, panelW, 110);
+    const isNarrow = window.innerWidth < 460;
+    const panelW = isNarrow ? 168 : 220;
+    ctx.fillStyle = "rgba(18, 12, 6, 0.72)";
+    ctx.fillRect(8, 8 + oy, panelW, 118);
 
     ctx.fillStyle = "#FFD700";
     ctx.font = "bold 13px Cairo, sans-serif";
@@ -402,19 +403,19 @@ export class ExtractionMode {
     ctx.font = "bold 11px Cairo, sans-serif";
     ctx.fillText(`✅ المسلَّم: ${this._totalDeposited}`, 14, 48 + oy);
 
-    ctx.fillStyle = "#ff6b6b";
+    ctx.fillStyle = "#ff8585";
     const mins = Math.floor(this._extractionTimer / 60);
     const secs = Math.floor(this._extractionTimer % 60);
     ctx.fillText(`⏱ ${mins}:${secs.toString().padStart(2, '0')}`, 14, 68 + oy);
 
-    ctx.fillStyle = "#a29bfe";
+    ctx.fillStyle = "#e6dcff";
     ctx.fillText(`📦 الحقيبة Lv.${this._currentUpgrades.bagSize}`, 14, 88 + oy);
 
-    ctx.fillStyle = "#fdcb6e";
+    ctx.fillStyle = "#ffe082";
     ctx.fillText(`🏆 المستوى ${this._extractionLevel}`, 14, 108 + oy);
 
     // شريط XP للاستخراج (تحت شريط الذهب)
-    const xpW = 200;
+    const xpW = panelW - 20;
     const xpH = 6;
     const xpX = 18;
     const xpY = 118 + oy;

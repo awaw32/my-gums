@@ -594,12 +594,7 @@ async function init() {
     economy.addRaw("scrolls", 3);
     economy.addRaw("food", 150);
     if (import.meta.env?.DEV) { console.log("🎉 [بونص] تم منح الرصيد الترحيبي للاعب الجديد!"); }
-    // حفظ فوري في قاعدة البيانات عشان ما يضيع البونص
-    networkManager.post(`/api/players/${encodeURIComponent(PLAYER_USERNAME)}`, {
-      cash: economy.cash, gems: economy.gems, gold: economy.gold,
-      hammers: economy.hammers, scrolls: economy.scrolls, food: economy.food,
-      army_power: economy.power, unitLevel: 1, weapons: [], last_active: Date.now()
-    }, { timeout: 5000, retries: 1 }).catch(() => { });
+    // الحفظ الفوري الشامل يتم عبر markPlayerNotNew() -> saveToDB() أدناه
   } else {
     // حفظ حالة الدخول
     networkManager.post(`/api/players/${encodeURIComponent(PLAYER_USERNAME)}`, {
@@ -1146,6 +1141,10 @@ async function init() {
       saveVersion: window._playerSaveVersion || 0,
       last_active: Date.now()
     }).then(res => {
+      if (res === false) {
+        _saveDirty = true;
+        return;
+      }
       if (res && typeof res.saveVersion === 'number') window._playerSaveVersion = res.saveVersion;
     }).catch(e => {
       // 🛡️ 409 stale_save: نسخة الخادم تقدمت (تبويب آخر أو ردّ فعل مفقود).
@@ -1165,6 +1164,7 @@ async function init() {
         }, 800);
         return;
       }
+      _saveDirty = true;
       errorLogger.logWarning("saveToDB", "فشل حفظ بيانات اللاعب", { error: e.message });
     });
   };

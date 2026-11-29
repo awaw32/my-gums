@@ -213,19 +213,23 @@
   flex-direction: column;
   gap: 2px;
   min-width: 54px;
+  background: rgba(250, 243, 224, 0.9);
+  border: 1px solid rgba(200, 162, 90, 0.7);
+  border-radius: 10px;
+  padding: 2px 6px;
 }
 
 #top-bar .top-level-label {
   font-size: 0.66rem;
   font-weight: 900;
-  color: #ffe3a6;
+  color: #2b1d0e;
 }
 
 #top-bar .top-level-track {
   height: 6px;
   border-radius: 4px;
-  background: rgba(0, 0, 0, 0.55);
-  border: 1px solid rgba(201, 162, 74, 0.4);
+  background: rgba(92, 67, 38, 0.22);
+  border: 1px solid rgba(201, 162, 74, 0.45);
   overflow: hidden;
 }
 
@@ -237,7 +241,8 @@
 
 #top-bar .top-level-amount {
   font-size: 0.58rem;
-  color: rgba(255, 233, 190, 0.75);
+  font-weight: 700;
+  color: #5c4326;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2012,7 +2017,7 @@
 .dk-hud-toggle {
   position: absolute;
   z-index: 25;
-  top: calc(var(--safe-t, 0px) + 76px);
+  top: calc(var(--safe-t, 0px) + 124px);
   left: 8px;
   width: 32px;
   height: 32px;
@@ -2293,7 +2298,7 @@ body.dk-lands-mode #screen-content {
 
 .dk-hud-block {
   position: absolute;
-  top: calc(var(--safe-t, 0px) + 72px);
+  top: calc(var(--safe-t, 0px) + 124px);
   left: 0;
   right: 0;
   z-index: 15;
@@ -2304,7 +2309,7 @@ body.dk-lands-mode #screen-content {
 
 .dk-village-pill {
   position: absolute;
-  top: calc(var(--safe-t, 0px) + 72px) !important;
+  top: calc(var(--safe-t, 0px) + 84px) !important;
   left: 50%;
   transform: translateX(-50%);
   z-index: 18;
@@ -2400,7 +2405,7 @@ body.dk-lands-mode #screen-content {
 
 /* شريط عنوان ورقم القرية في الجزء العلوي أسفل شريط العملات */
 #lands-village-info.dk-village-pill {
-  top: calc(var(--safe-t, 0px) + 72px) !important;
+  top: calc(var(--safe-t, 0px) + 84px) !important;
   bottom: auto !important;
   left: 50% !important;
   right: auto !important;
@@ -3068,14 +3073,14 @@ body.dk-lands-mode #screen-content {
 .dk-pw-head {
   font-weight: 800;
   font-size: 0.9rem;
-  color: #ffd89b;
+  color: #2b1d0e;
   margin-bottom: 8px;
 }
 
 .dk-pw-head span {
   font-size: 0.65rem;
-  color: #e8c89a;
-  opacity: 0.85;
+  color: #5c4326;
+  opacity: 0.9;
 }
 
 .dk-pw-row {
@@ -3084,7 +3089,7 @@ body.dk-lands-mode #screen-content {
   gap: 8px;
   font-size: 0.72rem;
   margin-bottom: 6px;
-  color: #f6e0bc;
+  color: #2b1d0e;
 }
 
 .dk-pw-ico {
@@ -3094,14 +3099,15 @@ body.dk-lands-mode #screen-content {
 
 .dk-pw-name {
   min-width: 88px;
-  color: #f6e0bc;
+  font-weight: 700;
+  color: #2b1d0e;
 }
 
 .dk-pw-bar {
   flex: 1;
   height: 6px;
   border-radius: 3px;
-  background: rgba(0, 0, 0, 0.42);
+  background: rgba(200, 162, 90, 0.28);
   overflow: hidden;
 }
 
@@ -3109,20 +3115,21 @@ body.dk-lands-mode #screen-content {
   display: block;
   height: 100%;
   border-radius: 3px;
-  background: linear-gradient(90deg, #f39c12, #ffd89b);
+  background: linear-gradient(90deg, #d97706, #f59e0b);
 }
 
 .dk-pw-val {
   min-width: 56px;
   text-align: left;
   font-variant-numeric: tabular-nums;
-  color: #fff3d6;
-  font-weight: 700;
+  color: #5c4326;
+  font-weight: 800;
 }
 
 .dk-pw-note {
   font-size: 0.66rem;
-  color: #ff9b9b;
+  color: #b91c1c;
+  font-weight: 700;
   margin-top: 6px;
 }
 

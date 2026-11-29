@@ -9,11 +9,12 @@ export class NetworkManager {
     this.apiBase = apiBase;
     this._accessToken = null;
     this.saveLock = false;
+    this._pendingSave = null;
     this.maxRetries = 3;
     this.retryDelay = 1000; // ms
     this.requestTimeout = {
       load: 5000,
-      save: 3000,
+      save: 8000,
       quick: 2000,
     };
   }
@@ -190,11 +191,9 @@ export class NetworkManager {
    * @returns {Promise}
    */
   async saveToDatabase(username, data) {
-    // Prevent concurrent saves
+    // Prevent concurrent saves by queuing the latest snapshot instead of dropping it
     if (this.saveLock) {
-      if (import.meta.env?.DEV) {
-        console.warn('⚠️ [Network] Save already in progress, skipping...');
-      }
+      this._pendingSave = { username, data };
       return false;
     }
 
@@ -213,6 +212,11 @@ export class NetworkManager {
       return result;
     } finally {
       this.saveLock = false;
+      if (this._pendingSave) {
+        const next = this._pendingSave;
+        this._pendingSave = null;
+        this.saveToDatabase(next.username, next.data).catch(() => { });
+      }
     }
   }
 
