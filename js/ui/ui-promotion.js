@@ -72,9 +72,9 @@ GameUI.prototype.buildPromotionScreen = function() {
         </div>
       </div>
     </div>
-    <div id="rewards-page" class="promo-sub-page hidden">
-      <button class="promo-back-btn" id="back-from-rewards" style="font-size:1.2rem">✕</button>
-      <div class="panel-header" style="font-size:1.1rem;margin-bottom:14px">🎁 صندوق المكافآت</div>
+    <div id="rewards-page" class="promo-sub-page hidden dk-screen s11-rewards">
+      <button class="promo-back-btn s11-back" id="back-from-rewards" type="button" aria-label="رجوع">✕</button>
+      <div class="dk-title-bar"><span class="dk-title-diamond"></span><span class="dk-title-text">🎁 صندوق المكافآت</span><span class="dk-title-diamond"></span></div>
       <div class="rewards-content" id="rewards-content"></div>
     </div>
   `;
@@ -91,6 +91,9 @@ GameUI.prototype.renderPromotion = function() {
   });
   const isSubPage = !!this._promoSubPage;
   if (hubGrid) hubGrid.classList.toggle("hidden", isSubPage);
+  // شريط الموسم وبطاقة القطع الأسطورية تخصّ الواجهة الرئيسية فقط — تُخفى في الصفحات الفرعية
+  document.getElementById("dk-season-strip")?.classList.toggle("hidden", isSubPage);
+  document.getElementById("dk-legendary-card")?.classList.toggle("hidden", isSubPage);
   if (header) header.classList.toggle("hidden", isSubPage);
   if (hubGrid && !isSubPage) {
     this._renderPromotionHub();
@@ -1159,56 +1162,88 @@ GameUI.prototype._renderFullRewardsPage = function() {
   const dlState = dl ? dl.getState() : null;
   const allAchievements = ach ? ach.getAll() : [];
   const completed = allAchievements.filter(a => a.completed).length;
+  const claimable = allAchievements.filter(a => a.completed && !a.claimed).length;
   const total = allAchievements.length;
-  let html = `<div class="rw-section"><div class="rw-section-title">📅 المكافأة اليومية</div><div class="rw-daily-grid">`;
+
   const rewards = dlState?.rewards || [];
   const currentDay = dlState?.currentDay || 0;
-  const canClaim = dlState?.canClaim;
+  const canClaim = !!dlState?.canClaim;
   const today = new Date().toDateString();
-  const lastClaim = dlState?.lastClaimDate || "";
-  const isNewDay = lastClaim !== today;
+  const isNewDay = (dlState?.lastClaimDate || "") !== today;
+
+  const RES_ICON = { gold: '🪙', cash: '💵', gems: '💎', scrolls: '📜', hammers: '🔨', artifacts: '🏺', food: '🌾', water: '💧', salt: '🧂' };
+  const fmtReward = (r) => Object.entries(r || {}).map(([k, v]) => `<span class="s11-res"><i>${RES_ICON[k] || '📦'}</i>${Number(v).toLocaleString()}</span>`).join('');
+
+  // ── كبسولة العدد أعلى الصفحة ──
+  let html = `
+    <div class="s11-summary">
+      <div class="s11-sum"><span class="s11-sum-num">${currentDay}/${rewards.length}</span><span class="s11-sum-lbl">أيام متتالية</span></div>
+      <div class="s11-sum"><span class="s11-sum-num">${completed}/${total}</span><span class="s11-sum-lbl">إنجازات مكتملة</span></div>
+      <div class="s11-sum ${claimable ? 'hot' : ''}"><span class="s11-sum-num">${claimable}</span><span class="s11-sum-lbl">جاهز للاستلام</span></div>
+    </div>`;
+
+  // ── المكافأة اليومية ──
+  html += `
+    <div class="s11-card">
+      <div class="s11-card-head"><span class="s11-card-icon">📅</span><span>المكافأة اليومية</span></div>
+      <div class="s11-days">
+  `;
   for (let i = 0; i < rewards.length; i++) {
     const r = rewards[i];
     const dayNum = i + 1;
     const isClaimed = dayNum <= currentDay;
     const isToday = dayNum === currentDay + 1 && isNewDay;
-    html += `<div class="rw-day-card ${isClaimed ? 'claimed' : (isToday ? 'today' : 'locked')}">
-      <div class="rw-day-num">اليوم ${dayNum}</div>
-      <div class="rw-day-icon">${r.icon}</div>
-      <div class="rw-day-label">${r.label}</div>
-      ${isClaimed ? '<div class="rw-day-check">✅</div>' : ''}
-    </div>`;
+    const big = rewards.length >= 6 && dayNum === rewards.length;
+    html += `
+      <div class="s11-day ${isClaimed ? 'claimed' : (isToday ? 'today' : 'locked')} ${big ? 'big' : ''}">
+        <div class="s11-day-num">اليوم ${dayNum}</div>
+        <div class="s11-day-icon">${r.icon}</div>
+        <div class="s11-day-label">${r.label}</div>
+        ${isClaimed ? '<div class="s11-day-check">✓</div>' : (isToday ? '<div class="s11-day-check now">الآن</div>' : '')}
+      </div>`;
   }
   html += `</div>`;
   if (canClaim) {
-    html += `<button class="rw-claim-btn" id="rw-daily-claim">📦 استلم المكافأة اليومية</button>`;
+    html += `<button class="s11-claim-btn" id="rw-daily-claim" type="button">📦 استلم مكافأة اليوم</button>`;
   } else {
-    html += `<div class="rw-daily-done">✅ تم استلام مكافأة اليوم — عد غداً</div>`;
+    html += `<div class="s11-done">✅ تم استلام مكافأة اليوم — عد غداً</div>`;
   }
   html += `</div>`;
-  html += `<div class="rw-section"><div class="rw-section-title">🏆 الإنجازات (${completed}/${total})</div><div class="rw-ach-grid">`;
-  for (const a of allAchievements) {
+
+  // ── الإنجازات ──
+  html += `
+    <div class="s11-card">
+      <div class="s11-card-head"><span class="s11-card-icon">🏆</span><span>الإنجازات</span><span class="s11-count">${completed}/${total}</span></div>
+      <div class="s11-ach-list">
+  `;
+  // القابلة للاستلام أولاً ثم غير المكتملة ثم المستلمة
+  const sorted = [...allAchievements].sort((a, b) => {
+    const ra = a.completed && !a.claimed ? 0 : (!a.claimed ? 1 : 2);
+    const rb = b.completed && !b.claimed ? 0 : (!b.claimed ? 1 : 2);
+    return ra - rb;
+  });
+  for (const a of sorted) {
     const isClaimed = a.claimed;
     const isCompleted = a.completed;
     const pct = a.target > 0 ? Math.min(100, (a.progress / a.target) * 100) : 0;
-    const rewardsStr = a.reward ? Object.entries(a.reward).map(([k, v]) => {
-      const icons = { gold: '🪙', cash: '💵', gems: '💎' };
-      return `${icons[k] || '📦'}${v}`;
-    }).join(' ') : '';
-    html += `<div class="rw-ach-card ${isClaimed ? 'claimed' : ''}">
-      <div class="rw-ach-icon">${a.icon}</div>
-      <div class="rw-ach-info">
-        <div class="rw-ach-title">${a.title}</div>
-        <div class="rw-ach-desc">${a.desc}</div>
-        <div class="rw-ach-track"><div class="rw-ach-fill" style="width:${pct}%"></div></div>
-        <div class="rw-ach-progress">${Math.min(a.progress, a.target)}/${a.target}</div>
-        <div class="rw-ach-reward">${rewardsStr}</div>
-      </div>
-      ${isCompleted && !isClaimed ? `<button class="rw-ach-claim-btn" data-ach-id="${a.id}">📦 استلم</button>` : (isClaimed ? '<div class="rw-ach-done">✅</div>' : '')}
-    </div>`;
+    html += `
+      <div class="s11-ach ${isClaimed ? 'claimed' : ''} ${isCompleted && !isClaimed ? 'ready' : ''}">
+        <div class="s11-ach-icon">${a.icon}</div>
+        <div class="s11-ach-info">
+          <div class="s11-ach-title">${a.title}</div>
+          <div class="s11-ach-desc">${a.desc}</div>
+          <div class="s11-ach-track"><div class="s11-ach-fill" style="width:${pct}%"></div></div>
+          <div class="s11-ach-foot">
+            <span class="s11-ach-progress">${Math.min(a.progress, a.target)}/${a.target}</span>
+            <span class="s11-ach-reward">${fmtReward(a.reward)}</span>
+          </div>
+        </div>
+        ${isCompleted && !isClaimed ? `<button class="s11-ach-claim-btn" data-ach-id="${a.id}" type="button">استلم</button>` : (isClaimed ? '<div class="s11-ach-done">✓</div>' : '')}
+      </div>`;
   }
   html += `</div></div>`;
   container.innerHTML = html;
+
   document.getElementById("rw-daily-claim")?.addEventListener("click", () => {
     if (!dl) return;
     // 🛡️ الاستلام الفعلي يتم على الخادم — هذا الـ callback يُستدعى فقط بعد
@@ -1224,7 +1259,7 @@ GameUI.prototype._renderFullRewardsPage = function() {
       this.showNotification('❌ المكافأة مستلمة مسبقاً');
     }
   });
-  container.querySelectorAll(".rw-ach-claim-btn").forEach(btn => {
+  container.querySelectorAll(".s11-ach-claim-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       const id = btn.dataset.achId;
       if (!ach) return;

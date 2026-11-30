@@ -77,7 +77,8 @@
     // 🖼️ لوحات شاشات موحّدة (السوق · المهام · الإنجازات)
     screenMarket: 'assets/images/ui/screen_market.jpg',
     screenQuests: 'assets/images/ui/screen_quests.jpg',
-    screenAchievements: 'assets/images/ui/screen_achievements.jpg'
+    screenAchievements: 'assets/images/ui/screen_achievements.jpg',
+    screenInventory: 'assets/images/ui/screen_inventory.jpg'
   };
 
   const ALL = Object.assign(

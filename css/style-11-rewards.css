@@ -1,0 +1,428 @@
+/* =============================================================================
+   style-11-rewards.css — صندوق المكافآت (مكافأة يومية + إنجازات)
+   نفس لغة style-10: بطاقة عاجية بإطار ذهبي مزدوج، رأس بطاقة، تدرّج ذهبي للأزرار.
+   ============================================================================= */
+
+/* ── الصفحة نفسها ── */
+.s11-rewards {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 10px 90px;
+  /* الصفحة تعيش داخل .upgrade-panel القابلة للتمرير — لا تُنشئ شريط تمرير داخلياً ثانياً */
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+  background: none;
+  padding: 0 0 90px;
+}
+.s11-rewards .dk-title-bar {
+  margin-bottom: 2px;
+}
+.s11-rewards .s11-back {
+  position: absolute;
+  top: 9px;
+  inset-inline-start: 10px;
+  z-index: 3;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 0.85rem;
+  line-height: 1;
+  margin: 0;
+  background: #fff5df;
+  border: 1.5px solid #c8893a;
+  color: #9a3a1e;
+}
+.s11-rewards .dk-title-bar {
+  padding-inline-start: 42px;
+}
+
+/* ── كبسولات الملخص ── */
+.s11-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.s11-sum {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 7px 4px 6px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #4a2f16, #3a2312);
+  border: 1.5px solid var(--dk-line, #d6ab55);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  color: #ffe9c6;
+}
+.s11-sum.hot {
+  border-color: #ffd54a;
+  box-shadow: 0 0 10px rgba(255, 213, 74, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+.s11-sum-num {
+  font-family: "Cairo", sans-serif;
+  font-size: 1.05rem;
+  font-weight: 900;
+  line-height: 1.1;
+  color: #ffd54a;
+}
+.s11-sum-lbl {
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: #e4cfa5;
+  white-space: nowrap;
+}
+
+/* ── البطاقة العاجية ── */
+.s11-card {
+  position: relative;
+  border-radius: 16px;
+  padding: 10px 10px 12px;
+  background: linear-gradient(180deg, #fffdf5, #f4e6c7);
+  border: 2px solid var(--dk-line, #d6ab55);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+  color: #3d2606;
+}
+.s11-card::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(141, 101, 34, 0.26);
+  pointer-events: none;
+}
+.s11-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 9px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(141, 101, 34, 0.3);
+  font-family: "Amiri", "Cairo", serif;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #5b3a12;
+}
+.s11-card-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: radial-gradient(circle at 30% 25%, #fff7e0, #ecd8ab);
+  border: 1.5px solid rgba(141, 101, 34, 0.35);
+  font-size: 0.95rem;
+}
+.s11-count {
+  margin-inline-start: auto;
+  font-family: "Cairo", sans-serif;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #7a4a05;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(214, 171, 85, 0.25);
+  border: 1px solid rgba(141, 101, 34, 0.3);
+}
+
+/* ── شبكة الأيام ── */
+.s11-days {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.s11-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 4px 7px;
+  border-radius: 12px;
+  background: #fffaf0;
+  border: 1.5px solid rgba(200, 162, 90, 0.6);
+  text-align: center;
+  min-width: 0;
+  transition: transform 0.15s;
+}
+.s11-day.big {
+  grid-column: span 2;
+  background: linear-gradient(180deg, #fff6dc, #f3dfae);
+  border-color: #d6ab55;
+  box-shadow: 0 0 0 1px rgba(214, 171, 85, 0.35) inset;
+}
+.s11-day.today {
+  border-color: #27ae60;
+  background: linear-gradient(180deg, #effcf3, #d6f5e1);
+  box-shadow: 0 0 0 2px rgba(39, 174, 96, 0.25);
+}
+.s11-day.claimed {
+  opacity: 0.72;
+  border-color: #27ae60;
+  background: #eef8f1;
+}
+.s11-day.locked {
+  opacity: 0.7;
+  background: #f5ecd9;
+}
+.s11-day-num {
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: #5c4326;
+}
+.s11-day-icon {
+  font-size: 1.55rem;
+  line-height: 1.15;
+}
+.s11-day.big .s11-day-icon {
+  font-size: 2rem;
+}
+.s11-day-label {
+  font-size: 0.6rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #6b4c24;
+  overflow-wrap: anywhere;
+}
+.s11-day-check {
+  position: absolute;
+  top: -6px;
+  inset-inline-end: -4px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #27ae60;
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 900;
+  border: 1.5px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.s11-day-check.now {
+  width: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.55rem;
+  background: #ffd54a;
+  color: #3d2606;
+}
+
+/* ── زر الاستلام / الحالة ── */
+.s11-claim-btn {
+  width: 100%;
+  margin-top: 10px;
+  padding: 11px;
+  border-radius: 12px;
+  border: 2px solid #b97d0c;
+  background: linear-gradient(180deg, #ffd54a, #e5a51e);
+  color: #2a1809;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #9c6a08, 0 6px 12px rgba(0, 0, 0, 0.25);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.s11-claim-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #9c6a08;
+}
+.s11-done {
+  margin-top: 10px;
+  padding: 9px;
+  text-align: center;
+  border-radius: 12px;
+  background: #eaf7ee;
+  border: 1.5px solid #27ae60;
+  color: #1e8449;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+/* ── قائمة الإنجازات ── */
+.s11-ach-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.s11-ach {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 9px;
+  border-radius: 12px;
+  background: #fffaf0;
+  border: 1.5px solid rgba(200, 162, 90, 0.55);
+}
+.s11-ach.ready {
+  border-color: #d6ab55;
+  background: linear-gradient(180deg, #fff8e3, #f7e9c2);
+  box-shadow: 0 0 0 1px rgba(214, 171, 85, 0.4);
+}
+.s11-ach.claimed {
+  opacity: 0.66;
+  background: #f3e8d2;
+  border-color: rgba(39, 174, 96, 0.5);
+}
+.s11-ach-icon {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: radial-gradient(circle at 30% 25%, #fff7e0, #ecd8ab);
+  border: 1.5px solid rgba(141, 101, 34, 0.35);
+  font-size: 1.35rem;
+}
+.s11-ach-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.s11-ach-title {
+  font-size: 0.82rem;
+  font-weight: 900;
+  color: #3d2606;
+  line-height: 1.2;
+}
+.s11-ach-desc {
+  font-size: 0.66rem;
+  color: #6b4c24;
+  line-height: 1.3;
+}
+.s11-ach-track {
+  height: 6px;
+  border-radius: 4px;
+  background: rgba(141, 101, 34, 0.22);
+  overflow: hidden;
+}
+.s11-ach-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #d4a017, #f59e0b);
+  transition: width 0.3s;
+}
+.s11-ach-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.s11-ach-progress {
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #6b4c24;
+}
+.s11-ach-reward {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.s11-res {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #8a5a18;
+  white-space: nowrap;
+}
+.s11-ach-claim-btn {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #b97d0c;
+  background: linear-gradient(180deg, #ffd54a, #e5a51e);
+  color: #2a1809;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #9c6a08;
+  white-space: nowrap;
+}
+.s11-ach-claim-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #9c6a08;
+}
+.s11-ach-done {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #27ae60;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+
+@media (max-width: 360px) {
+  .s11-days { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .s11-sum-lbl { font-size: 0.55rem; }
+}
+
+/* ── حجاب القراءة أسفل شريط الموارد ──
+   #top-bar شفاف عمداً (style-09) لكن بلا خلفية يمرّ المحتوى المتمرَّر خلفه
+   فيتراكب النص. طبقة ::before داكنة متدرّجة تحفظ الشفافية الجمالية وتضمن
+   قراءة الأرقام فوق أي صفحة. */
+#top-bar::before {
+  content: "";
+  position: absolute;
+  inset: -6px -8px -14px -8px;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg,
+    rgba(30, 17, 6, 0.96) 0%,
+    rgba(36, 21, 9, 0.92) 70%,
+    rgba(36, 21, 9, 0) 100%);
+}
+/* ── ارتفاع الشريط العلوي الحقيقي (صفّان: موارد رئيسية + ثانوية) ──
+   --top-h كان 56px بينما الشريط الحالي صفّان (~100px)، فكان المحتوى يبدأ
+   من تحت الشريط ويُقطع عنوان كل شاشة خلفه. */
+/* القيمة الاحتياطية — يُحدَّثها js/ui/ui-kingdom-screens.js بارتفاع الشريط الفعلي */
+:root { --top-h: 100px; }
+#screen-content { padding-top: var(--top-h); }
+body.dk-lands-mode #screen-content { padding-top: 0 !important; }
+/* ── حالة الفراغ العامة (.empty-state) داخل شاشات s10 الداكنة ──
+   صُمّمت للخلفيات الفاتحة (نص داكن) فتختفي على الخلفية الداكنة. هنا تصبح
+   بطاقة عاجية بنفس لغة البطاقات الأخرى. */
+.s10-screen .empty-state,
+.s11-rewards .empty-state {
+  margin: 6px 0 2px;
+  padding: 22px 16px;
+  border-radius: 14px;
+  border: 2px dashed rgba(141, 101, 34, 0.45);
+  background: linear-gradient(180deg, #fffdf5, #f4e6c7);
+  color: #3d2606 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+.s10-screen .empty-state-icon,
+.s11-rewards .empty-state-icon { font-size: 2rem; }
+.s10-screen .empty-state-title,
+.s11-rewards .empty-state-title {
+  color: #3d2606 !important;
+  font-weight: 900;
+  font-size: 0.9rem;
+  margin-top: 4px;
+}
+.s10-screen .empty-state-desc,
+.s11-rewards .empty-state-desc {
+  color: #6b4c24 !important;
+  font-size: 0.74rem;
+  margin-top: 2px;
+}
+/* بطاقة الفراغ تمتد على كامل شبكة المخزون */
+.s10-inv-grid .empty-state, .s10-craft-grid .empty-state { grid-column: 1 / -1; }

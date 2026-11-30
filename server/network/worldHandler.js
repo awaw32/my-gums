@@ -199,8 +199,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           allianceId: persisted?.allianceId || "",
           br_hp: msg.br_hp ?? 120,
           br_alive: msg.br_alive ?? true,
-          buildings: msg.buildings || {},
-          research: msg.research || {},
+          // 🛡️ المباني والبحوث تُقرأ من البيانات المحفوظة الموثوقة (مُحقَّقة عند الحفظ)
+          // وليس من رسالة join — كانت تأتي من العميل فيستطيع تضخيم HP (barracksHp)
+          // والدفاع/التفادي (research) بلا أي تكلفة قبل معركة PvP يحسمها الخادم.
+          buildings: persisted?.buildings || {},
+          research: persisted?.research || {},
           partyCode: null,
           // 🎨 مظاهر بصرية بحتة — تُقرأ من البيانات المحفوظة الموثوقة فقط
           cosmetics: persisted?.cosmetics || { swordSkin: "", camelSkin: "", titleColor: "", owned: [] },
@@ -310,6 +313,18 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
               if (Array.isArray(savedPower.weapons)) {
                 c.weapons = savedPower.weapons;
               }
+              // 🛡️ نفس المبدأ لبقية مدخلات computePlayerStats: تُقرأ من آخر حفظ
+              // موثوق حتى تنعكس ترقية المباني/البحوث/المستويات على PvP فوراً
+              // وبلا أي ادّعاء من العميل.
+              if (savedPower.buildings && typeof savedPower.buildings === "object") c.buildings = savedPower.buildings;
+              if (savedPower.research && typeof savedPower.research === "object") c.research = savedPower.research;
+              if (Number.isFinite(savedPower.level)) c.level = savedPower.level;
+              if (Number.isFinite(savedPower.unitLevel)) c.unitLevel = savedPower.unitLevel;
+              if (Number.isFinite(savedPower.trainingLevel)) c.trainingLevel = savedPower.trainingLevel;
+              if (Number.isFinite(savedPower.prestigeLevel)) c.prestigeLevel = savedPower.prestigeLevel;
+              if (Number.isFinite(savedPower.armyYardLevel)) c.armyYardLevel = savedPower.armyYardLevel;
+              if (Number.isFinite(savedPower.knowledgeLevel)) c.knowledgeLevel = savedPower.knowledgeLevel;
+              if (typeof savedPower.knowledgeType === "string") c.knowledgeType = savedPower.knowledgeType;
             }
           }
           if (msg.br_hp !== undefined) c.br_hp = Math.max(0, msg.br_hp);

@@ -61,7 +61,26 @@ function shell({ title, subtitle, bannerKey, chipId, chipLabel }) {
   return div;
 }
 
+/** يزامن --top-h مع ارتفاع #top-bar الفعلي (صفّان: موارد رئيسية + ثانوية).
+ *  الشريط position:absolute (style-09 §17) فلا يدفع المحتوى؛ بدل هذه المزامنة
+ *  كان عنوان كل شاشة يُقطع خلفه. */
+function syncTopbarHeight() {
+  const bar = document.getElementById('top-bar');
+  if (!bar) return;
+  const apply = () => {
+    const h = Math.ceil(bar.getBoundingClientRect().height);
+    if (h > 0) document.documentElement.style.setProperty('--top-h', h + 'px');
+  };
+  apply();
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(apply).observe(bar);
+  else window.addEventListener('resize', apply);
+}
+
 export function injectKingdomScreens(GameUI) {
+  if (typeof document !== 'undefined' && !window.__dkTopbarSync) {
+    window.__dkTopbarSync = true;
+    syncTopbarHeight();
+  }
 
   /* ───────────────────────── الإنجازات ───────────────────────── */
 
@@ -238,7 +257,7 @@ export function injectKingdomScreens(GameUI) {
     const div = shell({
       title: '🎒 التصنيع والمخزون',
       subtitle: 'إدارة الشنطة · الأدوات القتالية · ورشة التصنيع',
-      bannerKey: '',
+      bannerKey: 'screenInventory',
       chipId: 's10-inv-chip',
       chipLabel: '0/20',
     });
