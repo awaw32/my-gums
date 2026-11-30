@@ -1126,7 +1126,10 @@ async function init() {
       story: storyManager.getSaveData(),
       brWins: window._brWinsGlobal || 0,
       brKills: window._brKillsGlobal || 0,
-      landsState: village.getLandsState(),
+      // 🛡️ كان الاستدعاء village.getLandsState() — دالة لا وجود لها، فكانت كل عملية
+      // حفظ تُرمي TypeError وتُلغى قبل الإرسال (يضيع تقدم المباني). المصدر
+      // الحقيقي لحالة الأراضي على العميل هو ui._landsState.
+      landsState: (ui._landsState && typeof ui._landsState === "object") ? ui._landsState : {},
       hero: hero.getSaveData(),
       loadout: loadoutManager.getSaveData(),
       market: tradeMarket.getSaveData(),
