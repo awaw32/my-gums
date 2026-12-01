@@ -8,7 +8,10 @@
    ============================================================ */
 
 /* ── الحاوية: شريط علوي شفّاف بزجاج عاجي رقيق حدّه ذهبي ── */
-.dk-hud-block {
+/* بادئة body مقصودة: حزمة الإنتاج تُرتّب الملفات أبجديًا داخل CSS واحد،
+   فقاعدة لاحقة بنفس الأفضلية كانت تُلغي الخلفية (`background:0 0 !important`).
+   رفع الأفضلية يضمن التطبيق بغض النظر عن ترتيب الحزمة. */
+body .dk-hud-block {
   background: linear-gradient(
     180deg,
     rgba(255, 250, 238, 0.82),
@@ -27,7 +30,7 @@
 }
 
 /* عند الطيّ يبقى شريطاً رفيعاً فقط */
-.dk-hud-block.dk-collapsed {
+body .dk-hud-block.dk-collapsed {
   max-height: 0 !important;
   padding: 0 !important;
   border-color: transparent !important;
@@ -35,7 +38,7 @@
 }
 
 /* ── أيقونات الغنائم/الخريطة ── */
-.dk-icon-row {
+body .dk-icon-row {
   padding: 6px 6px 0 42px !important; /* 42px يُفسح مكان زر الطيّ ◀ كما كان */
   column-gap: 4px !important;
   row-gap: 7px !important;
@@ -43,11 +46,11 @@
   margin-bottom: 10px !important;
 }
 
-.dk-icon-col {
+body .dk-icon-col {
   pointer-events: auto;
 }
 
-.dk-icon-frame {
+body .dk-icon-frame {
   background: linear-gradient(180deg, #fbeccb, #e2c283 55%, #c9a24a) !important;
   border: 1.5px solid #a9803a !important;
   box-shadow:
@@ -57,33 +60,33 @@
 }
 
 /* منع تفعيل/تمييز الأيقونة على الهاتف أثناء السحب على الخريطة */
-.dk-icon-frame,
-.dk-icon-label {
+body .dk-icon-frame,
+body .dk-icon-label {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
 }
 
-.dk-icon-frame img,
-.dk-icon-frame .dk-icon-img {
+body .dk-icon-frame img,
+body .dk-icon-frame .dk-icon-img {
   filter: drop-shadow(0 1px 1px rgba(90, 52, 24, 0.35)) !important;
 }
 
 /* تسميات الأيقونات: حِبر داكن فوق الزجاج الفاتح بدل أبيض بظلّ أسود */
-.dk-icon-label {
+body .dk-icon-label {
   color: #3a2312 !important;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) !important;
   font-weight: 900 !important;
 }
 
 /* ── شرائح المهام: نفس عاجية المشروع، بلا ظلّ أسود ثقيل ── */
-.dk-mission-row {
+body .dk-mission-row {
   gap: 6px !important;
   margin-top: 0 !important;
   padding: 0 7px !important;
 }
 
-.dk-mission {
+body .dk-mission {
   background: linear-gradient(
     180deg,
     rgba(255, 253, 246, 0.96),
@@ -95,12 +98,12 @@
     0 3px 8px rgba(90, 52, 24, 0.16) !important;
 }
 
-.dk-mission-label {
+body .dk-mission-label {
   color: #4a2f13 !important;
 }
 
 /* ── زر طيّ الشريط (إن وُجد) ── */
-.dk-hud-toggle {
+body .dk-hud-toggle {
   background: rgba(255, 250, 238, 0.9) !important;
   border: 1.5px solid rgba(201, 162, 74, 0.7) !important;
   color: #3a2312 !important;
