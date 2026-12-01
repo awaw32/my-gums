@@ -102,8 +102,10 @@ export function aStar(startX, startY, endX, endY) {
         path.unshift({ x: wp.x, y: wp.y });
         ck = cameFrom.get(ck);
       }
-      const sp = worldPos(start.col, start.row);
-      path.unshift({ x: sp.x, y: sp.y });
+      // 🛡️ لا نُضيف مركز خلية البداية إلى المسار: هو ليس نقطة وجهة، وقد يكون
+      // داخل منطقة اصطدام صخرة (مركز الخلية يبعد عن الصخرة أقل من نصف قطرها +
+      // هامش القائد) فيمشي القائد نحوه، تفشل كل محاولات الانزلاق ويعلق للأبد.
+      // أول نقطة في المسار هي أول خلية مجاورة فعلية بعد البداية.
       return path;
     }
 
@@ -180,7 +182,9 @@ export function simplifyPath(path) {
 export function computePath(startX, startY, endX, endY) {
   const raw = aStar(startX, startY, endX, endY);
   const simplified = simplifyPath(raw);
-  if (simplified) return simplified;
+  // [] تعني أن البداية والنهاية في نفس خلية الشبكة (aStar لا يبني مساراً) —
+  // نُعيد نقطة النقر نفسها كي يتقدّم القائد داخل الخلية بدل التجمد.
+  if (simplified && simplified.length) return simplified;
   return [{ x: endX, y: endY }];
 }
 

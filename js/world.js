@@ -1,7 +1,8 @@
 import { GameEngine } from "./engine.js";
 import {
   initCollisionGrid,
-  markObstacle
+  markObstacle,
+  computePath
 } from "./pathfinding.js";
 import { spawnHitEffect, spawnMonsterDeathEffect, spawnComboEffect } from "./combat/combat-effects.js";
 import { showPvPDefeat } from "./ui/context-menu.js";
@@ -1030,12 +1031,12 @@ export class WorldMap {
           } else {
             const vx = (wdx / wdist) * h.speed * dt * slowMult;
             const vy = (wdy / wdist) * h.speed * dt * slowMult;
-            this._applyLeaderMovement(vx, vy);
+            this._trackLeaderProgress(this._applyLeaderMovement(vx, vy), dt);
           }
         } else {
           const vx = (dx / dist) * h.speed * dt * slowMult;
           const vy = (dy / dist) * h.speed * dt * slowMult;
-          this._applyLeaderMovement(vx, vy);
+          this._trackLeaderProgress(this._applyLeaderMovement(vx, vy), dt);
         }
       } else {
         h.attackCD -= dt;
@@ -1113,7 +1114,7 @@ export class WorldMap {
       const slowMult = (this._stompSlowTimer > 0 ? 0.5 : 1) * this._thirstSlowMult();
       const vx = (dx / dist) * h.speed * dt * slowMult;
       const vy = (dy / dist) * h.speed * dt * slowMult;
-      this._applyLeaderMovement(vx, vy);
+      this._trackLeaderProgress(this._applyLeaderMovement(vx, vy), dt);
     }
   }
 
@@ -1122,7 +1123,8 @@ export class WorldMap {
    */
   _applyLeaderMovement(vx, vy) {
     const h = this.leader;
-    if (!h) return;
+    if (!h) return 0;
+    const startX = h.x, startY = h.y;
     const hr = 16;
     const obstacles = this.MAP_OBSTACLES || [];
 
@@ -1144,10 +1146,12 @@ export class WorldMap {
       h.y = newY;
     } else {
       let slid = false;
-      if (!collides(newX, h.y)) {
+      // ⚠️ حركة محور بصفر إزاحة كانت تُعتبر "انزلاقاً ناجحاً" فتمنع محاولة
+      // الانزلاق المماسي — سبب رئيسي للثبات عند حافة صخرة.
+      if (Math.abs(vx) > 0.01 && !collides(newX, h.y)) {
         h.x = newX;
         slid = true;
-      } else if (!collides(h.x, newY)) {
+      } else if (Math.abs(vy) > 0.01 && !collides(h.x, newY)) {
         h.y = newY;
         slid = true;
       }
@@ -1159,11 +1163,16 @@ export class WorldMap {
         const tx = -dy / dist;
         const ty = dx / dist;
         const dot = vx * tx + vy * ty;
-        const slideX = h.x + tx * dot;
-        const slideY = h.y + ty * dot;
-        if (!collides(slideX, slideY)) {
-          h.x = slideX;
-          h.y = slideY;
+        const step = Math.hypot(vx, vy) || 0.6;
+        // عند التوجّه العمودي على الحافة يكون المسقط صفراً: نجرّب خطوة مماسية
+        // بالحجم الكامل في الاتجاهين بدل التجمد في مكانه.
+        const magnitude = Math.abs(dot) > 0.01 ? Math.abs(dot) : step;
+        if (!collides(h.x + tx * magnitude, h.y + ty * magnitude)) {
+          h.x += tx * magnitude;
+          h.y += ty * magnitude;
+        } else if (!collides(h.x - tx * magnitude, h.y - ty * magnitude)) {
+          h.x -= tx * magnitude;
+          h.y -= ty * magnitude;
         }
       }
     }
@@ -1180,6 +1189,29 @@ export class WorldMap {
         h.x = rock.x + Math.cos(ang) * minD;
         h.y = rock.y + Math.sin(ang) * minD;
       }
+    }
+    return Math.hypot(h.x - startX, h.y - startY);
+  }
+
+  /**
+   * 🧭 حارس تقدّم القائد: أي وجهة يستحيل الوصول إليها كانت تُجمّده للأبد
+   * (pathIdx لا يتقدم لأن المسافة > 8، والحركة صفر). بعد 0.35ث بلا تقدّم
+   * نتجاوز الوجهة الحالية، وإن كانت الأخيرة نعيد حساب المسار نحو هدف النقر.
+   */
+  _trackLeaderProgress(moved, dt) {
+    const h = this.leader;
+    if (!h || !h.path || h.pathIdx >= h.path.length) {
+      if (h) h._stuckTime = 0;
+      return;
+    }
+    if (moved < 0.02) h._stuckTime = (h._stuckTime || 0) + dt;
+    else h._stuckTime = 0;
+    if (h._stuckTime < 0.35) return;
+    h._stuckTime = 0;
+    h.pathIdx++;
+    if (h.pathIdx >= h.path.length && this._moveTargetX != null && this._moveTargetY != null) {
+      h.path = computePath(h.x, h.y, this._moveTargetX, this._moveTargetY);
+      h.pathIdx = 0;
     }
   }
 
