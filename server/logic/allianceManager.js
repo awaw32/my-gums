@@ -1,7 +1,5 @@
 "use strict";
 
-const logger = require("../logger");
-
 /**
  * server/logic/allianceManager.js
  * ============================================================================
@@ -58,7 +56,7 @@ function createAllianceManager(deps) {
   const {
     worldClients, memStore, markDirty, getDefaultPlayer,
     TRIBAL_RANKS, getRank, createAllianceRecord, saveAlliance, getAlliance,
-    getAllianceIdByName, nameTaken, searchAlliancesByName, escapeHtml,
+    nameTaken, searchAlliancesByName, escapeHtml,
   } = deps;
 
   // ==================== أدوات مساعدة ====================

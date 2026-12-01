@@ -771,7 +771,9 @@
 /* المبنى = صندوق الحوض نفسه: المقاس يُضبط inline بنِسَب ٪ من لوحة الخريطة */
 .dk-building {
   position: absolute;
-  transform: translate(-50%, -50%);
+  /* --dk-nudge-y: إزاحة تصحيحية صغيرة (≤24px) تضبطها JS حين يغطي شريط
+     المهام اسم مبنى في الصف العلوي، بدل قصّ الاسم أو إخفائه. */
+  transform: translate(-50%, calc(-50% + var(--dk-nudge-y, 0px)));
   background: none;
   border: none;
   padding: 0;

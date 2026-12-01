@@ -97,6 +97,32 @@ function layoutLandsCanvas() {
   canvas.style.height = ch + "px";
   canvas.style.left = Math.round((w - cw) / 2) + "px";
   canvas.style.top = Math.round((h - ch) / 2) + "px";
+  nudgeLandsBuildings();
+}
+
+/**
+ * شرائح المهام تعوم فوق الخريطة، فكانت تغطي اسمَي الصف العلوي من المباني
+ * (مخزن الموارد / مخيم الجنود) فيظهر الاسم مقصوصاً من الأعلى. نُزيح المبنى
+ * المتعارض للأسفل بمقدار الفرق (بحد أقصى 24px) — إزاحة لا تُدرك بصرياً
+ * وتحفظ الاسم كاملاً. تُستدعى بعد كل تخطيط أو إعادة رسم أو طيّ للأيقونات.
+ */
+function nudgeLandsBuildings() {
+  const row = document.getElementById("dk-mission-row");
+  const hud = document.getElementById("dk-hud-block");
+  const box = document.getElementById("lands-buildings");
+  if (!row || !box) return;
+  const hidden = !!hud && hud.classList.contains("dk-collapsed");
+  const hudBottom = hidden ? 0 : row.getBoundingClientRect().bottom;
+  box.querySelectorAll(".dk-building").forEach((el) => {
+    el.style.setProperty("--dk-nudge-y", "0px");
+    if (hidden || !hudBottom) return;
+    const plate = el.querySelector(".dk-b-plate");
+    if (!plate) return;
+    const top = plate.getBoundingClientRect().top;
+    if (!top) return;
+    const dy = Math.max(0, Math.min(24, Math.ceil(hudBottom + 6 - top)));
+    if (dy > 0) el.style.setProperty("--dk-nudge-y", dy + "px");
+  });
 }
 /* ══════════════════════════════════════════════════════════════════
  *  💰 المحفظة — كل عملة مستخدمة فعلاً في اللعبة، ومكانها الواحد
@@ -563,6 +589,8 @@ function renderLandsBuildings(ui) {
     btn.addEventListener("click", () => ui._onLandsBuildingClick(b.id));
     container.appendChild(btn);
   }
+  // بعد غرس المباني: إزاحة أي اسم يتعارض مع شرائح المهام
+  requestAnimationFrame(nudgeLandsBuildings);
 
   // شريط القرية
   const infoEl = document.getElementById("lands-village-info");

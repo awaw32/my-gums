@@ -28,7 +28,6 @@ const ANIM_STATES = {
 };
 
 const INK = "#3b2010";
-const INK_SOFT = "#5b3418";
 
 function getAnimProfile(state, frame) {
   if (state === "idle") {

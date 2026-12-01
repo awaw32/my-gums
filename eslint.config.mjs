@@ -1,7 +1,7 @@
 import globals from "globals";
 
 export default [
-  { ignores: ['node_modules/', 'assets/', 'tests/', 'my-gums/'] },
+  { ignores: ['node_modules/', 'assets/', 'tests/', 'my-gums/', 'dist/'] },
   {
     files: ['js/**/*.js'],
     languageOptions: {

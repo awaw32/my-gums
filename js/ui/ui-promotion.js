@@ -1,7 +1,7 @@
 
 import { WEAPON_COMBAT_STATS } from "../combat/weapon-system.js";
 import { TradeMarket } from "../trade-market.js";
-import { renderKingdomBuildings, KINGDOM_BUILDING_DEFS, KINGDOM_BUILDING_IDS } from "../kingdom-buildings.js";
+import { renderKingdomBuildings, KINGDOM_BUILDING_DEFS } from "../kingdom-buildings.js";
 
 export function injectPromotionMethods(GameUI) {
 

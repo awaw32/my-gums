@@ -576,6 +576,23 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       const username = raw;
 
       if (req.method === "GET") {
+        // 🛡️ كان هذا المسار مفتوحاً بلا توكن: أي زائر يقرأ النقد والمخزون
+        // والموقع والاستثمارات لكل لاعب. العميل لا يطلب إلا ملفه هو، لذا نطلب
+        // توكناً صالحاً ونسمح بصاحبه فقط — أرخص إغلاق بلا كسر أي شاشة.
+        const { verifyToken, isTokenCurrent } = require("../network/auth");
+        const authHeader = req.headers["authorization"];
+        const token = authHeader && authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+        const auth = token ? verifyToken(token) : { valid: false };
+        if (!auth.valid || !isTokenCurrent(auth, memStore.get(auth.username))) {
+          res.writeHead(401, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "auth required" }));
+          return true;
+        }
+        if (String(auth.username).toLowerCase() !== String(username).toLowerCase()) {
+          res.writeHead(403, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "forbidden" }));
+          return true;
+        }
         if (!databaseHelper.mongoConnected) {
           let data = { ...(memStore.get(username) || getDefaultPlayer(username)) };
           delete data.password;

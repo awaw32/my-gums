@@ -1,6 +1,7 @@
 "use strict";
 
 const { z } = require("zod");
+const { INVESTMENT_DEFS, CAP_HOURS } = require("../logic/investmentServer");
 
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype", "_isAdmin", "isAdmin", "password", "token", "tokenVersion"]);
 
@@ -498,6 +499,11 @@ function validateInvestmentsChange(existing, incoming) {
     if (typeof pending !== "object" || pending === null || Array.isArray(pending)) {
       return { ok: false, reason: "invalid investments.pending" };
     }
+    // 🛡️ pending مخزن تراكمي يرسله العميل. كان مقبولاً حتى 1e12 بلا سقف،
+    // فيمكن لعميل معدّل ملؤه ثم تحصيله عبر /invest (التحصيل يقصّ على سقف
+    // المستوى لكنه يبدأ من هذه القيمة). نُعيد تقييده بسقف الخادم الحقيقي:
+    // hourly × level × CAP_HOURS لكل مورد، ونحذف المفاتيح غير المعروفة.
+    // أولاً: رفض أي قيمة سالبة/غير رقمية (بأي شكل قديم أو جديد) قبل التطبيع.
     for (const [k, val] of Object.entries(pending)) {
       if (typeof val === "number") {
         if (!Number.isFinite(val) || val < 0) {
@@ -512,6 +518,26 @@ function validateInvestmentsChange(existing, incoming) {
       } else {
         return { ok: false, reason: `investments.pending.${k} invalid` };
       }
+    }
+    const effLevels = (levels && typeof levels === "object") ? levels : (existing.investments?.levels || {});
+    for (const [id, bucket] of Object.entries(pending)) {
+      const def = INVESTMENT_DEFS[id];
+      if (!def || !bucket || typeof bucket !== "object" || Array.isArray(bucket)) {
+        delete pending[id];
+        continue;
+      }
+      const lvl = Math.max(0, Math.min(def.maxLevel, Number(effLevels[id]) || 0));
+      for (const [res, amt] of Object.entries(bucket)) {
+        if (typeof amt !== "number" || !Number.isFinite(amt) || amt < 0) {
+          return { ok: false, reason: `investments.pending.${id}.${res} invalid` };
+        }
+        const perHour = Number(def.hourly[res]) || 0;
+        if (perHour <= 0) { delete bucket[res]; continue; }
+        const cap = perHour * lvl * CAP_HOURS;
+        if (cap <= 0) { delete bucket[res]; continue; }
+        if (amt > cap) bucket[res] = cap;
+      }
+      if (Object.keys(bucket).length === 0) delete pending[id];
     }
   }
   return { ok: true };

@@ -157,7 +157,7 @@ export class KingdomBuildings {
 }
 
 /** رسم بطاقات مباني المملكة (HTML) — تُزرع في أي حاوية */
-export function renderKingdomBuildings(kb, economy) {
+export function renderKingdomBuildings(kb, _economy) {
   const cards = KINGDOM_BUILDING_IDS.map((id) => {
     const def = KINGDOM_BUILDING_DEFS[id];
     const lvl = kb.getLevel(id);

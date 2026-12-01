@@ -269,7 +269,6 @@ function drawDamascus(tier, ids) {
 /* ═══════════════════════ 5) القوس الناري (w5) ═══════════════════════ */
 
 function drawFireBow(tier, ids) {
-  const t = Math.max(tier, 2);
   return `
     <path d="M26 14 C 6 42 6 70 28 98" fill="none" stroke="#6d2a10" stroke-width="8" stroke-linecap="round"/>
     <path d="M26 14 C 6 42 6 70 28 98" fill="none" stroke="#ff9a3c" stroke-width="3" stroke-linecap="round" opacity="0.9"/>
