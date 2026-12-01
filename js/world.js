@@ -1031,12 +1031,12 @@ export class WorldMap {
           } else {
             const vx = (wdx / wdist) * h.speed * dt * slowMult;
             const vy = (wdy / wdist) * h.speed * dt * slowMult;
-            this._trackLeaderProgress(this._applyLeaderMovement(vx, vy), dt);
+            this._trackLeaderProgress(this._applyLeaderMovement(vx, vy), dt, Math.hypot(vx, vy));
           }
         } else {
           const vx = (dx / dist) * h.speed * dt * slowMult;
           const vy = (dy / dist) * h.speed * dt * slowMult;
-          this._trackLeaderProgress(this._applyLeaderMovement(vx, vy), dt);
+          this._trackLeaderProgress(this._applyLeaderMovement(vx, vy), dt, Math.hypot(vx, vy));
         }
       } else {
         h.attackCD -= dt;
@@ -1114,7 +1114,7 @@ export class WorldMap {
       const slowMult = (this._stompSlowTimer > 0 ? 0.5 : 1) * this._thirstSlowMult();
       const vx = (dx / dist) * h.speed * dt * slowMult;
       const vy = (dy / dist) * h.speed * dt * slowMult;
-      this._trackLeaderProgress(this._applyLeaderMovement(vx, vy), dt);
+      this._trackLeaderProgress(this._applyLeaderMovement(vx, vy), dt, Math.hypot(vx, vy));
     }
   }
 
@@ -1166,7 +1166,9 @@ export class WorldMap {
         const step = Math.hypot(vx, vy) || 0.6;
         // عند التوجّه العمودي على الحافة يكون المسقط صفراً: نجرّب خطوة مماسية
         // بالحجم الكامل في الاتجاهين بدل التجمد في مكانه.
-        const magnitude = Math.abs(dot) > 0.01 ? Math.abs(dot) : step;
+        // مسقط صغير (0.03px) كان يجعل القائد يزحف بلا فائدة؛ نضمن خطوة
+        // مماسية ذات معنى حتى يخرج من زاوية الصخرة فعلياً.
+        const magnitude = Math.max(Math.abs(dot), step * 0.5);
         if (!collides(h.x + tx * magnitude, h.y + ty * magnitude)) {
           h.x += tx * magnitude;
           h.y += ty * magnitude;
@@ -1198,21 +1200,34 @@ export class WorldMap {
    * (pathIdx لا يتقدم لأن المسافة > 8، والحركة صفر). بعد 0.35ث بلا تقدّم
    * نتجاوز الوجهة الحالية، وإن كانت الأخيرة نعيد حساب المسار نحو هدف النقر.
    */
-  _trackLeaderProgress(moved, dt) {
+  _trackLeaderProgress(moved, dt, step = 0) {
     const h = this.leader;
     if (!h || !h.path || h.pathIdx >= h.path.length) {
-      if (h) h._stuckTime = 0;
+      if (h) { h._stuckTime = 0; h._repathCount = 0; }
       return;
     }
-    if (moved < 0.02) h._stuckTime = (h._stuckTime || 0) + dt;
-    else h._stuckTime = 0;
-    if (h._stuckTime < 0.35) return;
+    // التقدّم الحقيقي يجب أن يقارب خطوة الحركة؛ 0.03px ليست تقدماً.
+    const threshold = Math.max(0.4, step * 0.35);
+    if (moved < threshold) h._stuckTime = (h._stuckTime || 0) + dt;
+    else { h._stuckTime = 0; h._repathCount = 0; }
+    if (h._stuckTime < 0.3) return;
     h._stuckTime = 0;
-    h.pathIdx++;
-    if (h.pathIdx >= h.path.length && this._moveTargetX != null && this._moveTargetY != null) {
-      h.path = computePath(h.x, h.y, this._moveTargetX, this._moveTargetY);
-      h.pathIdx = 0;
+
+    // 🧭 المسار يصبح قديماً بعد الانزلاق حول صخرة: الـwaypoint التالي قد يكون
+    // داخل الصخرة. الأصح إعادة الحساب من الموضع الحالي نحو هدف النقر، وتجاوز
+    // الوجهة فقط إذا تكرّر الفشل بعد عدة إعادات حساب.
+    const hasTarget = this._moveTargetX != null && this._moveTargetY != null;
+    h._repathCount = (h._repathCount || 0) + 1;
+    if (hasTarget && h._repathCount <= 6) {
+      const repathed = computePath(h.x, h.y, this._moveTargetX, this._moveTargetY);
+      if (repathed && repathed.length) {
+        h.path = repathed;
+        h.pathIdx = 0;
+        return;
+      }
     }
+    h._repathCount = 0;
+    h.pathIdx++;
   }
 
   // 🏜️ العطش المنخفض (<20) يبطئ الحركة 30% — تحفيز للعودة للواحة
