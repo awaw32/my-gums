@@ -1,0 +1,137 @@
+/* ============================================================
+   style-12-hud.css — طبقة HUD العلوية فوق الخريطة
+   ------------------------------------------------------------
+   الزجاج هنا «فاتح دافئ» لا داكن: المشروع كله بنمط فاتح عاجي، وشرائح
+   المهام نفسها عاجية بنصّ داكن. لوحة داكنة خلفها كانت تقطع الانسجام
+   وتخالف قاعدة «لا بوكسات سوداء مصمتة» فوق الخريطة.
+   الألوان مأخوذة من متغيّرات المشروع (--dk-line / --dk-ink).
+   ============================================================ */
+
+/* ── الحاوية: شريط علوي شفّاف بزجاج عاجي رقيق حدّه ذهبي ── */
+.dk-hud-block {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 250, 238, 0.82),
+    rgba(246, 233, 205, 0.72)
+  ) !important;
+  border: 1.5px solid rgba(201, 162, 74, 0.55) !important;
+  border-radius: 14px !important;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.85) inset,
+    0 4px 12px rgba(90, 52, 24, 0.16) !important;
+  -webkit-backdrop-filter: blur(6px) saturate(1.05);
+  backdrop-filter: blur(6px) saturate(1.05);
+  padding: 5px 7px 6px !important;
+  pointer-events: auto;
+  max-height: 400px; /* يتسع لصفّ أيقونات + شرائح المهام */
+}
+
+/* عند الطيّ يبقى شريطاً رفيعاً فقط */
+.dk-hud-block.dk-collapsed {
+  max-height: 0 !important;
+  padding: 0 !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* ── أيقونات الغنائم/الخريطة ── */
+.dk-icon-row {
+  padding: 6px 6px 0 42px !important; /* 42px يُفسح مكان زر الطيّ ◀ كما كان */
+  column-gap: 4px !important;
+  row-gap: 7px !important;
+  align-items: start;
+  margin-bottom: 10px !important;
+}
+
+.dk-icon-col {
+  pointer-events: auto;
+}
+
+.dk-icon-frame {
+  background: linear-gradient(180deg, #fbeccb, #e2c283 55%, #c9a24a) !important;
+  border: 1.5px solid #a9803a !important;
+  box-shadow:
+    0 1px 0 rgba(255, 250, 232, 0.9) inset,
+    0 2px 4px rgba(90, 52, 24, 0.28) !important;
+  border-radius: 9px !important;
+}
+
+/* منع تفعيل/تمييز الأيقونة على الهاتف أثناء السحب على الخريطة */
+.dk-icon-frame,
+.dk-icon-label {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.dk-icon-frame img,
+.dk-icon-frame .dk-icon-img {
+  filter: drop-shadow(0 1px 1px rgba(90, 52, 24, 0.35)) !important;
+}
+
+/* تسميات الأيقونات: حِبر داكن فوق الزجاج الفاتح بدل أبيض بظلّ أسود */
+.dk-icon-label {
+  color: #3a2312 !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  font-weight: 900 !important;
+}
+
+/* ── شرائح المهام: نفس عاجية المشروع، بلا ظلّ أسود ثقيل ── */
+.dk-mission-row {
+  gap: 6px !important;
+  margin-top: 0 !important;
+  padding: 0 7px !important;
+}
+
+.dk-mission {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 253, 246, 0.96),
+    rgba(244, 231, 202, 0.96)
+  ) !important;
+  border: 1.5px solid rgba(201, 162, 74, 0.75) !important;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 3px 8px rgba(90, 52, 24, 0.16) !important;
+}
+
+.dk-mission-label {
+  color: #4a2f13 !important;
+}
+
+/* ── زر طيّ الشريط (إن وُجد) ── */
+.dk-hud-toggle {
+  background: rgba(255, 250, 238, 0.9) !important;
+  border: 1.5px solid rgba(201, 162, 74, 0.7) !important;
+  color: #3a2312 !important;
+  box-shadow: 0 2px 5px rgba(90, 52, 24, 0.2) !important;
+}
+
+/* الوضع الليلي (إن فُعّل لاحقاً) يحافظ على التباين بزجاج داكن طفيف */
+@media (prefers-color-scheme: dark) {
+  .dk-hud-block {
+    background: linear-gradient(
+      180deg,
+      rgba(58, 40, 20, 0.72),
+      rgba(40, 28, 14, 0.66)
+    ) !important;
+    border-color: rgba(201, 162, 74, 0.65) !important;
+  }
+
+  .dk-icon-label {
+    color: #fff3d6 !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9) !important;
+  }
+
+  .dk-mission {
+    background: linear-gradient(
+      180deg,
+      rgba(62, 44, 24, 0.9),
+      rgba(44, 31, 16, 0.9)
+    ) !important;
+  }
+
+  .dk-mission-label {
+    color: #fff1d2 !important;
+  }
+}
