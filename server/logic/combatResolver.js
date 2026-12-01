@@ -226,8 +226,13 @@ function simulatePvPFull(attacker, defender) {
   while (aCur > 0 && bCur > 0 && rounds < maxRounds) {
     const aCrit = Math.random() < aStats.critChance;
     const bCrit = Math.random() < bStats.critChance;
-    const aHit = Math.max(1, Math.floor((aCrit ? Math.floor(aDmg * aStats.critMultiplier) + 12 : aDmg) * bDefenseMult));
-    const bHit = Math.max(1, Math.floor((bCrit ? Math.floor(bDmg * bStats.critMultiplier) + 12 : bDmg) * aDefenseMult));
+    // 🗡️ مكافأة الضربة الحاسمة كانت رقماً ثابتاً (+12) لا علاقة له بالسلاح، بينما
+    // العميل (computePvPDamage) وضربة الوحوش (computeOneHitDamage) يضيفان ضرر
+    // السلاح الفعلي — فكانت ترقية السلاح لا تكبر مكافأة الحاسمة في PvP إطلاقاً.
+    const aCritBonus = aStats.weaponDamage || 12;
+    const bCritBonus = bStats.weaponDamage || 12;
+    const aHit = Math.max(1, Math.floor((aCrit ? Math.floor(aDmg * aStats.critMultiplier) + aCritBonus : aDmg) * bDefenseMult));
+    const bHit = Math.max(1, Math.floor((bCrit ? Math.floor(bDmg * bStats.critMultiplier) + bCritBonus : bDmg) * aDefenseMult));
     bCur -= aHit;
     aCur -= bHit;
     rounds++;

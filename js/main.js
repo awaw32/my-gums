@@ -1254,6 +1254,10 @@ async function init() {
         audio.playWeaponSound(wid, 'equip');
         ui.showNotification(`🗡️ تم تجهيز ${weapon.name}`);
         window._firstSteps?.notify('equip');
+        // 💾 التجهيز لا يمر عبر economy.spend فلا يُعلّم الحفظ متسخاً وحده، وبدونه
+        // يتخطّى saveToDB() الحفظ فتبقى equippedWeapon القديمة في memStore —
+        // وعندها يعيد مزامن رسالة update قيمة السلاح القديم على الخادم.
+        markDirty();
         saveToDB(); persistGameSession(economy, village, army);
         ui.updateTopBar();
       }
@@ -1267,6 +1271,7 @@ async function init() {
       world.netSync?.send({ type: "equip_weapon", weaponId: "" });
       audio.playSound('click');
       ui.showNotification('✕ تم إلغاء تجهيز السلاح');
+      markDirty();
       saveToDB(); persistGameSession(economy, village, army);
       ui.updateTopBar();
       return;
@@ -1314,6 +1319,10 @@ async function init() {
           achievements.setProgress('weapon_max', weapon.level);
           audio.playSound('upgrade');
           world.syncWeaponVisuals();
+          // 💾 الرصيد يُحدَّث مباشرة من ack (balances) بلا economy.spend، فلا يُعلَّم
+          // الحفظ متسخاً وحده — بدون هذا يتخطّى saveToDB() الحفظ وتبقى army_power
+          // (القوة الموحّدة) قديمة على الخادم بعد الترقية.
+          markDirty();
           saveToDB(); persistGameSession(economy, village, army);
           ui.updateTopBar();
           if (document.getElementById('weapon-grid') && typeof ui._renderWeaponsLibraryPage === 'function') {

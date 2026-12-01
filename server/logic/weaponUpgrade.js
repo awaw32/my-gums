@@ -156,6 +156,11 @@ function computeWeaponDamageWithUpgrades(data) {
     critMultiplier: def.critMultiplier + level * 0.1,
     range: def.range,
     level,
+    // 🛡️ حقول مطابقة لنسخة العميل (js/combat-engine.js) — كانت غير معرّفة هنا
+    // فتقرأ computePlayerStats دائماً weaponStarLevel=1 رغم ترقية السلاح.
+    starLevel: Math.max(1, level || 1),
+    gemLevel: 1,
+    combinedLevel: Math.max(1, level || 1),
     damageMult: 1 + bonus,
   };
 }

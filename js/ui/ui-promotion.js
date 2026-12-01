@@ -1,5 +1,5 @@
 
-import { WEAPON_COMBAT_STATS } from "../combat/weapon-system.js";
+import { WEAPON_COMBAT_STATS, computeWeaponDamage } from "../combat/weapon-system.js";
 import { TradeMarket } from "../trade-market.js";
 import { renderKingdomBuildings, KINGDOM_BUILDING_DEFS } from "../kingdom-buildings.js";
 
@@ -650,6 +650,22 @@ GameUI.prototype._openWeaponDetail = function(weaponId) {
   const pct = w.maxLevel > 0 ? (w.level / w.maxLevel) * 100 : 0;
   const costs = w.getUpgradeCosts ? w.getUpgradeCosts() : null;
   const cost = costs ? `💵${costs.cash} 💎${costs.gems}${costs.artifact > 0 ? ` 🏺${costs.artifact}` : ''}${costs.desertGem > 0 ? ` 💠${costs.desertGem}` : ''}` : '—';
+  // 🗡️ الضرر الفعلي الحالي/التالي — يُحسب من نفس دالة القتال (computeWeaponDamage)
+  // المستخدمة في ضرب الوحوش واللاعبين، فيرى اللاعب أثر الترقية قبل دفع الثمن.
+  const isEquipped = (this.world?._equippedWeapon || '') === w.id;
+  const weapons = this.army?.weapons || [];
+  const curDamage = computeWeaponDamage(w.id, weapons);
+  let nextDamage = null;
+  if (!isMax) {
+    const nextWeapons = weapons.map(x => (x.id === w.id ? { ...x, level: (Number(x.level) || 0) + 1 } : x));
+    nextDamage = computeWeaponDamage(w.id, nextWeapons);
+  }
+  const dmgNow = curDamage.weaponDamage || 0;
+  const dmgNext = nextDamage ? (nextDamage.weaponDamage || 0) : null;
+  const critNow = `${((curDamage.critChance || 0) * 100).toFixed(0)}% ×${(curDamage.critMultiplier || 1).toFixed(1)}`;
+  // ⭐ كل نجمة تضيف 30 نقطة وزن (×36 = 1080 قوة موحدة)، والسلاح المجهز يضيف
+  // نصف قوته الأساسية عن كل نجمة (POWER_WEIGHTS.weaponStar + Weapon.power).
+  const upsPerStar = Math.round(30 * 36 + (isEquipped ? (Number(w.basePower) || 0) * 0.5 * 36 : 0));
   const overlay = document.getElementById("weapon-detail-overlay");
   const card = document.getElementById("weapon-detail-card");
   if (!overlay || !card) return;
@@ -667,10 +683,13 @@ GameUI.prototype._openWeaponDetail = function(weaponId) {
     <div class="wd-stats-grid">
       <div class="wd-stat"><span class="wd-stat-label">القوة</span><span class="wd-stat-val">${Math.round(w.power)}</span></div>
       <div class="wd-stat"><span class="wd-stat-label">المستوى</span><span class="wd-stat-val">${w.level}/${w.maxLevel}</span></div>
+      <div class="wd-stat"><span class="wd-stat-label">الضرر</span><span class="wd-stat-val">${dmgNow}${dmgNext !== null ? ` → ${dmgNext}` : ''}</span></div>
+      <div class="wd-stat"><span class="wd-stat-label">الضربة الحاسمة</span><span class="wd-stat-val">${critNow}</span></div>
       <div class="wd-stat"><span class="wd-stat-label">تكلفة الترقية</span><span class="wd-stat-val">${cost}</span></div>
       <div class="wd-stat"><span class="wd-stat-label">التقدم</span><span class="wd-stat-val">${Math.round(pct)}%</span></div>
     </div>
     <div class="wd-track"><div class="wd-fill" style="width:${pct}%"></div></div>
+    ${isMax ? '' : `<div class="wd-ups-note" style="font-size:0.68rem;color:#bda87f;text-align:center;margin-top:6px">⭐ الترقية التالية: +${upsPerStar.toLocaleString()} قوة موحدة${isEquipped ? ' (السلاح مجهز)' : ' — والمجهز يضيف المزيد'}</div>`}
     <button class="wd-upgrade-btn" id="wd-upgrade-btn" ${isMax ? 'disabled' : ''}>
       ${isMax ? '⭐ مكتمل — المستوى الأقصى' : `▲ ترقية إلى المستوى ${w.level + 1} (${cost})`}
     </button>
@@ -714,6 +733,9 @@ GameUI.prototype._upgradeWeapon = function(weaponId) {
       this._openWeaponDetail(w.id);
       this.renderPromotion();
       this.updateTopBar();
+      // 💾 الرصيد يُحدَّث من ack مباشرة (balances) بلا spend، فلا يُعلَّم الحفظ
+      // متسخاً — بدون هذا يتخطّى _onSave الحفظ ويبقى army_power قديماً.
+      this._markDirty?.();
       this._onSave?.();
     };
     netSync.send({ type: "weapon_upgrade", weaponId: w.id });
