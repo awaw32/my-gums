@@ -38,7 +38,7 @@ export function injectUpdateMethods(WorldMap) {
     this.updateFx(dt);
     this.updateSandParticles(dt);
     this.updatePvPParticles(dt);
-    this.checkCombatProximity();
+    this.checkCombatProximity(dt);
     this.updatePvPCombat(dt);
     this._updateComboTimer(dt);
     this._updatePoisonEffects(dt);
@@ -168,6 +168,8 @@ export function injectUpdateMethods(WorldMap) {
 
     this.drawSandParticles(ctx);
     this.drawMapObstacles(ctx);
+    // 🛡️ الواحة الآمنة تحت الكيانات وفوق الأرضية — كانت الدالة مكتوبة وغير مستدعاة
+    this.drawSafeZone(ctx);
     this.drawPathLine(ctx, cam);
     this.drawBRZone(ctx);
 

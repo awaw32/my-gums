@@ -308,7 +308,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
                 c.army_power = savedPower.army_power;
               }
               if (typeof savedPower.equippedWeapon === "string") {
-                c.equippedWeapon = savedPower.equippedWeapon;
+                // 🛡️ فحص الملكية: لا نجهّز سلاحاً غير موجود في المصفوفة الموثوقة
+                // (قد يبطله prestige reset أو حفظ قديم) — وإلا يُحسب ضرر سلاح غير مملوك.
+                const eq = savedPower.equippedWeapon;
+                const owned = eq === "" || (c.weapons || []).some(w => w.id === eq);
+                c.equippedWeapon = owned ? eq : "";
               }
               if (Array.isArray(savedPower.weapons)) {
                 c.weapons = savedPower.weapons;
@@ -325,6 +329,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
               if (Number.isFinite(savedPower.armyYardLevel)) c.armyYardLevel = savedPower.armyYardLevel;
               if (Number.isFinite(savedPower.knowledgeLevel)) c.knowledgeLevel = savedPower.knowledgeLevel;
               if (typeof savedPower.knowledgeType === "string") c.knowledgeType = savedPower.knowledgeType;
+              // 🤝 عضوية التحالف الحيّة: كانت تُقرأ مرة واحدة عند join فقط، فيبقى
+              // c.allianceId قديماً بعد الانضمام/المغادرة ويخطئ حارس resolve_pvp.
+              if (typeof savedPower.allianceId === "string") c.allianceId = savedPower.allianceId;
             }
           }
           if (msg.br_hp !== undefined) c.br_hp = Math.max(0, msg.br_hp);
@@ -347,6 +354,12 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const mon = worldMonsters.find(m => m.id === msg.id);
         const c = worldClients.get(username);
         if (mon && mon.alive && c) {
+          // 🛡️ المنطقة الآمنة: لا قتل وحوش ولا غنائم منها — يمنع الزرع من الواحة
+          // ويطابق حصانة الضرر في العميل (damageHero) ومنع PvP سيرفرياً.
+          if (deathManager && deathManager.isInSafeZone(c.x, c.y)) {
+            if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "🚫 المنطقة الآمنة — اخرج منها للقتال" }));
+            return;
+          }
           const now = Date.now();
           const dx = c.x - mon.x;
           const dy = c.y - mon.y;
@@ -448,6 +461,31 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "الخصم بعيد جداً" }));
           return;
         }
+        // 🛡️ المنطقة الآمنة: ممنوع بدء/استلام أي PvP داخلها (المهاجم أو المدافع)
+        if (deathManager && (deathManager.isInSafeZone(c.x, c.y) || deathManager.isInSafeZone(tc.x, tc.y))) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "🚫 المنطقة الآمنة — لا يُسمح بـ PvP هنا" }));
+          return;
+        }
+        // 🤝 التحالف: لا يُسمح بهجوم لاعب على حليفه (كلا الطرفين).
+        // نقرأ العضوية من memStore (آخر حفظ موثوق) لا من c.allianceId المخزّن وقت
+        // الدخول، حتى لا يسمح الحارس بمهاجمة حليف انضم للتوّ أو يمنع حليفاً سابقاً.
+        const atkAlliance = memStore.get(c.username)?.allianceId || c.allianceId || "";
+        const defAlliance = memStore.get(tc.username)?.allianceId || tc.allianceId || "";
+        if (atkAlliance && defAlliance && atkAlliance === defAlliance) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "🤝 أنتما في التحالف نفسه — PvP بين الحلفاء ممنوع" }));
+          return;
+        }
+        // ⏳ حماية 30 ثانية بعد الهزيمة — كانت موجودة في العميل فقط، وأي عميل
+        // معدّل كان يتجاوزها. الآن الخادم يفرضها على الطرفين.
+        if (c.protectedUntil && now < c.protectedUntil) {
+          const secs = Math.ceil((c.protectedUntil - now) / 1000);
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: `🛡️ أنت محمي بعد هزيمتك — انتظر ${secs}ث` }));
+          return;
+        }
+        if (tc.protectedUntil && now < tc.protectedUntil) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "🛡️ الخصم محمي بعد هزيمته — لا يمكن مهاجمته الآن" }));
+          return;
+        }
         const lastPvP = _pvpCooldowns.get(username) || 0;
         if (now - lastPvP < 5000) {
           if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "انتظر قليلاً قبل PvP" }));
@@ -459,6 +497,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const battle = simulatePvPFull(c, tc);
         const won = battle.attackerWon;
         const loserClient = won ? tc : c;
+        // ⏳ يبدأ عدّاد الحماية بعد الحسم مباشرة (نفس مدة العميل: 30ث)
+        loserClient.protectedUntil = Date.now() + 30_000;
         const winnerGain = Math.min(computeLoot(loserClient.army_power || 5000, true).cash, 25000);
         const loserLoss = Math.min(computeLoot(loserClient.army_power || 5000, false).cash, 50000);
 
@@ -805,6 +845,17 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           const equippedDef = (c.weapons || []).find(w => w.id === weaponId);
           c.weaponStarLevel = equippedDef?.starLevel || 1;
           c.weaponGemLevel = equippedDef?.gemLevel || 1;
+          // 💾 تثبيت التجهيز في memStore — مزامن رسالة «update» يعيد قراءة
+          // equippedWeapon من memStore في كل تحديث موقع، فبدون هذا التثبيت كان
+          // التجهيز يُلغى خلال أجزاء من الثانية ويعود الخادم للسلاح القديم
+          // (ملاحظة: يوجد نص مكرر أبعد في هذا السلسلة يستدعي نفسه أيضاً
+          // equip_weapon لكنه غير قابل للتنفيذ — الشرط الأسبق هنا يبتلعه).
+          const pData = memStore.get(username);
+          if (pData) {
+            pData.equippedWeapon = weaponId;
+            memStore.set(username, pData);
+            markDirty(username);
+          }
           const reply = JSON.stringify({ type: "equip_weapon_ack", ok: true, weaponId });
           if (c.ws.readyState === 1) c.ws.send(reply);
           broadcastWorld(ws);

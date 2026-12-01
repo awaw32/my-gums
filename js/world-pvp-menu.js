@@ -3,7 +3,44 @@ import { drawPathLine } from "./combat/combat-effects.js";
 import { showPvPMenu, hidePvPMenu } from "./ui/context-menu.js";
 
 export function injectPvPMenuMethods(WorldMap) {
+  /**
+   * 🛡️ بوابة PvP الموحّدة — نقطة واحدة تحكم كل مسارات بدء القتال
+   * (قائمة الأهداف، نقر الخريطة، المطاردة). تُرجع "" إن كان مسموحاً،
+   * أو نص سبب المنع المعروض للاعب.
+   * الحدود تُقرأ من this.safeZone نفسه المستخدم في isInSafeZone، وهو مطابق
+   * تماماً لـ SAFE_ZONE في الخادم (240×240 في مركز خريطة 2400).
+   */
+  WorldMap.prototype._pvpBlockReason = function (target) {
+    if (this._pvpDisabled) return "❌ الهجوم معطّل في هذا النمط";
+    if (this._pvpProtectionTimer > 0) {
+      const secs = Math.ceil(this._pvpProtectionTimer);
+      return `🛡️ أنت محمي لمدة ${secs}ث — لا هجوم الآن`;
+    }
+    if (typeof this.isInSafeZone === "function" && this.isInSafeZone(this.leader.x, this.leader.y)) {
+      return "🚫 المنطقة الآمنة — اخرج منها لبدء القتال";
+    }
+    if (target && typeof this.isInSafeZone === "function" && this.isInSafeZone(target.x, target.y)) {
+      return "🛡️ الخصم داخل المنطقة الآمنة — لا يمكن مهاجمته";
+    }
+    return "";
+  };
+
+  WorldMap.prototype._notifyPvPBlock = function (text) {
+    if (!text) return;
+    if (this.store) this.store.set("notification", { text, t: Date.now() });
+    this.worldFx.push({
+      x: this.leader.x, y: this.leader.y - 30,
+      text, color: "#ffd166", life: 1.8, maxLife: 1.8,
+    });
+  };
+
   WorldMap.prototype._startPvPPursuit = function (target) {
+    // 🛡️ نفس البوابة: لا مطاردة تبدأ من داخل المنطقة الآمنة أو ضد خصم فيها
+    const blockReason = this._pvpBlockReason(target);
+    if (blockReason) {
+      this._notifyPvPBlock(blockReason);
+      return;
+    }
     this._isPvPEngaged = false;
     this._pvpResultSent = false;
     this._pvpDamageCD = 0;
@@ -28,15 +65,10 @@ export function injectPvPMenuMethods(WorldMap) {
   WorldMap.prototype._onPvPAttack = function () {
     const target = this._pvpTarget;
     if (!target) return;
-    if (this._pvpDisabled) return;
-    // حماية لمدة 30 ثانية بعد الموت
-    if (this._pvpProtectionTimer > 0) {
-      const secs = Math.ceil(this._pvpProtectionTimer);
-      this.worldFx.push({
-        x: this.leader.x, y: this.leader.y,
-        text: `🛡️ أنت محمي لمدة ${secs}ث`,
-        color: "#4cd964", life: 2, maxLife: 2
-      });
+    const blockReason = this._pvpBlockReason(target);
+    if (blockReason) {
+      this._hidePvPMenu();
+      this._notifyPvPBlock(blockReason);
       return;
     }
     this._hidePvPMenu();
@@ -111,6 +143,13 @@ export function injectPvPMenuMethods(WorldMap) {
   };
 
   WorldMap.prototype.engageMonster = function (monster) {
+    // 🛡️ لا قتال وحوش من داخل المنطقة الآمنة (نفس قاعدة PvP)
+    if (typeof this.isInSafeZone === "function" && this.isInSafeZone(this.leader.x, this.leader.y)) {
+      if (this.store) {
+        this.store.set("notification", { text: "🛡️ المنطقة الآمنة — اخرج منها لقتال الوحوش", t: Date.now() });
+      }
+      return;
+    }
     this.leader.fighting = monster;
     this.armyUnits.forEach(u => u.fighting = monster);
     // 🛡️ نفس نمط _startPvPPursuit — نحسب مساراً حقيقياً (A*) نحو الوحش بدل ترك

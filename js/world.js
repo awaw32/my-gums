@@ -637,9 +637,12 @@ export class WorldMap {
     };
   }
 
-  checkCombatProximity() {
-    this.combatCooldown = Math.max(0, this.combatCooldown - 0.016);
-    this._pvpProtectionTimer = Math.max(0, this._pvpProtectionTimer - 0.016);
+  checkCombatProximity(dt = 0.016) {
+    // ⏱️ خطوة زمنية حقيقية: كانت 0.016 ثابتة فتصبح "حماية 30ث" بين 13ث و62ث
+    // حسب معدل الإطارات. الآن تنتهي بعد 30ث فعلياً على أي جهاز.
+    const step = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.25) : 0.016;
+    this.combatCooldown = Math.max(0, this.combatCooldown - step);
+    this._pvpProtectionTimer = Math.max(0, this._pvpProtectionTimer - step);
     this.nearbyPlayer = null;
 
     let closest = null;
@@ -1568,6 +1571,15 @@ export class WorldMap {
 
   damageHero(dmg) {
     if (this._invulnerableTimer > 0) return;
+    // 🛡️ المنطقة الآمنة: لا ضرر إطلاقاً على اللاعب داخلها (وحوش/سموم/PvP).
+    // الخادم يطبّق المنع نفسه على PvP وعلى مكافآت قتل الوحوش. لا يُطبَّق في
+    // الأوضاع (الكهف/الاستخراج) ولا في باتل رويال لأن منطقة الواحة لا معنى لها هناك.
+    if (
+      !this._activeMode &&
+      this.mode !== "battle_royale" &&
+      typeof this.isInSafeZone === "function" &&
+      this.isInSafeZone(this.leader.x, this.leader.y)
+    ) return;
     this.leader.hp = Math.max(0, this.leader.hp - dmg);
   }
 

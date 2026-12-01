@@ -85,12 +85,18 @@ function wireEvents(overlay, world) {
       const target = world.otherPlayers.get(username);
       if (!target) return;
       closePvPTargetsPanel();
-      if (world._pvpDisabled) {
-        world.store?.set("notification", { text: "❌ الهجوم معطّل في هذا النمط", t: Date.now() });
+      // 🛡️ بوابة PvP الموحّدة (نمط + حماية 30ث + منطقتان آمنتان للمهاجم والمدافع)
+      const blockReason = typeof world._pvpBlockReason === "function"
+        ? world._pvpBlockReason(target)
+        : "";
+      if (blockReason) {
+        world.store?.set("notification", { text: blockReason, t: Date.now() });
         return;
       }
       world._hidePvPMenu?.();
       world._startPvPPursuit(target);
+      // المطاردة قد تُرفض داخل البوابة (مثلاً تغيّر الموضع في اللحظة نفسها) — لا نعلن البدء إلا إن بدأت
+      if (world._pvpAttackTarget !== target) return;
       world.store?.set("notification", { text: `🏃 يتجه بطلك نحو ${username}...`, t: Date.now() });
     });
   });

@@ -615,6 +615,16 @@ export class NetworkSync {
           if (msg.y !== undefined) w.leader.y = msg.y;
         }
         break;
+      case "error": {
+        // 🛡️ رفض سيرفري (منطقة آمنة / تحالف / مسافة / تبريد). كان يُهمَل تماماً
+        // فيبدو زر الهجوم بلا أثر. الخادم هو المرجع، فالرسالة تُعرض كما هي.
+        const errText = typeof msg.message === "string" && msg.message.trim()
+          ? msg.message.trim()
+          : "❌ تعذّر تنفيذ الطلب";
+        if (w.store) w.store.set('notification', { text: errText, t: Date.now() });
+        if (w._ui && typeof w._ui.showNotification === "function") w._ui.showNotification(errText);
+        break;
+      }
       case "move_rejected":
         // 🛡️ تهدئة الإشعار (مرة كل 4 ثوانٍ كحد أقصى) حتى لا يغرق الشاشة أثناء التذبذب
         if (w.store && Date.now() - (this._lastMoveRejectToastAt || 0) > 4000) {

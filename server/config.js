@@ -51,8 +51,10 @@ function getOrCreateJwtSecret() {
 const JWT_SECRET = getOrCreateJwtSecret();
 const JWT_EXPIRES = "24h";
 const BUILD_ID = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
-const WORLD_W = 3200;
-const WORLD_H = 3200;
+// 🗺️ حجم خريطة العالم الفعلي — مطابق لـ js/world.js (2400×2400) و SAFE_ZONE
+// في server.js (240×240 في المركز). كان 3200 فينشأ تعارض مع الخريطة الحقيقية.
+const WORLD_W = 2400;
+const WORLD_H = 2400;
 const TICK_MS = 50;
 const RATE_LIMIT_WINDOW = 60_000;
 const RATE_LIMIT_MAX = parseInt(process.env.RATE_LIMIT_MAX) || 600;
