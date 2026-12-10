@@ -144,6 +144,8 @@ describe("CaveMode", () => {
   it("should damage hero when near lava", () => {
     mode.init();
     const pool = mode._lavaPools[0];
+    // الأنفاق تُولَّد عشوائيًا: إن وقع مدخل نفق قرب البركة نُقل القائد قبل فحص الحمم
+    mode._tunnelLinks = [];
     world.leader.x = pool.x;
     world.leader.y = pool.y;
     const hpBefore = world.leader.hp;
