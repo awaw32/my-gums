@@ -109,6 +109,15 @@ const VILLAGE_PLOT_GEOM = {
   },
 };
 
+// حجم الرسم الفعلي لمنصّة: الأصغر بين ارتفاعها وعرضها (اللوحة 1080×1920، والصور مربعة تقريبًا)
+const plotArtSize = (g) => Math.min(g.h, g.w * (1080 / 1920));
+
+function uniformArtH(plots) {
+  const sizes = Object.values(plots).map(plotArtSize);
+  if (!sizes.length) return 13;
+  return Math.max(...sizes) * 0.92;
+}
+
 /** يضبط لوحة الخريطة على مقاس المساحة المتاحة تماماً (بلا قصّ ولا فراغ) */
 function layoutLandsCanvas() {
   const stage = document.getElementById("dk-lands-stage");
@@ -667,6 +676,8 @@ function renderLandsBuildings(ui) {
     btn.style.top = g.y + "%";
     btn.style.width = g.w + "%";
     btn.style.height = g.h + "%";
+    // كل مباني القرية بحجم رسم واحد (أكبرها × 0.92)، والقاعدة ثابتة على منصّتها
+    btn.style.setProperty("--dk-art-scale", (uniformArtH(villagePlots) / plotArtSize(g)).toFixed(3));
     btn.dataset.id = b.id;
     btn.innerHTML = `
       <div class="dk-b-art">

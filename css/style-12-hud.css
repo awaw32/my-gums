@@ -272,7 +272,8 @@ body #top-bar .top-res-primary .top-res { padding: 2px 5px !important; gap: 3px 
 body #top-bar .top-res-primary .res-val { font-size: 0.78rem !important; letter-spacing: -0.2px; }
 
 /* 🏠 مباني القرية أصغر قليلًا، وقاعدتها تبقى على منصّتها */
-body .dk-building .dk-b-art { transform: scale(0.84); transform-origin: 50% 92%; }
+/* التكبير على الصورة وحدها، فيبقى زر «بناء» والاسم بحجم واحد */
+body .dk-building .dk-b-art img { scale: var(--dk-art-scale, 0.92); transform-origin: 50% 100%; }
 
 /* صف القرية: الاسم في الوسط وزر القائمة على يساره */
 body.dk-lands-mode .dk-village-row {
@@ -284,14 +285,15 @@ body.dk-lands-mode .dk-village-row #lands-village-info.dk-village-pill {
   position: static !important; transform: none !important; top: auto !important; left: auto !important; margin: 0 !important;
 }
 body.dk-lands-mode .dk-village-row .dk-hud-toggle {
-  position: relative !important; top: auto !important; left: auto !important;
-  flex: 0 0 auto; width: auto !important; height: 40px !important; padding: 0 12px !important;
-  display: inline-flex !important; align-items: center; gap: 5px; border-radius: 12px !important;
+  position: absolute !important; top: 50% !important; left: 0 !important; transform: translateY(-50%);
+  flex: 0 0 auto; width: auto !important; height: 32px !important; padding: 0 8px !important;
+  display: inline-flex !important; align-items: center; gap: 3px; border-radius: 10px !important;
   background: linear-gradient(180deg, #ffe9a8, #e9b949 60%, #c88f22) !important;
   border: 2px solid #fff1c2 !important; color: #3a2312 !important;
   box-shadow: 0 2px 0 #7a4f12, 0 3px 8px rgba(0, 0, 0, 0.3) !important;
 }
-body.dk-lands-mode .dk-village-row .dk-hud-toggle .dk-hud-toggle-label { display: inline !important; font-size: 0.72rem; font-weight: 900; }
+body.dk-lands-mode .dk-village-row .dk-hud-toggle .dk-hud-toggle-label { display: inline !important; font-size: 0.62rem; font-weight: 900; }
+body.dk-lands-mode .dk-village-row .dk-hud-toggle svg { width: 12px; height: 12px; }
 body.dk-lands-mode .dk-village-row .dk-hud-toggle .dk-hud-toggle-dot { position: absolute; top: -3px; left: -3px; }
 
 /* القائمة تنسدل تحت صف القرية، و«ماذا تبقّى لك» ينزل تحتها */
