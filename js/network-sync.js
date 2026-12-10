@@ -869,6 +869,9 @@ export class NetworkSync {
         if (w._handleBRRewardResponse) w._handleBRRewardResponse(msg);
         break;
       // ==================== 🛡️ مكافآت أوضاع PvE (Horde/Cave/Extraction) ====================
+      case "mode_challenge_claim_response":
+        if (w._handleChallengeResponse) w._handleChallengeResponse(msg);
+        break;
       case "chest_open_response":
         if (w._handleChestResponse) w._handleChestResponse(msg);
         break;

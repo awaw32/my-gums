@@ -26,11 +26,6 @@ export class ExtractionMode {
       speed: 1,
       depositReward: 1,
     };
-    this._upgradeCosts = {
-      bagSize: (l) => 80 * l,      // أرخص قليلاً
-      speed: (l) => 120 * l,
-      depositReward: (l) => 160 * l,
-    };
     this._extractionLevel = 1;
     this._extractionXp = 0;
     this._extractionXpToNext = 100;
@@ -49,6 +44,16 @@ export class ExtractionMode {
     this._extractionKills = 0;
     this._extractionTimer = this._extractionTimeLimit;
     this._extractionActive = true;
+    this._trips = 0;
+    this._runRecorded = false;
+    // 🏆 المستوى والتطويرات تبقى بين الجولات (كانت تبدأ من الصفر في كل دخول)
+    const saved = this.progress?.get("extraction");
+    if (saved) {
+      this._extractionLevel = saved.level || 1;
+      this._extractionXp = saved.xp || 0;
+      this._extractionXpToNext = Math.floor(100 * Math.pow(1.3, this._extractionLevel - 1));
+      this._currentUpgrades = saved.upgrades; // نفس الكائن: الشراء من الشنطة ينعكس فورًا
+    }
 
     w.leader.x = w.W / 2;
     w.leader.y = w.H / 2;
@@ -196,6 +201,7 @@ export class ExtractionMode {
     this._extractionTimer -= dt;
     if (this._extractionTimer <= 0) {
       this._extractionActive = false;
+      this._recordRun();
       const bonus = this._totalDeposited > 0 ? Math.floor(this._totalDeposited * 0.2) : 0;
       if (bonus > 0) {
         // 🛡️ مكافأة إتمام الوقت تُطلب من الخادم بدل تطبيقها محلياً مباشرة
@@ -303,7 +309,9 @@ export class ExtractionMode {
     w.worldFx.push({ x: w.leader.x, y: w.leader.y, text: `✅ سلمت ${deposited} 🪙!`, color: "#4cd964", life: 2.5, maxLife: 2.5 });
     w.sessionStats.coinsEarned += deposited;
     this._carryingGold = 0;
+    this._trips = (this._trips || 0) + 1;
     if (w._onSelfStatsChanged) w._onSelfStatsChanged();
+    w._reportModeStats?.("extraction", { deposited: this._totalDeposited, trips: this._trips });
 
     // نقطة تسليم جديدة
     this._placeDepositZone();
@@ -313,6 +321,7 @@ export class ExtractionMode {
   }
 
   _checkLevelUp() {
+    this._saveLevel();
     if (this._extractionXp >= this._extractionXpToNext) {
       this._extractionXp -= this._extractionXpToNext;
       this._extractionLevel++;
@@ -322,7 +331,22 @@ export class ExtractionMode {
         text: `⬆️ مستوى الاستخراج ${this._extractionLevel}!`,
         color: "#FFD700", life: 2.5, maxLife: 2.5
       });
+      this._saveLevel();
     }
+  }
+
+  _saveLevel() {
+    const saved = this.progress?.get("extraction");
+    if (!saved) return;
+    saved.level = this._extractionLevel;
+    saved.xp = this._extractionXp;
+  }
+
+  /** يسجّل الجولة مرة واحدة (نهاية الوقت أو الخروج) */
+  _recordRun() {
+    if (this._runRecorded) return;
+    this._runRecorded = true;
+    this.world._reportModeStats?.("extraction", { deposited: this._totalDeposited, trips: this._trips || 0 }, true);
   }
 
   onMonsterKilled(monster) {
@@ -360,26 +384,6 @@ export class ExtractionMode {
   /** 🏃 السرعة الأساسية قبل خصم الوزن — ترقية "السرعة" تزيدها فعلياً (كانت مشتراة بلا أي تأثير) */
   _getBaseSpeed() {
     return 140 + (this._currentUpgrades.speed - 1) * 12;
-  }
-
-  getUpgradeCost(type) {
-    const fn = this._upgradeCosts[type];
-    if (!fn) return 0;
-    return fn(this._currentUpgrades[type] || 1);
-  }
-
-  performUpgrade(type) {
-    const cost = this.getUpgradeCost(type);
-    const w = this.world;
-    if (!w.economy || w.economy.gold < cost) return false;
-    w.economy.addRaw("gold", -cost);
-    this._currentUpgrades[type] = (this._currentUpgrades[type] || 1) + 1;
-    w.worldFx.push({
-      x: w.leader.x, y: w.leader.y - 20,
-      text: `⬆️ تم ترقية ${type === 'bagSize' ? 'حقيبة' : type === 'speed' ? 'سرعة' : 'مكافأة'}!`,
-      color: "#4cd964", life: 1.5, maxLife: 1.5
-    });
-    return true;
   }
 
   drawUI(ctx) {
@@ -456,6 +460,7 @@ export class ExtractionMode {
         payload: { gold: Math.floor(this._totalDeposited * 0.1), deposited: this._totalDeposited },
       });
     }
+    this._recordRun();
     this._carryingGold = 0;
     this._totalDeposited = 0;
     this._extractionActive = false;

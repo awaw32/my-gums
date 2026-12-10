@@ -151,6 +151,7 @@ export class CaveMode {
   /** الخادم قرر أن الصندوق يحوي جوهرة نادرة */
   onRareChest(pos) {
     this._rareItemsCollected++;
+    this.world._reportModeStats?.("cave", { depth: this._caveDepth, rare: this._rareItemsCollected });
     this.world.worldFx.push({ x: pos.x, y: pos.y - 25, text: "💎 جوهرة الكهف النادرة!", color: "#9b59b6", life: 2, maxLife: 2 });
   }
 
@@ -337,6 +338,7 @@ export class CaveMode {
     // كنوز جديدة لكل عمق (كانت صناديق العمق الأول وحدها طوال الرحلة)
     w.treasureChests = w.treasureChests.filter(c => !c.opened);
     this._placeCaveTreasures();
+    w._reportModeStats?.("cave", { depth: this._caveDepth, rare: this._rareItemsCollected });
     this._spawnCaveMonsters();
     w.worldFx.push({
       x: w.leader.x, y: w.leader.y - 30,
@@ -348,6 +350,9 @@ export class CaveMode {
   _exitCave() {
     if (!this._caveActive) return;
     const w = this.world;
+    const prevBest = this.progress?.get("cave")?.bestDepth || 0;
+    this._recordRun();
+    const newRecord = this._caveDepth > prevBest && prevBest > 0;
     let bonus = Math.floor(this._caveScore * 0.2 + this._rareItemsCollected * 50 + this._caveDepth * 30);
     if (this._caveVictoryAchieved) bonus *= 2; // مضاعفة المكافأة لمن هزم حارس الكهف الأخير
     const xpGain = Math.floor(this._caveScore * 0.3);
@@ -377,6 +382,7 @@ export class CaveMode {
           { label: "أقصى عمق", value: this._caveDepth },
           { label: "الوحوش المقتولة", value: this._caveMonstersKilled },
           { label: "جوهرات نادرة", value: `${this._rareItemsCollected} 💎` },
+          { label: newRecord ? "🎉 رقم قياسي جديد!" : "أعمق طابق لك", value: Math.max(prevBest, this._caveDepth) },
         ],
         rewardLine: `+${bonus} 🪙`,
       });
@@ -546,7 +552,14 @@ export class CaveMode {
     w.monsters = [];
     w.drops = [];
     w.treasureChests = [];
+    if (this._caveActive) this._recordRun();
     this._caveActive = false;
+  }
+
+  _recordRun() {
+    if (this._runRecorded) return;
+    this._runRecorded = true;
+    this.world._reportModeStats?.("cave", { depth: this._caveDepth, rare: this._rareItemsCollected }, true);
   }
 
   /** حفظ تقدم نمط الكهف */

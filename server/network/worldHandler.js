@@ -936,6 +936,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (ws.readyState === 1) {
           ws.send(JSON.stringify(resp));
         }
+      } else if (msg.type === "mode_challenge_claim" && username && pveModeRewards) {
+        const challengeId = typeof msg.challengeId === "string" ? msg.challengeId.slice(0, 40) : "";
+        const result = pveModeRewards.claimChallenge(username, challengeId);
+        if (result && result.ok) recordEconomyEvent({ username, action: "mode_challenge", deltas: result.granted, requestId: null });
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "mode_challenge_claim_response", ...result }));
       } else if (msg.type === "chest_open" && username && pveModeRewards) {
         // 🎁 صندوق كنز: المكافأة يحددها الخادم، والعميل يرسل السياق فقط
         const requestId = typeof msg.requestId === "string" ? msg.requestId : null;

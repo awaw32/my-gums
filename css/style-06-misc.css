@@ -997,3 +997,32 @@ body.screen-shake { animation: screen-shake-kf 0.5s ease-in-out; }
 }
 .pvpt-empty { text-align: center; padding: 24px 8px; color: var(--text-secondary, #7d6b5a); font-size: 0.8rem; }
 .pvpt-rep { font-size: 0.62rem; font-weight: 700; color: var(--accent-gold, #b8860b); margin-right: 4px; }
+
+/* 🏆 قسم النمط في شاشة التجهيز: الشرح والرقم القياسي وتحدي اليوم والتطويرات */
+.lod-mode-info {
+  padding: 10px 12px; border-radius: 12px;
+  background: rgba(212, 160, 23, 0.07); border: 1px solid rgba(212, 160, 23, 0.2);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.lod-mode-guide summary { cursor: pointer; font-weight: 700; color: #ffd700; font-size: 0.88rem; }
+.lod-mode-guide ul { margin: 6px 0 0; padding-inline-start: 18px; color: #f5e6c8; font-size: 0.8rem; line-height: 1.7; }
+.lod-mode-best { font-size: 0.82rem; color: #f5e6c8; }
+.lod-mode-best b { color: #ffd700; }
+.lod-mode-challenge {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 8px 10px; border-radius: 10px; font-size: 0.8rem; color: #fff;
+  background: linear-gradient(135deg, rgba(192, 57, 43, 0.35), rgba(212, 160, 23, 0.25));
+}
+.lod-mode-challenge.done { background: rgba(39, 174, 96, 0.2); }
+.lod-mode-challenge-prog { font-weight: 800; color: #ffd700; white-space: nowrap; }
+.lod-mode-upgs { display: flex; flex-direction: column; gap: 6px; }
+.lod-mode-upg {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  font-size: 0.82rem; color: #f5e6c8;
+}
+.lod-mode-upg small { display: block; color: #c4a87a; font-size: 0.7rem; }
+.lod-mode-upg-btn {
+  padding: 6px 12px; border-radius: 8px; border: none; cursor: pointer; white-space: nowrap;
+  background: linear-gradient(135deg, #d4a017, #b8860b); color: #fff; font-weight: 700; font-size: 0.78rem;
+}
+.lod-mode-upg-max { color: #ffd700; font-weight: 700; font-size: 0.78rem; }

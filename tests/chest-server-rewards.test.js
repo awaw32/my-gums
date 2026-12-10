@@ -46,3 +46,25 @@ describe("صناديق الكنز على الخادم", () => {
     expect(rollChestReward("world", 1, 1, () => 0.01).rareItem).toBe(false);
   });
 });
+
+const { MODE_CHALLENGES } = require("../server/logic/pveModeRewards.js");
+import { CHALLENGE_POOL } from "../js/mode-progress.js";
+
+describe("تحديات الأنماط اليومية على الخادم", () => {
+  it("كل تحدٍّ في العميل له مكافأة في الخادم", () => {
+    for (const pool of Object.values(CHALLENGE_POOL)) {
+      for (const c of pool) expect(MODE_CHALLENGES[c.id]).toBeDefined();
+    }
+  });
+  it("يُستلم التحدي مرة واحدة، و3 تحديات كحد أقصى يوميًا", () => {
+    const { r, store } = setup();
+    const a = r.claimChallenge("u", "horde_wave_5");
+    expect(a.ok).toBe(true);
+    expect(store.get("u").gold).toBe(MODE_CHALLENGES.horde_wave_5.gold);
+    expect(r.claimChallenge("u", "horde_wave_5").reason).toBe("already_claimed");
+    expect(r.claimChallenge("u", "cave_depth_2").ok).toBe(true);
+    expect(r.claimChallenge("u", "ext_trips_4").ok).toBe(true);
+    expect(r.claimChallenge("u", "cave_rare_1").reason).toBe("daily_cap_reached");
+    expect(r.claimChallenge("u", "hack").reason).toBe("unknown_challenge");
+  });
+});

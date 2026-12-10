@@ -21,6 +21,8 @@
  * =============================================================================
  */
 
+import { ModeProgress } from "./mode-progress.js";
+
 export class LoadoutManager {
   constructor(economy, inventory, army) {
     this.economy = economy;
@@ -36,6 +38,8 @@ export class LoadoutManager {
     for (const m of LoadoutManager.MODES) this.loadouts[m] = { weapons: [], items: [] };
     this.mode = LoadoutManager.MODES[0];
     this._healCooldown = 0;
+    // 🏆 تقدم الأنماط وتحدياتها اليومية (يُحفظ مع الشنطة)
+    this.progress = new ModeProgress();
   }
 
   static MODES = ["extraction", "horde", "cave"];
@@ -382,6 +386,7 @@ export class LoadoutManager {
       bagLevel: this.bagLevel,
       mode: this.mode,
       loadouts,
+      progress: this.progress.getSaveData(),
       // للتوافق مع الحفظ القديم (قائمة واحدة)
       equippedWeapons: [...this.equippedWeapons],
       equippedItems: [...this.equippedItems],
@@ -401,5 +406,6 @@ export class LoadoutManager {
     }
     for (const m of LoadoutManager.MODES) { this.mode = m; this._pruneCurrent(); }
     this.mode = LoadoutManager.MODES.includes(data.mode) ? data.mode : LoadoutManager.MODES[0];
+    if (data.progress) this.progress.loadState(data.progress);
   }
 }

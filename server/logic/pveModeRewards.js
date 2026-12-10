@@ -83,6 +83,21 @@ function rollChestReward(context, level, depth, rand = Math.random) {
   };
 }
 
+// 🏆 تحديات الأنماط اليومية: المكافأة ثابتة هنا، وكل تحدٍّ يُستلم مرة في اليوم،
+// وبحد أقصى 3 تحديات يوميًا (واحد لكل نمط). التقدم يحسبه العميل، فالمكافأة صغيرة ومحدودة.
+const MODE_CHALLENGES = {
+  ext_deliver_300: { gold: 300, gems: 5 },
+  ext_deliver_800: { gold: 700, gems: 10 },
+  ext_trips_4: { gold: 500, gems: 8 },
+  horde_wave_5: { gold: 300, gems: 5 },
+  horde_wave_10: { gold: 800, gems: 12 },
+  horde_kills_40: { gold: 500, gems: 8 },
+  cave_depth_2: { gold: 300, gems: 5 },
+  cave_depth_4: { gold: 800, gems: 12 },
+  cave_rare_1: { gold: 600, gems: 10 },
+};
+const MAX_CHALLENGES_PER_DAY = 3;
+
 function createPveModeRewards(deps) {
   const { memStore, getDefaultPlayer, markDirty } = deps;
 
@@ -92,6 +107,8 @@ function createPveModeRewards(deps) {
       : { resetAt: 0, lastClaimAt: 0, totals: {} };
     if (Date.now() >= (state.resetAt || 0)) {
       state.totals = {};
+      state.chests = {};
+      state.challenges = [];
       state.resetAt = Date.now() + DAILY_RESET_MS;
     }
     if (!state.totals || typeof state.totals !== "object") state.totals = {};
@@ -233,7 +250,24 @@ function createPveModeRewards(deps) {
     return { ok: true, context, reward, rareItem };
   }
 
-  return { claimModeReward, claimAllianceRaidReward, claimChest };
+  /** استلام مكافأة تحدٍّ يومي من جدول ثابت */
+  function claimChallenge(username, challengeId) {
+    const reward = MODE_CHALLENGES[challengeId];
+    if (!reward) return { ok: false, reason: "unknown_challenge" };
+    const pData = memStore.get(username) || getDefaultPlayer(username);
+    const state = getDailyState(pData);
+    if (!Array.isArray(state.challenges)) state.challenges = [];
+    if (state.challenges.includes(challengeId)) return { ok: false, reason: "already_claimed", challengeId };
+    if (state.challenges.length >= MAX_CHALLENGES_PER_DAY) return { ok: false, reason: "daily_cap_reached", challengeId };
+    for (const [res, amt] of Object.entries(reward)) pData[res] = (pData[res] || 0) + amt;
+    state.challenges.push(challengeId);
+    pData.pveDailyRewards = state;
+    memStore.set(username, pData);
+    markDirty(username);
+    return { ok: true, challengeId, granted: { ...reward } };
+  }
+
+  return { claimModeReward, claimAllianceRaidReward, claimChest, claimChallenge };
 }
 
-module.exports = { createPveModeRewards, rollChestReward, MODE_LIMITS, DAILY_CAPS, ALLIANCE_RAID_REWARDS, CHEST_DAILY_LIMITS };
+module.exports = { createPveModeRewards, rollChestReward, MODE_CHALLENGES, MODE_LIMITS, DAILY_CAPS, ALLIANCE_RAID_REWARDS, CHEST_DAILY_LIMITS };

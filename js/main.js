@@ -1232,6 +1232,7 @@ async function init() {
   };
   ui._onSave = saveToDB;
   ui._markDirty = markDirty;
+  window._markDirty = markDirty;
   ui.setShopBuyCallback(function shopBuy(item) {
     // 🆕 شراء سلاح جديد بالكاش
     if (item.startsWith('buy_')) {
