@@ -66,6 +66,11 @@ const MAX_LISTINGS_PER_PLAYER = 10;
 // ═══════════════════════════════════════════════════════════════════
 
 export class TradeMarket {
+  /** يطلب قائمة العروض الحالية من الخادم */
+  requestSync() {
+    this.netSync?.send?.({ type: "market_sync_req" }, { queueable: false });
+  }
+
   constructor(economy, inventory, netSync, username) {
     this.economy = economy;
     this.inventory = inventory;
@@ -501,6 +506,7 @@ export class TradeMarket {
       case "market_listings_sync":
         if (Array.isArray(msg.listings)) {
           this.listings = msg.listings;
+          this._onSync?.();
         }
         break;
     }

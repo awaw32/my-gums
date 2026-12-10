@@ -1,13 +1,9 @@
+// ثلاث خطوات فقط: ما يحتاجه اللاعب ليبدأ. الباقي تشرحه الأيقونات حين تُفتح له
+// (فتح تدريجي في الشريط العلوي) بدل جولة طويلة قبل أول لعب.
 const TUTORIAL_STEPS = [
-  { id: "welcome", target: "#top-bar", text: "👋 مرحباً بك في ملك الصحراء! هذا شريط الموارد — راقب أموالك 💵 وذهبك 🪙 وجواهرك 💎.", side: "bottom" },
-  { id: "territories", target: "[data-screen='territories']", text: "🗺️ أراضي — قريتك الحالية. اضغط «بناء» على كل حوض، ثم طوّر المباني لزيادة دخلك وقوتك.", side: "top" },
-  { id: "menu", target: "#dk-hud-toggle", text: "☰ زر القائمة أعلى الأراضي يفتح الأيقونات: المهام، المخزون، السوق، الواحات، البطل، الأحداث ومجلس الشيوخ.", side: "bottom" },
-  { id: "quests", target: "#dk-icon-row", text: "📜 المهام — أكمل فصول القصة لتنتقل إلى القرية التالية وتحصل على مكافآت كبيرة.", side: "bottom" },
-  { id: "promotion", target: "[data-screen='promotion']", text: "⭐ الترقية — الأسلحة، ساحة الجيش، المعرفة، مباني المملكة، الاستثمار والمتجر. هنا تصنع قوتك.", side: "top" },
-  { id: "war", target: "[data-screen='war']", text: "⚔️ حرب — أربعة أنماط: الاستخراج، الحشد، الكهف، والمعركة الملكية.", side: "top" },
-  { id: "alliance", target: "[data-screen='alliance']", text: "👑 التحالف — أنشئ قبيلة أو انضم لواحدة لبونصات ضرر ودفاع ودخل، وشارك في الغارات والحروب القبلية.", side: "top" },
-  { id: "ranking", target: "[data-screen='ranking']", text: "🏆 المرتبة — قارن قوتك بأقوى اللاعبين وأبطال الأسبوع.", side: "top" },
-  { id: "prestige", target: "#dk-icon-row", text: "🔄 إعادة الميلاد — عند المستوى 110 ابدأ من جديد واحتفظ ببونص دائم.", side: "bottom" },
+  { id: "territories", target: "[data-screen='territories']", text: "🗺️ هذه قريتك. اضغط «بناء» على خيمة القائد، واهزم حارسها لتبدأ.", side: "top" },
+  { id: "war", target: "[data-screen='war']", text: "⚔️ من «حرب» تدخل الماب: اصطد الوحوش لترفع قوتك وتجمع الذهب.", side: "top" },
+  { id: "menu", target: "#dk-hud-toggle", text: "☰ هنا القائمة: المهام والبطل والمخزون. أيقونات جديدة تظهر كلما تقدمت.", side: "bottom" },
 ];
 
 export class TutorialManager {

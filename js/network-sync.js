@@ -645,6 +645,25 @@ export class NetworkSync {
       case "party_join_failed":
         if (w._onPartyJoinFailed) w._onPartyJoinFailed(msg.reason);
         break;
+      case "party_state":
+        w._onPartyState?.(msg.code, msg.members);
+        break;
+      case "party_invite_received":
+        w._onPartyInvite?.(msg.from, msg.code);
+        break;
+      case "party_invite_sent":
+        if (w.store) w.store.set('notification', { text: `✉️ أُرسلت الدعوة إلى ${msg.to}`, t: Date.now() });
+        break;
+      case "party_invite_failed":
+      case "quick_match_failed":
+        if (w.store) w.store.set('notification', { text: `❌ ${msg.reason || 'تعذّر'}`, t: Date.now() });
+        break;
+      case "quick_match_waiting":
+        w._onQuickMatchWaiting?.(msg.mode, msg.waiting);
+        break;
+      case "quick_match_found":
+        w._onQuickMatchFound?.(msg.mode, msg.code, msg.members);
+        break;
       case "br_zone_shrink":
         if (w.mode === "battle_royale") { w.zone.radius = msg.radius; w.zone.x = msg.centerX; w.zone.y = msg.centerY; }
         break;

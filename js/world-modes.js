@@ -30,11 +30,20 @@ export function injectModesMethods(WorldMap) {
       mode.progress = this._modeProgress();
       // 🎮 واجهة النمط تُركَّب قبل init كي تظهر لافتة البداية
       mountModeHud(modeName);
-      mode.init();
+      this._modeInitializing = true; // وحوش البداية تُضبط صحتها كوحوش نمط
+      try { mode.init(); } finally { this._modeInitializing = false; }
       this._activeMode = mode;
       // واجهة مخصصة للأنماط (إخفاء «المتصلون» وأزرار PvP، ونقل الإشعارات): css/style-06-misc.css
       if (typeof document !== "undefined") document.body?.classList.add("dk-war-mode");
       this.enterWorldMap();
+      // 💡 تلميح التحكم لأول 3 جولات: كيف يتحرك ويقاتل
+      try {
+        const n = Number(localStorage.getItem("dk_ctrl_hint") || 0);
+        if (n < 3 && this.store) {
+          localStorage.setItem("dk_ctrl_hint", String(n + 1));
+          setTimeout(() => this.store.set("notification", { text: "👆 المس الأرض للتحرك · اقترب من وحش وسيهاجمه جيشك تلقائيًا", t: Date.now() }), 2800);
+        }
+      } catch { /* بلا تخزين */ }
     }
   };
 

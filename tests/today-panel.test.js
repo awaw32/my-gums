@@ -1,0 +1,35 @@
+// @vitest-environment jsdom
+import { describe, it, expect, afterEach } from "vitest";
+import { computeToday } from "../js/ui/today-panel.js";
+import { EventManager } from "../js/events.js";
+
+describe("لوحة «اليوم»", () => {
+  afterEach(() => { delete window._loadoutManager; });
+
+  it("تجمع الهدية والتحديات ونقاط الموسم وتعد المنجز", () => {
+    window._loadoutManager = { progress: { getDailyChallenges: () => [
+      { id: "a", mode: "horde", text: "x", progress: 5, target: 5, done: true },
+      { id: "b", mode: "cave", text: "y", progress: 1, target: 3, done: false },
+    ] } };
+    const ui = { dailyLogin: { lastClaimDate: "" }, world: { _warSeason: { dailyLeft: 0 } } };
+    const t = computeToday(ui);
+    expect(t.total).toBe(4);
+    expect(t.done).toBe(2);
+    expect(t.hasReady).toBe(true);
+  });
+
+  it("الهدية المستلمة اليوم لا تُظهر تنبيهًا", () => {
+    const t = computeToday({ dailyLogin: { lastClaimDate: new Date().toDateString() } });
+    expect(t.hasReady).toBe(false);
+    expect(t.done).toBe(1);
+  });
+});
+
+describe("الحدث القادم", () => {
+  it("حدث الأسبوع القادم يبدأ خلال أسبوع على الأكثر", () => {
+    const up = new EventManager().getUpcoming();
+    expect(up.title).toBeTruthy();
+    expect(up.startsIn).toBeGreaterThan(0);
+    expect(up.startsIn).toBeLessThanOrEqual(7 * 86400);
+  });
+});

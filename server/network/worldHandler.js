@@ -10,6 +10,8 @@ const { customAlphabet } = require("nanoid");
 const generatePartyCode = customAlphabet("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", 6);
 const { plausibleBrClaim, MAX_MATCH_AGE_MS: BR_MATCH_TTL_MS } = require("../logic/battleRoyaleRewards");
 const raid = require("../logic/raidPvp");
+const { createPartyMatch, partyMembers, MAX_PARTY } = require("../logic/partyMatch");
+const PARTY_JOIN_MAX = 6; // حد الشات الصوتي المباشر
 
 /** مجموعة المعركة الملكية: أعضاء نفس الحفلة. من لا حفلة له (null) ينتمي للساحة
  *  العامة المشتركة، وهذا مقصود (انظر tests/matchmaking.test.js). */
@@ -96,6 +98,27 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
 
   // 👑 مباريات المعركة الملكية على الخادم (server/logic/brMatch.js)
   const brMatches = createBrMatches();
+  // 👥 حالة الحزب لكل أعضائه (أسماء الأعضاء + الكود)
+  const partyMatch = createPartyMatch();
+  const sendPartyState = (code) => {
+    if (!code) return;
+    const members = partyMembers(worldClients, code);
+    for (const m of members) sendTo(m, { type: "party_state", code, members });
+  };
+  const setParty = (c, code) => {
+    const old = c.partyCode || null;
+    if (old === code) return;
+    voiceLeave(c.username);
+    c.partyCode = code;
+    if (old) sendPartyState(old);
+    if (code) sendPartyState(code);
+    else sendTo(c.username, { type: "party_state", code: null, members: [] });
+  };
+  const partyDisconnect = (name, code) => {
+    partyMatch.cancel(name);
+    if (code) sendPartyState(code);
+  };
+
   const sendToMatch = (m, obj) => {
     const msg = JSON.stringify(obj);
     for (const name of m.members) {
@@ -124,6 +147,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         coopLeave(name);
         brEliminate(name, "left");
         voiceLeave(name);
+        partyDisconnect(name, c.partyCode);
         const leaveMsg = JSON.stringify({ type: "player_left", username: name });
         worldClients.forEach((cl) => { if (cl.ws.readyState === 1) cl.ws.send(leaveMsg); });
         logger.info({ username: name }, "[WorldWS] cleanup after disconnect timeout");
@@ -544,6 +568,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           coopLeave(username);
           brEliminate(username, "left");
           voiceLeave(username);
+          partyDisconnect(username, c.partyCode);
           const despawnMsg = JSON.stringify({ type: "player_despawn", username });
           worldClients.forEach((cl) => {
             if (cl.ws.readyState === 1) cl.ws.send(despawnMsg);
@@ -935,6 +960,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (ws.readyState === 1) {
           ws.send(JSON.stringify({ type: "season_pass_unlock_response", ...result }));
         }
+      } else if (msg.type === "market_sync_req" && username && marketManager) {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "market_listings_sync", listings: marketManager.getActiveListings() }));
       } else if (msg.type === "market_list" && username && marketManager) {
         const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
         if (requestId) {
@@ -1027,22 +1054,63 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const c = worldClients.get(username);
         if (!c) return;
         const code = generatePartyCode();
-        if (c.partyCode !== code) voiceLeave(username);
-        c.partyCode = code;
+        setParty(c, code);
         if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ type: "party_created", code }));
       } else if (msg.type === "party_join" && username) {
         const c = worldClients.get(username);
         if (!c) return;
         const code = String(msg.partyCode || "").toUpperCase().slice(0, 6);
-        const codeExists = Array.from(worldClients.values()).some((cl) => cl.partyCode === code);
-        if (!code || !codeExists) {
+        const members = partyMembers(worldClients, code);
+        if (!code || members.length === 0) {
           if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ type: "party_join_failed", reason: "كود غير صحيح" }));
           return;
         }
-        if (c.partyCode !== code) voiceLeave(username);
-        c.partyCode = code;
+        if (c.partyCode !== code && members.length >= PARTY_JOIN_MAX) {
+          if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ type: "party_join_failed", reason: "الحزب ممتلئ" }));
+          return;
+        }
+        setParty(c, code);
         const joinedMsg = JSON.stringify({ type: "party_member_joined", username: esc(username), code });
         worldClients.forEach((cl) => { if (cl.partyCode === code && cl.ws.readyState === 1) cl.ws.send(joinedMsg); });
+      } else if (msg.type === "party_leave" && username) {
+        const c = worldClients.get(username);
+        if (c) setParty(c, null);
+      } else if (msg.type === "party_state_req" && username) {
+        const c = worldClients.get(username);
+        if (c?.partyCode) sendPartyState(c.partyCode);
+        else sendTo(username, { type: "party_state", code: null, members: [] });
+      } else if (msg.type === "party_invite" && username) {
+        // ✉️ دعوة لاعب متصل لحزبي (ينشئ حزبًا إن لم يكن لدي حزب)
+        const c = worldClients.get(username);
+        const to = String(msg.to || "").slice(0, 40);
+        const target = worldClients.get(to);
+        if (!c || !target || target._disconnectedAt || to === username) {
+          sendTo(username, { type: "party_invite_failed", reason: "اللاعب غير متصل الآن" });
+          return;
+        }
+        if (!partyMatch.canInvite(username)) return;
+        if (!c.partyCode) {
+          const code = generatePartyCode();
+          setParty(c, code);
+          sendTo(username, { type: "party_created", code });
+        }
+        sendTo(to, { type: "party_invite_received", from: username, code: c.partyCode });
+        sendTo(username, { type: "party_invite_sent", to });
+      } else if (msg.type === "party_quick_match" && username) {
+        // ⚡ بحث سريع عن فريق: عند اكتمال اثنين يُكوَّن حزب ويدخلون النمط معًا
+        const c = worldClients.get(username);
+        if (!c) return;
+        const mode = String(msg.mode || "");
+        const isOnline = (n) => { const cl = worldClients.get(n); return !!cl && !cl._disconnectedAt; };
+        const r = partyMatch.enqueue(username, mode, isOnline);
+        if (!r.ok) { sendTo(username, { type: "quick_match_failed", reason: "نمط غير متاح للبحث السريع" }); return; }
+        if (!r.group) { sendTo(username, { type: "quick_match_waiting", mode, waiting: r.waiting }); return; }
+        const code = generatePartyCode();
+        const group = r.group.slice(0, MAX_PARTY);
+        for (const name of group) { const cl = worldClients.get(name); if (cl) setParty(cl, code); }
+        for (const name of group) sendTo(name, { type: "quick_match_found", mode, code, members: group });
+      } else if (msg.type === "party_quick_cancel" && username) {
+        partyMatch.cancel(username);
       } else if (msg.type === "br_match_start" && username) {
         const brClient = worldClients.get(username);
         if (!brClient || !brClient.br_alive) return;

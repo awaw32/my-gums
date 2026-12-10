@@ -37,6 +37,12 @@ const MARKET_FEE_PERCENT = 0.05;
 const MAX_LISTINGS_PER_PLAYER = 10;
 const LISTING_DURATION_MS = 24 * 60 * 60 * 1000; // 24 ساعة
 const MAX_QUANTITY = 999;
+// 🐪 قافلة التاجر: بضاعة يعرضها الخادم كل ساعة حتى لا يبدو السوق فارغًا.
+// أغلى قليلًا من السعر المقترح (عروض اللاعبين تبقى الأرخص)، والمال يذهب للخادم لا لأحد.
+const NPC_SELLER = "🐪 قافلة التاجر";
+const NPC_STOCK_SIZE = 4;
+const NPC_PRICE_MULT = 1.3;
+const NPC_RESTOCK_MS = 60 * 60 * 1000;
 
 // 🛡️ يطابق CONVERSION_RATES في js/trade-market.js حرفياً — نفس مصدر الحقيقة
 // للسعر المعروض للاعب. لا صلة له بمعدلات mismatch سابقة؛ هذا الجدول نفسه
@@ -64,6 +70,33 @@ function createMarketManager(deps) {
   function sendToPlayer(username, message) {
     const client = worldClients.get(username);
     if (client && client.ws.readyState === 1) client.ws.send(JSON.stringify(message));
+  }
+
+  let npcHour = -1;
+  /** يجدد بضاعة القافلة مرة كل ساعة (نفس البضاعة لكل اللاعبين في الساعة نفسها) */
+  function ensureNpcStock(now = Date.now()) {
+    const hour = Math.floor(now / NPC_RESTOCK_MS);
+    if (hour === npcHour) return;
+    npcHour = hour;
+    for (const [id, l] of listings) if (l.npc) listings.delete(id);
+    const ids = Object.keys(TRADEABLE_ITEMS);
+    let seed = hour;
+    const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    const picked = new Set();
+    while (picked.size < Math.min(NPC_STOCK_SIZE, ids.length)) picked.add(ids[Math.floor(rand() * ids.length)]);
+    for (const itemId of picked) {
+      const def = TRADEABLE_ITEMS[itemId];
+      const quantity = def.rarity === "epic" ? 1 : def.rarity === "rare" ? 2 : 3 + Math.floor(rand() * 6);
+      const pricePerUnit = Math.ceil(def.basePrice * NPC_PRICE_MULT);
+      const id = `npc_${hour}_${itemId}`;
+      const listing = {
+        id, itemId, itemName: def.name, itemIcon: def.icon, itemCategory: def.category, itemRarity: def.rarity,
+        quantity, pricePerUnit, totalPrice: quantity * pricePerUnit, seller: NPC_SELLER, npc: true,
+        level: 1, sold: false, listedAt: hour * NPC_RESTOCK_MS, expiresAt: (hour + 1) * NPC_RESTOCK_MS,
+      };
+      listings.set(id, listing);
+      broadcastToAll({ type: "market_listing_new", listing });
+    }
   }
 
   function getSuggestedPrice(itemId, level = 1) {
@@ -182,10 +215,12 @@ function createMarketManager(deps) {
     memStore.set(username, buyerData);
     markDirty(username);
 
-    const sellerData = memStore.get(listing.seller) || getDefaultPlayer(listing.seller);
-    sellerData.cash = (sellerData.cash || 0) + sellerEarnings;
-    memStore.set(listing.seller, sellerData);
-    markDirty(listing.seller);
+    if (!listing.npc) {
+      const sellerData = memStore.get(listing.seller) || getDefaultPlayer(listing.seller);
+      sellerData.cash = (sellerData.cash || 0) + sellerEarnings;
+      memStore.set(listing.seller, sellerData);
+      markDirty(listing.seller);
+    }
 
     // 🛡️ العنصر المُشترى يُضاف فعلياً لمخزون المشتري الموثوق سيرفرياً — كان
     // البائع (الأصلي) قد فُصل مخزونه فعلياً عند العرض في listItem أعلاه
@@ -201,7 +236,7 @@ function createMarketManager(deps) {
       remainingQuantity: listing.quantity, fullySold: listing.sold,
     });
     // 🔔 إشعار البائع تحديداً بأن ماله وصل فعلياً (مهم لأنه قد لا يكون ينظر لهذه القائمة)
-    sendToPlayer(listing.seller, {
+    if (!listing.npc) sendToPlayer(listing.seller, {
       type: "market_sale_earned", listingId, itemName: listing.itemName,
       quantity: qty, sellerEarnings, buyer: username,
     });
@@ -259,6 +294,7 @@ function createMarketManager(deps) {
   }
 
   function getActiveListings() {
+    ensureNpcStock();
     return Array.from(listings.values()).filter(l => !l.sold && l.expiresAt > Date.now());
   }
 
@@ -268,10 +304,12 @@ function createMarketManager(deps) {
     for (const listing of listings.values()) {
       if (!listing.sold && listing.expiresAt <= now) {
         listing.sold = true;
+        if (listing.npc) continue;
         creditOwnedItem(listing.seller, listing.itemId, listing.quantity, listing.level);
         broadcastToAll({ type: "market_listing_removed", listingId: listing.id, itemId: listing.itemId, quantity: listing.quantity, reason: "expired" });
       }
     }
+    ensureNpcStock(now);
     // تحرير الذاكرة من القوائم المباعة/المنتهية القديمة (أكثر من ساعة)
     for (const [id, listing] of listings) {
       if (listing.sold && now - listing.expiresAt > 60 * 60 * 1000) listings.delete(id);
@@ -281,4 +319,4 @@ function createMarketManager(deps) {
   return { listItem, buyListing, removeListing, convertResource, getActiveListings, cleanupExpired, getSuggestedPrice };
 }
 
-module.exports = { createMarketManager, TRADEABLE_ITEMS, MARKET_FEE_PERCENT, MAX_LISTINGS_PER_PLAYER };
+module.exports = { createMarketManager, NPC_SELLER, TRADEABLE_ITEMS, MARKET_FEE_PERCENT, MAX_LISTINGS_PER_PLAYER };

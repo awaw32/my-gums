@@ -389,3 +389,28 @@ describe('🏪 سوق الصحراء (server/logic/market-manager.js الحقي�
     });
   });
 });
+
+describe('🐪 قافلة التاجر في السوق', () => {
+  it('تعرض بضاعة دائمًا، والشراء منها يخصم المال ويضيف العنصر بلا بائع يُدفع له', () => {
+    const { memStore, manager } = createTestEnv();
+    const npc = manager.getActiveListings().filter(l => l.npc);
+    expect(npc.length).toBeGreaterThanOrEqual(3);
+    const l = npc[0];
+    expect(l.pricePerUnit).toBeGreaterThan(TRADEABLE_ITEMS[l.itemId].basePrice);
+    setCash(memStore, 'buyer1', 100000);
+    const r = manager.buyListing('buyer1', l.id, 1);
+    expect(r.ok).toBe(true);
+    expect(memStore.get('buyer1').cash).toBe(100000 - l.pricePerUnit);
+    expect(memStore.get('buyer1').inventory.items[l.itemId].count).toBe(1);
+    expect(memStore.has(l.seller)).toBe(false);
+  });
+
+  it('انتهاء بضاعة القافلة لا يضيفها لمخزون أحد', () => {
+    const { memStore, manager } = createTestEnv();
+    manager.getActiveListings();
+    const realNow = Date.now;
+    Date.now = () => realNow() + 2 * 60 * 60 * 1000;
+    try { manager.cleanupExpired(); } finally { Date.now = realNow; }
+    expect([...memStore.keys()].length).toBe(0);
+  });
+});

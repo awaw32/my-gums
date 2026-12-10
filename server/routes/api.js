@@ -867,6 +867,8 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
 
     // 📊 شكل موحّد لمدخل لوحة الترتيب. العميل يقرأ army_power و cash،
     // لكن مسار الذاكرة كان يُرسل power فقط → كان الجميع يظهر بصفر.
+    // 👻 الترتيب للاعبين الحقيقيين: ضيف لم يتجاوز المستوى 5 (جرّب وغادر) لا يظهر
+    const rankable = (p) => !!p?.username && !(p.isGuest && (Number(p.level) || 1) < 5);
     const toLeaderboardEntry = (p) => ({
       username: p.username,
       power: p.army_power || 0,
@@ -885,9 +887,10 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       if (sortBy === "season") {
         const key = Math.floor(Date.now() / (30 * 24 * 60 * 60 * 1000));
         const source = databaseHelper.mongoConnected
-          ? await Player.find({}, { username: 1, warSeason: 1, _id: 0 }).lean().catch(() => [])
+          ? await Player.find({}, { username: 1, warSeason: 1, isGuest: 1, level: 1, _id: 0 }).lean().catch(() => [])
           : Array.from(memStore.values());
         const sorted = source
+          .filter(rankable)
           .map(p => ({ username: p.username, value: p.warSeason?.key === key ? Math.floor(Number(p.warSeason.points) || 0) : 0 }))
           .filter(p => p.username && p.value > 0)
           .sort((a, b) => b.value - a.value)
@@ -900,9 +903,10 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       // ⚔️ أبطال أنماط الحرب: أفضل رقم يسجله الخادم (pveModeRewards → modeBests)
       if (sortBy === "horde" || sortBy === "cave" || sortBy === "extraction") {
         const source = databaseHelper.mongoConnected
-          ? await Player.find({}, { username: 1, modeBests: 1, _id: 0 }).lean().catch(() => [])
+          ? await Player.find({}, { username: 1, modeBests: 1, isGuest: 1, level: 1, _id: 0 }).lean().catch(() => [])
           : Array.from(memStore.values());
         const sorted = source
+          .filter(rankable)
           .map(p => ({ username: p.username, value: Math.floor(Number(p.modeBests?.[sortBy]) || 0) }))
           .filter(p => p.username && p.value > 0)
           .sort((a, b) => b.value - a.value)
@@ -917,9 +921,10 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
         const nowWeek = Math.floor(Date.now() / (7 * 24 * 3600 * 1000));
         const weeklyValue = (p) => (p.weekKey === nowWeek ? (p.weeklyKills || 0) : 0);
         const source = databaseHelper.mongoConnected
-          ? await Player.find({}, { username: 1, weeklyKills: 1, weekKey: 1, army_power: 1, _id: 0 }).lean().catch(() => [])
+          ? await Player.find({}, { username: 1, weeklyKills: 1, weekKey: 1, army_power: 1, isGuest: 1, level: 1, _id: 0 }).lean().catch(() => [])
           : Array.from(memStore.values());
         const sorted = source
+          .filter(rankable)
           .map(p => ({ username: p.username, weeklyKills: weeklyValue(p), army_power: p.army_power || 0 }))
           .sort((a, b) => b.weeklyKills - a.weeklyKills)
           .slice(0, 50);
@@ -931,6 +936,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       const sortField = sortBy === "kills" ? "kills" : sortBy === "level" ? "level" : sortBy === "oases" ? "oases" : "army_power";
       if (!databaseHelper.mongoConnected) {
         const sorted = Array.from(memStore.values())
+          .filter(rankable)
           .sort((a, b) => (b[sortField] || 0) - (a[sortField] || 0))
           .slice(0, 50)
           .map(toLeaderboardEntry);
@@ -939,13 +945,13 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
         return true;
       }
       try {
-        const projection = { username: 1, _id: 0, army_power: 1, cash: 1, kills: 1, level: 1, oases: 1 };
+        const projection = { username: 1, _id: 0, army_power: 1, cash: 1, kills: 1, level: 1, oases: 1, isGuest: 1 };
         const entries = await Player.find({}, projection)
           .sort({ [sortField]: -1 })
-          .limit(50)
+          .limit(150)
           .lean();
         res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(entries.map(toLeaderboardEntry)));
+        res.end(JSON.stringify(entries.filter(rankable).slice(0, 50).map(toLeaderboardEntry)));
       } catch (err) {
         logger.error({ err: err.message }, "API /api/leaderboard query failed");
         captureException(err, { tags: { where: "api.leaderboard" } });

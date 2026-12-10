@@ -1048,8 +1048,7 @@ body.screen-shake { animation: screen-shake-kf 0.5s ease-in-out; }
 /* ⚔️ أنماط الحرب: لا لاعبين آخرين ولا PvP في النمط، فلوحة «المتصلون» وزر الأهداف
    كانا يغطيان لوحة النمط. والإشعارات تنزل تحت لوحة النمط بدل أن تغطيها. */
 body.dk-war-mode #player-panel,
-body.dk-war-mode #pvp-targets-btn,
-body.dk-war-mode #party-world-btn { display: none !important; }
+body.dk-war-mode #pvp-targets-btn { display: none !important; }
 body.dk-war-mode .notification-container { top: auto !important; bottom: calc(26% + var(--safe-b, 0px)); }
 
 /* 🏆 بطاقة موسم الحرب في صفحة الحرب */
@@ -1477,3 +1476,76 @@ body.dk-war-mode .notification-container { top: auto !important; bottom: calc(26
   border: 1px solid rgba(200, 162, 90, 0.6); border-radius: 999px;
   padding: 4px 12px; font-size: 0.8rem; font-weight: 700; cursor: pointer;
 }
+
+/* ⚔️ مشهد معركة حارس المبنى */
+.battle-scene {
+  position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at 50% 45%, rgba(120, 40, 10, 0.92), rgba(20, 8, 4, 0.97));
+  animation: bs-in 0.25s ease-out; color: #fff8e6; font-family: inherit;
+}
+@keyframes bs-in { from { opacity: 0; } to { opacity: 1; } }
+.bs-arena { display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(360px, 90vw); }
+.bs-side { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.bs-art { width: 112px; height: 112px; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.6)); }
+.bs-player .bs-art { width: 96px; height: 96px; }
+.bs-name { font-weight: 900; font-size: 1.05rem; }
+.bs-pow { font-size: 0.85rem; font-weight: 800; color: #ffd76a; }
+.bs-bar { width: 78%; height: 12px; border-radius: 8px; background: rgba(0,0,0,0.5); border: 1.5px solid #c9a24a; overflow: hidden; }
+.bs-bar i { display: block; height: 100%; background: linear-gradient(90deg, #e2412f, #ff7a45); transition: width 0.35s ease-out; }
+.bs-bar-me i { background: linear-gradient(90deg, #3fae4f, #8ce07a); }
+.bs-vs { font-size: 1.6rem; font-weight: 900; color: #ffd76a; text-shadow: 0 0 12px rgba(255, 180, 40, 0.8); letter-spacing: 2px; }
+.bs-hit .bs-art { animation: bs-shake 0.3s; }
+@keyframes bs-shake { 0%,100% { transform: translateX(0); filter: none; } 25% { transform: translateX(-8px); filter: brightness(2) saturate(0.4); } 75% { transform: translateX(8px); } }
+.bs-dmg { position: absolute; top: 10px; font-size: 1.3rem; font-weight: 900; color: #ffefc2; text-shadow: 0 2px 4px #000; animation: bs-float 0.9s ease-out forwards; pointer-events: none; }
+.bs-crit { color: #ffcf3a; font-size: 1.7rem; }
+@keyframes bs-float { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-46px); opacity: 0; } }
+.bs-hint { position: absolute; bottom: calc(28px + var(--safe-b, 0px)); font-size: 0.8rem; opacity: 0.7; }
+.bs-done .bs-hint { display: none; }
+.bs-result {
+  position: absolute; width: min(320px, 86vw); padding: 18px 16px 16px; border-radius: 20px; text-align: center;
+  background: linear-gradient(180deg, #fff6dc, #f1dba6); color: #3a2312; border: 3px solid #c9a24a;
+  box-shadow: 0 14px 40px rgba(0,0,0,0.55); animation: bs-pop 0.35s cubic-bezier(.2,1.4,.4,1);
+}
+@keyframes bs-pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.bs-result-title { font-size: 1.6rem; font-weight: 900; }
+.bs-lose .bs-result-title { color: #b3261e; }
+.bs-result-sub { font-size: 0.9rem; font-weight: 700; margin: 2px 0 10px; opacity: 0.85; }
+.bs-reward { font-size: 0.95rem; font-weight: 800; padding: 6px 10px; margin: 4px 0; border-radius: 10px; background: rgba(255,255,255,0.55); }
+.bs-ok { margin-top: 12px; width: 100%; min-height: 46px; border-radius: 14px; border: none; font-weight: 900; font-size: 1.05rem; font-family: inherit;
+  background: linear-gradient(180deg, #ffd34d, #e9a21a); color: #3a2312; box-shadow: 0 4px 0 #a86b0c; cursor: pointer; }
+
+/* داخل الماب: بانر «مستوى جديد» أصغر وأعلى حتى لا يغطي البطل والقتال */
+body.dk-war-mode .victory-banner { top: 17%; }
+body.dk-war-mode .victory-banner .vb-icon { font-size: 2.4rem; }
+body.dk-war-mode .victory-banner .vb-title { font-size: 1.5rem; }
+
+/* 👥 الحزب: الأعضاء، المغادرة، البحث السريع، رفاق اللعب، ودعوة واردة */
+.party-members { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 10px 0 4px; }
+.party-members-title { width: 100%; font-size: 0.8rem; font-weight: 800; opacity: 0.8; text-align: center; }
+.party-member { padding: 4px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.12); font-size: 0.85rem; font-weight: 700; }
+.party-member.me { background: rgba(212, 160, 23, 0.35); }
+.party-leave-btn { margin-top: 8px; padding: 6px 14px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.3); background: transparent; color: inherit; font-size: 0.8rem; cursor: pointer; }
+.party-quick { margin: 12px 0 4px; padding: 10px; border-radius: 14px; background: rgba(255, 200, 80, 0.12); border: 1px dashed rgba(255, 200, 80, 0.5); text-align: center; }
+.party-quick.searching { animation: party-quick-pulse 1.4s ease-in-out infinite; }
+@keyframes party-quick-pulse { 50% { background: rgba(255, 200, 80, 0.24); } }
+.party-quick-title { font-weight: 900; margin-bottom: 6px; }
+.party-mates { display: flex; flex-direction: column; gap: 6px; max-height: 160px; overflow-y: auto; }
+.party-mate { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px; border-radius: 10px; background: rgba(255, 255, 255, 0.07); }
+.party-invite-toast {
+  position: fixed; top: calc(70px + var(--safe-t, 0px)); left: 50%; transform: translateX(-50%); z-index: 9500;
+  display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 16px; max-width: 92vw;
+  background: linear-gradient(135deg, #1f9d55, #0f6b34); color: #fff; font-weight: 800; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+}
+.party-invite-join { padding: 6px 14px; border-radius: 10px; border: none; background: #ffd24a; color: #3a2312; font-weight: 900; cursor: pointer; }
+.party-invite-no { background: transparent; border: none; color: #fff; font-size: 1rem; cursor: pointer; }
+/* شريط الحزب في صفحة الحرب */
+.war-party-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; padding: 10px 12px; border-radius: 14px; background: linear-gradient(135deg, #1f6b44, #0f4a2c); color: #fff; }
+.war-party-bar .wpb-text { flex: 1; min-width: 150px; font-weight: 800; font-size: 0.9rem; }
+.war-party-bar .wpb-text small { display: block; font-weight: 600; opacity: 0.8; font-size: 0.75rem; }
+.war-party-bar button { padding: 7px 12px; border-radius: 10px; border: none; font-weight: 900; cursor: pointer; background: #ffd24a; color: #3a2312; }
+.war-party-bar button.wpb-alt { background: rgba(255, 255, 255, 0.18); color: #fff; }
+/* أزرار ومدخل نافذة الحزب بألوان صريحة (متغيرات الثيم الداكنة جعلت النص غير مقروء) */
+.party-overlay .party-share-btn:not(.party-wa-btn) { background: #fff3d6; color: #3b2f24; border: 1.5px solid #c9a24a; }
+.party-overlay .party-share-btn:disabled { opacity: 0.55; }
+.party-overlay .party-join-input { background: #fffaf0; color: #3b2f24; }
+.party-overlay .party-quick-btn { background: linear-gradient(180deg, #ffe08a, #f0b429); border-color: #a86a12; font-weight: 900; }

@@ -15,7 +15,7 @@ import { spriteFactory } from "./sprite-factory.js";
 import { IsometricSystem, DepthSorter } from "./isometric.js";
 import { SOLDIER_ROLES, sanitizeFormation, roleHitMultiplier, roleDodges } from "./army.js";
 import { getBossPhaseConfig, triggerBossPhase } from "./combat/epic-bosses.js";
-import { injectPartyMethods } from "./world-party.js";
+import { injectPartyMethods, injectPartyExtras } from "./world-party.js";
 import { injectModesMethods } from "./world-modes.js";
 import { injectMonstersMethods } from "./world-monsters.js";
 import { injectLootMethods } from "./world-loot.js";
@@ -119,6 +119,19 @@ export class WorldMap {
     this.mapImage = null;
     this.safeZone = { x: this.W / 2 - 120, y: this.H / 2 - 120, w: 240, h: 240 };
     this.worldFx = [];
+    // 🧾 النصوص العائمة في نفس المكان كانت تتراكب (ضرر + «قتلت» + COMBO + غنيمة).
+    // كل نص جديد قريب من نص حيّ يُرفع فوقه بدل أن يُكتب عليه.
+    const fx = this.worldFx;
+    const rawPush = fx.push.bind(fx);
+    fx.push = (...items) => {
+      for (const it of items) {
+        if (it && it.text && typeof it.y === "number") {
+          let guard = 0;
+          while (guard++ < 6 && fx.some((o) => o !== it && o.text && o.life > 0.25 && Math.abs(o.x - it.x) < 60 && Math.abs(o.y - it.y) < 16)) it.y -= 18;
+        }
+      }
+      return rawPush(...items);
+    };
     this.sandParticles = this._initSandParticles(60);
     this._newbieShieldTimer = 120; // 2 دقيقة حماية للمبتدئين
     this._combatLog = [];
@@ -1015,6 +1028,19 @@ export class WorldMap {
     }
   }
 
+  /** أقرب وحش حيّ ضمن المدى (للهجوم التلقائي) */
+  _nearestAutoTarget(range) {
+    const h = this.leader;
+    let best = null;
+    let bestD = range;
+    for (const m of this.monsters) {
+      if (!m.alive || m._ally) continue;
+      const d = Math.hypot(m.x - h.x, m.y - h.y);
+      if (d < bestD) { bestD = d; best = m; }
+    }
+    return best;
+  }
+
   updateLeader(dt) {
     this._syncBonuses();
     const h = this.leader;
@@ -1030,6 +1056,15 @@ export class WorldMap {
       const deadTarget = h.fighting;
       h.fighting = null;
       this.armyUnits.forEach(u => { if (u.fighting === deadTarget) u.fighting = null; });
+    }
+
+    // 🎯 هجوم تلقائي في أنماط الحرب: القائد الواقف بلا أمر يشتبك مع أقرب وحش
+    // قريب منه، فلا يحتاج اللاعب لنقر دقيق على كل وحش. الحركة بالنقر تلغيه.
+    this._autoEngageT = (this._autoEngageT || 0) - dt;
+    if (this._activeMode && !h.fighting && this._autoEngageT <= 0 && !(h.path && h.pathIdx < h.path.length)) {
+      this._autoEngageT = 0.25;
+      const m = this._nearestAutoTarget(170);
+      if (m) this.engageMonster(m);
     }
 
     if (h.fighting && h.fighting.alive) {
@@ -1420,7 +1455,9 @@ export class WorldMap {
   }
 
   updateMonstersAI(dt) {
-    const connected = this.netSync && this.netSync.isConnected;
+    // 🧱 وحوش أنماط الحرب (استخراج/حشد/كهف) محلية: الخادم لا يحرّكها. كانت تتجمد
+    // في مكانها لكل لاعب متصل (أي كل اللاعبين)، فلا تطارد ولا تهاجم ولا تأتي الموجات.
+    const connected = this.netSync && this.netSync.isConnected && !this._activeMode;
     // إذا السيرفر متصل، نسحب مواقع الوحوش من السيرفر (حركة سلسة)
     if (connected) {
       this._lerpMonsterPositions(dt);
@@ -1729,6 +1766,7 @@ export class WorldMap {
 }
 
 injectPartyMethods(WorldMap);
+injectPartyExtras(WorldMap);
 injectModesMethods(WorldMap);
 injectMonstersMethods(WorldMap);
 injectLootMethods(WorldMap);
