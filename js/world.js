@@ -1250,7 +1250,7 @@ export class WorldMap {
         u.hp = Math.min(u.maxHp, u.hp + dt * 0.2);
       }
     }
-    if (this.leader && !this.leader.fighting && this.leader.hp < this.leader.maxHp) {
+    if (this.leader && !this.leader.fighting && this.leader.hp > 0 && this.leader.hp < this.leader.maxHp) { // الميت لا يتعافى قبل فحص السقوط
       this.leader.hp = Math.min(this.leader.maxHp, this.leader.hp + dt * 0.1);
     }
     // جمع تلقائي للـ drops عندما يمر الجيش فوقها
@@ -1487,6 +1487,7 @@ export class WorldMap {
           if (m.attackCD <= 0) {
             m._telegraphActive = false;
             // قدرة الوحش الخاصة
+            if (target === this.leader) this._lastHitBy = { name: m.name || "وحش", isPlayer: false };
             if (m.ability && !this._applyMonsterAbility(m, target)) {
               // هجوم عادي
               if (target === this.leader) {

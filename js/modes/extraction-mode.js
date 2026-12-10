@@ -1,4 +1,4 @@
-import { showModeResultScreen } from "../ui/context-menu.js";
+import { showModeEndScreen, RES_IMG } from "../ui/mode-end-screen.js";
 import { updateModeHud, showModeBanner, formatClock, drawPointer, renderLootBar } from "../ui/mode-hud.js";
 import { RelicBag } from "./relic-loot.js";
 import {
@@ -66,6 +66,8 @@ export class ExtractionMode {
     this._extractionTimer = this._extractionTimeLimit;
     this._extractionActive = true;
     this._trips = 0;
+    this._relicsDelivered = 0;
+    this._endShown = false;
     this._streak = 0;
     this._rushAnnounced = false;
     // 🏺 خانات الآثار: 4 + مستوى ترقية الحقيبة (حتى 7)
@@ -260,19 +262,7 @@ export class ExtractionMode {
         w.sessionStats.coinsEarned += bonus;
         w.worldFx.push({ x: w.leader.x, y: w.leader.y, text: `⏰ انتهى الوقت! مكافأة: +${bonus} 🪙 (بانتظار تأكيد الخادم)`, color: "#FFD700", life: 3, maxLife: 3 });
       }
-      if (typeof document !== "undefined") {
-        showModeResultScreen(w, {
-          won: this._totalDeposited > 0,
-          icon: "⏰",
-          title: this._totalDeposited > 0 ? "انتهى الوقت — استخراج ناجح!" : "انتهى الوقت بلا استخراج",
-          stats: [
-            { label: "إجمالي المُسلَّم", value: `${this._totalDeposited} 🪙` },
-            { label: "عدد القتلى", value: this._extractionKills },
-            { label: "المستوى", value: this._extractionLevel },
-          ],
-          rewardLine: bonus > 0 ? `+${bonus} 🪙 مكافأة إتمام` : undefined,
-        });
-      }
+      this._showEnd({ won: this._totalDeposited > 0, bonus, title: this._totalDeposited > 0 ? "انتهى الوقت: استخراج ناجح" : "انتهى الوقت ولم تسلّم شيئًا" });
       return;
     }
 
@@ -326,6 +316,7 @@ export class ExtractionMode {
     const rewardMult = 1 + (this._currentUpgrades.depositReward - 1) * 0.25;
     const bonus = this._depositBonus();
     const relics = this._relics ? this._relics.cashOut() : { value: 0, count: 0 };
+    this._relicsDelivered = (this._relicsDelivered || 0) + relics.count;
     const deposited = Math.floor((this._carryingGold + relics.value) * rewardMult * bonus.mult);
     this._totalDeposited += deposited;
     const xpGain = Math.floor(deposited * 0.5);
@@ -412,19 +403,52 @@ export class ExtractionMode {
     });
   }
 
+  /** 💀 الموت ينهي الجولة: يضيع المحمول، ويبقى ما سُلِّم (وصل الخادم عند كل تسليم) */
   onWipe() {
+    if (!this._extractionActive) return true;
     this._streak = 0;
+    const lostGold = this._carryingGold;
+    const lostRelicValue = this._relics?.value || 0;
     const lostRelics = this._relics?.loseAll() || 0;
-    if (lostRelics > 0) showModeBanner(`💀 ضاعت ${lostRelics} آثار`, "الآثار لا تُحسب إلا بعد التسليم", "red", 2200);
-    if (this._carryingGold > 0) {
-      const lost = this._carryingGold;
-      this._carryingGold = 0;
-      this.world.worldFx.push({
-        x: this.world.leader.x, y: this.world.leader.y,
-        text: `💀 فقدت ${lost} 🪙 محمولة!`,
-        color: "#ff4444", life: 2, maxLife: 2
-      });
-    }
+    this._carryingGold = 0;
+    this._extractionActive = false;
+    this._raidChase = null;
+    this._recordRun();
+    const hit = this.world._lastHitBy;
+    this._showEnd({
+      won: false,
+      title: hit?.isPlayer ? "نُهبت حقيبتك" : "سقطت قبل التسليم",
+      killer: { name: hit?.name || "الوحوش", icon: hit?.icon, isPlayer: !!hit?.isPlayer },
+      lost: [
+        { img: RES_IMG.gold, icon: "🪙", n: lostGold, label: "ذهب محمول", rarity: "gold" },
+        { img: RES_IMG.relics, icon: "🏺", n: lostRelics, label: `آثار (${lostRelicValue} 🪙)`, rarity: "rare" },
+      ],
+    });
+    return true;
+  }
+
+  /** 🏁 شاشة النهاية: ما سُلِّم في الجولة هو الغنيمة دائمًا */
+  _showEnd({ won, bonus = 0, title, killer = null, lost = [] }) {
+    if (this._endShown) return;
+    this._endShown = true;
+    showModeEndScreen(this.world, {
+      won,
+      mode: "extraction",
+      title,
+      sub: won ? `${this._trips || 0} رحلات تسليم` : this._totalDeposited > 0 ? "ما سلّمته قبل سقوطك وصلك كاملًا" : "سلّم ما تحمله مبكرًا كي لا يضيع",
+      killer,
+      stats: [
+        { label: "القتلى", value: this._extractionKills },
+        { label: "رحلات", value: this._trips || 0 },
+        { label: "المستوى", value: this._extractionLevel },
+      ],
+      rewards: [
+        { img: RES_IMG.gold, icon: "🪙", n: this._totalDeposited + bonus, label: "ذهب مُسلَّم", rarity: "gold" },
+        { img: RES_IMG.relics, icon: "🏺", n: this._relicsDelivered || 0, label: "آثار", rarity: "rare" },
+        { img: RES_IMG.xp, icon: "📜", n: Math.floor(this._totalDeposited * 0.5), label: "خبرة", rarity: "rare" },
+      ],
+      lost,
+    });
   }
 
   _getMaxBag() {
@@ -495,10 +519,13 @@ export class ExtractionMode {
     // فقط إن خرج قبل نهاية الوقت: بعد النهاية أُرسلت مكافأة الإتمام، فكان الخروج
     // يطلب مكافأة ثانية على نفس الذهب المُسلَّم.
     if (this._extractionActive && this._totalDeposited > 0 && w._sendWS) {
+      const early = Math.floor(this._totalDeposited * 0.1);
       w._sendWS({
         type: "pve_claim_reward", mode: "extraction",
-        payload: { gold: Math.floor(this._totalDeposited * 0.1), deposited: this._totalDeposited },
+        payload: { gold: early, deposited: this._totalDeposited },
       });
+      // 🏁 خرجت بنفسك بعد تسليم: هذا انتصار، فاعرض غنائمك (فوق صفحة الأراضي)
+      this._showEnd({ won: true, bonus: early, title: "خرجت بغنائمك سالمًا" });
     }
     this._recordRun();
     this._carryingGold = 0;

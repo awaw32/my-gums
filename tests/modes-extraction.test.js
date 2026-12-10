@@ -132,8 +132,9 @@ describe("ExtractionMode", () => {
   it("should lose carrying gold on wipe", () => {
     mode.init();
     mode._carryingGold = 300;
-    mode.onWipe();
+    expect(mode.onWipe()).toBe(true); // شاشة الهزيمة الخاصة بالنمط بدل العامة
     expect(mode._carryingGold).toBe(0);
+    expect(mode._extractionActive).toBe(false); // الموت ينهي الجولة
   });
 
   it("should save and load state correctly", () => {

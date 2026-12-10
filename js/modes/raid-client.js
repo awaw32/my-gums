@@ -137,12 +137,11 @@ export function onRaidResult(mode, msg) {
     w.engine?.shake?.(5, 0.2);
     showModeBanner(`🏴 هزمت ${msg.opponent}`, loot > 0 ? `👜 غنمت ${loot} 🪙 · سلّمها قبل أن تُسرق منك` : "لم يكن يحمل شيئًا", "gold", 2600);
   } else {
-    mode._carryingGold = 0;
-    mode._relics?.loseAll();
-    mode._streak = 0;
+    // 💀 الهزيمة أمام لاعب تنهي جولتك: شاشة الهزيمة تعرض اسمه وما خسرته
+    // (ExtractionMode.onWipe). رصيدك وما سلّمته سابقًا سليمان.
     mode._raidChase = null;
-    if (w.leader) w.leader.hp = Math.max(1, Math.floor(w.leader.maxHp * 0.3));
+    w._lastHitBy = { name: String(msg.opponent || "لاعب"), icon: "⚔️", isPlayer: true };
+    if (w.leader) w.leader.hp = 0;
     w.engine?.shake?.(8, 0.3);
-    showModeBanner(`💀 نهبك ${msg.opponent}`, `${loot > 0 ? `خسرت ${loot} 🪙 محمولة · ` : ""}رصيدك سليم · محمي 20 ثانية`, "red", 2800);
   }
 }

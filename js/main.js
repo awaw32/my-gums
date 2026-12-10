@@ -32,6 +32,7 @@ import { ReputationManager } from "./reputation-manager.js";
 import { errorLogger } from "./error-logger.js";
 import { networkManager } from "./network-manager.js";
 import { installEmojiIcons } from "./ui/emoji-icons.js";
+import { installNeedResHandler } from "./ui/resource-sources.js";
 import { initPwaInstall } from "./pwa-install.js";
 if (typeof window !== "undefined") window._networkManager = networkManager;
 initPwaInstall();
@@ -694,6 +695,7 @@ async function init() {
     ui = new GameUI(village, army, economy, world, oasisManager, upgradeTree, researchTree, allianceManager, achievements, dailyLogin, prestige, inventory, events, tutorial, store, quests, warManager, notificationManager, reputation);
     ui._tradeMarket = tradeMarket;
     world._ui = ui;
+    installNeedResHandler(ui); // 🧭 أزرار الترقية الناقصة موارد تفتح «من أين أجلبه»
     installEmojiIcons({ size: '1.2em' });
   } catch (err) {
     errorLogger.logError({ type: 'gameInit', message: 'GameUI constructor threw', stack: err?.stack, original: err?.message });
@@ -1560,6 +1562,16 @@ async function init() {
 
   // تخزين مؤقت لتنظيف الفواصل لاحقاً
   const _gameIntervals = [];
+
+  // ⏳ اكتمال البحث الجاري (البحوث تأخذ وقتًا: js/research-tree.js)
+  _gameIntervals.push(setInterval(() => {
+    const done = researchTree.tick();
+    if (!done) return;
+    ui.showNotification(`🔬 اكتمل بحث «${done.name}» ← المستوى ${done.level}`);
+    audio.playSound?.('levelup');
+    if (ui.currentScreen === 'promotion' && ui._promoSubPage === 'knowledge') ui._renderKnowledgePage?.();
+    ui._onSave?.();
+  }, 1000));
 
   // تنظيف الأدوات القديمة + السوق كل دقيقة (وفحص فساد الطعام — مُقيَّد داخلياً بـ24 ساعة)
   _gameIntervals.push(setInterval(() => {

@@ -1,6 +1,8 @@
 
 import { WEAPON_COMBAT_STATS, computeWeaponDamage } from "../combat/weapon-system.js";
 import { renderKingdomBuildings, KINGDOM_BUILDING_DEFS } from "../kingdom-buildings.js";
+import { needOrDisabled } from "./resource-sources.js";
+import { renderResearchTreeView } from "./research-tree-ui.js";
 
 export function injectPromotionMethods(GameUI) {
 
@@ -27,8 +29,8 @@ GameUI.prototype.buildPromotionScreen = function() {
       <button class="promo-back-btn" id="back-from-knowledge" style="font-size:1.2rem">✕</button>
       <div class="panel-header" style="font-size:1.1rem;margin-bottom:10px">📜 شجرة المعرفة</div>
       <div class="knowledge-tabs" style="display:flex;gap:8px;margin-bottom:14px">
-        <button class="knowledge-tab active" data-tab="upgrades">🌳 شجرة الترقيات</button>
-        <button class="knowledge-tab" data-tab="research">🔬 شجرة البحوث</button>
+        <button class="knowledge-tab active" data-tab="research">🔬 شجرة البحوث</button>
+        <button class="knowledge-tab" data-tab="upgrades">⬆️ الترقيات</button>
       </div>
       <div class="upgrade-grid" id="upgrade-grid"></div>
       <div id="research-tree" class="research-tree hidden"></div>
@@ -344,9 +346,9 @@ GameUI.prototype._renderUpgradeTree = function() {
       ${lockMsg ? `<div style="font-size:0.6rem;color:var(--red);text-align:center;padding:2px 0;margin-bottom:4px">${lockMsg}</div>` : ''}
       <div class="ug-card-footer">
         <span class="ug-cost">${isMax ? '—' : `🪙 ${this.upgradeTree.getCurrentCost(p.id)}`}</span>
-        <button class="ug-btn" data-ugid="${p.id}" ${canAfford && !isMax ? '' : 'disabled'}
+        <button class="ug-btn" data-ugid="${p.id}" ${canAfford && !isMax ? '' : !isMax && !lockMsg ? needOrDisabled(this.economy, { gold: this.upgradeTree.getCurrentCost(p.id) }, `ترقية ${p.name}`) : 'disabled'}
           style="${canAfford && !isMax ? `background:linear-gradient(180deg,${p.color},${p.color}88);color:#fff` : 'background:rgba(255,255,255,0.06);color:#666'}">
-          ${isMax ? '⭐ الأقصى' : lockMsg ? '🔒 مقفل' : (canAfford ? '▲ ترقية' : '💰 تحتاج ذهب')}
+          ${isMax ? '⭐ الأقصى' : lockMsg ? '🔒 مقفل' : (canAfford ? '▲ ترقية' : '💰 تحتاج ذهب · من أين؟')}
         </button>
       </div>
     `;
@@ -377,7 +379,7 @@ GameUI.prototype._renderUpgradeTree = function() {
 };
 
 GameUI.prototype._renderKnowledgePage = function() {
-  const tab = this._knowledgeTab || 'upgrades';
+  const tab = this._knowledgeTab || 'research';
   const upgradeGrid = document.getElementById("upgrade-grid");
   const researchTree = document.getElementById("research-tree");
   if (upgradeGrid) upgradeGrid.classList.toggle("hidden", tab !== 'upgrades');
@@ -399,71 +401,8 @@ GameUI.prototype._bindKnowledgeTabs = function() {
 };
 
 GameUI.prototype._renderResearchTree = function() {
-  const container = document.getElementById("research-tree");
-  if (!container || !this.researchTree) return;
-  container.textContent = "";
-  const categories = this.researchTree.getCategories();
-  const effects = this.researchTree.getEffects();
-
-  let html = `<div class="research-effects-bar" style="background:var(--bg-card);border:1px solid var(--border-light);border-radius:14px;padding:10px;margin-bottom:12px;text-align:center;font-size:0.75rem">
-    <div style="font-weight:800;color:#7a4a0e;margin-bottom:4px">✨ تأثيرات البحوث النشطة</div>
-    <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;color:var(--text-secondary)">
-      ${effects.goldProduction ? `<span>🪙 إنتاج الذهب +${effects.goldProduction}%</span>` : ''}
-      ${effects.defensePercent ? `<span>🛡️ دفاع +${effects.defensePercent}%</span>` : ''}
-      ${effects.moveSpeedPercent ? `<span>⚡ سرعة +${effects.moveSpeedPercent}%</span>` : ''}
-      ${effects.crystalProduction ? `<span>💠 فرصة جوهرة الصحراء +${effects.crystalProduction}%</span>` : ''}
-      ${!effects.goldProduction && !effects.defensePercent && !effects.moveSpeedPercent && !effects.crystalProduction ? '<span>لا توجد بحوث مفعّلة بعد</span>' : ''}
-    </div>
-  </div>`;
-
-  for (const cat of categories) {
-    html += `<div class="research-category" style="margin-bottom:14px">
-      <div class="research-cat-header" style="font-size:0.95rem;font-weight:800;color:#f6deb0;text-shadow:0 1px 2px rgba(0,0,0,0.5);margin-bottom:8px;display:flex;align-items:center;gap:6px">
-        <span>${cat.icon}</span><span>${cat.name}</span>
-      </div>
-      <div class="research-skills-grid" style="display:flex;flex-direction:column;gap:8px">`;
-    for (const sk of Object.values(cat.skills)) {
-      const level = this.researchTree.getLevel(cat.id, sk.id);
-      const isMax = level >= sk.maxLevel;
-      const check = this.researchTree.canUpgrade(cat.id, sk.id);
-      const canAfford = check.allowed;
-      const cost = this.researchTree.computeCost(cat.id, sk.id);
-      const costStr = cost ? Object.entries(cost).map(([res, amt]) => {
-        const icons = { cash: '💵', gold: '🪙', gems: '💎', scrolls: '📜', hammers: '🔨', artifacts: '🏺', desertGem: '💠' };
-        return `${icons[res] || '•'} ${amt}`;
-      }).join(' ') : '';
-      html += `
-        <div class="research-skill-card" style="background:var(--bg-card);border:1px solid var(--border-light);border-radius:14px;padding:10px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-            <span style="font-weight:700;font-size:0.8rem;color:var(--text-primary)">${sk.name}</span>
-            <span style="font-size:0.7rem;color:var(--gold)">Lv.${level}/${sk.maxLevel}</span>
-          </div>
-          <div style="font-size:0.65rem;color:var(--text-secondary);margin-bottom:6px">${sk.effectDesc}</div>
-          <div style="height:5px;background:rgba(0,0,0,0.1);border-radius:3px;overflow:hidden;margin-bottom:8px">
-            <div style="height:100%;width:${(level / sk.maxLevel) * 100}%;background:linear-gradient(90deg,var(--gold),#e67e22);border-radius:3px"></div>
-          </div>
-          ${!isMax ? `<div style="font-size:0.65rem;color:var(--text-secondary);margin-bottom:6px">${costStr}</div>` : ''}
-          <button class="research-upgrade-btn" data-cat="${cat.id}" data-skill="${sk.id}" ${canAfford ? '' : 'disabled'}
-            style="width:100%;padding:8px;border:none;border-radius:10px;font-size:0.7rem;font-weight:800;font-family:inherit;cursor:${canAfford ? 'pointer' : 'default'};background:${canAfford ? 'linear-gradient(180deg,var(--gold),#e67e22)' : 'rgba(255,255,255,0.06)'};color:${canAfford ? '#2a1810' : '#666'}">
-            ${isMax ? '⭐ الأقصى' : (canAfford ? '▲ بحث' : (check.reason || '🔒 مقفل'))}
-          </button>
-        </div>`;
-    }
-    html += `</div></div>`;
-  }
-  container.innerHTML = html;
-  container.querySelectorAll('.research-upgrade-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const catId = btn.dataset.cat;
-      const skillId = btn.dataset.skill;
-      if (this.researchTree.upgrade(catId, skillId)) {
-        this._renderResearchTree();
-        this.updateTopBar();
-        this.showNotification(`🔬 تم ترقية البحث!`);
-        if (this._onSave) this._onSave();
-      }
-    });
-  });
+  // 🌳 شجرة مرئية بعقد وخطوط ووقت لكل بحث (js/ui/research-tree-ui.js)
+  renderResearchTreeView(this, document.getElementById("research-tree"));
 };
 
 GameUI.prototype._openUpgradeDetail = function(pathId) {

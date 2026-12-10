@@ -35,14 +35,14 @@ describe("🏴 غارة الاستخراج (العميل)", () => {
     expect(Math.round(s.nearestDist)).toBe(300);
   });
 
-  it("الفوز يضع الغنيمة في خانة، والخسارة تُفرغ الحقيبة فقط", () => {
+  it("الفوز يضع الغنيمة في خانة، والخسارة تُسقط القائد وتسجّل الخصم", () => {
     const { mode } = makeMode();
     onRaidResult(mode, { won: true, opponent: "enemy", loot: 350 });
     expect(mode._relics.items[0]).toMatchObject({ icon: "👜", value: 350 });
     onRaidResult(mode, { won: false, opponent: "enemy", loot: 470 });
-    expect(mode._carryingGold).toBe(0);
-    expect(mode._relics.items.length).toBe(0);
-    expect(mode.world.leader.hp).toBe(60);
+    // الهزيمة تُسقط القائد فتنتهي الجولة بشاشة تذكر اسم الخصم
+    expect(mode.world.leader.hp).toBe(0);
+    expect(mode.world._lastHitBy).toMatchObject({ name: "enemy", isPlayer: true });
   });
 
   it("المطاردة ترسل الهجوم عند الاقتراب فقط", () => {

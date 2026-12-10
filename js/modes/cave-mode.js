@@ -1,5 +1,5 @@
 import { calculateEnemyPower } from "../enemies.js";
-import { showModeResultScreen } from "../ui/context-menu.js";
+import { showModeEndScreen, RES_IMG } from "../ui/mode-end-screen.js";
 import { updateModeHud, showModeBanner, drawPointer, renderLootBar } from "../ui/mode-hud.js";
 import { RelicBag } from "./relic-loot.js";
 
@@ -260,6 +260,7 @@ export class CaveMode {
       if (dist < p.radius + 60) this._nearLava = true;
       if (dist < p.radius) {
         w.damageHero(8 * dt);
+        w._lastHitBy = { name: "الحمم البركانية", icon: "🌋", isPlayer: false };
         if (Math.random() < 0.1) {
           w.worldFx.push({
             x: w.leader.x + (Math.random() - 0.5) * 20,
@@ -389,18 +390,21 @@ export class CaveMode {
       color: "#FFD700", life: 3, maxLife: 3
     });
     if (typeof document !== "undefined") {
-      showModeResultScreen(w, {
-        won: this._caveVictoryAchieved,
-        icon: this._caveVictoryAchieved ? "🏆" : "🕯️",
-        title: this._caveVictoryAchieved ? "انتصار! هزمت حارس الكهف الأخير" : "خرجت من الكهف",
+      showModeEndScreen(w, {
+        won: true,
+        mode: "cave",
+        title: this._caveVictoryAchieved ? "هزمت حارس الكهف الأخير · المكافأة ×2" : "خرجت من الكهف بغنائمك",
+        sub: newRecord ? "🎉 رقم قياسي جديد!" : `أعمق طابق لك: ${Math.max(prevBest, this._caveDepth)}`,
         stats: [
           { label: "أقصى عمق", value: this._caveDepth },
-          { label: "الوحوش المقتولة", value: this._caveMonstersKilled },
-          { label: "جوهرات نادرة", value: `${this._rareItemsCollected} 💎` },
-          { label: "آثار أُخرجت", value: `${relics.count} 🏺 (${relics.value} 🪙)` },
-          { label: newRecord ? "🎉 رقم قياسي جديد!" : "أعمق طابق لك", value: Math.max(prevBest, this._caveDepth) },
+          { label: "القتلى", value: this._caveMonstersKilled },
         ],
-        rewardLine: `+${bonus} 🪙`,
+        rewards: [
+          { img: RES_IMG.gold, icon: "🪙", n: bonus, label: "ذهب", rarity: "gold" },
+          { img: RES_IMG.rare, icon: "💎", n: this._rareItemsCollected, label: "جوهرات نادرة", rarity: "epic" },
+          { img: RES_IMG.relics, icon: "🏺", n: relics.count, label: "آثار", rarity: "rare" },
+          { img: RES_IMG.xp, icon: "📜", n: xpGain, label: "خبرة", rarity: "rare" },
+        ],
       });
     }
     this._caveActive = false;
@@ -410,17 +414,32 @@ export class CaveMode {
   /** 🛡️ عقوبة الموت: تُفقد الجوهرات النادرة المحمولة (غير المسلَّمة بعد) — مثل عقوبة الذهب المحمول في نمط الاستخراج */
   onWipe() {
     const w = this.world;
-    if (!this._caveActive) return;
+    if (!this._caveActive) return true;
+    // 💀 الموت في الكهف ينهي الجولة: تضيع الآثار والجوهرات المحمولة (لم تخرج بها)
+    const relicValue = this._relics?.value || 0;
     const lostRelics = this._relics?.loseAll() || 0;
-    if (lostRelics > 0) showModeBanner(`💀 ضاعت ${lostRelics} آثار`, "الآثار لا تُحسب إلا عند الخروج من البوابة", "red", 2200);
-    if (this._rareItemsCollected > 0) {
-      w.worldFx.push({
-        x: w.leader.x, y: w.leader.y - 30,
-        text: `💀 فقدت ${this._rareItemsCollected} 💎 من الجوهرات النادرة كنت تحملها!`,
-        color: "#ff4444", life: 2.5, maxLife: 2.5
-      });
-      this._rareItemsCollected = 0;
-    }
+    const lostRare = this._rareItemsCollected;
+    this._rareItemsCollected = 0;
+    this._caveActive = false;
+    const prevBest = this.progress?.get("cave")?.bestDepth || 0;
+    this._recordRun?.();
+    const hit = w._lastHitBy;
+    showModeEndScreen(w, {
+      won: false,
+      mode: "cave",
+      title: `سقطت في الطابق ${this._caveDepth}`,
+      sub: `أعمق طابق لك: ${Math.max(prevBest, this._caveDepth)} · الغنائم لا تُحسب إلا عند البوابة`,
+      killer: { name: hit?.name || "ظلام الكهف", icon: hit?.icon, isPlayer: !!hit?.isPlayer },
+      stats: [
+        { label: "أقصى عمق", value: this._caveDepth },
+        { label: "القتلى", value: this._caveMonstersKilled },
+      ],
+      lost: [
+        { img: RES_IMG.rare, icon: "💎", n: lostRare, label: "جوهرات نادرة", rarity: "epic" },
+        { img: RES_IMG.relics, icon: "🏺", n: lostRelics, label: `آثار (${relicValue} 🪙)`, rarity: "rare" },
+      ],
+    });
+    return true;
   }
 
   drawBackground(ctx) {
