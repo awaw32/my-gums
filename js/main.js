@@ -42,6 +42,7 @@ import { computeKillXp } from "./progression.js";
 import { KingdomBuildings, KINGDOM_BUILDING_DEFS } from "./kingdom-buildings.js";
 import { Investments } from "./investments.js";
 import { rollHuntLoot, rollGemScrollDrops, rollBossLoot, applyLootToEconomy, formatLootText } from "./loot.js";
+import { VoiceChat } from "./voice-chat.js";
 
 const API_BASE = ""; // سيرفر اللعبة يخدم الـ API والواجهة من نفس المنفذ
 
@@ -1815,6 +1816,41 @@ async function init() {
   };
   document.getElementById('play-friend-btn')?.addEventListener('click', openParty);
   document.getElementById('party-world-btn')?.addEventListener('click', openParty);
+
+  // 🎙️ الشات الصوتي للحزب (WebRTC مباشر بين الأجهزة، js/voice-chat.js)
+  const voiceBtn = document.getElementById('voice-btn');
+  const voiceMuteBtn = document.getElementById('voice-mute-btn');
+  const paintVoice = (st) => {
+    if (voiceBtn) {
+      voiceBtn.classList.toggle('voice-on', st.active);
+      voiceBtn.textContent = st.active ? '🔊' : '🎙️';
+      voiceBtn.dataset.label = st.active ? `صوت ${st.peers.length + 1}` : 'صوت';
+      voiceBtn.title = st.active ? 'إنهاء الصوت' : 'تحدّث مع حزبك';
+    }
+    if (voiceMuteBtn) {
+      voiceMuteBtn.classList.toggle('hidden', !st.active);
+      voiceMuteBtn.textContent = st.muted ? '🔇' : '🎤';
+      voiceMuteBtn.title = st.muted ? 'تشغيل الميكروفون' : 'كتم الميكروفون';
+    }
+  };
+  const voice = new VoiceChat((msg) => netSync.send(msg, { queueable: false }), { onChange: paintVoice });
+  window._voiceChat = voice;
+  voiceBtn?.addEventListener('click', async () => {
+    if (voice.active) { voice.stop(); return; }
+    if (!world.partyCode) { ui.showNotification('👥 انضم إلى حزب أولًا لتتحدث مع أصدقائك'); return; }
+    if (!voice.supported) { ui.showNotification('🎙️ جهازك لا يدعم الصوت المباشر'); return; }
+    try {
+      await voice.start();
+      ui.showNotification('🎙️ الصوت يعمل مع حزبك');
+    } catch {
+      ui.showNotification('🎙️ اسمح للعبة باستخدام الميكروفون ثم حاول مجددًا');
+    }
+  });
+  voiceMuteBtn?.addEventListener('click', () => voice.toggleMute());
+  const voiceInterval = setInterval(() => {
+    if (voiceBtn) voiceBtn.classList.toggle('hidden', !world.partyCode && !voice.active);
+  }, 1000);
+  _gameIntervals.push(voiceInterval);
 
   // 🎯 أهداف PvP مقترحة
   document.getElementById('pvp-targets-btn')?.addEventListener('click', async () => {

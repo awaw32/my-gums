@@ -61,6 +61,7 @@ const DROP_CLEANUP_MS = 60000;
 const proximity = require("../logic/proximity");
 const { createCoopHorde, COOP_MODE } = require("../logic/coopHorde");
 const { createBrMatches } = require("../logic/brMatch");
+const { createVoiceRooms } = require("../logic/voiceSignal");
 const { startResearch, finishResearchNow, settleResearch, researchState } = require("../db/research");
 
 function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards }) {
@@ -80,6 +81,17 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   const coopLeave = (name) => {
     const room = coopHorde.leave(name);
     if (room && room.members.size) sendCoopState(room);
+  };
+
+  // 🎙️ غرف الصوت للحزب: إشارات WebRTC فقط (server/logic/voiceSignal.js)
+  const voiceRooms = createVoiceRooms();
+  const sendTo = (name, obj) => {
+    const cl = worldClients.get(name);
+    if (cl && !cl._disconnectedAt && cl.ws.readyState === 1) cl.ws.send(JSON.stringify(obj));
+  };
+  const voiceLeave = (name) => {
+    const r = voiceRooms.leave(name);
+    if (r) for (const p of r.peers) sendTo(p, { type: "voice_peer_left", username: name });
   };
 
   // 👑 مباريات المعركة الملكية على الخادم (server/logic/brMatch.js)
@@ -111,6 +123,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         worldClients.delete(name);
         coopLeave(name);
         brEliminate(name, "left");
+        voiceLeave(name);
         const leaveMsg = JSON.stringify({ type: "player_left", username: name });
         worldClients.forEach((cl) => { if (cl.ws.readyState === 1) cl.ws.send(leaveMsg); });
         logger.info({ username: name }, "[WorldWS] cleanup after disconnect timeout");
@@ -530,6 +543,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           worldClients.delete(username);
           coopLeave(username);
           brEliminate(username, "left");
+          voiceLeave(username);
           const despawnMsg = JSON.stringify({ type: "player_despawn", username });
           worldClients.forEach((cl) => {
             if (cl.ws.readyState === 1) cl.ws.send(despawnMsg);
@@ -1013,6 +1027,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const c = worldClients.get(username);
         if (!c) return;
         const code = generatePartyCode();
+        if (c.partyCode !== code) voiceLeave(username);
         c.partyCode = code;
         if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ type: "party_created", code }));
       } else if (msg.type === "party_join" && username) {
@@ -1024,6 +1039,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ type: "party_join_failed", reason: "كود غير صحيح" }));
           return;
         }
+        if (c.partyCode !== code) voiceLeave(username);
         c.partyCode = code;
         const joinedMsg = JSON.stringify({ type: "party_member_joined", username: esc(username), code });
         worldClients.forEach((cl) => { if (cl.partyCode === code && cl.ws.readyState === 1) cl.ws.send(joinedMsg); });
@@ -1121,6 +1137,18 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (ws.readyState === 1) {
           ws.send(JSON.stringify({ type: "br_claim_reward_response", ...result }));
         }
+      } else if (msg.type === "voice_join" && username) {
+        const c = worldClients.get(username);
+        const r = voiceRooms.join(username, c?.partyCode);
+        if (!r.ok) { sendTo(username, { type: "voice_error", reason: r.reason }); return; }
+        sendTo(username, { type: "voice_peers", peers: r.peers });
+        for (const p of r.peers) sendTo(p, { type: "voice_peer_joined", username });
+      } else if (msg.type === "voice_leave" && username) {
+        voiceLeave(username);
+      } else if (msg.type === "voice_signal" && username) {
+        const to = String(msg.to || "");
+        if (voiceRooms.signalBlock(username, to, msg.data)) return;
+        sendTo(to, { type: "voice_signal", from: username, data: msg.data });
       } else if (msg.type === "coop_horde_join" && username) {
         // 🌊🤝 دخول الحشد مع الحزب: غرفة مشتركة لكود الحزب
         // الطلب قد يسبق رسالة الموقع التي تُبدّل الوضع إلى horde: يُحفظ ويُنفّذ عند التبديل

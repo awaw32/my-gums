@@ -798,11 +798,30 @@ button {
   #tribe-help-btn { bottom: calc(120px + var(--safe-b)) !important; }
   #party-world-btn { bottom: calc(170px + var(--safe-b)) !important; }
   #pvp-targets-btn { bottom: calc(220px + var(--safe-b)) !important; }
+  #world-buttons #voice-btn { bottom: calc(270px + var(--safe-b)) !important; width: 36px !important; height: 36px !important; }
+  #world-buttons #voice-mute-btn { bottom: calc(270px + var(--safe-b)) !important; left: 54px !important; }
   .hero-quickbar { bottom: calc(280px + var(--safe-b)) !important; gap: 4px !important; }
   .hero-quick-btn { width: 36px !important; height: 36px !important; font-size: 1rem !important; }
 }
 
+/* 🎙️ صوت الحزب: فوق «أهداف»، وزر الكتم بجانبه حين يعمل */
+#world-buttons #voice-btn {
+  width: 44px !important; height: 44px !important; left: 12px !important; right: auto !important;
+  bottom: calc(352px + var(--safe-b)) !important; font-size: 1.05rem !important;
+  background: linear-gradient(180deg, #a5d8ff, #3b8ed8) !important; color: #06203a !important;
+  border: 2px solid #1d5c94 !important; box-shadow: 0 3px 0 rgba(20, 60, 100, 0.55), 0 8px 14px rgba(0, 0, 0, 0.3) !important;
+}
+#world-buttons #voice-btn.voice-on { background: linear-gradient(180deg, #7ff0a8, #1f9d55) !important; border-color: #0f6b34 !important; animation: voice-pulse 1.6s ease-in-out infinite; }
+@keyframes voice-pulse { 50% { box-shadow: 0 0 0 6px rgba(76, 217, 100, 0.35), 0 8px 14px rgba(0, 0, 0, 0.3); } }
+#world-buttons #voice-mute-btn {
+  width: 36px !important; height: 36px !important; left: 62px !important; right: auto !important;
+  bottom: calc(356px + var(--safe-b)) !important; font-size: 0.95rem !important;
+  background: linear-gradient(180deg, #fdf0ce, #e2c08a) !important; border: 2px solid #8a5a22 !important;
+}
+#voice-btn.hidden, #voice-mute-btn.hidden { display: none !important; }
+
 /* اسم صغير تحت كل زر في العمود الاجتماعي (كانت أيقونات بلا شرح) */
+#voice-btn[data-label]::after,
 #chat-toggle-btn[data-label]::after,
 #tribe-help-btn[data-label]::after,
 #party-world-btn[data-label]::after,

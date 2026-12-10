@@ -592,6 +592,16 @@ export class NetworkSync {
         if (w.store) w.store.set('notification', { text: `🆘 ${msg.playerName} يطلب النجدة!`, t: Date.now() });
         if (w._onTribeHelp) w._onTribeHelp(msg.x, msg.y, msg.playerName);
         break;
+      case "voice_peers":
+      case "voice_peer_joined":
+      case "voice_peer_left":
+      case "voice_signal":
+        window._voiceChat?.handle?.(msg)?.catch?.(() => {});
+        break;
+      case "voice_error":
+        if (w.store) w.store.set('notification', { text: `🎙️ ${msg.reason || 'تعذر تشغيل الصوت'}`, t: Date.now() });
+        window._voiceChat?.stop?.();
+        break;
       case "coop_horde_state":
         w._activeMode?.onCoopState?.(msg);
         break;
