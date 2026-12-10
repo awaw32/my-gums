@@ -99,7 +99,7 @@ export function computeLandsGuide({ village, economy, storyManager = null } = {}
       (a.level - b.level) || (Number(b.canUpgrade?.(economy)) - Number(a.canUpgrade?.(economy))))[0];
     let need;
     let ready = false;
-    if (!target) need = "🔒 ابنِ مبنى أولًا";
+    if (!target) need = built.length ? "🔒 المبنية بلغت أقصى مستوى: ابنِ التالي" : "🔒 ابنِ مبنى أولًا";
     else if (target.canUpgrade?.(economy)) { need = "✅ جاهزة للترقية — اضغط هنا"; ready = true; }
     else {
       const miss = firstMissing(target.currentUpgradeCost, economy);
@@ -140,8 +140,9 @@ export function computeLandsGuide({ village, economy, storyManager = null } = {}
       need: firstBlock ? firstBlock.text : "✅ جاهز للانتقال — اضغط هنا",
       ready: !firstBlock,
       locked: !conds[0].ok,
-      val: `${metCount}/${conds.length}`,
-      pct: Math.round((metCount / conds.length) * 100),
+      // قبل اكتمال البناء لا معنى لعدّ الشروط الأخرى: المربع مقفل
+      val: conds[0].ok ? `${metCount}/${conds.length} شروط` : "🔒",
+      pct: conds[0].ok ? Math.round((metCount / conds.length) * 100) : 0,
       action: { type: firstBlock && !conds[1].ok && conds[0].ok ? "campaign" : "move" },
     });
   }

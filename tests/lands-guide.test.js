@@ -51,6 +51,18 @@ describe("🧭 ماذا تبقّى لك — خطوات القرية", () => {
     expect(mv.ready).toBe(true);
   });
 
+  it("المبنى الوحيد المبني بلغ أقصاه: الترقية تطلب بناء التالي لا «ابنِ مبنى أولًا»", () => {
+    const e = econ({}, { power: 0 });
+    const v = new GameVillage(e);
+    v.buildings[0].state = "ready";
+    v.buildings[0].level = v.buildings[0].maxLevel;
+    const up = computeLandsGuide({ village: v, economy: e }).find(s => s.key === "upgrade");
+    expect(up.need).toMatch(/ابنِ التالي/);
+    const mv = computeLandsGuide({ village: v, economy: e }).find(s => s.key === "move");
+    expect(mv.val).toBe("🔒");
+    expect(mv.pct).toBe(0);
+  });
+
   it("كل المباني بالحد الأقصى: يختفي مربع الترقية", () => {
     const e = econ({}, { power: 1e9 });
     const v = new GameVillage(e);
