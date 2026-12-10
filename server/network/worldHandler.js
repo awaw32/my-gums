@@ -58,6 +58,7 @@ const _pvpCooldownByUser = new Map();
 let _dropIdCounter = 0;
 const DROP_CLEANUP_MS = 60000;
 
+const proximity = require("../logic/proximity");
 const { startResearch, finishResearchNow, settleResearch, researchState } = require("../db/research");
 
 function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards }) {
@@ -139,10 +140,24 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         last_active: Date.now()
       });
     });
-    const msg = JSON.stringify({ type: "world_players", list });
-    worldClients.forEach((c) => {
-      if (!c._disconnectedAt && c.ws.readyState === 1) c.ws.send(msg);
-    });
+    // 📡 بث حسب القرب عند كثرة اللاعبين (server/logic/proximity.js)
+    if (list.length < proximity.PROX_MIN_CLIENTS) {
+      const msg = JSON.stringify({ type: "world_players", list, online: list.length });
+      worldClients.forEach((c) => {
+        if (!c._disconnectedAt && c.ws.readyState === 1) c.ws.send(msg);
+      });
+    } else {
+      const entries = [];
+      let i = 0;
+      worldClients.forEach((c) => { if (!c._disconnectedAt) entries.push(Object.assign({}, list[i++], { _c: c })); });
+      const allianceOf = (c) => memStore?.get?.(c.username)?.allianceId || c.allianceId || "";
+      const strip = ({ _c, ...rest }) => rest;
+      worldClients.forEach((c) => {
+        if (c._disconnectedAt || c.ws.readyState !== 1) return;
+        const vis = proximity.visibleFor(c, entries, allianceOf).map(strip);
+        c.ws.send(JSON.stringify({ type: "world_players", list: vis, online: list.length }));
+      });
+    }
     // 🏴 الغارة: كل لاعب يعرف من حلفاؤه فيها (بلا كشف أكواد الفرق للآخرين)،
     // ويُرسل فقط عند التغيّر
     worldClients.forEach((c) => {
