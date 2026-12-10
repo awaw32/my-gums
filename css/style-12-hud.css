@@ -289,7 +289,7 @@ body .dk-building:active .dk-b-art img { transform: translate(-50%, -50%) scale(
 /* صف القرية: الاسم في الوسط وزر القائمة على يساره */
 body.dk-lands-mode .dk-village-row {
   position: absolute; top: calc(var(--safe-t, 0px) + 96px); left: 8px; right: 8px; z-index: 26;
-  display: grid; grid-template-columns: 76px minmax(0, 1fr) 76px; align-items: center; column-gap: 6px;
+  display: grid; grid-template-columns: 70px minmax(0, 1fr) 70px; align-items: center; column-gap: 6px;
   direction: ltr; pointer-events: none;
 }
 body.dk-lands-mode .dk-village-row > * { pointer-events: auto; }
@@ -302,7 +302,7 @@ body.dk-lands-mode .dk-village-row #lands-village-info.dk-village-pill {
 body.dk-lands-mode .dk-village-row .dk-hud-toggle {
   grid-column: 1; grid-row: 1; justify-self: start; direction: rtl;
   position: relative !important; top: auto !important; left: auto !important; transform: none;
-  width: 76px !important; height: 32px !important; padding: 0 6px !important; margin: 0 !important;
+  width: 70px !important; height: 32px !important; padding: 0 5px !important; margin: 0 !important;
   display: inline-flex !important; align-items: center; justify-content: center; gap: 3px; border-radius: 10px !important;
   background: linear-gradient(180deg, #ffe9a8, #e9b949 60%, #c88f22) !important;
   border: 2px solid #fff1c2 !important; color: #3a2312 !important;
