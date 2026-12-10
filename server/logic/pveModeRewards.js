@@ -50,6 +50,39 @@ const ALLIANCE_RAID_REWARDS = [
   { cash: 250000, gold: 25000, gems: 1500, artifacts: 50, desertGem: 3 },
 ];
 
+// 🎁 صناديق الكنز: الخادم يحدد المكافأة (لا يقبل أرقامًا من العميل) ويحدّ عدد
+// الصناديق يوميًا وبين كل صندوقين. السياق يحدد الجدول: العالم المفتوح أو الكهف.
+const CHEST_MIN_INTERVAL_MS = 1500;
+const CHEST_DAILY_LIMITS = { world: 150, cave: 80 };
+const CHEST_MAX_CAVE_DEPTH = 10;
+const CAVE_RARE_CHANCE = 0.05;
+
+function rollChestReward(context, level, depth, rand = Math.random) {
+  if (context === "cave") {
+    const d = Math.max(1, Math.min(CHEST_MAX_CAVE_DEPTH, Math.floor(Number(depth) || 1)));
+    return {
+      reward: {
+        artifacts: Math.max(1, Math.floor((1 + rand() * 4) * d)),
+        cash: Math.floor((80 + rand() * 200) * d),
+        gold: Math.floor((20 + rand() * 60) * d),
+        desertGem: rand() < 0.1 * d ? 1 : 0,
+      },
+      rareItem: rand() < CAVE_RARE_CHANCE,
+    };
+  }
+  const lvl = Math.max(1, Math.min(100, Math.floor(Number(level) || 1)));
+  const scale = 1 + (lvl - 1) * 0.15;
+  return {
+    reward: {
+      artifacts: Math.max(1, Math.floor((1 + rand() * 3) * scale)),
+      cash: Math.floor((50 + rand() * 200) * scale),
+      gold: Math.floor((10 + rand() * 50) * scale),
+      desertGem: rand() < 0.15 ? 1 : 0,
+    },
+    rareItem: false,
+  };
+}
+
 function createPveModeRewards(deps) {
   const { memStore, getDefaultPlayer, markDirty } = deps;
 
@@ -173,7 +206,34 @@ function createPveModeRewards(deps) {
     return { ok: true, granted, capped };
   }
 
-  return { claimModeReward, claimAllianceRaidReward };
+  /** فتح صندوق كنز: المكافأة تُحسب هنا من مستوى اللاعب المحفوظ وعمق الكهف،
+   *  وتُضاف لبيانات اللاعب على الخادم. العميل يرسل السياق فقط. */
+  function claimChest(username, payload = {}, rand = Math.random) {
+    const context = payload.context === "cave" ? "cave" : "world";
+    const pData = memStore.get(username) || getDefaultPlayer(username);
+    const state = getDailyState(pData);
+    if (!state.chests || typeof state.chests !== "object") state.chests = {};
+    const now = Date.now();
+    if (now - (state.lastChestAt || 0) < CHEST_MIN_INTERVAL_MS) {
+      return { ok: false, reason: "too_frequent" };
+    }
+    const opened = state.chests[context] || 0;
+    if (opened >= CHEST_DAILY_LIMITS[context]) {
+      return { ok: false, reason: "daily_cap_reached" };
+    }
+    const { reward, rareItem } = rollChestReward(context, pData.level, payload.depth, rand);
+    for (const [res, amt] of Object.entries(reward)) {
+      if (amt > 0) pData[res] = (pData[res] || 0) + amt;
+    }
+    state.chests[context] = opened + 1;
+    state.lastChestAt = now;
+    pData.pveDailyRewards = state;
+    memStore.set(username, pData);
+    markDirty(username);
+    return { ok: true, context, reward, rareItem };
+  }
+
+  return { claimModeReward, claimAllianceRaidReward, claimChest };
 }
 
-module.exports = { createPveModeRewards, MODE_LIMITS, DAILY_CAPS, ALLIANCE_RAID_REWARDS };
+module.exports = { createPveModeRewards, rollChestReward, MODE_LIMITS, DAILY_CAPS, ALLIANCE_RAID_REWARDS, CHEST_DAILY_LIMITS };

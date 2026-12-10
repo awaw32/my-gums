@@ -913,6 +913,18 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (ws.readyState === 1) {
           ws.send(JSON.stringify(resp));
         }
+      } else if (msg.type === "chest_open" && username && pveModeRewards) {
+        // 🎁 صندوق كنز: المكافأة يحددها الخادم، والعميل يرسل السياق فقط
+        const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
+        if (requestId) {
+          const cached = getIdempotentResult(username, `chest:${requestId}`);
+          if (cached) { if (ws.readyState === 1) ws.send(JSON.stringify(cached)); return; }
+        }
+        const result = pveModeRewards.claimChest(username, { context: msg.context, depth: msg.depth });
+        if (result && result.ok) recordEconomyEvent({ username, action: `chest_${result.context}`, deltas: result.reward, requestId });
+        const resp = { type: "chest_open_response", chestId: typeof msg.chestId === "string" ? msg.chestId.slice(0, 64) : null, ...result };
+        if (requestId) saveIdempotentResult(username, `chest:${requestId}`, resp);
+        if (ws.readyState === 1) ws.send(JSON.stringify(resp));
       } else if (msg.type === "alliance_raid_claim_reward" && username && pveModeRewards) {
         const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
         if (requestId) {

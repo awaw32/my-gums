@@ -148,6 +148,12 @@ export class CaveMode {
     }
   }
 
+  /** الخادم قرر أن الصندوق يحوي جوهرة نادرة */
+  onRareChest(pos) {
+    this._rareItemsCollected++;
+    this.world.worldFx.push({ x: pos.x, y: pos.y - 25, text: "💎 جوهرة الكهف النادرة!", color: "#9b59b6", life: 2, maxLife: 2 });
+  }
+
   _placeCaveTreasures() {
     const w = this.world;
     // صناديق كنز كهفية
@@ -255,10 +261,6 @@ export class CaveMode {
       if (!c.opened || c._caveCounted) continue;
       c._caveCounted = true;
       c.respawnTimer = Infinity;
-      if (c.reward?.rareItem) {
-        this._rareItemsCollected++;
-        w.worldFx.push({ x: c.x, y: c.y - 25, text: "💎 جوهرة الكهف النادرة!", color: "#9b59b6", life: 2, maxLife: 2 });
-      }
     }
 
     // فحص الخروج من الكهف: يكفي جوهرة نادرة واحدة أو هزيمة الحارس الأخير
