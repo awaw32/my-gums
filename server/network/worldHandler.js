@@ -960,6 +960,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (ws.readyState === 1) {
           ws.send(JSON.stringify({ type: "season_pass_unlock_response", ...result }));
         }
+      } else if (msg.type === "market_sync_req" && username && marketManager) {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "market_listings_sync", listings: marketManager.getActiveListings() }));
       } else if (msg.type === "market_list" && username && marketManager) {
         const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
         if (requestId) {

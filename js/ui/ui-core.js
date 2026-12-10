@@ -1538,7 +1538,7 @@ export class GameUI {
         iron_sword: '<div class="tt-name">🗡️ سيف حديدي</div><div class="tt-desc">سيف صلب من الحديد المطاوع</div><div class="tt-sep"></div><div class="tt-stat"><span class="tt-stat-label">الضرر الأساسي</span><span class="tt-stat-value">150</span></div><div class="tt-stat"><span class="tt-stat-label">المدة</span><span class="tt-stat-value">30 ثانية</span></div><div class="tt-stat"><span class="tt-stat-label">التحسين</span><span class="tt-stat-value">+150 ضرر/مستوى</span></div><div class="tt-stat"><span class="tt-stat-label">الفئة</span><span class="tt-stat-value">سلاح</span></div>',
       };
       itemsEl.innerHTML = Object.keys(state.items).length === 0
-        ? '<div class="empty-state"><div class="empty-state-icon">📭</div><div class="empty-state-title">المخزون فارغ</div><div class="empty-state-desc">لم تصنع أي قطعة بعد. توجه إلى ورشة التصنيع لصنع أدواتك الأولى!</div></div>'
+        ? '<div class="empty-state"><div class="empty-state-icon">📭</div><div class="empty-state-title">المخزون فارغ</div><div class="empty-state-desc">القطع تسقط من وحوش أنماط الحرب وصناديقها، أو اصنعها بالأسفل من موارد قريتك.</div><button class="action-btn inv-empty-war" type="button">⚔️ اذهب للحرب واجمع الغنائم</button></div>'
         : Object.entries(state.items).map(([id, count]) => {
             const isUsable = usableItems.includes(id);
             const tt = itemTooltips[id] || '';
@@ -1549,6 +1549,7 @@ export class GameUI {
               ${isUsable ? `<button class="action-btn use-item-btn" data-item="${id}" style="padding:4px 10px;font-size:0.75rem">▶ استخدم</button>` : ''}
             </div>`;
           }).join('');
+      itemsEl.querySelector('.inv-empty-war')?.addEventListener('click', () => this.showScreen('war'));
       itemsEl.querySelectorAll('.use-item-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           const id = btn.dataset.item;
@@ -1603,17 +1604,30 @@ export class GameUI {
   renderEvents() {
     const list = document.getElementById("events-list");
     if (!list || !this.events) return;
-    const all = this.events.getState();
-    list.innerHTML = all.length === 0
-      ? '<div class="empty-state"><div class="empty-state-icon">🎊</div><div class="empty-state-title">لا توجد أحداث</div><div class="empty-state-desc">الصحراء هادئة اليوم... لكن التاجر يهمس بقدوم حدث قريب. ترقّب!</div></div>'
-      : all.map(e => `<div class="event-card${e.active ? ' event-active' : ''}">
+    // النشط فقط بارزًا + حدث الأسبوع القادم بعدّاد (كانت كل الأحداث تظهر «غير نشط» فتبدو الصفحة ميتة)
+    const active = this.events.getState().filter(e => e.active);
+    const next = this.events.getUpcoming?.();
+    const activeHtml = active.length === 0
+      ? '<div class="empty-state"><div class="empty-state-icon">🎊</div><div class="empty-state-title">لا حدث نشط الآن</div><div class="empty-state-desc">ترقّب الحدث القادم بالأسفل</div></div>'
+      : active.map(e => `<div class="event-card event-active">
           <div class="event-icon">${e.icon}</div>
           <div class="event-info">
-            <div class="event-title">${e.title}</div>
+            <div class="event-title">${e.title} <span class="event-live">● الآن</span></div>
             <div class="event-desc">${e.desc}</div>
-            ${e.active ? `<div class="event-timer">⏱️ ${formatEventRemaining(e.remaining)}</div>` : '<div class="event-inactive">⏳ غير نشط</div>'}
+            <div class="event-timer">⏱️ ينتهي بعد ${formatEventRemaining(e.remaining)}</div>
           </div>
         </div>`).join('');
+    const nextHtml = next && !active.some(e => e.id === next.id)
+      ? `<div class="event-card event-upcoming">
+          <div class="event-icon">${next.icon}</div>
+          <div class="event-info">
+            <div class="event-title">القادم: ${next.title}</div>
+            <div class="event-desc">${next.desc}</div>
+            <div class="event-timer">⏳ يبدأ بعد ${formatEventRemaining(next.startsIn)}</div>
+          </div>
+        </div>`
+      : '';
+    list.innerHTML = activeHtml + nextHtml;
   }
 
   renderPrestige() {

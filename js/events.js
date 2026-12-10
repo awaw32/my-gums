@@ -49,6 +49,14 @@ export class EventManager {
 
   getAll() { return this.events; }
 
+  /** حدث الأسبوع القادم وكم بقي على بدايته (بالثواني) */
+  getUpcoming(now = Date.now()) {
+    const week = 7 * 24 * 3600 * 1000;
+    const nowWeek = Math.floor(now / week);
+    const t = EVENT_TEMPLATES[(nowWeek + 1) % EVENT_TEMPLATES.length];
+    return { id: t.id, title: t.title, desc: t.desc, icon: t.icon, startsIn: ((nowWeek + 1) * week - now) / 1000 };
+  }
+
   getActiveEvents() { return this.events.filter(e => e.active); }
 
   getMult(type) {

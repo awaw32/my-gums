@@ -20,6 +20,7 @@ import { formatNumber, RESOURCE_TYPES } from "../economy.js";
 import { weaponTier, weaponTierName } from "../combat/weapon-art.js";
 import { WEAPON_COMBAT_STATS } from "../combat-engine.js";
 import { computeLandsGuide } from "./lands-guide.js";
+import { computeToday, openTodayPanel } from "./today-panel.js";
 import { needAttr, setNeed } from "./resource-sources.js";
 import { SOLDIER_ROLES, UNIT_UNLOCKS, sanitizeFormation } from "../army.js";
 
@@ -484,6 +485,7 @@ function hasActiveEvent(ui) {
 // minLevel: الأيقونة تظهر حين تصبح مفيدة (فتح تدريجي) بدل 11 أيقونة من اليوم الأول.
 // عند ظهورها أول مرة تحمل شارة «جديد» حتى يفتحها اللاعب.
 const QUICK_LINKS = [
+  { action: openTodayPanel, key: "today", icon: "📅", label: "اليوم", dot: (ui) => computeToday(ui).hasReady, minLevel: 2 },
   { id: "quests", icon: "📜", label: "المهام" },
   { proxy: "hero-toggle-btn", icon: "🦸", label: "البطل" },
   { id: "inventory", icon: "📦", label: "المخزون" },
@@ -508,7 +510,7 @@ function markIconSeen(key) {
   s.add(key);
   try { localStorage.setItem(SEEN_KEY, JSON.stringify([...s])); } catch { /* بلا تخزين */ }
 }
-const linkKey = (l) => l.id || l.proxy;
+const linkKey = (l) => l.id || l.proxy || l.key;
 
 /** أسماء الأيقونات التي تُفتح عند هذا المستوى بالضبط (لإشعار «فُتح») */
 export function iconsUnlockedAt(level) {
@@ -552,6 +554,7 @@ function renderQuickLinks(ui) {
       markIconSeen(linkKey(link));
       btn.querySelector(".dk-icon-new")?.remove();
       if (link.id) ui.showScreen(link.id);
+      else if (link.action) link.action(ui);
       else if (link.proxy) document.getElementById(link.proxy)?.click();
     });
   });

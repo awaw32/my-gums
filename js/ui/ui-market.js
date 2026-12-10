@@ -124,6 +124,9 @@ GameUI.prototype.openMarket = function() {
   this._bindMarketFilters(overlay);
   this._bindMarketSearch(overlay);
   this._renderMarketBuyListings(overlay);
+  // أحدث العروض من الخادم (منها بضاعة قافلة التاجر التي تتجدد كل ساعة)
+  TradeMarket._onSync = () => { if (document.getElementById('market-overlay')) this._renderMarketBuyListings(overlay); };
+  TradeMarket.requestSync?.();
   this._renderMarketSellList(overlay);
   this._bindConvert(overlay);
   this._renderAuctionTab(overlay);

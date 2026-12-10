@@ -494,7 +494,7 @@ export class ExtractionMode {
     ];
     if (b.streak > 0) chips.push({ icon: "🔗", text: `×${b.streak + 1}` });
     if (b.rush) chips.push({ icon: "⚡", text: "اندفاع", hot: true });
-    chips.push({ icon: "⭐", text: `Lv.${this._extractionLevel}` });
+    chips.push({ icon: "⭐", text: `مستوى الاستخراج ${this._extractionLevel}` });
     const near = raidSurroundings(w);
     if (near.allies > 0) chips.push({ icon: "🤝", text: `${near.allies}` });
     const strangerClose = near.nearestDist <= RAID_WARN_RANGE;
