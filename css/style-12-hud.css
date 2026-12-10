@@ -268,33 +268,50 @@ body #top-bar .top-res .res-val {
   font-variant-numeric: tabular-nums; white-space: nowrap;
   overflow: visible !important; text-overflow: clip !important; max-width: none !important;
 }
-body #top-bar .top-res-primary .top-res { padding: 2px 5px !important; gap: 3px !important; }
+body #top-bar .top-res-primary .top-res { padding: 2px 5px !important; gap: 4px !important; }
+/* الرقم في وسط خانته دائمًا */
+body #top-bar .top-res { justify-content: center !important; }
+body #top-bar .top-res .res-val { text-align: center; min-width: 0 !important; }
 body #top-bar .top-res-primary .res-val { font-size: 0.78rem !important; letter-spacing: -0.2px; }
 
 /* 🏠 مباني القرية أصغر قليلًا، وقاعدتها تبقى على منصّتها */
-/* التكبير على الصورة وحدها، فيبقى زر «بناء» والاسم بحجم واحد */
-body .dk-building .dk-b-art img { scale: var(--dk-art-scale, 0.92); transform-origin: 50% 100%; }
+/* المبنى في وسط منصّته تمامًا: مركز الصورة على مركز المنصّة، وكل المقاسات نِسَب من
+   لوحة الخلفية فتبقى في مكانها على أي شاشة. التكبير على الصورة وحدها فيبقى زر «بناء» والاسم بحجمهما */
+body .dk-building .dk-b-art img {
+  top: 50%; bottom: auto;
+  transform: translate(-50%, -50%);
+  object-position: center center;
+  scale: var(--dk-art-scale, 0.92);
+  transform-origin: 50% 50%;
+}
+body .dk-building:active .dk-b-art img { transform: translate(-50%, -50%) scale(0.97); }
 
 /* صف القرية: الاسم في الوسط وزر القائمة على يساره */
 body.dk-lands-mode .dk-village-row {
   position: absolute; top: calc(var(--safe-t, 0px) + 96px); left: 8px; right: 8px; z-index: 26;
-  display: flex; align-items: center; justify-content: center; gap: 8px; direction: rtl; pointer-events: none;
+  display: grid; grid-template-columns: 76px minmax(0, 1fr) 76px; align-items: center; column-gap: 6px;
+  direction: ltr; pointer-events: none;
 }
 body.dk-lands-mode .dk-village-row > * { pointer-events: auto; }
+/* العمود الأيسر لزر القائمة، والأوسط للقرية، والأيمن فارغ بنفس العرض فتبقى القرية في الوسط */
 body.dk-lands-mode .dk-village-row #lands-village-info.dk-village-pill {
+  grid-column: 2; grid-row: 1; justify-self: center; direction: rtl;
   position: static !important; transform: none !important; top: auto !important; left: auto !important; margin: 0 !important;
+  max-width: 100%; min-width: 0; white-space: nowrap; overflow: hidden;
 }
 body.dk-lands-mode .dk-village-row .dk-hud-toggle {
-  position: absolute !important; top: 50% !important; left: 0 !important; transform: translateY(-50%);
-  flex: 0 0 auto; width: auto !important; height: 32px !important; padding: 0 8px !important;
-  display: inline-flex !important; align-items: center; gap: 3px; border-radius: 10px !important;
+  grid-column: 1; grid-row: 1; justify-self: start; direction: rtl;
+  position: relative !important; top: auto !important; left: auto !important; transform: none;
+  width: 76px !important; height: 32px !important; padding: 0 6px !important; margin: 0 !important;
+  display: inline-flex !important; align-items: center; justify-content: center; gap: 3px; border-radius: 10px !important;
   background: linear-gradient(180deg, #ffe9a8, #e9b949 60%, #c88f22) !important;
   border: 2px solid #fff1c2 !important; color: #3a2312 !important;
   box-shadow: 0 2px 0 #7a4f12, 0 3px 8px rgba(0, 0, 0, 0.3) !important;
 }
+body.dk-lands-mode .dk-village-row .dk-hud-toggle:active { transform: translateY(2px); }
 body.dk-lands-mode .dk-village-row .dk-hud-toggle .dk-hud-toggle-label { display: inline !important; font-size: 0.62rem; font-weight: 900; }
 body.dk-lands-mode .dk-village-row .dk-hud-toggle svg { width: 12px; height: 12px; }
-body.dk-lands-mode .dk-village-row .dk-hud-toggle .dk-hud-toggle-dot { position: absolute; top: -3px; left: -3px; }
+body.dk-lands-mode .dk-village-row .dk-hud-toggle .dk-hud-toggle-dot { position: absolute; top: -3px; right: -3px; left: auto; }
 
 /* القائمة تنسدل تحت صف القرية، و«ماذا تبقّى لك» ينزل تحتها */
 body.dk-lands-mode .dk-hud-block { top: calc(var(--safe-t, 0px) + 142px) !important; z-index: 24 !important; }
@@ -375,3 +392,4 @@ body.dk-lands-mode #chat-panel .chat-tab { color: #5a3a1a; font-weight: 800; bac
 body.dk-lands-mode #chat-panel .chat-tab.active { color: #2b1d0e; background: linear-gradient(180deg, #ffe9a8, #e9b949); border-radius: 10px; }
 body.dk-lands-mode #chat-panel .chat-msg { color: #3a2312; }
 body.dk-lands-mode #chat-panel .chat-author { color: #9a5b12 !important; }
+body.dk-lands-mode .dk-village-row .dk-village-pill > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

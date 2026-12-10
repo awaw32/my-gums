@@ -112,10 +112,13 @@ const VILLAGE_PLOT_GEOM = {
 // حجم الرسم الفعلي لمنصّة: الأصغر بين ارتفاعها وعرضها (اللوحة 1080×1920، والصور مربعة تقريبًا)
 const plotArtSize = (g) => Math.min(g.h, g.w * (1080 / 1920));
 
+// حجم المبنى من عرض المنصّة (وسيطها في القرية × 0.62): يملأ وسطها بهامش حوله في كل القرى
 function uniformArtH(plots) {
-  const sizes = Object.values(plots).map(plotArtSize);
-  if (!sizes.length) return 13;
-  return Math.max(...sizes) * 0.92;
+  const ws = Object.values(plots).map((g) => g.w).sort((a, b) => a - b);
+  if (!ws.length) return 13;
+  const mid = ws.length >> 1;
+  const median = ws.length % 2 ? ws[mid] : (ws[mid - 1] + ws[mid]) / 2;
+  return median * (1080 / 1920) * 0.62;
 }
 
 /** يضبط لوحة الخريطة على مقاس المساحة المتاحة تماماً (بلا قصّ ولا فراغ) */
@@ -676,7 +679,7 @@ function renderLandsBuildings(ui) {
     btn.style.top = g.y + "%";
     btn.style.width = g.w + "%";
     btn.style.height = g.h + "%";
-    // كل مباني القرية بحجم رسم واحد (أكبرها × 0.92)، والقاعدة ثابتة على منصّتها
+    // كل مباني القرية بحجم رسم واحد يتناسب مع منصّاتها، والقاعدة ثابتة على منصّتها
     btn.style.setProperty("--dk-art-scale", (uniformArtH(villagePlots) / plotArtSize(g)).toFixed(3));
     btn.dataset.id = b.id;
     btn.innerHTML = `
