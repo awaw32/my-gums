@@ -660,6 +660,12 @@ export class WorldMap {
 
   updateOtherPlayers(dt) {
     for (const [, p] of this.otherPlayers) {
+      // 🚪 قفزة بعيدة (إحياء/تبديل وضع): ننقله مباشرة بدل أن ينزلق عبر الخريطة
+      if (Math.hypot(p.targetX - p.x, p.targetY - p.y) > 400) {
+        p.x = p.targetX;
+        p.y = p.targetY;
+        continue;
+      }
       const lerp = Math.min(1, dt * 10);
       const dx = p.targetX - p.x;
       if (Math.abs(dx) > 1) p.facing = dx >= 0 ? 1 : -1;
