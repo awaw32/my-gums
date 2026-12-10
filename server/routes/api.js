@@ -1160,6 +1160,14 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
     // ═══════════════════════════════════════════════════════════════
     //  🔔 اشتراك إشعارات Push (Web Push / VAPID)
     // ═══════════════════════════════════════════════════════════════
+    // 🔔 المفتاح العام للإشعارات (عام بطبيعته) — العميل يطلبه بدل تضمينه وقت البناء
+    if (req.url === "/api/push/key" && req.method === "GET") {
+      const push = require("../push");
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" });
+      res.end(JSON.stringify({ enabled: push.enabled, key: push.publicKey }));
+      return true;
+    }
+
     if (req.url === "/api/push/subscribe" && req.method === "POST") {
       const authHeader = req.headers["authorization"];
       if (!authHeader || !authHeader.startsWith("Bearer ")) {
