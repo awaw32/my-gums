@@ -32,7 +32,9 @@ import { ReputationManager } from "./reputation-manager.js";
 import { errorLogger } from "./error-logger.js";
 import { networkManager } from "./network-manager.js";
 import { installEmojiIcons } from "./ui/emoji-icons.js";
+import { initPwaInstall } from "./pwa-install.js";
 if (typeof window !== "undefined") window._networkManager = networkManager;
+initPwaInstall();
 import { computePowerRaw, computePowerBreakdown } from "./power-score.js";
 import { formatNumber, POWER_SCALE_K } from "./economy.js";
 import { computeKillXp } from "./progression.js";
@@ -692,7 +694,7 @@ async function init() {
     ui = new GameUI(village, army, economy, world, oasisManager, upgradeTree, researchTree, allianceManager, achievements, dailyLogin, prestige, inventory, events, tutorial, store, quests, warManager, notificationManager, reputation);
     ui._tradeMarket = tradeMarket;
     world._ui = ui;
-    installEmojiIcons({ size: 16 });
+    installEmojiIcons({ size: '1.2em' });
   } catch (err) {
     errorLogger.logError({ type: 'gameInit', message: 'GameUI constructor threw', stack: err?.stack, original: err?.message });
     throw err;

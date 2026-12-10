@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v12';
+const CACHE_VERSION = 'v13';
 const CACHE_NAME = `desert-kingdom-${CACHE_VERSION}`;
 
 const STATIC_ASSETS = [
@@ -6,7 +6,10 @@ const STATIC_ASSETS = [
   '/index.html',
   '/sw.js',
   '/config/images.js',
-  '/config/storage-guard.js'
+  '/config/storage-guard.js',
+  '/manifest.json',
+  '/assets/images/icons/icon-192.png',
+  '/assets/images/icons/icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -42,7 +45,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || '',
-      icon: 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 192 192\'%3E%3Crect width=\'192\' height=\'192\' fill=\'%23FFF8F0\' rx=\'32\'/%3E%3Ctext x=\'96\' y=\'140\' font-size=\'120\' text-anchor=\'middle\'%3E%F0%9F%91%91%3C/text%3E%3C/svg%3E',
+      icon: '/assets/images/icons/icon-192.png',
       dir: 'rtl',
       lang: 'ar',
       data: { url: data.url || '/' },
@@ -150,7 +153,8 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       }).catch(() => {
-        return caches.match(event.request).then((cached) => {
+        // ignoreSearch: start_url للتطبيق المثبّت يحمل ?source=pwa
+        return caches.match(event.request, { ignoreSearch: true }).then((cached) => {
           if (cached) return cached;
           return new Response(OFFLINE_HTML, {
             headers: { 'Content-Type': 'text/html; charset=utf-8' }

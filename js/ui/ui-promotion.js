@@ -82,9 +82,6 @@ GameUI.prototype.renderPromotion = function() {
   if (knowledgePage) knowledgePage.classList.add("hidden");
   const isSubPage = !!this._promoSubPage;
   if (hubGrid) hubGrid.classList.toggle("hidden", isSubPage);
-  // شريط الموسم وبطاقة القطع الأسطورية تخصّ الواجهة الرئيسية فقط — تُخفى في الصفحات الفرعية
-  document.getElementById("dk-season-strip")?.classList.toggle("hidden", isSubPage);
-  document.getElementById("dk-legendary-card")?.classList.toggle("hidden", isSubPage);
   if (header) header.classList.toggle("hidden", isSubPage);
   if (hubGrid && !isSubPage) {
     this._renderPromotionHub();
@@ -320,7 +317,8 @@ GameUI.prototype._renderUpgradeTree = function() {
     }
     const card = document.createElement("div");
     card.className = "upgrade-card-large";
-    card.style.background = p.bgGrad;
+    // التدرّج شفاف: بلا لون أساس فاتح يظهر النص الداكن فوق خلفية اللوحة البنية فلا يُقرأ
+    card.style.background = `${p.bgGrad}, #fdf0ce`;
     card.style.borderColor = p.color + '44';
     card.innerHTML = `
       <div class="ug-card-header">
