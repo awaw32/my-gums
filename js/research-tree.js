@@ -126,6 +126,69 @@ export class ResearchTree {
     this._onChanged = null;
     /** البحث الجاري: { cat, skill, endsAt, total } — بحث واحد في كل وقت */
     this.active = null;
+    /**
+     * 🌐 الإرسال للخادم (يُضبط من main.js). الخادم هو المرجع: يخصم الكلفة ويحدد
+     * وقت الانتهاء، ويرد بـresearch_state فنعتمد مستوياته وبحثه الجاري.
+     * @type {((msg: object) => void) | null}
+     */
+    this.send = null;
+    /** طلب ينتظر رد الخادم: { kind, requestId, refund, ts } */
+    this._pending = null;
+  }
+
+  _request(kind, refund) {
+    if (!this.send) return;
+    const requestId = `rs${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+    this._pending = { kind, requestId, refund, ts: Date.now() };
+    return requestId;
+  }
+
+  /** طلب الحالة الموثوقة من الخادم (عند الاتصال وبعد اكتمال محلي) */
+  sync() {
+    if (this.send) this.send({ type: "research_sync" });
+  }
+
+  /** يُستدعى كل ثانية: إن تأخر رد الخادم نطلب الحالة بدل التخمين */
+  checkPending(now = Date.now()) {
+    if (this._pending && !this._pending.synced && now - this._pending.ts > 8000) {
+      this._pending.synced = true;
+      this.sync();
+    }
+  }
+
+  /**
+   * 🌐 رد الخادم research_state: المستويات والبحث الجاري منه هو.
+   * إن رُفض طلبنا (أو لم يصل) نعيد ما خصمناه مؤقتًا.
+   * @returns {{ rejected: boolean, reason?: string }}
+   */
+  applyServerState(msg) {
+    if (!msg || typeof msg.research !== "object" || msg.research === null) return { rejected: false };
+    const p = this._pending;
+    let rejected = false;
+    if (p && (msg.requestId === p.requestId || (msg.action === "research_sync" && p.synced))) {
+      const applied = msg.requestId === p.requestId
+        ? msg.ok
+        : p.kind === "start"
+          ? (msg.active?.cat === p.cat && msg.active?.skill === p.skill) || (msg.research[p.key] || 0) > p.level
+          : !msg.active || msg.active.endsAt !== p.endsAt;
+      if (!applied) {
+        rejected = true;
+        for (const [res, val] of Object.entries(p.refund || {})) this.economy.addRaw?.(res, val);
+      }
+      this._pending = null;
+    }
+    const next = {};
+    for (const [k, v] of Object.entries(msg.research)) {
+      const [cat, skill] = k.split(".");
+      if (this.getSkillDef(cat, skill) && Number.isInteger(v) && v >= 0) next[k] = v;
+    }
+    this.research = next;
+    const a = msg.active;
+    this.active = a && this.getSkillDef(a.cat, a.skill) && Number.isFinite(a.endsAt)
+      ? { cat: a.cat, skill: a.skill, endsAt: a.endsAt, total: Number(a.total) || 0 }
+      : null;
+    if (this._onChanged) this._onChanged();
+    return { rejected, reason: msg.reason };
   }
 
   getSkillDef(categoryId, skillId) {
@@ -195,6 +258,11 @@ export class ResearchTree {
     // ⏳ البحث يأخذ وقتًا: المستوى يُحتسب عند انتهائه (tick)
     const total = researchDuration(this.getLevel(categoryId, skillId)) * 1000;
     this.active = { cat: categoryId, skill: skillId, endsAt: now + total, total };
+    const requestId = this._request("start", check.cost);
+    if (requestId) {
+      Object.assign(this._pending, { cat: categoryId, skill: skillId, key: `${categoryId}.${skillId}`, level: this.getLevel(categoryId, skillId) });
+      this.send({ type: "research_start", categoryId, skillId, requestId });
+    }
     if (this._onChanged) this._onChanged(categoryId, skillId, this.getLevel(categoryId, skillId));
     return true;
   }
@@ -205,9 +273,11 @@ export class ResearchTree {
   }
 
   /** يُستدعى دوريًا: إن انتهى البحث يرفع المستوى. @returns {object|null} ما اكتمل */
-  tick(now = Date.now()) {
+  tick(now = Date.now(), { local = false } = {}) {
     const a = this.active;
     if (!a || now < a.endsAt) return null;
+    // نتأكد من الخادم (ساعته هي المرجع)؛ رده يصحح أي فرق
+    if (!local && !this._pending) this.sync();
     this.active = null;
     const key = `${a.cat}.${a.skill}`;
     const def = this.getSkillDef(a.cat, a.skill);
@@ -222,8 +292,14 @@ export class ResearchTree {
     const gems = finishNowGems(this.remainingMs(now));
     if (!this.economy.canAfford("gems", gems)) return { ok: false, reason: "الجواهر غير كافية", gems };
     this.economy.spend("gems", gems);
+    const endsAt = this.active.endsAt;
+    const requestId = this._request("finish", { gems });
+    if (requestId) {
+      this._pending.endsAt = endsAt;
+      this.send({ type: "research_finish_now", requestId });
+    }
     this.active.endsAt = now;
-    return { ok: true, gems, done: this.tick(now) };
+    return { ok: true, gems, done: this.tick(now, { local: true }) };
   }
 
   getEffects() {

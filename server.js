@@ -57,7 +57,6 @@ const {
 const { claimReward } = require("./server/logic/rewards");
 const { applyWeaponUpgrade, computeWeaponDamageWithUpgrades } = require("./server/logic/weaponUpgrade");
 const { applyBuildingUpgrade, BUILDING_DEFS } = require("./server/db/buildings");
-const { applyResearchUpgrade } = require("./server/db/research");
 const { sanitizePlayerData } = require("./server/validation/player");
 const metrics = require("./server/metrics");
 
@@ -166,7 +165,7 @@ const handleWorldConnection = createWorldHandler({
   computeArmyYardUpgradeCost, computeArmyYardStats,
   computeKnowledgeUpgradeCost, computeKnowledgeBonuses,
   claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades,
-  applyBuildingUpgrade, BUILDING_DEFS, applyResearchUpgrade, sanitizePlayerData,
+  applyBuildingUpgrade, BUILDING_DEFS, sanitizePlayerData,
   warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager,
   cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards,
 });

@@ -16,6 +16,7 @@ const RESEARCH_DEFS = {
       },
       pursuitTactic: {
         id: "pursuitTactic",
+        requires: "desertShield",
         name: "تكتيك الملاحقة",
         maxLevel: 15,
         baseCost: { cash: 150, gold: 3 },
@@ -40,6 +41,7 @@ const RESEARCH_DEFS = {
       },
       trade: {
         id: "trade",
+        requires: "insight",
         name: "التجارة",
         maxLevel: 20,
         baseCost: { cash: 150, gold: 4 },
@@ -69,6 +71,7 @@ const RESEARCH_DEFS = {
       },
       ancientWisdom: {
         id: "ancientWisdom",
+        requires: "mirage",
         name: "حكمة القدماء",
         maxLevel: 10,
         baseCost: { cash: 500, gold: 20, desertGem: 1 },
@@ -78,6 +81,7 @@ const RESEARCH_DEFS = {
       },
       forbiddenAlchemy: {
         id: "forbiddenAlchemy",
+        requires: "ancientWisdom",
         name: "الخيمياء المحرَّمة",
         maxLevel: 10,
         baseCost: { cash: 500, gold: 20, desertGem: 1 },
@@ -111,6 +115,21 @@ function computeResearchCost(categoryId, skillId, currentLevel) {
   return cost;
 }
 
+/**
+ * 🏛️ بوابات البحث: أعلى مستوى من نظامَي المباني (أراضي القرية b1/b4 ومباني
+ * المملكة chiefPalace/researchAcademy) — نفس ما يحسبه العميل في main.js.
+ */
+function researchGates(playerData) {
+  const lands = playerData.landsState || {};
+  const kb = playerData.buildings || {};
+  const b4 = lands.b4 && lands.b4.state === "built" ? Number(lands.b4.level) || 0 : 0;
+  const b1 = Number(lands.b1?.level) || 1;
+  return {
+    academyLevel: Math.max(b4, Number(kb.researchAcademy) || 0),
+    palaceLevel: Math.max(b1, Number(kb.chiefPalace) || 0),
+  };
+}
+
 function canUpgradeResearch(playerData, categoryId, skillId) {
   const def = getResearchSkill(categoryId, skillId);
   if (!def) return { allowed: false, reason: "مهارة بحث غير معروفة" };
@@ -126,7 +145,10 @@ function canUpgradeResearch(playerData, categoryId, skillId) {
   if (currentLevel >= def.maxLevel) {
     return { allowed: false, reason: "هذا البحث في أقصى مستواه" };
   }
-  const academyLevel = (playerData.buildings || {}).researchAcademy || 0;
+  if (def.requires && (research[`${categoryId}.${def.requires}`] || 0) < 1) {
+    return { allowed: false, reason: "ابحث المتطلب السابق أولًا" };
+  }
+  const { academyLevel, palaceLevel } = researchGates(playerData);
   const maxFromAcademy = academyLevel * 2;
   if (currentLevel >= maxFromAcademy) {
     return { allowed: false, reason: `مستوى خيمة الحكيم (${academyLevel}) يحدد أقصى مستوى بحث بـ ${maxFromAcademy}` };
@@ -135,7 +157,6 @@ function canUpgradeResearch(playerData, categoryId, skillId) {
   // منفصل تماماً عن landsState الذي يستخدمه العميل فعلياً) — كان يبقى 0 دائماً،
   // فيمنع currentLevel >= 0 كل ترقية بحث من أول مستوى للأبد لكل لاعب. المصدر
   // الصحيح landsState.b1.level (خيمة القائد)، نفس ما تتحقق منه شاشات الترقية.
-  const palaceLevel = (playerData.landsState?.b1?.level) || 1;
   if (currentLevel >= palaceLevel) {
     return { allowed: false, reason: `مستوى بيت الزعيم (${palaceLevel}) يمنع ترقية البحث أكثر` };
   }
@@ -149,23 +170,87 @@ function canUpgradeResearch(playerData, categoryId, skillId) {
   return { allowed: true, cost };
 }
 
-function applyResearchUpgrade(playerData, categoryId, skillId) {
-  const check = canUpgradeResearch(playerData, categoryId, skillId);
-  if (!check.allowed) return { ok: false, reason: check.reason };
-  const research = playerData.research || {};
-  const skillKey = `${categoryId}.${skillId}`;
-  research[skillKey] = (research[skillKey] || 0) + 1;
+/** ⏳ مدة بحث المستوى التالي (ثوانٍ) — مطابقة لـ js/research-tree.js */
+function researchDuration(level) {
+  return Math.min(6 * 3600, Math.max(10, Math.round(30 * Math.pow(1.35, level || 0))));
+}
+
+/** 💎 كلفة الإنهاء الفوري: جوهرة لكل دقيقة متبقية */
+function finishNowGems(remainingMs) {
+  return Math.max(1, Math.ceil((remainingMs || 0) / 60000));
+}
+
+/**
+ * 🔁 ترحيل لمرة واحدة: كانت مستويات البحث تُحفظ من العميل في researchTree.research
+ * فقط. نأخذ الأعلى من الحقلين ثم يصبح playerData.research هو المرجع الوحيد.
+ */
+function migrateResearch(playerData) {
+  if (playerData.researchServer) return;
+  const research = { ...(playerData.research || {}) };
+  const legacy = playerData.researchTree?.research || {};
+  for (const [k, v] of Object.entries(legacy)) {
+    const [cat, skill] = k.split(".");
+    const def = getResearchSkill(cat, skill);
+    if (!def || !Number.isInteger(v) || v < 0) continue;
+    research[k] = Math.max(research[k] || 0, Math.min(def.maxLevel, v));
+  }
   playerData.research = research;
+  const a = playerData.researchTree?.active;
+  playerData.researchActive = a && getResearchSkill(a.cat, a.skill) && Number.isFinite(a.endsAt)
+    ? { cat: a.cat, skill: a.skill, endsAt: a.endsAt, total: Number(a.total) || 0 }
+    : null;
+  playerData.researchServer = true;
+}
+
+/** يُنهي البحث الجاري إن انقضى وقته. @returns {object|null} ما اكتمل */
+function settleResearch(playerData, now = Date.now()) {
+  migrateResearch(playerData);
+  const a = playerData.researchActive;
+  if (!a || now < a.endsAt) return null;
+  const def = getResearchSkill(a.cat, a.skill);
+  const key = `${a.cat}.${a.skill}`;
+  playerData.researchActive = null;
+  if (!def) return null;
+  playerData.research[key] = Math.min(def.maxLevel, (playerData.research[key] || 0) + 1);
+  return { categoryId: a.cat, skillId: a.skill, newLevel: playerData.research[key] };
+}
+
+/** حالة البحث كما يحتاجها العميل */
+function researchState(playerData) {
+  return { research: { ...(playerData.research || {}) }, active: playerData.researchActive || null };
+}
+
+/** ⏳ بدء بحث: الخادم يخصم الكلفة ويحدد وقت الانتهاء بساعته هو */
+function startResearch(playerData, categoryId, skillId, now = Date.now()) {
+  const completed = settleResearch(playerData, now);
+  if (playerData.researchActive) {
+    return { ok: false, reason: "يوجد بحث جارٍ بالفعل", completed, ...researchState(playerData) };
+  }
+  const check = canUpgradeResearch(playerData, categoryId, skillId);
+  if (!check.allowed) return { ok: false, reason: check.reason, completed, ...researchState(playerData) };
   for (const [res, val] of Object.entries(check.cost)) {
     playerData[res] = (playerData[res] || 0) - val;
   }
-  return {
-    ok: true,
-    categoryId,
-    skillId,
-    newLevel: research[skillKey],
-    totalEffects: getResearchEffects(playerData),
-  };
+  const level = playerData.research[`${categoryId}.${skillId}`] || 0;
+  const total = researchDuration(level) * 1000;
+  playerData.researchActive = { cat: categoryId, skill: skillId, endsAt: now + total, total };
+  return { ok: true, categoryId, skillId, cost: check.cost, completed, ...researchState(playerData) };
+}
+
+/** 💎 إنهاء البحث الجاري فورًا بالجواهر */
+function finishResearchNow(playerData, now = Date.now()) {
+  const early = settleResearch(playerData, now);
+  if (early) return { ok: true, gems: 0, completed: early, ...researchState(playerData) };
+  const a = playerData.researchActive;
+  if (!a) return { ok: false, reason: "لا يوجد بحث جارٍ", ...researchState(playerData) };
+  const gems = finishNowGems(a.endsAt - now);
+  if ((playerData.gems || 0) < gems) {
+    return { ok: false, reason: "الجواهر غير كافية", gems, ...researchState(playerData) };
+  }
+  playerData.gems -= gems;
+  a.endsAt = now;
+  const completed = settleResearch(playerData, now);
+  return { ok: true, gems, completed, ...researchState(playerData) };
 }
 
 function getResearchEffects(playerData) {
@@ -189,6 +274,13 @@ module.exports = {
   getResearchSkill,
   computeResearchCost,
   canUpgradeResearch,
-  applyResearchUpgrade,
   getResearchEffects,
+  researchGates,
+  researchDuration,
+  finishNowGems,
+  migrateResearch,
+  settleResearch,
+  researchState,
+  startResearch,
+  finishResearchNow,
 };

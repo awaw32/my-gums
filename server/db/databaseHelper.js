@@ -67,6 +67,9 @@ const playerSchema = new mongoose.Schema({
   brKills:        { type: Number, default: 0 },
   buildings:      { type: Object, default: {} },
   research:       { type: Object, default: {} },
+  // ⏳ البحث الجاري بساعة الخادم ({cat, skill, endsAt, total}) + علامة ترحيل المستويات
+  researchActive: { type: mongoose.Schema.Types.Mixed, default: null },
+  researchServer: { type: Boolean, default: false },
   hero:           { type: Object, default: {} },
   artifacts:      { type: Number, default: 0 },
   desertGem:      { type: Number, default: 0 },

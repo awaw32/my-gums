@@ -58,7 +58,9 @@ const _pvpCooldownByUser = new Map();
 let _dropIdCounter = 0;
 const DROP_CLEANUP_MS = 60000;
 
-function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, applyResearchUpgrade, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards }) {
+const { startResearch, finishResearchNow, settleResearch, researchState } = require("../db/research");
+
+function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards }) {
 
   // مباريات المعركة الملكية النشطة: username → { matchId, startedAt } (من الخادم فقط)
   const activeBrMatches = new Map();
@@ -1272,33 +1274,36 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           const reply = JSON.stringify(replyObj);
           if (c.ws.readyState === 1) c.ws.send(reply);
         }
-      } else if (msg.type === "upgrade_research" && username) {
+      } else if ((msg.type === "research_start" || msg.type === "research_finish_now" || msg.type === "research_sync") && username) {
+        // ⏳ البحث على الخادم: الكلفة ووقت الانتهاء والإنهاء بالجواهر كلها هنا.
+        // العميل يعرض المؤقت ويخصم مؤقتًا، ثم يعتمد ما يرد في research_state.
         const c = worldClients.get(username);
         if (c) {
-          const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
-          if (requestId) {
-            const cached = getIdempotentResult(username, `ur:${requestId}`);
+          const requestId = typeof msg.requestId === "string" ? msg.requestId.slice(0, 64) : null;
+          const idemKey = requestId ? `rs:${requestId}` : null;
+          if (idemKey) {
+            const cached = getIdempotentResult(username, idemKey);
             if (cached) { if (c.ws.readyState === 1) c.ws.send(JSON.stringify(cached)); return; }
           }
-          const categoryId = msg.categoryId;
-          const skillId = msg.skillId;
-          if (!categoryId || !skillId) {
-            if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ type: "upgrade_research_ack", ok: false, reason: "بيانات البحث ناقصة" }));
-            return;
-          }
           const pData = memStore.get(username) || getDefaultPlayer(username);
-          const result = applyResearchUpgrade(pData, categoryId, skillId);
+          let result;
+          if (msg.type === "research_start") {
+            const categoryId = typeof msg.categoryId === "string" ? msg.categoryId : "";
+            const skillId = typeof msg.skillId === "string" ? msg.skillId : "";
+            result = startResearch(pData, categoryId, skillId);
+            if (result.ok) recordEconomyEvent({ username, action: "research_start", deltas: { categoryId, skillId, cost: result.cost }, requestId });
+          } else if (msg.type === "research_finish_now") {
+            result = finishResearchNow(pData);
+            if (result.ok && result.gems) recordEconomyEvent({ username, action: "research_finish_now", deltas: { gems: -result.gems }, requestId });
+          } else {
+            result = { ok: true, completed: settleResearch(pData), ...researchState(pData) };
+          }
           memStore.set(username, pData);
           markDirty(username);
-          if (result.ok && c) {
-            if (!c.research) c.research = {};
-            c.research[`${categoryId}.${skillId}`] = result.newLevel;
-            recordEconomyEvent({ username, action: "upgrade_research", deltas: { categoryId, skillId, level: result.newLevel }, requestId });
-          }
-          const replyObj = { type: "upgrade_research_ack", ...result };
-          if (requestId) saveIdempotentResult(username, `ur:${requestId}`, replyObj);
-          const reply = JSON.stringify(replyObj);
-          if (c.ws.readyState === 1) c.ws.send(reply);
+          c.research = { ...pData.research };
+          const replyObj = { type: "research_state", action: msg.type, requestId, ...result };
+          if (idemKey) saveIdempotentResult(username, idemKey, replyObj);
+          if (c.ws.readyState === 1) c.ws.send(JSON.stringify(replyObj));
         }
       }
 
