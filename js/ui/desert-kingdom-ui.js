@@ -1024,6 +1024,7 @@ function buildWarScreen() {
   div.innerHTML = `
     ${titleBar("حرب")}
     <div id="war-season-card" class="war-season-card"></div>
+    <div id="war-party-bar" class="war-party-bar"></div>
     <div id="war-mode-details">
       ${WAR_MODES.map(m => `
         <div class="dk-card dk-war-card war-mode-btn" data-mode="${m.id}">

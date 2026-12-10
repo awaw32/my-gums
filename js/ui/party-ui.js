@@ -4,7 +4,9 @@
 //  تعتمد على نظام الحزب في world-party.js + worldHandler.js
 // ═══════════════════════════════════════════════════════════════════
 
-let _storeUnsub = null;
+import { getRecentMates } from "../world-party.js";
+
+let _storeUnsubs = [];
 
 function escHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -19,20 +21,23 @@ export function openPartyModal(world) {
   document.body.appendChild(overlay);
   wireEvents(overlay, world);
 
-  // تحديث تفاعلي عند وصول كود الحزب من السيرفر
+  // تحديث تفاعلي عند وصول كود الحزب/الأعضاء/حالة البحث من السيرفر
   if (world.store) {
-    _storeUnsub = world.store.on("partyCode", () => {
+    const rerender = () => {
       const el = document.getElementById("party-overlay");
       if (el) {
         el.innerHTML = buildContent(world);
         wireEvents(el, world);
       }
-    });
+    };
+    _storeUnsubs = ["partyCode", "partyMembers", "quickMatch"].map((k) => world.store.on(k, rerender));
   }
+  world.requestPartyState?.();
 }
 
 export function closePartyModal() {
-  if (_storeUnsub) { _storeUnsub(); _storeUnsub = null; }
+  _storeUnsubs.forEach((u) => typeof u === "function" && u());
+  _storeUnsubs = [];
   document.getElementById("party-overlay")?.remove();
 }
 
@@ -48,7 +53,9 @@ function buildContent(world) {
           <button class="party-share-btn party-wa-btn" id="party-share-wa">💬 شارك عبر واتساب</button>
           <button class="party-share-btn" id="party-copy-code">📋 نسخ الكود</button>
         </div>
-        <div class="party-hint">أي صديق يُدخل هذا الكود ينضم لحزبك — وتلعبون معركة ملكية وحشد معاً في مباراة خاصة بكم! 🔥</div>
+        <div class="party-hint">أي صديق يُدخل هذا الكود ينضم لحزبك — وتلعبون الحشد معًا وتكونون حلفاء في غارة الذهب والمعركة الملكية 🔥</div>
+        ${membersHtml(world)}
+        <button class="party-leave-btn" id="party-leave-btn">🚪 مغادرة الحزب</button>
       </div>`
     : `
       <button class="party-main-btn" id="party-create-btn2" ${connected ? "" : "disabled"}>➕ إنشاء حزب جديد</button>
@@ -60,13 +67,58 @@ function buildContent(world) {
       <div class="party-icon">👥</div>
       <h2 class="party-title">العب مع أصدقائك</h2>
       ${codeSection}
+      ${quickHtml(world, connected)}
       <div class="party-divider">أو انضم لحزب صديق</div>
       <div class="party-join-row">
         <input type="text" id="party-join-input2" class="party-join-input" placeholder="أدخل الكود..." maxlength="6" autocomplete="off">
         <button class="party-main-btn party-join-btn2" id="party-join-btn2" ${connected ? "" : "disabled"}>انضمام</button>
       </div>
+      ${matesHtml(world, connected)}
     </div>
   `;
+}
+
+function membersHtml(world) {
+  const members = world.partyMembers || [];
+  if (!members.length) return "";
+  const me = world.username;
+  return `<div class="party-members"><div class="party-members-title">الأعضاء (${members.length})</div>${members
+    .map((n) => `<span class="party-member${n === me ? " me" : ""}">${n === me ? "⭐" : "🧑"} ${escHtml(n)}</span>`)
+    .join("")}</div>`;
+}
+
+const QUICK_MODES = [
+  { mode: "horde", label: "🌊 الحشد معًا" },
+  { mode: "extraction", label: "🪙 غارة الذهب" },
+];
+
+function quickHtml(world, connected) {
+  const q = world._quickMatch;
+  if (q) {
+    const name = QUICK_MODES.find((m) => m.mode === q.mode)?.label || q.mode;
+    return `<div class="party-quick searching">
+      <div class="party-quick-title">⏳ نبحث لك عن فريق: ${name}</div>
+      <div class="party-hint">ستدخلون النمط تلقائيًا عند العثور على لاعب</div>
+      <button class="party-share-btn" id="party-quick-cancel">إلغاء البحث</button>
+    </div>`;
+  }
+  return `<div class="party-quick">
+    <div class="party-quick-title">⚡ بحث سريع عن فريق</div>
+    <div class="party-share-row">${QUICK_MODES.map(
+      (m) => `<button class="party-share-btn party-quick-btn" data-mode="${m.mode}" ${connected ? "" : "disabled"}>${m.label}</button>`
+    ).join("")}</div>
+  </div>`;
+}
+
+function matesHtml(world, connected) {
+  const inParty = new Set(world.partyMembers || []);
+  const mates = getRecentMates().filter((m) => !inParty.has(m.name)).slice(0, 6);
+  if (!mates.length) return "";
+  return `<div class="party-divider">رفاق لعبت معهم</div>
+    <div class="party-mates">${mates
+      .map((m) => `<div class="party-mate"><span>🧑 ${escHtml(m.name)}</span>
+        <button class="party-share-btn party-invite-btn" data-name="${escHtml(m.name)}" ${connected ? "" : "disabled"}>✉️ ادعُ</button></div>`)
+      .join("")}</div>`;
 }
 
 function wireEvents(overlay, world) {
@@ -84,6 +136,17 @@ function wireEvents(overlay, world) {
     const code = (input?.value || "").trim().toUpperCase();
     if (code.length >= 4) world.joinParty?.(code);
   });
+
+  overlay.querySelector("#party-leave-btn")?.addEventListener("click", () => world.leaveParty?.());
+  overlay.querySelector("#party-quick-cancel")?.addEventListener("click", () => world.cancelQuickMatch?.());
+  overlay.querySelectorAll(".party-quick-btn").forEach((b) =>
+    b.addEventListener("click", () => world.quickMatch?.(b.dataset.mode)));
+  overlay.querySelectorAll(".party-invite-btn").forEach((b) =>
+    b.addEventListener("click", () => {
+      world.inviteToParty?.(b.dataset.name);
+      b.disabled = true;
+      b.textContent = "✅ أُرسلت";
+    }));
 
   overlay.querySelector("#party-share-wa")?.addEventListener("click", () => {
     const code = world.partyCode;

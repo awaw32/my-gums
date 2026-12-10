@@ -474,8 +474,10 @@ export class GameUI {
     // لا يُفتح الدرس فوق مشهد قصة أو حوار سينمائي ما زال على الشاشة (كانا يظهران
     // معًا للاعب الجديد، والحوار يحجب أزرار الدرس). ننتظر حتى يُغلق.
     const modalOpen = !document.getElementById("modal-overlay")?.classList.contains("hidden");
+    // ولا داخل نمط حرب (الدرس عن القرية): ينتظر بلا حد حتى العودة
+    const inMode = !!this.world?._activeMode;
     const blocking = modalOpen || document.querySelector(".cinematic-dialogue, .cinematic-overlay, #story-overlay, .battle-scene");
-    if (blocking && (this._tutorialWaits = (this._tutorialWaits || 0) + 1) <= 120) {
+    if (inMode || (blocking && (this._tutorialWaits = (this._tutorialWaits || 0) + 1) <= 120)) {
       clearTimeout(this._tutorialWaitTimer);
       this._tutorialWaitTimer = setTimeout(() => this.showTutorialStep(), 1000);
       return;

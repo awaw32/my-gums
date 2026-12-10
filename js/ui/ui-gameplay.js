@@ -44,6 +44,7 @@ GameUI.prototype.buildWarScreen = function() {
   div.innerHTML = `
     <div class="panel-header">⚔️ ساحات الحرب</div>
     <div id="war-season-card" class="war-season-card"></div>
+    <div id="war-party-bar" class="war-party-bar"></div>
     <div class="war-modes-row">
       <button class="war-mode-btn" id="extraction-enter-btn" data-mode="extraction">
         <div class="war-mode-icon">🪙</div>
@@ -488,9 +489,37 @@ GameUI.prototype._landsToast = function(msg) {
   el._t = setTimeout(() => el.classList.add('hidden'), 1600);
 };
 
+/** 👥 شريط الحزب في صفحة الحرب: حالة الحزب + بحث سريع + فتح نافذة الحزب */
+GameUI.prototype.renderWarPartyBar = function() {
+  const el = document.getElementById("war-party-bar");
+  if (!el) return;
+  const w = this.world;
+  const members = w?.partyMembers || [];
+  const others = members.filter(n => n !== w?.username);
+  const q = w?._quickMatch;
+  let text;
+  if (q) text = `⏳ نبحث لك عن فريق...<small>ستدخلون معًا تلقائيًا</small>`;
+  else if (w?.partyCode) text = `👥 حزبك: ${others.length ? escapeHtml(others.join("، ")) : "بانتظار أصدقائك"}<small>الكود ${escapeHtml(w.partyCode)} · الحشد تعاوني والغارة حلفاء</small>`;
+  else text = `👥 العب مع فريق<small>الحشد أسهل معًا، والغنائم لكل واحد منكم</small>`;
+  el.innerHTML = `<div class="wpb-text">${text}</div>
+    ${q ? '<button class="wpb-alt" data-act="cancel">إلغاء</button>'
+      : `${w?.partyCode ? "" : '<button data-act="quick">⚡ فريق سريع للحشد</button>'}<button class="wpb-alt" data-act="party">${w?.partyCode ? "الحزب" : "ادعُ صديقًا"}</button>`}`;
+  el.querySelector('[data-act="quick"]')?.addEventListener("click", () => { w?.quickMatch?.("horde"); this.renderWarPartyBar(); });
+  el.querySelector('[data-act="cancel"]')?.addEventListener("click", () => { w?.cancelQuickMatch?.(); this.renderWarPartyBar(); });
+  el.querySelector('[data-act="party"]')?.addEventListener("click", async () => {
+    const { openPartyModal } = await import("./party-ui.js");
+    openPartyModal(w);
+  });
+  if (!this._warPartyBarSub && w?.store) {
+    const re = () => { if (document.getElementById("war-party-bar")) this.renderWarPartyBar(); };
+    this._warPartyBarSub = ["partyCode", "partyMembers", "quickMatch"].map(k => w.store.on(k, re));
+  }
+};
+
 GameUI.prototype.renderWar = function() {
   // موسم الحرب يُحدَّث في كل فتح للصفحة
   this.renderWarSeason();
+  this.renderWarPartyBar();
   this.world?._sendWS?.({ type: "pve_season_get" });
   if (this._warListenersAttached) return;
   this._warListenersAttached = true;
@@ -1387,6 +1416,12 @@ GameUI.prototype._modeInfoHtml = function(modeName) {
 
 /** الدخول المباشر للنمط (بعد تطبيق العتاد) */
 GameUI.prototype._enterModeDirect = function(modeName) {
+  // درس القرية لا يبقى فوق النمط: يُخفى ويعود بعد الخروج منه
+  const tut = document.getElementById("tutorial-overlay");
+  if (tut && tut.style.display === "flex") {
+    tut.style.display = "none";
+    setTimeout(() => this.showTutorialStep?.(), 4000);
+  }
   
   // إخفاء واجهة شاشة الحرب إذا كانت مفتوحة
   const warOverlay = document.querySelector('.screen-panel');

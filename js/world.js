@@ -15,7 +15,7 @@ import { spriteFactory } from "./sprite-factory.js";
 import { IsometricSystem, DepthSorter } from "./isometric.js";
 import { SOLDIER_ROLES, sanitizeFormation, roleHitMultiplier, roleDodges } from "./army.js";
 import { getBossPhaseConfig, triggerBossPhase } from "./combat/epic-bosses.js";
-import { injectPartyMethods } from "./world-party.js";
+import { injectPartyMethods, injectPartyExtras } from "./world-party.js";
 import { injectModesMethods } from "./world-modes.js";
 import { injectMonstersMethods } from "./world-monsters.js";
 import { injectLootMethods } from "./world-loot.js";
@@ -1766,6 +1766,7 @@ export class WorldMap {
 }
 
 injectPartyMethods(WorldMap);
+injectPartyExtras(WorldMap);
 injectModesMethods(WorldMap);
 injectMonstersMethods(WorldMap);
 injectLootMethods(WorldMap);

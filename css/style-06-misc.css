@@ -1048,8 +1048,7 @@ body.screen-shake { animation: screen-shake-kf 0.5s ease-in-out; }
 /* ⚔️ أنماط الحرب: لا لاعبين آخرين ولا PvP في النمط، فلوحة «المتصلون» وزر الأهداف
    كانا يغطيان لوحة النمط. والإشعارات تنزل تحت لوحة النمط بدل أن تغطيها. */
 body.dk-war-mode #player-panel,
-body.dk-war-mode #pvp-targets-btn,
-body.dk-war-mode #party-world-btn { display: none !important; }
+body.dk-war-mode #pvp-targets-btn { display: none !important; }
 body.dk-war-mode .notification-container { top: auto !important; bottom: calc(26% + var(--safe-b, 0px)); }
 
 /* 🏆 بطاقة موسم الحرب في صفحة الحرب */
@@ -1519,3 +1518,34 @@ body.dk-war-mode .notification-container { top: auto !important; bottom: calc(26
 body.dk-war-mode .victory-banner { top: 17%; }
 body.dk-war-mode .victory-banner .vb-icon { font-size: 2.4rem; }
 body.dk-war-mode .victory-banner .vb-title { font-size: 1.5rem; }
+
+/* 👥 الحزب: الأعضاء، المغادرة، البحث السريع، رفاق اللعب، ودعوة واردة */
+.party-members { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 10px 0 4px; }
+.party-members-title { width: 100%; font-size: 0.8rem; font-weight: 800; opacity: 0.8; text-align: center; }
+.party-member { padding: 4px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.12); font-size: 0.85rem; font-weight: 700; }
+.party-member.me { background: rgba(212, 160, 23, 0.35); }
+.party-leave-btn { margin-top: 8px; padding: 6px 14px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.3); background: transparent; color: inherit; font-size: 0.8rem; cursor: pointer; }
+.party-quick { margin: 12px 0 4px; padding: 10px; border-radius: 14px; background: rgba(255, 200, 80, 0.12); border: 1px dashed rgba(255, 200, 80, 0.5); text-align: center; }
+.party-quick.searching { animation: party-quick-pulse 1.4s ease-in-out infinite; }
+@keyframes party-quick-pulse { 50% { background: rgba(255, 200, 80, 0.24); } }
+.party-quick-title { font-weight: 900; margin-bottom: 6px; }
+.party-mates { display: flex; flex-direction: column; gap: 6px; max-height: 160px; overflow-y: auto; }
+.party-mate { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px; border-radius: 10px; background: rgba(255, 255, 255, 0.07); }
+.party-invite-toast {
+  position: fixed; top: calc(70px + var(--safe-t, 0px)); left: 50%; transform: translateX(-50%); z-index: 9500;
+  display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 16px; max-width: 92vw;
+  background: linear-gradient(135deg, #1f9d55, #0f6b34); color: #fff; font-weight: 800; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+}
+.party-invite-join { padding: 6px 14px; border-radius: 10px; border: none; background: #ffd24a; color: #3a2312; font-weight: 900; cursor: pointer; }
+.party-invite-no { background: transparent; border: none; color: #fff; font-size: 1rem; cursor: pointer; }
+/* شريط الحزب في صفحة الحرب */
+.war-party-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; padding: 10px 12px; border-radius: 14px; background: linear-gradient(135deg, #1f6b44, #0f4a2c); color: #fff; }
+.war-party-bar .wpb-text { flex: 1; min-width: 150px; font-weight: 800; font-size: 0.9rem; }
+.war-party-bar .wpb-text small { display: block; font-weight: 600; opacity: 0.8; font-size: 0.75rem; }
+.war-party-bar button { padding: 7px 12px; border-radius: 10px; border: none; font-weight: 900; cursor: pointer; background: #ffd24a; color: #3a2312; }
+.war-party-bar button.wpb-alt { background: rgba(255, 255, 255, 0.18); color: #fff; }
+/* أزرار ومدخل نافذة الحزب بألوان صريحة (متغيرات الثيم الداكنة جعلت النص غير مقروء) */
+.party-overlay .party-share-btn:not(.party-wa-btn) { background: #fff3d6; color: #3b2f24; border: 1.5px solid #c9a24a; }
+.party-overlay .party-share-btn:disabled { opacity: 0.55; }
+.party-overlay .party-join-input { background: #fffaf0; color: #3b2f24; }
+.party-overlay .party-quick-btn { background: linear-gradient(180deg, #ffe08a, #f0b429); border-color: #a86a12; font-weight: 900; }
