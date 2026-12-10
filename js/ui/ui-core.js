@@ -429,6 +429,14 @@ export class GameUI {
   showTutorialStep() {
     const step = this.tutorial.current;
     if (!step) return;
+    // لا يُفتح الدرس فوق مشهد قصة أو حوار سينمائي ما زال على الشاشة (كانا يظهران
+    // معًا للاعب الجديد، والحوار يحجب أزرار الدرس). ننتظر حتى يُغلق.
+    const blocking = document.querySelector(".cinematic-dialogue, .cinematic-overlay, #story-overlay");
+    if (blocking && (this._tutorialWaits = (this._tutorialWaits || 0) + 1) <= 120) {
+      clearTimeout(this._tutorialWaitTimer);
+      this._tutorialWaitTimer = setTimeout(() => this.showTutorialStep(), 1000);
+      return;
+    }
     const overlay = document.getElementById("tutorial-overlay");
     const textEl = document.getElementById("tutorial-text");
     const nextBtn = document.getElementById("tutorial-next-btn");

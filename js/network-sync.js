@@ -209,6 +209,9 @@ export class NetworkSync {
   syncMonsters(serverMonsters) {
     const w = this.world;
     if (!w || !serverMonsters || serverMonsters.length === 0) return;
+    // 🧱 أنماط الحرب (استخراج/حشد/كهف) لها وحوشها المحلية الخاصة: وحوش العالم
+    // المفتوح من الخادم كانت تُضاف إليها، أو تكتب فوق وحش يحمل نفس الرقم
+    if (w._activeMode) return;
     w._monstersSynced = true;
     const newIds = new Set();
     for (const sm of serverMonsters) {

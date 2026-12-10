@@ -10,6 +10,7 @@ export class ExtractionMode {
   constructor(world) {
     this.world = world;
     this.modeName = "extraction";
+    this.allowMonsterRespawn = true; // وحوش مسالمة تعود: مصدر ذهب طوال الجولة
     this._carryingGold = 0;
     this._carryingMax = 500;
     this._depositZone = null;
@@ -205,7 +206,7 @@ export class ExtractionMode {
           });
         }
         w.sessionStats.coinsEarned += bonus;
-        w.worldFx.push({ x: w.leader.x, y: w.leader.y, text: `⏰ انتهى الوقت! مكافأة: +${bonus} 💵 (بانتظار تأكيد الخادم)`, color: "#FFD700", life: 3, maxLife: 3 });
+        w.worldFx.push({ x: w.leader.x, y: w.leader.y, text: `⏰ انتهى الوقت! مكافأة: +${bonus} 🪙 (بانتظار تأكيد الخادم)`, color: "#FFD700", life: 3, maxLife: 3 });
       }
       if (typeof document !== "undefined") {
         showModeResultScreen(w, {
@@ -217,7 +218,7 @@ export class ExtractionMode {
             { label: "عدد القتلى", value: this._extractionKills },
             { label: "المستوى", value: this._extractionLevel },
           ],
-          rewardLine: bonus > 0 ? `+${bonus} 💵 مكافأة إتمام` : undefined,
+          rewardLine: bonus > 0 ? `+${bonus} 🪙 مكافأة إتمام` : undefined,
         });
       }
       return;
@@ -233,8 +234,9 @@ export class ExtractionMode {
       if (!m.alive) continue;
       const dist = Math.hypot(m.x - w.leader.x, m.y - w.leader.y);
       if (dist < this._peacefulRadius) {
+        // التحذير مرة عند تحوّل الوحش لعدواني (كان يُضاف كل إطار: عشرات النصوص في الثانية)
+        if (m._peaceful) w.worldFx.push({ x: m.x, y: m.y - 15, text: "⚠️", color: "#ff6b6b", life: 0.5, maxLife: 0.5 });
         m._peaceful = false;
-        w.worldFx.push({ x: m.x, y: m.y - 15, text: "⚠️", color: "#ff6b6b", life: 0.5, maxLife: 0.5 });
       } else if (dist > this._peacefulRadius * 2) {
         m._peaceful = true;
       }
@@ -441,12 +443,14 @@ export class ExtractionMode {
     const w = this.world;
     w.mode = "campaign";
     w._pvpDisabled = false;
-    w.leader.speed = 140;
+    // السرعة الأصلية يعيدها world-modes.js (_restoreAfterMode) — لا قيمة ثابتة هنا
     w.monsters = [];
     w.drops = [];
     w.treasureChests = [];
-    // 🛡️ مكافأة الخروج المبكر تُطلب من الخادم بدل تطبيقها محلياً مباشرة
-    if (this._totalDeposited > 0 && w._sendWS) {
+    // 🛡️ مكافأة الخروج المبكر تُطلب من الخادم بدل تطبيقها محلياً مباشرة.
+    // فقط إن خرج قبل نهاية الوقت: بعد النهاية أُرسلت مكافأة الإتمام، فكان الخروج
+    // يطلب مكافأة ثانية على نفس الذهب المُسلَّم.
+    if (this._extractionActive && this._totalDeposited > 0 && w._sendWS) {
       w._sendWS({
         type: "pve_claim_reward", mode: "extraction",
         payload: { gold: Math.floor(this._totalDeposited * 0.1), deposited: this._totalDeposited },

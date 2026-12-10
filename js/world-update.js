@@ -145,7 +145,11 @@ export function injectUpdateMethods(WorldMap) {
       }
     }
     if (this.mode === "battle_royale") this.updateBR(dt);
-    if (this._activeMode) this._activeMode.update(dt);
+    if (this._activeMode) {
+      this._activeMode.update(dt);
+      // 🩹 عناصر العلاج المجهّزة لهذا النمط تُستهلك تلقائيًا عند انخفاض الدم
+      if (typeof window !== "undefined") window._loadoutManager?.tick?.(this, dt);
+    }
     if (this._ftue?.active) this._ftue.update(dt);
 
     // 🛡️ منع الكاميرا من الخروج عن حدود الخريطة الحالية إلى فراغ (تختلف الحدود حسب النمط)

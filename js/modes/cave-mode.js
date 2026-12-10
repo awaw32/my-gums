@@ -248,13 +248,32 @@ export class CaveMode {
       }
     }
 
-    // فحص الخروج من الكهف
-    if (this._caveExit) {
-      const dist = Math.hypot(w.leader.x - this._caveExit.x, w.leader.y - this._caveExit.y);
-      if (dist < 50 && this._rareItemsCollected > 0) {
-        this._exitCave();
+    // 🎁 صناديق الكهف: تُفتح مرة واحدة (لا تعود كل 90ث كما في العالم المفتوح،
+    // فكان الكهف مزرعة كنوز لا تنتهي)، والصندوق النادر يمنح جوهرة نادرة فعلًا
+    // (كانت علامة rareItem تُولَّد ولا يقرؤها أحد)
+    for (const c of w.treasureChests) {
+      if (!c.opened || c._caveCounted) continue;
+      c._caveCounted = true;
+      c.respawnTimer = Infinity;
+      if (c.reward?.rareItem) {
+        this._rareItemsCollected++;
+        w.worldFx.push({ x: c.x, y: c.y - 25, text: "💎 جوهرة الكهف النادرة!", color: "#9b59b6", life: 2, maxLife: 2 });
       }
     }
+
+    // فحص الخروج من الكهف: يكفي جوهرة نادرة واحدة أو هزيمة الحارس الأخير
+    // (كان الخروج يحتاج جوهرة فقط، فمن هزم الحارس بلا جوهرة يعلق في الكهف)
+    if (this._caveExit) {
+      const dist = Math.hypot(w.leader.x - this._caveExit.x, w.leader.y - this._caveExit.y);
+      const canLeave = this._rareItemsCollected > 0 || this._caveVictoryAchieved;
+      if (dist < 50 && canLeave) {
+        this._exitCave();
+      } else if (dist < 50 && (this._exitHintCooldown || 0) <= 0) {
+        this._exitHintCooldown = 3;
+        w.worldFx.push({ x: w.leader.x, y: w.leader.y - 30, text: "🚪 تحتاج جوهرة نادرة واحدة على الأقل للخروج بالمكافأة", color: "#f39c12", life: 2.5, maxLife: 2.5 });
+      }
+    }
+    this._exitHintCooldown = (this._exitHintCooldown || 0) - dt;
 
     // فحص timer للانتقال للعمق التالي
     if (this._goDeeperTimer > 0) {
@@ -313,6 +332,9 @@ export class CaveMode {
     w.leader.hp = w.leader.maxHp;
     w.monsters = [];
     w.drops = [];
+    // كنوز جديدة لكل عمق (كانت صناديق العمق الأول وحدها طوال الرحلة)
+    w.treasureChests = w.treasureChests.filter(c => !c.opened);
+    this._placeCaveTreasures();
     this._spawnCaveMonsters();
     w.worldFx.push({
       x: w.leader.x, y: w.leader.y - 30,

@@ -7,7 +7,7 @@
  *  اللاعب يستطيع:
  *  1. صنع الشنطة من الموارد (جلود، نحاس، أعشاب، طعام، ذهب)
  *  2. ترقية الشنطة — كل مستوى يزيد عدد الأسلحة والعناصر
- *  3. تجهيز السلاح من مخزون الأسلحة (يتذكر السلاح المجهز لكل نمط)
+ *  3. تجهيز السلاح من مخزون الأسلحة — لكل نمط (استخراج/حشد/كهف) عتاده الخاص
  *  4. تجهيز العناصر من المخزون (باندج، جرعة، درع، خوذة، إلخ)
  *  5. الدخول لأي نمط بالعتاد المختار
  *
@@ -30,11 +30,40 @@ export class LoadoutManager {
     // ── مستوى الشنطة: 0 = غير موجودة، 1-5 = مستويات —──
     this.bagLevel = 0;
 
-    // ── الأسلحة المجهزة (Array من weapon IDs) ──
-    this.equippedWeapons = [];
+    // ── عتاد مستقل لكل نمط: تغيير عتاد الحشد لا يمسّ عتاد الكهف أو الاستخراج ──
+    // (كانت قائمة واحدة مشتركة، فما تجهّزه لنمط يدخل معك نمطًا آخر لا يقبله)
+    this.loadouts = {};
+    for (const m of LoadoutManager.MODES) this.loadouts[m] = { weapons: [], items: [] };
+    this.mode = LoadoutManager.MODES[0];
+    this._healCooldown = 0;
+  }
 
-    // ── العناصر المجهزة (Array من item IDs) ──
-    this.equippedItems = [];
+  static MODES = ["extraction", "horde", "cave"];
+
+  /** يختار النمط الذي تعمل عليه دوال التجهيز */
+  setMode(modeName) {
+    if (!LoadoutManager.MODES.includes(modeName)) return;
+    this.mode = modeName;
+    this._pruneCurrent();
+  }
+
+  get _current() {
+    if (!this.loadouts[this.mode]) this.loadouts[this.mode] = { weapons: [], items: [] };
+    return this.loadouts[this.mode];
+  }
+
+  // واجهة متوافقة مع الكود القديم: تعمل على عتاد النمط الحالي
+  get equippedWeapons() { return this._current.weapons; }
+  set equippedWeapons(v) { this._current.weapons = Array.isArray(v) ? v : []; }
+  get equippedItems() { return this._current.items; }
+  set equippedItems(v) { this._current.items = Array.isArray(v) ? v : []; }
+
+  /** يحذف من عتاد النمط ما لم يعد مسموحًا (عنصر لا يخص النمط، أو فوق سعة الشنطة) */
+  _pruneCurrent() {
+    const cur = this._current;
+    const tags = LoadoutManager.MODE_ITEM_TAGS[this.mode] || [];
+    cur.items = [...new Set(cur.items)].filter(id => tags.includes(id)).slice(0, this.maxItems);
+    cur.weapons = [...new Set(cur.weapons)].slice(0, this.maxWeapons);
   }
 
   // ═══════════════════════════════════════════════════════════════════
@@ -154,15 +183,25 @@ export class LoadoutManager {
   /** العناصر التي يمكن تجهيزها في الشنطة */
   static LOADOUT_ITEMS = [
     'bandage', 'heal_potion', 'fire_sword', 'desert_shield',
-    'power_helmet', 'xp_scroll', 'power_gem', 'iron_sword',
+    'power_helmet', 'power_gem', 'iron_sword',
   ];
 
-  /** تصنيفات العناصر حسب النمط */
+  /**
+   * عناصر كل نمط — لكل نمط هويته:
+   *  استخراج: نجاة وجمع (علاج، درع، جوهرة القوة لمضاعفة الذهب)
+   *  حشد: قتال جماعي (سيوف، خوذة القوة لجيشك، علاج)
+   *  كهف: استكشاف (سيوف، درع، علاج، جوهرة القوة للكنوز)
+   * لفافة الخبرة خرجت من الشنطة: كانت تمنح خبرتها عند كل دخول دون أن تُستهلك.
+   */
   static MODE_ITEM_TAGS = {
-    extraction: ['bandage', 'heal_potion', 'desert_shield', 'power_gem', 'xp_scroll'],
-    horde:      ['bandage', 'heal_potion', 'fire_sword', 'power_helmet', 'iron_sword', 'xp_scroll'],
-    cave:       ['bandage', 'heal_potion', 'fire_sword', 'desert_shield', 'power_gem', 'xp_scroll', 'iron_sword'],
+    extraction: ['bandage', 'heal_potion', 'desert_shield', 'power_gem'],
+    horde:      ['bandage', 'heal_potion', 'fire_sword', 'power_helmet', 'iron_sword'],
+    cave:       ['bandage', 'heal_potion', 'fire_sword', 'desert_shield', 'power_gem', 'iron_sword'],
   };
+
+  /** عناصر العلاج تُستهلك تلقائيًا داخل النمط حين ينخفض دم القائد */
+  static HEAL_ITEMS = ['heal_potion', 'bandage'];
+  static AUTO_HEAL_RATIO = 0.35;
 
   getOwnedItems() {
     const items = this.inventory?.items || {};
@@ -178,7 +217,7 @@ export class LoadoutManager {
     return owned.filter(item => tags.includes(item.id));
   }
 
-  canEquipItem(itemId, modeName) {
+  canEquipItem(itemId, modeName = this.mode) {
     if (!this.hasBag) return false;
     if (this.equippedItems.length >= this.maxItems) return false;
     if (this.equippedItems.includes(itemId)) return false;
@@ -193,7 +232,8 @@ export class LoadoutManager {
     return true;
   }
 
-  equipItem(itemId, modeName) {
+  equipItem(itemId, modeName = this.mode) {
+    if (modeName !== this.mode) this.setMode(modeName);
     if (!this.canEquipItem(itemId, modeName)) return false;
     this.equippedItems.push(itemId);
     return true;
@@ -211,7 +251,8 @@ export class LoadoutManager {
   }
 
   /** تجهيز العناصر تلقائياً (بقدر المستطاع) */
-  autoEquip(modeName) {
+  autoEquip(modeName = this.mode) {
+    this.setMode(modeName);
     this.equippedItems = [];
     const available = this.getAvailableItemsForMode(modeName);
     for (const item of available) {
@@ -223,99 +264,66 @@ export class LoadoutManager {
   }
 
   // ═══════════════════════════════════════════════════════════════════
-  //  🎯 تطبيق العتاد على العالم قبل الدخول لأي نمط
+  //  🎯 تطبيق العتاد على العالم بعد بدء النمط
   // ═══════════════════════════════════════════════════════════════════
-  applyToWorld(world) {
+  /**
+   * يُستدعى بعد mode.init() (الذي يعيد بناء الجيش ويملأ الدم)، فتبقى البونصات.
+   * كل البونصات مؤقتة للنمط: world-modes.js يحفظ حالة القائد والجيش والمضاعف
+   * قبل الدخول ويعيدها عند الخروج، فلا تتراكم من نمط لآخر.
+   */
+  applyToWorld(world, modeName = this.mode) {
     if (!world) return;
+    this.setMode(modeName);
 
-    // تجهيز أول سلاح كسلاح رئيسي
     const primary = this.getPrimaryWeapon();
     if (primary) {
       world._equippedWeapon = primary.id;
       if (world.syncWeaponVisuals) world.syncWeaponVisuals();
-    } else {
-      // إذا كان هناك سلاح مجهز قديم وليس في الشنطة، نزيله
-      if (world._equippedWeapon && !this.equippedWeapons.includes(world._equippedWeapon)) {
-        world._equippedWeapon = '';
-        if (world.syncWeaponVisuals) world.syncWeaponVisuals();
-      }
     }
 
-    // تطبيق تأثيرات العناصر المجهزة فعلياً على العالم
     this._applyItemEffects(world);
 
-    // يُضاف كمرجع للـ loadout للاستخدام في الأنماط
     world._loadoutItems = [...this.equippedItems];
     world._loadoutBagLevel = this.bagLevel;
+    this._healCooldown = 0;
   }
 
   /**
-   * تطبيق تأثيرات العناصر المجهزة على العالم
-   * تُستدعى عند الدخول للنمط لتطبيق البونصات الدائمة
+   * بونصات دائمة طوال النمط فقط (السيوف/الدرع/الخوذة/الجوهرة). عناصر العلاج
+   * لا تُطبّق هنا: الدخول يملأ الدم أصلًا، فتُستخدم لاحقًا عبر tick().
    */
   _applyItemEffects(world) {
     if (!world || !world.leader) return;
+    const b = this.getActiveBonuses();
+    if (b.damage) world.leader.upgradeDmg = (world.leader.upgradeDmg || 0) + b.damage;
+    if (b.defense) world.leader.upgradeDef = (world.leader.upgradeDef || 0) + b.defense;
+    if (b.armyBonus && world.armyUnits) {
+      for (const u of world.armyUnits) u.dmgBonus = (u.dmgBonus || 0) + b.armyBonus;
+    }
+    if (b.multiplier > 1 && this.economy) {
+      this.economy.multiplier = Math.max(this.economy.multiplier || 1, b.multiplier);
+    }
+  }
 
-    for (const itemId of this.equippedItems) {
-      const def = this.inventory?.items?.[itemId];
-      if (!def || def.count <= 0) continue;
-
-      const itemDef = this._getItemDef(itemId);
-      if (!itemDef) continue;
-
-      const level = (def.level || 1) - 1;
-      const stats = itemDef.levelStats?.[level] || itemDef.levelStats?.[0];
-      if (!stats) continue;
-
-      // تطبيق البونص حسب نوع العنصر
-      switch (itemId) {
-        case 'bandage':
-          // الباندج: علاج فوري عند الدخول
-          if (world.leader.hp < world.leader.maxHp) {
-            world.leader.hp = Math.min(world.leader.maxHp, world.leader.hp + (stats.heal || 30));
-          }
-          break;
-        case 'heal_potion':
-          // جرعة علاج: علاج فوري
-          if (world.leader.hp < world.leader.maxHp) {
-            world.leader.hp = Math.min(world.leader.maxHp, world.leader.hp + (stats.heal || 50));
-          }
-          break;
-        case 'fire_sword':
-        case 'iron_sword':
-          // سلاح مؤقت: ضرر إضافي
-          if (stats.damage) {
-            world.leader.upgradeDmg = (world.leader.upgradeDmg || 0) + stats.damage;
-          }
-          break;
-        case 'desert_shield':
-          // درع: دفاع إضافي
-          if (stats.defense) {
-            world.leader.upgradeDef = (world.leader.upgradeDef || 0) + stats.defense;
-          }
-          break;
-        case 'power_helmet':
-          // خوذة القوة: قوة جيش إضافية
-          if (stats.bonus && world.armyUnits) {
-            for (const u of world.armyUnits) {
-              u.dmgBonus = (u.dmgBonus || 0) + stats.bonus;
-            }
-          }
-          break;
-        case 'power_gem':
-          // جوهرة القوة: مضاعف العملات
-          if (stats.multiplier) {
-            this.economy.multiplier = stats.multiplier;
-          }
-          break;
-        case 'xp_scroll':
-          // لفافة خبرة: XP فوري
-          if (stats.xp) {
-            this.economy.addXp(stats.xp);
-          }
-          break;
+  /**
+   * يُستدعى كل إطار داخل النمط: إن نزل دم القائد تحت 35% يُستهلك عنصر علاج
+   * مجهّز واحد من المخزون (inventory.useItem يعالج وينقص العدد).
+   */
+  tick(world, dt = 0) {
+    if (!world?.leader || !world._activeMode) return false;
+    this._healCooldown = Math.max(0, this._healCooldown - dt);
+    if (this._healCooldown > 0) return false;
+    const { hp, maxHp } = world.leader;
+    if (!(maxHp > 0) || hp <= 0 || hp / maxHp >= LoadoutManager.AUTO_HEAL_RATIO) return false;
+    for (const id of LoadoutManager.HEAL_ITEMS) {
+      if (!this.equippedItems.includes(id)) continue;
+      if ((this.inventory?.items?.[id]?.count || 0) <= 0) continue;
+      if (this.inventory.useItem(id, world)) {
+        this._healCooldown = 3;
+        return true;
       }
     }
+    return false;
   }
 
   /** الحصول على تعريف العنصر من inventory */
@@ -330,7 +338,6 @@ export class LoadoutManager {
         desert_shield: { levelStats: [{ defense: 20 }, { defense: 35 }, { defense: 50 }] },
         power_helmet: { levelStats: [{ bonus: 50 }, { bonus: 100 }, { bonus: 180 }] },
         power_gem: { levelStats: [{ multiplier: 2 }, { multiplier: 3 }, { multiplier: 5 }] },
-        xp_scroll: { levelStats: [{ xp: 500 }, { xp: 1200 }, { xp: 3000 }] },
         arena_ticket: { levelStats: [{}] },
         tower_blueprint: { levelStats: [{}] },
       };
@@ -367,8 +374,15 @@ export class LoadoutManager {
   // ═══════════════════════════════════════════════════════════════════
 
   getSaveData() {
+    const loadouts = {};
+    for (const [m, l] of Object.entries(this.loadouts)) {
+      loadouts[m] = { weapons: [...l.weapons], items: [...l.items] };
+    }
     return {
       bagLevel: this.bagLevel,
+      mode: this.mode,
+      loadouts,
+      // للتوافق مع الحفظ القديم (قائمة واحدة)
       equippedWeapons: [...this.equippedWeapons],
       equippedItems: [...this.equippedItems],
     };
@@ -377,7 +391,15 @@ export class LoadoutManager {
   loadState(data) {
     if (!data) return;
     this.bagLevel = data.bagLevel || 0;
-    this.equippedWeapons = Array.isArray(data.equippedWeapons) ? data.equippedWeapons : [];
-    this.equippedItems = Array.isArray(data.equippedItems) ? data.equippedItems : [];
+    const arr = (v) => (Array.isArray(v) ? v.filter(x => typeof x === "string").slice(0, 20) : []);
+    for (const m of LoadoutManager.MODES) {
+      const l = data.loadouts?.[m];
+      // حفظ قديم بلا loadouts: نوزّع القائمة المشتركة على كل نمط، وتنقّيها setMode
+      this.loadouts[m] = l
+        ? { weapons: arr(l.weapons), items: arr(l.items) }
+        : { weapons: arr(data.equippedWeapons), items: arr(data.equippedItems) };
+    }
+    for (const m of LoadoutManager.MODES) { this.mode = m; this._pruneCurrent(); }
+    this.mode = LoadoutManager.MODES.includes(data.mode) ? data.mode : LoadoutManager.MODES[0];
   }
 }

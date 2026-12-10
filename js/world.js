@@ -1410,6 +1410,9 @@ export class WorldMap {
     }
     for (const m of this.monsters) {
       if (!m.alive) {
+        // في الحشد والكهف لا يعود الوحش الميت (كان يعود بعد 25ث فلا تنتهي الموجة
+        // ولا يُفتح العمق التالي). الاستخراج يسمح بالعودة: وحوشه مصدر ذهب مستمر.
+        if (this._activeMode && !this._activeMode.allowMonsterRespawn) continue;
         m.respawnTimer -= dt;
         if (m.respawnTimer <= 0) this.respawnMonster(m);
         continue;
