@@ -1,6 +1,7 @@
 
 import { WEAPON_COMBAT_STATS, computeWeaponDamage } from "../combat/weapon-system.js";
 import { renderKingdomBuildings, KINGDOM_BUILDING_DEFS } from "../kingdom-buildings.js";
+import { needOrDisabled } from "./resource-sources.js";
 
 export function injectPromotionMethods(GameUI) {
 
@@ -344,9 +345,9 @@ GameUI.prototype._renderUpgradeTree = function() {
       ${lockMsg ? `<div style="font-size:0.6rem;color:var(--red);text-align:center;padding:2px 0;margin-bottom:4px">${lockMsg}</div>` : ''}
       <div class="ug-card-footer">
         <span class="ug-cost">${isMax ? '—' : `🪙 ${this.upgradeTree.getCurrentCost(p.id)}`}</span>
-        <button class="ug-btn" data-ugid="${p.id}" ${canAfford && !isMax ? '' : 'disabled'}
+        <button class="ug-btn" data-ugid="${p.id}" ${canAfford && !isMax ? '' : !isMax && !lockMsg ? needOrDisabled(this.economy, { gold: this.upgradeTree.getCurrentCost(p.id) }, `ترقية ${p.name}`) : 'disabled'}
           style="${canAfford && !isMax ? `background:linear-gradient(180deg,${p.color},${p.color}88);color:#fff` : 'background:rgba(255,255,255,0.06);color:#666'}">
-          ${isMax ? '⭐ الأقصى' : lockMsg ? '🔒 مقفل' : (canAfford ? '▲ ترقية' : '💰 تحتاج ذهب')}
+          ${isMax ? '⭐ الأقصى' : lockMsg ? '🔒 مقفل' : (canAfford ? '▲ ترقية' : '💰 تحتاج ذهب · من أين؟')}
         </button>
       </div>
     `;
@@ -443,7 +444,7 @@ GameUI.prototype._renderResearchTree = function() {
             <div style="height:100%;width:${(level / sk.maxLevel) * 100}%;background:linear-gradient(90deg,var(--gold),#e67e22);border-radius:3px"></div>
           </div>
           ${!isMax ? `<div style="font-size:0.65rem;color:var(--text-secondary);margin-bottom:6px">${costStr}</div>` : ''}
-          <button class="research-upgrade-btn" data-cat="${cat.id}" data-skill="${sk.id}" ${canAfford ? '' : 'disabled'}
+          <button class="research-upgrade-btn" data-cat="${cat.id}" data-skill="${sk.id}" ${canAfford ? '' : !isMax && cost ? needOrDisabled(this.economy, cost, `بحث ${sk.name}`) : 'disabled'}
             style="width:100%;padding:8px;border:none;border-radius:10px;font-size:0.7rem;font-weight:800;font-family:inherit;cursor:${canAfford ? 'pointer' : 'default'};background:${canAfford ? 'linear-gradient(180deg,var(--gold),#e67e22)' : 'rgba(255,255,255,0.06)'};color:${canAfford ? '#2a1810' : '#666'}">
             ${isMax ? '⭐ الأقصى' : (canAfford ? '▲ بحث' : (check.reason || '🔒 مقفل'))}
           </button>

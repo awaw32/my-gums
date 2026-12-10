@@ -1,4 +1,4 @@
-import { showModeResultScreen } from "../ui/context-menu.js";
+import { showModeEndScreen, RES_IMG } from "../ui/mode-end-screen.js";
 import { updateModeHud, showModeBanner, formatClock, drawPointer } from "../ui/mode-hud.js";
 
 /** 🔥 الكومبو: كل قتلة خلال هذه المدة من السابقة ترفع العدّاد، وكل درجة تزيد نقاط القتلة 5% */
@@ -282,18 +282,24 @@ export class HordeMode {
 
     // 🏆 شاشة نتيجة مخصصة بدل الاعتماد على النص العائم فقط
     if (typeof document !== "undefined") {
-      showModeResultScreen(w, {
+      const hit = w._lastHitBy;
+      showModeEndScreen(w, {
         won,
-        icon: won ? "🏆" : "🌊",
-        title: won ? `انتصرت! أكملت كل ${this._maxWave} موجة` : `انتهى الحشد عند الموجة ${this._wave}`,
+        mode: "horde",
+        title: won ? `أكملت كل ${this._maxWave} موجة` : `صمدت حتى الموجة ${this._wave}`,
+        sub: newRecord ? "🎉 رقم قياسي جديد!" : `أفضل موجة لك: ${Math.max(prevBest, this._wave)}`,
+        killer: won ? null : { name: hit?.name || "الحشد", icon: hit?.icon, isPlayer: !!hit?.isPlayer },
         stats: [
-          { label: "الموجة المُحقّقة", value: `${this._wave} / ${this._maxWave}` },
-          { label: "عدد القتلى", value: this._hordeKills },
-          { label: "وقت الصمود", value: formatClock(this._survivalTime) },
+          { label: "الموجة", value: `${this._wave}/${this._maxWave}` },
+          { label: "القتلى", value: this._hordeKills },
+          { label: "الصمود", value: formatClock(this._survivalTime) },
           { label: "أعلى كومبو", value: `×${this._bestCombo}` },
-          { label: newRecord ? "🎉 رقم قياسي جديد!" : "أفضل موجة لك", value: Math.max(prevBest, this._wave) },
         ],
-        rewardLine: `+${bonus} 🪙`,
+        // الحشد يكافئ الصمود نفسه: ما جمعته يصلك فوزًا أو خسارة
+        rewards: [
+          { img: RES_IMG.gold, icon: "🪙", n: bonus, label: "ذهب", rarity: "gold" },
+          { img: RES_IMG.xp, icon: "📜", n: xpGain, label: "خبرة", rarity: "rare" },
+        ],
       });
     }
   }

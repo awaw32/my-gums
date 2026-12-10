@@ -20,6 +20,7 @@ import { formatNumber, RESOURCE_TYPES } from "../economy.js";
 import { weaponTier, weaponTierName } from "../combat/weapon-art.js";
 import { WEAPON_COMBAT_STATS } from "../combat-engine.js";
 import { computeLandsGuide } from "./lands-guide.js";
+import { needAttr, setNeed } from "./resource-sources.js";
 
 const RES_ICON = {
   gold: "🪙",
@@ -839,7 +840,11 @@ function openBuildingSheet(ui, id) {
         btn.innerHTML = `الترقية ${costList(
           Object.fromEntries(Object.entries(costs).map(([k, v]) => [k, v * qty]))
         )}`;
-        btn.disabled = !affordable;
+        // لا نعطّله: الضغط بلا موارد يفتح «من أين أجلب الناقص» (resource-sources.js)
+        btn.disabled = false;
+        setNeed(btn, ui.economy, costs, qty);
+        btn.dataset.needTitle = `ترقية ${b.name}`;
+        void affordable;
       }
     }
 
@@ -848,7 +853,7 @@ function openBuildingSheet(ui, id) {
       const noteText = maxed
         ? ""
         : Object.entries(costs).some(([k, v]) => !ui.economy.canAfford(k, v * qty))
-          ? "الموارد غير كافية — اجمع المزيد ثم أعد المحاولة"
+          ? "الموارد غير كافية — اضغط «الترقية» لترى من أين تجلبها"
           : "";
       note.textContent = noteText;
       note.classList.toggle("dk-hidden", !noteText);
@@ -1200,8 +1205,8 @@ function renderArmyYard(ui) {
         ${bar((unitLvl / maxUnit) * 100, "#3f9b46")}
         <div class="dk-ay-up-row"><span>القوة</span><b>👊 ${formatNumber(unitP)}</b></div>
         <div class="dk-ay-up-row"><span>التكلفة</span><b>💵 ${formatNumber(unitCost)}</b></div>
-        <button class="dk-ay-btn ${canUnit ? "" : "off"}" id="ay-unit-btn" ${canUnit ? "" : "disabled"}>
-          ${unitLvl >= maxUnit ? "★ الأقصى" : canUnit ? "▲ ترقية" : "مال غير كافٍ"}
+        <button class="dk-ay-btn ${canUnit ? "" : "off"}" id="ay-unit-btn" ${unitLvl >= maxUnit ? "disabled" : canUnit ? "" : needAttr(eco, { cash: unitCost }) + ' data-need-title="ترقية الجنود"'}>
+          ${unitLvl >= maxUnit ? "★ الأقصى" : canUnit ? "▲ ترقية" : "مال غير كافٍ · من أين؟"}
         </button>
       </div>
       <div class="dk-ay-up">
@@ -1209,8 +1214,8 @@ function renderArmyYard(ui) {
         ${bar((trainLvl / maxTrain) * 100, "#c98f28")}
         <div class="dk-ay-up-row"><span>مضاعف القوة</span><b>×${(1 + trainLvl * 0.05).toFixed(2)}</b></div>
         <div class="dk-ay-up-row"><span>التكلفة</span><b>🪙 ${formatNumber(trainCost)}</b></div>
-        <button class="dk-ay-btn ${canTrain ? "" : "off"}" id="ay-train-btn" ${canTrain ? "" : "disabled"}>
-          ${trainLvl >= maxTrain ? "★ الأقصى" : canTrain ? "▲ تطوير" : "ذهب غير كافٍ"}
+        <button class="dk-ay-btn ${canTrain ? "" : "off"}" id="ay-train-btn" ${trainLvl >= maxTrain ? "disabled" : canTrain ? "" : needAttr(eco, { gold: trainCost }) + ' data-need-title="تطوير التدريب"'}>
+          ${trainLvl >= maxTrain ? "★ الأقصى" : canTrain ? "▲ تطوير" : "ذهب غير كافٍ · من أين؟"}
         </button>
       </div>
     </div>
@@ -1328,8 +1333,8 @@ function renderWeaponsLibrary(ui) {
 
         <div class="dk-weapon-actions">
           ${!w.owned ? `
-            <button class="dk-mini-btn ${canBuy ? "" : "ghost"}" data-act="buy" data-wid="${w.id}" ${canBuy ? "" : "disabled"}>
-              ${lockedByLevel ? `🔒 يحتاج بيت الزعيم Lv.${w.requireLevel}` : canBuy ? `شراء · ${formatNumber(w.cashPrice)} 💵` : "مال غير كافٍ"}
+            <button class="dk-mini-btn ${canBuy ? "" : "ghost"}" data-act="buy" data-wid="${w.id}" ${canBuy ? "" : lockedByLevel ? "disabled" : needAttr(eco, { cash: w.cashPrice }) + ` data-need-title="شراء ${w.name}"`}>
+              ${lockedByLevel ? `🔒 يحتاج بيت الزعيم Lv.${w.requireLevel}` : canBuy ? `شراء · ${formatNumber(w.cashPrice)} 💵` : "مال غير كافٍ · من أين؟"}
             </button>
           ` : `
             ${w.id !== equippedId
@@ -1337,9 +1342,12 @@ function renderWeaponsLibrary(ui) {
               : `<button class="dk-mini-btn ghost" data-act="unequip" data-wid="${w.id}">إلغاء التجهيز</button>`}
             ${isMaxed
               ? `<button class="dk-mini-btn ghost" disabled>★ الأقصى</button>`
-              : `<button class="dk-mini-btn green" data-act="upgrade" data-wid="${w.id}" ${canUpg ? "" : "disabled"}>
-                   ${canUpg ? `ترقية · ${formatNumber(w.getUpgradeCosts().cash)} 💵 ${w.getUpgradeCosts().gems} 💎` : "موارد غير كافية"}
-                 </button>`}
+              : (() => {
+                  const need = canUpg ? "" : needAttr(eco, w.getUpgradeCosts() || {});
+                  return `<button class="dk-mini-btn green" data-act="upgrade" data-wid="${w.id}" ${canUpg ? "" : need ? need + ` data-need-title="ترقية ${w.name}"` : "disabled"}>
+                   ${canUpg ? `ترقية · ${formatNumber(w.getUpgradeCosts().cash)} 💵 ${w.getUpgradeCosts().gems} 💎` : need ? "موارد غير كافية · من أين؟" : "🔒 ارفع مكتبة القطع"}
+                 </button>`;
+                })()}
           `}
         </div>
       </div>`;

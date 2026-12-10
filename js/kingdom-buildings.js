@@ -8,6 +8,8 @@
  *
  * الجدول أدناه نسخة حرفية من BUILDING_DEFS (اختبار التطابق: tests/kingdom-buildings-parity.test.js).
  */
+import { needAttr } from "./ui/resource-sources.js";
+
 export const KINGDOM_BUILDING_DEFS = {
   chiefPalace: { id: "chiefPalace", name: "بيت الزعيم", icon: "🏰", maxLevel: 50, baseCost: { cash: 500, gold: 10 }, costScale: 1.25, desc: "المستوى الأعلى لجميع المباني والبحوث لا يمكن أن يتجاوز مستواه" },
   troopBarracks: { id: "troopBarracks", name: "ثكنات الفرسان", icon: "🏇", maxLevel: 40, baseCost: { cash: 300, gold: 5, hammers: 2 }, costScale: 1.2, hpPerLevel: 500, desc: "كل مستوى يزيد صحة الجيش 500 نقطة ويعيد إنعاش 10% بعد الهزيمة" },
@@ -160,7 +162,7 @@ export class KingdomBuildings {
 }
 
 /** رسم بطاقات مباني المملكة (HTML) — تُزرع في أي حاوية */
-export function renderKingdomBuildings(kb, _economy) {
+export function renderKingdomBuildings(kb, economy) {
   const cards = KINGDOM_BUILDING_IDS.map((id) => {
     const def = KINGDOM_BUILDING_DEFS[id];
     const lvl = kb.getLevel(id);
@@ -169,6 +171,8 @@ export function renderKingdomBuildings(kb, _economy) {
     const cost = kb.costOf(id);
     const costText = maxed ? "أقصى مستوى" : Object.entries(cost).map(([k, v]) => `${v} ${RES_ICON[k] || k}`).join(" · ");
     const blocked = !maxed && !check.allowed;
+    // ينقصه مورد فقط (لا قفل بيت الزعيم): الزر يبقى ويفتح «من أين أجلبه»
+    const need = blocked && check.cost && economy ? needAttr(economy, check.cost) : "";
     return `
       <div class="kb-card${maxed ? " kb-maxed" : ""}">
         <div class="kb-icon">${def.icon}</div>
@@ -178,7 +182,7 @@ export function renderKingdomBuildings(kb, _economy) {
           <div class="kb-cost">${costText}</div>
           ${blocked ? `<div class="kb-blocked">${check.reason}</div>` : ""}
         </div>
-        <button class="action-btn kb-up-btn" data-kb="${id}" ${maxed || blocked ? "disabled" : ""}>${maxed ? "✅" : "ترقية ⬆️"}</button>
+        <button class="action-btn kb-up-btn" data-kb="${id}" ${need ? `${need} data-need-title="ترقية ${def.name}"` : maxed || blocked ? "disabled" : ""}>${maxed ? "✅" : "ترقية ⬆️"}</button>
       </div>`;
   }).join("");
   return `<div class="kb-grid">${cards}</div>`;
