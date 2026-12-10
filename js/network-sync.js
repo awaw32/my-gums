@@ -298,6 +298,7 @@ export class NetworkSync {
         existing.weaponGemLevel = p.weaponGemLevel ?? existing.weaponGemLevel ?? 1;
         existing.repTitle = p.repTitle ?? existing.repTitle ?? "محايد";
         existing.repIcon = p.repIcon ?? existing.repIcon ?? "😐";
+        existing.downed = !!p.downed;
       } else {
         w.otherPlayers.set(name, {
           username: name,
@@ -325,6 +326,7 @@ export class NetworkSync {
           repIcon: p.repIcon || "😐",
           prestigeLevel: p.prestigeLevel || 0,
           cosmetics: p.cosmetics || null,
+          downed: !!p.downed,
         });
       }
     }
@@ -593,6 +595,21 @@ export class NetworkSync {
         break;
       case "raid_gift":
         w._activeMode?.onRaidGift?.(msg);
+        break;
+      case "raid_down_ack":
+        w._activeMode?.onRaidDownAck?.(msg);
+        break;
+      case "raid_ally_downed":
+        w._activeMode?.onRaidAllyDowned?.(msg);
+        break;
+      case "raid_revived":
+        w._activeMode?.onRaidRevived?.(msg);
+        break;
+      case "raid_revive_ok":
+        w._activeMode?.onRaidReviveOk?.(msg);
+        break;
+      case "raid_revive_failed":
+        if (w.store) w.store.set('notification', { text: `❌ ${msg.reason}`, t: Date.now() });
         break;
       case "raid_give_ok":
         w._activeMode?.onRaidGiveOk?.(msg);

@@ -135,6 +135,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         repIcon: c.repIcon || "😐",
         prestigeLevel: c.prestigeLevel || 0,
         cosmetics: c.cosmetics || null,
+        downed: raid.isDowned(c, Date.now()),
         last_active: Date.now()
       });
     });
@@ -724,6 +725,40 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const heal = raid.clampHeal(msg.heal);
         if (tc.ws.readyState === 1) tc.ws.send(JSON.stringify({ type: "raid_gift", from: esc(username), item, heal }));
         if (ws.readyState === 1) ws.send(JSON.stringify({ type: "raid_give_ok", target: esc(tc.username), item }));
+      } else if (msg.type === "raid_down" && username) {
+        // 💀→💚 سقوط في الغارة: إن كان معك حليف تبقى ساقطًا مدة الإنعاش بدل الموت
+        const c = worldClients.get(username);
+        if (!c) return;
+        const block = raid.raidDownBlock(c, worldClients, memStore, now);
+        if (block) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "raid_down_ack", ok: false, reason: block }));
+          return;
+        }
+        c.downedUntil = now + raid.RAID_DOWN_MS;
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "raid_down_ack", ok: true, until: c.downedUntil, ms: raid.RAID_DOWN_MS }));
+        const note = JSON.stringify({ type: "raid_ally_downed", name: esc(username), x: c.x, y: c.y });
+        raid.raidAlliesOf(c, worldClients, memStore).forEach((n) => {
+          const a = worldClients.get(n);
+          if (a && a.ws.readyState === 1) a.ws.send(note);
+        });
+        broadcastWorld();
+      } else if (msg.type === "raid_down_end" && username) {
+        // استسلام أو انتهاء المهلة: لم يعد ساقطًا
+        const c = worldClients.get(username);
+        if (c) { c.downedUntil = 0; broadcastWorld(); }
+      } else if (msg.type === "raid_revive" && username) {
+        const c = worldClients.get(username);
+        const tc = worldClients.get(String(msg.target || ""));
+        if (!c) return;
+        const block = tc ? raid.raidReviveBlock(c, tc, now, memStore) : "حليفك غادر";
+        if (block) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "raid_revive_failed", reason: block }));
+          return;
+        }
+        tc.downedUntil = 0;
+        if (tc.ws.readyState === 1) tc.ws.send(JSON.stringify({ type: "raid_revived", from: esc(username), hpRatio: raid.RAID_REVIVE_HP_RATIO }));
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "raid_revive_ok", target: esc(tc.username) }));
+        broadcastWorld();
       } else if (msg.type === "chat" && username) {
         // 🗨️ دردشة 3 قنوات: عام (الجميع)، قبلي (أعضاء التحالف فقط)، همس (مستلم واحد)
         const channel = ["general", "alliance", "whisper"].includes(msg.channel) ? msg.channel : "general";

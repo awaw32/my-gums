@@ -419,7 +419,7 @@ export function injectEntitiesMethods(WorldMap) {
     ctx.textAlign = "center";
     ctx.strokeStyle = "rgba(0,0,0,0.7)";
     ctx.lineWidth = 3;
-    const label = !inRaid ? p.username : `${ally ? "🤝" : "⚔️"} ${p.username}`;
+    const label = !inRaid ? p.username : `${p.downed ? "💀" : ally ? "🤝" : "⚔️"} ${p.username}`;
     if (inRaid) ctx.strokeText(label, 0, -p.radius - 10);
     ctx.fillText(label, 0, -p.radius - 10);
     ctx.restore();

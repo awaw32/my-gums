@@ -4,6 +4,8 @@ export function injectWipeHudMethods(WorldMap) {
   WorldMap.prototype.checkWipe = function () {
     if (this.mode === "battle_royale") return;
     if (this.leader.hp <= 0 && this._pvpDefeatShown) return;
+    // 💚 النمط قد يحوّل الموت إلى «سقوط» ينتظر إنعاش حليف (غارة الاستخراج)
+    if (this.leader.hp <= 0 && this._activeMode?.interceptDeath?.()) return;
     if (this.leader.hp <= 0) {
       this._wipeFlag = true;
     }

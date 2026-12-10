@@ -207,7 +207,7 @@ export function renderLootBar(bag, { onDrop, onSwap, label = "تُحسب عند 
  * 🏴 لوحة إجراء صغيرة عند لمس لاعب في الغارة (هجوم / إعطاء باندج).
  * actions: [{ label, tone: "red"|"green"|"gray", onClick }]
  */
-export function showRaidSheet({ title, sub = "", actions = [] }) {
+export function showRaidSheet({ title, sub = "", actions = [], ms = 6000 }) {
   if (!hasDom()) return;
   document.getElementById("raid-sheet")?.remove();
   const el = document.createElement("div");
@@ -229,7 +229,7 @@ export function showRaidSheet({ title, sub = "", actions = [] }) {
     if (b.dataset.i !== undefined) actions[Number(b.dataset.i)]?.onClick?.();
     close();
   });
-  el._t = setTimeout(close, 6000);
+  el._t = setTimeout(close, ms);
 }
 
 export function hideRaidSheet() {
