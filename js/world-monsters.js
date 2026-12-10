@@ -1,4 +1,5 @@
 import { getEnemyForLevel, getEnemiesForVillage, getBossForVillage, calculateEnemyPower } from "./enemies.js";
+import { computePlayerDamage } from "./combat-engine.js";
 
 export function injectMonstersMethods(WorldMap) {
   WorldMap.prototype.spawnMonsters = function () {
@@ -41,10 +42,37 @@ export function injectMonstersMethods(WorldMap) {
     }
   };
 
+  /** ضرر ضربة القائد المعتادة (بلا حظ ولا غضب) لضبط صحة وحوش الأنماط */
+  WorldMap.prototype._modeHitDamage = function () {
+    try {
+      return computePlayerDamage({
+        equippedWeapon: this._equippedWeapon,
+        weapons: this.army?.weapons || [],
+        playerLevel: this.economy?.level || 1,
+        unitLevel: this.army?.unitLevel || 1,
+        prestigeLevel: this.economy?.prestigeLevel || 0,
+        armyPower: this.economy?.power || 5000,
+        upgradeTree: this._upgradeTree,
+        allianceManager: this._allianceManager,
+      }).totalDamage || 1;
+    } catch { return 1; }
+  };
+
   WorldMap.prototype.createMonster = function (id, spawnX, spawnY, enemyOverride = null) {
     const playerLevel = this.economy?.level || 1;
     const enemy = enemyOverride || getEnemyForLevel(playerLevel);
     const scaled = calculateEnemyPower(enemy, playerLevel);
+    // ⚔️ في أنماط الحرب يتحمل الوحش عدة ضربات: ضرر القائد يتبع القوة الموحدة
+    // (القوة/10)، فكان كل وحش يموت بضربة واحدة ويصعد اللاعب 4 مستويات في ثوانٍ.
+    if (this._activeMode || this._modeInitializing) {
+      const hits = enemy.isBoss ? 22 : 3 + Math.min(3, Math.floor(playerLevel / 15));
+      const minHp = Math.floor(this._modeHitDamage() * hits);
+      if (scaled.hp < minHp) scaled.hp = minHp;
+      // وضرباته تُحسّ: نحو 25 ضربة عادية (أو 8 من زعيم) تُسقط القائد
+      const maxHp = this.leader?.maxHp || 120;
+      const minDmg = Math.ceil(maxHp * (enemy.isBoss ? 0.12 : 0.04));
+      if (scaled.damage < minDmg) scaled.damage = minDmg;
+    }
     return {
       id,
       enemyId: enemy.id,

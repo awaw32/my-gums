@@ -1514,3 +1514,8 @@ body.dk-war-mode .notification-container { top: auto !important; bottom: calc(26
 .bs-reward { font-size: 0.95rem; font-weight: 800; padding: 6px 10px; margin: 4px 0; border-radius: 10px; background: rgba(255,255,255,0.55); }
 .bs-ok { margin-top: 12px; width: 100%; min-height: 46px; border-radius: 14px; border: none; font-weight: 900; font-size: 1.05rem; font-family: inherit;
   background: linear-gradient(180deg, #ffd34d, #e9a21a); color: #3a2312; box-shadow: 0 4px 0 #a86b0c; cursor: pointer; }
+
+/* داخل الماب: بانر «مستوى جديد» أصغر وأعلى حتى لا يغطي البطل والقتال */
+body.dk-war-mode .victory-banner { top: 17%; }
+body.dk-war-mode .victory-banner .vb-icon { font-size: 2.4rem; }
+body.dk-war-mode .victory-banner .vb-title { font-size: 1.5rem; }
