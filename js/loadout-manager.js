@@ -328,6 +328,22 @@ export class LoadoutManager {
     return false;
   }
 
+  /** 🩹 استخدام عنصر علاج بعينه (خانات الباندج/الجرعة داخل النمط) */
+  useItemNow(world, id) {
+    if (!LoadoutManager.HEAL_ITEMS.includes(id)) return false;
+    if (!world?.leader || !world._activeMode || this._healCooldown > 0) return false;
+    if (world.leader.hp >= world.leader.maxHp) return false;
+    if (!this.equippedItems.includes(id) || (this.inventory?.items?.[id]?.count || 0) <= 0) return false;
+    if (!this.inventory.useItem(id, world)) return false;
+    this._healCooldown = 3;
+    return true;
+  }
+
+  /** عدد عنصر علاج مجهَّز بعينه */
+  itemCount(id) {
+    return this.equippedItems.includes(id) ? (this.inventory?.items?.[id]?.count || 0) : 0;
+  }
+
   /** عدد عناصر العلاج المجهزة المتوفرة (لزر العلاج) */
   healCount() {
     let n = 0;

@@ -1,5 +1,6 @@
 import { showModeResultScreen } from "../ui/context-menu.js";
-import { updateModeHud, showModeBanner, formatClock, drawPointer } from "../ui/mode-hud.js";
+import { updateModeHud, showModeBanner, formatClock, drawPointer, renderLootBar } from "../ui/mode-hud.js";
+import { RelicBag } from "./relic-loot.js";
 
 /** ⚡ الاندفاع الأخير: آخر 60 ثانية تُضاعف قيمة التسليم ×1.5 */
 const RUSH_SECONDS = 60;
@@ -58,6 +59,8 @@ export class ExtractionMode {
     this._trips = 0;
     this._streak = 0;
     this._rushAnnounced = false;
+    // 🏺 خانات الآثار: 4 + مستوى ترقية الحقيبة (حتى 7)
+    this._relics = new RelicBag(Math.min(7, 3 + (this._currentUpgrades?.bagSize || 1)));
     this._runRecorded = false;
     // 🏆 المستوى والتطويرات تبقى بين الجولات (كانت تبدأ من الصفر في كل دخول)
     const saved = this.progress?.get("extraction");
@@ -66,6 +69,7 @@ export class ExtractionMode {
       this._extractionXp = saved.xp || 0;
       this._extractionXpToNext = Math.floor(100 * Math.pow(1.3, this._extractionLevel - 1));
       this._currentUpgrades = saved.upgrades; // نفس الكائن: الشراء من الشنطة ينعكس فورًا
+      this._relics.capacity = Math.min(7, 3 + (this._currentUpgrades?.bagSize || 1));
     }
 
     w.leader.x = w.W / 2;
@@ -278,8 +282,13 @@ export class ExtractionMode {
       }
     }
 
+    // 🏺 التقاط الآثار بالمرور فوقها
+    const loot = this._relics?.update(w.leader);
+    if (loot?.picked) globalThis.window?._audio?.playSound?.("collect");
+    if (loot?.picked) w.worldFx.push({ x: w.leader.x, y: w.leader.y - 34, text: `${loot.picked.icon} ${loot.picked.name} +${loot.picked.value}`, color: "#FFD700", life: 1.2, maxLife: 1.2 });
+
     // فحص الوصول لنقطة التسليم
-    if (this._depositZone && this._carryingGold > 0) {
+    if (this._depositZone && this._hasCargo()) {
       const dz = this._depositZone;
       const dist = Math.hypot(w.leader.x - dz.x, w.leader.y - dz.y);
       if (dist < dz.radius) {
@@ -293,12 +302,18 @@ export class ExtractionMode {
     // سهم نقطة التسليم يُرسم في drawUI (drawPointer)
   }
 
+  /** ذهب أو آثار محمولة تستحق التسليم */
+  _hasCargo() {
+    return this._carryingGold > 0 || (this._relics?.items.length || 0) > 0;
+  }
+
   _depositGold() {
-    if (this._carryingGold <= 0) return;
+    if (!this._hasCargo()) return;
     const w = this.world;
     const rewardMult = 1 + (this._currentUpgrades.depositReward - 1) * 0.25;
     const bonus = this._depositBonus();
-    const deposited = Math.floor(this._carryingGold * rewardMult * bonus.mult);
+    const relics = this._relics ? this._relics.cashOut() : { value: 0, count: 0 };
+    const deposited = Math.floor((this._carryingGold + relics.value) * rewardMult * bonus.mult);
     this._totalDeposited += deposited;
     const xpGain = Math.floor(deposited * 0.5);
     // 🛡️ الذهب/الخبرة الحقيقيان يُطلبان من الخادم بدل تطبيقهما محلياً مباشرة —
@@ -322,7 +337,7 @@ export class ExtractionMode {
         });
       }, i * 100);
     }
-    const tags = [bonus.heavy && "🎒 ثقيل", bonus.rush && "⚡ اندفاع", bonus.streak > 0 && `🔗 سلسلة ${bonus.streak + 1}`].filter(Boolean);
+    const tags = [relics.count > 0 && `🏺 ${relics.count} آثار`, bonus.heavy && "🎒 ثقيل", bonus.rush && "⚡ اندفاع", bonus.streak > 0 && `🔗 سلسلة ${bonus.streak + 1}`].filter(Boolean);
     showModeBanner(`✅ +${deposited} 🪙`, tags.length ? `${tags.join(" · ")} · ×${bonus.mult.toFixed(2)}` : "سلّم أكثر في المرة القادمة لمضاعف أعلى", "green", 1800);
     this._streak = (this._streak || 0) + 1;
     w.sessionStats.coinsEarned += deposited;
@@ -370,6 +385,7 @@ export class ExtractionMode {
   onMonsterKilled(monster) {
     if (!this._extractionActive) return;
     this._extractionKills++;
+    this._relics?.maybeDrop(monster.x, monster.y, 0.3);
     if (this.world._onSelfStatsChanged) this.world._onSelfStatsChanged();
     
     // 🟢 ملاحظة: الذهب يُضاف تلقائياً إلى المحمول عند التقاط الـ drop
@@ -385,6 +401,8 @@ export class ExtractionMode {
 
   onWipe() {
     this._streak = 0;
+    const lostRelics = this._relics?.loseAll() || 0;
+    if (lostRelics > 0) showModeBanner(`💀 ضاعت ${lostRelics} آثار`, "الآثار لا تُحسب إلا بعد التسليم", "red", 2200);
     if (this._carryingGold > 0) {
       const lost = this._carryingGold;
       this._carryingGold = 0;
@@ -416,8 +434,8 @@ export class ExtractionMode {
     const dist = dz && w.leader ? Math.round(Math.hypot(w.leader.x - dz.x, w.leader.y - dz.y) / 10) : 0;
     const objective = !this._extractionActive
       ? "انتهت الجولة"
-      : this._carryingGold > 0
-        ? `📍 سلّم ${this._carryingGold} 🪙 · ${dist} م · المضاعف ${b.mult.toFixed(2)}`
+      : this._hasCargo()
+        ? `📍 سلّم ${this._carryingGold + (this._relics?.value || 0)} 🪙 · ${dist} م · المضاعف ${b.mult.toFixed(2)}`
         : "⚔️ اصطد الوحوش واجمع الذهب";
     const chips = [
       { icon: "🎒", text: `${this._carryingGold}/${max}`, hot: b.heavy },
@@ -435,8 +453,16 @@ export class ExtractionMode {
       chips,
       alert: hpRatio < 0.3 || (t <= 10 && this._extractionActive) ? "danger" : b.rush || weight >= HEAVY_RATIO ? "warn" : "none",
     });
-    if (this._extractionActive && this._carryingGold > 0 && dz && w.leader) {
+    if (this._extractionActive && this._hasCargo() && dz && w.leader) {
       drawPointer(ctx, cam, w.leader, dz, { icon: "📍", color: "#4cd964" });
+    }
+    if (this._relics) {
+      this._relics.draw(ctx, cam);
+      renderLootBar(this._relics, {
+        label: "تُحسب عند التسليم",
+        onDrop: (i) => this._relics.dropSlot(i, w.leader),
+        onSwap: () => this._relics.acceptSwap(w.leader),
+      });
     }
   }
 

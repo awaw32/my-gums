@@ -712,13 +712,13 @@ GameUI.prototype._openKingdomBuildings = function() {
   }
   const overlay = document.createElement('div');
   overlay.id = 'kb-overlay';
-  overlay.style.cssText = 'position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;background:rgba(20,10,4,0.82);padding:14px';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;background:rgba(43,29,14,0.55);padding:14px';
   const card = document.createElement('div');
-  card.style.cssText = 'max-width:460px;width:100%;max-height:86vh;overflow-y:auto;background:linear-gradient(180deg,#2c1a0a,#1a1006);border:1px solid rgba(255,200,120,0.25);border-radius:20px;padding:16px';
+  card.className = 'kb-sheet';
   card.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-      <div style="font-weight:800;font-size:1.05rem;color:#ffd89b">🏛️ مباني المملكة</div>
-      <button type="button" id="kb-close-btn" style="background:none;border:none;color:#ffd89b;font-size:1.2rem;cursor:pointer">✕</button>
+      <div class="kb-title">🏛️ مباني المملكة</div>
+      <button type="button" id="kb-close-btn" class="kb-close" aria-label="إغلاق">✕</button>
     </div>
     <div id="kb-body"></div>`;
   overlay.appendChild(card);

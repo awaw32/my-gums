@@ -98,6 +98,9 @@ export function showModeBanner(title, sub = "", tone = "gold", ms = 2200) {
   b.querySelector(".mh-banner-title").textContent = title;
   b.querySelector(".mh-banner-sub").textContent = sub;
   b.className = `mh-banner tone-${tone}`;
+  // 🔊 صوت لكل نوع حدث (أصوات audio.js المولّدة، بلا ملفات)
+  const SOUND = { red: "ability", green: "collect", gold: "levelup", purple: "treasure" };
+  try { window._audio?.playSound?.(SOUND[tone] || "click"); } catch { /* الصوت اختياري */ }
   // إعادة تشغيل الحركة
   void b.offsetWidth;
   b.classList.add("show");
@@ -151,8 +154,51 @@ export function drawPointer(ctx, cam, from, to, { icon = "📍", color = "#4cd96
   ctx.fillStyle = "#fff";
   ctx.strokeStyle = "rgba(0,0,0,0.75)";
   ctx.lineWidth = 3;
-  const label = `${Math.round(dist / 10)} م`;
+  const label = String(Math.round(dist / 10));
   ctx.strokeText(label, 0, 16);
   ctx.fillText(label, 0, 16);
   ctx.restore();
+}
+
+/**
+ * 🎒 شريط الغنائم أسفل البطاقة: خانات الآثار المحمولة + فقاعة «استبدل؟».
+ * onDrop(idx) عند النقر على خانة ممتلئة، onSwap() عند قبول الاستبدال.
+ */
+export function renderLootBar(bag, { onDrop, onSwap, label = "تُحسب عند الإخراج" } = {}) {
+  if (!root || !bag) return;
+  let bar = root.querySelector(".mh-loot");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.className = "mh-loot";
+    bar.innerHTML = `<div class="mh-loot-slots"></div><div class="mh-loot-sum"></div><div class="mh-swap hidden"></div>`;
+    (root.querySelector(".mh-card") || root).appendChild(bar);
+    bar.addEventListener("click", (e) => {
+      const slot = e.target.closest(".mh-slot[data-idx]");
+      if (slot) { onDrop?.(Number(slot.dataset.idx)); return; }
+      if (e.target.closest(".mh-swap-yes")) onSwap?.();
+    });
+  }
+  const sig = JSON.stringify([bag.capacity, bag.items.map(i => i.type + i.value), bag.swapOffer?.until || 0]);
+  if (bar._sig === sig) return;
+  bar._sig = sig;
+  const slots = [];
+  for (let i = 0; i < bag.capacity; i++) {
+    const it = bag.items[i];
+    slots.push(it
+      ? `<button type="button" class="mh-slot full" data-idx="${i}" title="ارمِ ${it.name}"><span>${it.icon}</span><b>${it.value}</b></button>`
+      : `<span class="mh-slot"></span>`);
+  }
+  bar.querySelector(".mh-loot-slots").innerHTML = slots.join("");
+  bar.querySelector(".mh-loot-sum").textContent = bag.items.length
+    ? `🎒 ${bag.value} 🪙 · ${label}`
+    : "🎒 الوحوش تُسقط آثارًا · المسها لالتقاطها";
+  const swap = bar.querySelector(".mh-swap");
+  const o = bag.swapOffer;
+  if (o && bag.items[o.worstIdx]) {
+    const give = bag.items[o.worstIdx];
+    swap.innerHTML = `<span>ممتلئة: خذ <b>${o.ground.relic.icon}${o.ground.relic.value}</b> بدل <b>${give.icon}${give.value}</b>؟</span><button type="button" class="mh-swap-yes">استبدل</button>`;
+    swap.classList.remove("hidden");
+  } else {
+    swap.classList.add("hidden");
+  }
 }
