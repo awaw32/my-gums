@@ -108,34 +108,29 @@ async function getOrPromptUsername() {
   const overlay = document.createElement("div");
   overlay.id = "name-overlay";
   overlay.innerHTML = `
-    <div class="name-overlay-content">
-      <div class="name-overlay-crown">👑</div>
-      <h1 class="name-overlay-title">ملك الصحراء</h1>
-      <p class="name-overlay-sub" id="login-subtitle">سجل الدخول أو أنشئ حساباً جديداً</p>
-      <input type="text" id="name-input" class="name-input" placeholder="اسم المستخدم..." maxlength="20" dir="rtl" autofocus />
-      <input type="password" id="password-input" class="name-input" placeholder="كلمة المرور (4 أحرف على الأقل)..." maxlength="128" dir="rtl" />
+    <div class="login-poster" aria-hidden="true"></div>
+    <div class="name-overlay-content login-card">
+      <h1 class="sr-only">ملك الصحراء</h1>
+      <p class="name-overlay-sub login-sub" id="login-subtitle">ادخل مملكتك وابدأ الغزو</p>
+      <label class="login-field"><span class="login-field-ic" aria-hidden="true">👤</span>
+        <input type="text" id="name-input" class="name-input" placeholder="اسم المستخدم" maxlength="20" dir="rtl" autocomplete="username" autofocus /></label>
+      <label class="login-field"><span class="login-field-ic" aria-hidden="true">🔒</span>
+        <input type="password" id="password-input" class="name-input" placeholder="كلمة المرور (4 أحرف على الأقل)" maxlength="128" dir="rtl" autocomplete="current-password" /></label>
       <div id="login-error" class="login-error-msg"></div>
-      <div style="display:flex;gap:8px;width:100%;margin-top:8px">
-        <button id="login-btn" class="name-submit-btn" style="flex:1">🔑 تسجيل دخول</button>
-        <button id="register-btn" class="name-submit-btn" style="flex:1;background:var(--green,#27ae60)">✨ إنشاء حساب</button>
+      <button id="login-btn" class="name-submit-btn login-primary">⚔️ دخول المملكة</button>
+      <div class="login-row">
+        <button id="register-btn" class="name-submit-btn login-secondary">✨ حساب جديد</button>
+        <button id="guest-btn" class="name-submit-btn login-guest">🎭 العب كضيف</button>
       </div>
-      <button id="guest-btn" class="name-submit-btn" style="width:100%;margin-top:8px;background:var(--beige-dark,#8d7b68)">🎭 دخول كضيف (بدون تسجيل)</button>
-      <p style="font-size:0.6rem;color:var(--text-secondary);margin-top:8px">
-        الحسابات القديمة: أدخل كلمة مرور جديدة لترقية حسابك
-      </p>
-      <p style="font-size:0.6rem;color:var(--text-secondary);margin-top:6px">
+      <p class="login-note">الحسابات القديمة: أدخل كلمة مرور جديدة لترقية حسابك</p>
+      <p class="login-note">
         بمتابعتك أنت توافق على
-        <a href="/terms.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">شروط الاستخدام</a>
+        <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>
         و
-        <a href="/privacy.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">سياسة الخصوصية</a>
+        <a href="/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>
       </p>
     </div>
   `;
-  Object.assign(overlay.style, {
-    position: "fixed", inset: "0", zIndex: "100000",
-    display: "flex", alignItems: "center", justifyContent: "center",
-    background: "var(--bg-page)",
-  });
   document.body.appendChild(overlay);
 
   const nameInput = overlay.querySelector("#name-input");
