@@ -1468,3 +1468,12 @@ body.dk-war-mode .notification-container { top: auto !important; bottom: calc(26
 .ay-role span { font-size: 0.7rem; font-weight: 700; white-space: nowrap; }
 .ay-role.locked { opacity: 0.6; }
 .ay-role.locked img { filter: grayscale(1); }
+
+/* زر اللغة في شاشة الدخول */
+#name-overlay .login-card { position: relative; }
+#name-overlay .login-lang {
+  display: block; margin: -6px 0 8px auto;
+  background: rgba(255, 245, 220, 0.12); color: #ffe6a6;
+  border: 1px solid rgba(200, 162, 90, 0.6); border-radius: 999px;
+  padding: 4px 12px; font-size: 0.8rem; font-weight: 700; cursor: pointer;
+}

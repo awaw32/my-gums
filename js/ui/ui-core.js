@@ -1,4 +1,5 @@
 import { formatNumber } from "../economy.js";
+import { getLang, setLang } from "../i18n.js";
 import { injectPromotionMethods } from "./ui-promotion.js";
 import { injectGameplayMethods } from "./ui-gameplay.js";
 import { injectMarketMethods } from "./ui-market.js";
@@ -829,6 +830,13 @@ export class GameUI {
     container.innerHTML = `
       <div class="settings-grid">
         <div class="setting-row">
+          <span>🌐 اللغة / Language</span>
+          <select id="lang-select" class="setting-select" data-no-tr>
+            <option value="ar" ${getLang() !== 'en' ? 'selected' : ''}>العربية</option>
+            <option value="en" ${getLang() === 'en' ? 'selected' : ''}>English</option>
+          </select>
+        </div>
+        <div class="setting-row">
           <span>🔊 المؤثرات الصوتية</span>
           <label class="toggle-switch">
             <input type="checkbox" id="sfx-toggle" ${settings.sfx !== false ? 'checked' : ''}>
@@ -908,6 +916,7 @@ export class GameUI {
       </div>
     `;
     // ربط الأحداث
+    container.querySelector('#lang-select')?.addEventListener('change', e => setLang(e.target.value));
     container.querySelector('#sfx-toggle')?.addEventListener('change', e => {
       if (this.world) this.world.settings.sfx = e.target.checked;
       localStorage.setItem('desert_settings', JSON.stringify(this.world?.settings || {}));

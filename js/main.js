@@ -1,3 +1,4 @@
+import { installI18n, getLang, setLang } from "./i18n.js";
 import { GameEconomy, getXpForLevel } from "./economy.js";
 import { GameVillage } from "./village.js";
 import { GameArmy, sanitizeFormation } from "./army.js";
@@ -35,6 +36,7 @@ import { installEmojiIcons } from "./ui/emoji-icons.js";
 import { installNeedResHandler } from "./ui/resource-sources.js";
 import { initPwaInstall } from "./pwa-install.js";
 if (typeof window !== "undefined") window._networkManager = networkManager;
+installI18n();
 initPwaInstall();
 import { computePowerRaw, computePowerBreakdown } from "./power-score.js";
 import { formatNumber, POWER_SCALE_K } from "./economy.js";
@@ -111,12 +113,13 @@ async function getOrPromptUsername() {
   overlay.innerHTML = `
     <div class="login-poster" aria-hidden="true"></div>
     <div class="name-overlay-content login-card">
+      <button type="button" id="lang-btn" class="login-lang" data-no-tr>${getLang() === "en" ? "🌐 العربية" : "🌐 English"}</button>
       <h1 class="sr-only">ملك الصحراء</h1>
       <p class="name-overlay-sub login-sub" id="login-subtitle">ادخل مملكتك وابدأ الغزو</p>
       <label class="login-field"><span class="login-field-ic" aria-hidden="true">👤</span>
-        <input type="text" id="name-input" class="name-input" placeholder="اسم المستخدم" maxlength="20" dir="rtl" autocomplete="username" autofocus /></label>
+        <input type="text" id="name-input" class="name-input" placeholder="اسم المستخدم" maxlength="20" dir="auto" autocomplete="username" autofocus /></label>
       <label class="login-field"><span class="login-field-ic" aria-hidden="true">🔒</span>
-        <input type="password" id="password-input" class="name-input" placeholder="كلمة المرور (4 أحرف على الأقل)" maxlength="128" dir="rtl" autocomplete="current-password" /></label>
+        <input type="password" id="password-input" class="name-input" placeholder="كلمة المرور (4 أحرف على الأقل)" maxlength="128" dir="auto" autocomplete="current-password" /></label>
       <div id="login-error" class="login-error-msg"></div>
       <button id="login-btn" class="name-submit-btn login-primary">⚔️ دخول المملكة</button>
       <div class="login-row">
@@ -139,6 +142,7 @@ async function getOrPromptUsername() {
   const loginBtn = overlay.querySelector("#login-btn");
   const registerBtn = overlay.querySelector("#register-btn");
   const guestBtn = overlay.querySelector("#guest-btn");
+  overlay.querySelector("#lang-btn")?.addEventListener("click", () => setLang(getLang() === "en" ? "ar" : "en"));
   const errorEl = overlay.querySelector("#login-error");
 
   // تعبئة اسم المستخدم المحفوظ إن وجد
