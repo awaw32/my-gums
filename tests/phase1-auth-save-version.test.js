@@ -63,30 +63,52 @@ describe('🔒 Phase 1: Auth hardening, logout revocation & save versioning', ()
     return { handler, memStore, hashPassword };
   }
 
-  it('يقفل اسم المستخدم مؤقتاً بعد 5 محاولات فاشلة حتى مع اختلاف عناوين IP', async () => {
+  async function tryLogin(handler, username, password, ip) {
+    const req = makeJsonReq('/api/auth/login', 'POST', { username, password }, {
+      headers: { 'x-forwarded-for': ip },
+    });
+    const res = makeRes();
+    await handler(req, res);
+    await res.done;
+    return res.statusCode;
+  }
+
+  it('يقفل العنوان الذي أخطأ 5 مرات على الاسم نفسه', async () => {
     process.env.TRUST_PROXY = 'true';
     const { handler, memStore, hashPassword } = setupApi();
     const pwHash = await hashPassword('secret123');
     memStore.set('hero1', { username: 'hero1', password: pwHash, tokenVersion: 1, saveVersion: 0 });
 
     for (let i = 0; i < 5; i++) {
-      const req = makeJsonReq('/api/auth/login', 'POST', { username: 'hero1', password: 'wrong' }, {
-        headers: { 'x-forwarded-for': `10.1.1.${i}` },
-      });
-      const res = makeRes();
-      await handler(req, res);
-      await res.done;
-      expect(res.statusCode).toBe(401);
+      expect(await tryLogin(handler, 'hero1', 'wrong', '10.1.1.1')).toBe(401);
     }
-
-    const lockedReq = makeJsonReq('/api/auth/login', 'POST', { username: 'hero1', password: 'secret123' }, {
-      headers: { 'x-forwarded-for': '10.1.1.99' },
-    });
-    const lockedRes = makeRes();
-    await handler(lockedReq, lockedRes);
-    await lockedRes.done;
-    expect(lockedRes.statusCode).toBe(429);
+    expect(await tryLogin(handler, 'hero1', 'secret123', '10.1.1.1')).toBe(429);
   }, 15000);
+
+  it('أخطاء من عناوين أخرى لا تقفل الحساب على صاحبه (منع DoS الموجّه)', async () => {
+    process.env.TRUST_PROXY = 'true';
+    const { handler, memStore, hashPassword } = setupApi();
+    const pwHash = await hashPassword('secret123');
+    memStore.set('hero1b', { username: 'hero1b', password: pwHash, tokenVersion: 1, saveVersion: 0 });
+
+    for (let i = 0; i < 5; i++) {
+      expect(await tryLogin(handler, 'hero1b', 'wrong', `10.2.2.${i}`)).toBe(401);
+    }
+    expect(await tryLogin(handler, 'hero1b', 'secret123', '10.2.2.99')).toBe(200);
+  }, 15000);
+
+  it('التخمين الموزّع (20 خطأ من عناوين مختلفة) يقفل العناوين المخطئة ويُبقي النظيفة حرة', async () => {
+    process.env.TRUST_PROXY = 'true';
+    const { handler, memStore, hashPassword } = setupApi();
+    const pwHash = await hashPassword('secret123');
+    memStore.set('hero1c', { username: 'hero1c', password: pwHash, tokenVersion: 1, saveVersion: 0 });
+
+    for (let i = 0; i < 20; i++) {
+      expect(await tryLogin(handler, 'hero1c', 'wrong', `10.3.3.${i}`)).toBe(401);
+    }
+    expect(await tryLogin(handler, 'hero1c', 'secret123', '10.3.3.0')).toBe(429);
+    expect(await tryLogin(handler, 'hero1c', 'secret123', '10.3.3.200')).toBe(200);
+  }, 30000);
 
   it('POST /api/auth/logout يبطل التوكن القديم فوراً', async () => {
     const { handler, memStore, hashPassword } = setupApi();

@@ -41,7 +41,19 @@ function getClientIp(req) {
 }
 
 const loginLimiters = new Map();
-const usernameFailLimiters = new Map(); // username -> { count, lockedUntil, lastAttempt }
+// 🔐 قفل تسجيل الدخول — بمفتاح (اسم + IP) لا بالاسم وحده.
+// كان القفل على الاسم وحده: 5 محاولات خاطئة من أي مكان تقفل الحساب على صاحبه (DoS موجّه).
+// الآن: كل IP يُقفل وحده بعد 5 أخطاء على اسم ما (تأخير تصاعدي)، وصاحب الحساب من IP نظيف يدخل.
+// وضد التخمين الموزّع: إذا تجاوزت أخطاء الاسم من كل العناوين 20 خلال النافذة، يُقفل
+// كل IP أخطأ على هذا الاسم ولو مرة — ويبقى IP لم يخطئ عليه حرًّا.
+const usernameFailLimiters = new Map(); // `${username}|${ip}` -> { count, lockedUntil, lastAttempt }
+const usernameGlobalFails = new Map(); // username -> { count, lockedUntil, lastAttempt }
+const LOGIN_PAIR_LOCK_AFTER = 5;
+const LOGIN_GLOBAL_LOCK_AFTER = 20;
+const LOGIN_FAIL_WINDOW_MS = 20 * 60 * 1000;
+function loginLockMs(count, threshold) {
+  return count >= threshold ? Math.min(15 * 60 * 1000, 30 * 1000 * Math.pow(2, count - threshold)) : 0;
+}
 const clientLogLimiters = new Map();
 const clientLogLimitersLastUsed = new Map(); // IP -> آخر وقت استُخدم فيه limiter الخاص به
 
@@ -60,9 +72,11 @@ setInterval(() => {
       loginLimiters.delete(ip + "_count");
     }
   }
-  for (const [uname, entry] of usernameFailLimiters) {
-    if (now - entry.lastAttempt > 20 * 60 * 1000 && now > (entry.lockedUntil || 0)) {
-      usernameFailLimiters.delete(uname);
+  for (const map of [usernameFailLimiters, usernameGlobalFails]) {
+    for (const [key, entry] of map) {
+      if (now - entry.lastAttempt > LOGIN_FAIL_WINDOW_MS && now > (entry.lockedUntil || 0)) {
+        map.delete(key);
+      }
     }
   }
   for (const [ip, lastUsed] of clientLogLimitersLastUsed) {
@@ -161,9 +175,16 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           }
           const { generateToken, generateRefreshToken, hashPassword, comparePassword } = require("../network/auth");
           const sanitized = username.slice(0, 30);
-          const failEntry = usernameFailLimiters.get(sanitized);
-          if (failEntry && failEntry.lockedUntil && Date.now() < failEntry.lockedUntil) {
-            const waitSec = Math.ceil((failEntry.lockedUntil - Date.now()) / 1000);
+          const pairKey = `${sanitized}|${ip}`;
+          const failEntry = usernameFailLimiters.get(pairKey);
+          const globalEntry = usernameGlobalFails.get(sanitized);
+          const nowChk = Date.now();
+          const pairLockedUntil = failEntry && failEntry.lockedUntil > nowChk ? failEntry.lockedUntil : 0;
+          // القفل العام لا يمسّ إلا عنوانًا أخطأ على هذا الاسم من قبل
+          const globalLockedUntil = failEntry && globalEntry && globalEntry.lockedUntil > nowChk ? globalEntry.lockedUntil : 0;
+          const lockedUntil = Math.max(pairLockedUntil, globalLockedUntil);
+          if (lockedUntil) {
+            const waitSec = Math.ceil((lockedUntil - nowChk) / 1000);
             res.writeHead(429, { "Content-Type": "application/json" });
             res.end(JSON.stringify({ error: `تم قفل المحاولات مؤقتاً. انتظر ${waitSec} ثانية.` }));
             return;
@@ -209,21 +230,22 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             }
 
             if (!pwOk) {
-              const prev = usernameFailLimiters.get(sanitized) || { count: 0, lockedUntil: 0, lastAttempt: 0 };
-              const nextCount = prev.count + 1;
               const nowMs = Date.now();
-              const lockMs = nextCount >= 5 ? Math.min(15 * 60 * 1000, 30 * 1000 * Math.pow(2, nextCount - 5)) : 0;
-              usernameFailLimiters.set(sanitized, {
-                count: nextCount,
-                lockedUntil: lockMs > 0 ? nowMs + lockMs : 0,
-                lastAttempt: nowMs,
-              });
+              const bump = (map, key, threshold) => {
+                const prev = map.get(key);
+                const fresh = !prev || nowMs - prev.lastAttempt > LOGIN_FAIL_WINDOW_MS;
+                const nextCount = (fresh ? 0 : prev.count) + 1;
+                const lockMs = loginLockMs(nextCount, threshold);
+                map.set(key, { count: nextCount, lockedUntil: lockMs > 0 ? nowMs + lockMs : 0, lastAttempt: nowMs });
+              };
+              bump(usernameFailLimiters, pairKey, LOGIN_PAIR_LOCK_AFTER);
+              bump(usernameGlobalFails, sanitized, LOGIN_GLOBAL_LOCK_AFTER);
               res.writeHead(401, { "Content-Type": "application/json" });
               res.end(JSON.stringify({ error: "بيانات الدخول غير صحيحة" }));
               return;
             }
 
-            usernameFailLimiters.delete(sanitized);
+            usernameFailLimiters.delete(pairKey);
 
             // ترقية كلمة المرور للحسابات القديمة
             if (isLegacyEmpty && password && password.length > 0) {

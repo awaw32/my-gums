@@ -60,3 +60,9 @@ scratch/
 tmp-*
 *.orig
 .env.*.local
+# مخرجات أدوات وملفات شخصية لا تخص اللعبة (أُزيلت من المستودع 2026-12-10)
+.playwright-mcp/
+test-results/
+query_db*.py
+/iphone-*.png
+/settings.json
