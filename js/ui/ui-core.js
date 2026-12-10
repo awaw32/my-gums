@@ -456,7 +456,7 @@ export class GameUI {
     if (!this.dailyLogin) return;
     if (this.dailyLogin.checkDaily()) {
       setTimeout(() => {
-        this.showNotification(`📅 لديك مكافأة يومية! اذهب إلى شاشة المكافآت.`);
+        this.showNotification(`📅 لديك مكافأة يومية! افتحها من مجلس الشيوخ في القائمة.`);
       }, 5000);
     }
   }
@@ -729,7 +729,7 @@ export class GameUI {
   buildPrestigeScreen() {
     const div = document.createElement("div");
     div.className = "screen-panel";
-    div.innerHTML = `<div class="panel-header">🔄 Prestige (إعادة الميلاد)</div><div id="prestige-content"></div>`;
+    div.innerHTML = `<div class="panel-header">🔄 إعادة الميلاد</div><div id="prestige-content"></div>`;
     return div;
   }
 
@@ -1163,6 +1163,8 @@ export class GameUI {
     // اكتمال هذا المشهد (main.js)، فتجاهل التنقل هنا لا يفوّت شيئاً حقيقياً.
     if (window._newPlayerStoryPending) return;
     this.closeQuickPanel();
+    // لوحة البطل عائمة فوق الشاشات: تُغلق عند الانتقال لشاشة أخرى بدل أن تبقى فوقها
+    document.getElementById("hero-panel")?.classList.add("hidden");
     const canvas = document.getElementById("gameCanvas");
     if (canvas) canvas.classList.add("hidden");
     const worldButtons = document.getElementById("world-buttons");
@@ -1547,7 +1549,7 @@ export class GameUI {
         <div class="prestige-level">${state.icon} المستوى ${state.level}/${state.maxLevel}</div>
         <div class="prestige-title">اللقب: ${state.title}</div>
         <div class="prestige-bonus">⚔️ ضرر ×${state.dmgMult.toFixed(1)}</div>
-        <div class="prestige-desc">عند المستوى 110، يمكنك إعادة الميلاد (Prestige) للحصول على بونص دائم.</div>
+        <div class="prestige-desc">عند المستوى 110 تستطيع إعادة الميلاد: تبدأ من جديد وتحتفظ ببونص دائم.</div>
       </div>
     `;
     if (state.canPrestige) {

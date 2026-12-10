@@ -61,7 +61,7 @@ function buildRows(ui) {
       id: 'prestige',
       icon: '🔄',
       name: 'البرستيج (إعادة الميلاد)',
-      where: 'شريط الأيقونات ← الارتقاء',
+      where: 'شريط الأيقونات ← إعادة الميلاد',
       detail: () => `المستوى ${prestige?.level ?? 0}/5`,
       gate: () => {
         const p = prestige;

@@ -7,7 +7,7 @@ export function injectGameplayMethods(GameUI) {
 GameUI.prototype.buildRankingScreen = function() {
   const div = document.createElement("div");
   div.className = "screen-panel";
-  div.innerHTML = `<div class="panel-header">🏆 قمة المجد</div><div id="ranking-list"></div><div class="version-badge" id="version-badge"></div>`;
+  div.innerHTML = `<div class="panel-header">🏆 قمة المجد</div><div id="ranking-list"></div>`;
   return div;
 };
 
@@ -115,23 +115,6 @@ GameUI.prototype.buildWarScreen = function() {
 GameUI.prototype.renderRanking = function() {
   const list = document.getElementById("ranking-list");
   if (!list) return;
-  // تحديث رقم الإصدار
-  const vb = document.getElementById("version-badge");
-  if (vb) {
-    const bid = window._buildId || localStorage.getItem('game_build') || '';
-    if (bid) {
-      let vnum = parseInt(localStorage.getItem('version_num') || '0');
-      const stored = localStorage.getItem('version_bid');
-      if (stored !== bid) {
-        vnum++;
-        localStorage.setItem('version_num', '' + vnum);
-        localStorage.setItem('version_bid', bid);
-      }
-      vb.textContent = `الإصدار رقم ${vnum}`;
-    } else {
-      vb.textContent = 'الإصدار رقم —';
-    }
-  }
   const apiBase = this.world?.apiBase || "";
   const mode = this._rankingMode || "all";
 
@@ -359,11 +342,8 @@ GameUI.prototype._onLandsBuildingClick = function(id) {
   if (!b) return;
   const st = this._landsState[id];
   if (st.state === 'locked') {
-    const village = this.village.currentVillage;
-    if (village && this.economy.level < village.levelRequired) {
-      this._landsToast(b.name + ' • مقفل' + ` (يتطلب المستوى ${village.levelRequired})`);
-      return;
-    }
+    // شرط مستوى القرية يُفحص عند الانتقال إليها (village.canMoveToNext)؛ لا نكرره هنا
+    // حتى لا يُحبس لاعب انتقل سابقًا بشرط أقدم داخل قريته.
     // فتح المبنى: يتطلب محاربة الوحش وتكلفة البناء
     this.showBuildingModal(b, this._landsBuildingCard(id));
     return;
@@ -490,6 +470,9 @@ GameUI.prototype.renderWar = function() {
   if (extractionBtn) extractionBtn.addEventListener('click', () => this.enterExtraction());
   if (hordeBtn) hordeBtn.addEventListener('click', () => this.enterHorde());
   if (caveBtn) caveBtn.addEventListener('click', () => this.enterCave());
+  document.getElementById("war-start-royale")?.addEventListener('click', () => {
+    document.getElementById('br-enter-btn')?.click();
+  });
 
   // ==================== ⚜️ قسم الحرب القبلية ====================
   this._renderTribalWarSection();

@@ -1,12 +1,11 @@
 
 import { WEAPON_COMBAT_STATS, computeWeaponDamage } from "../combat/weapon-system.js";
-import { TradeMarket } from "../trade-market.js";
 import { renderKingdomBuildings, KINGDOM_BUILDING_DEFS } from "../kingdom-buildings.js";
 
 export function injectPromotionMethods(GameUI) {
 
 GameUI.prototype._bindCloseButtons = function() {
-  const ids = ['back-from-knowledge', 'back-from-rewards'];
+  const ids = ['back-from-knowledge'];
   for (const id of ids) {
     document.getElementById(id)?.addEventListener('click', () => {
       this._promoSubPage = null;
@@ -72,11 +71,6 @@ GameUI.prototype.buildPromotionScreen = function() {
         </div>
       </div>
     </div>
-    <div id="rewards-page" class="promo-sub-page hidden dk-screen s11-rewards">
-      <button class="promo-back-btn s11-back" id="back-from-rewards" type="button" aria-label="رجوع">✕</button>
-      <div class="dk-title-bar"><span class="dk-title-diamond"></span><span class="dk-title-text">🎁 صندوق المكافآت</span><span class="dk-title-diamond"></span></div>
-      <div class="rewards-content" id="rewards-content"></div>
-    </div>
   `;
   return container;
 };
@@ -85,10 +79,7 @@ GameUI.prototype.renderPromotion = function() {
   const hubGrid = document.getElementById("promo-hub-grid");
   const header = document.getElementById("promo-header");
   const knowledgePage = document.getElementById("knowledge-page");
-  const rewardsPage = document.getElementById("rewards-page");
-  [knowledgePage, rewardsPage].forEach(p => {
-    if (p) p.classList.add("hidden");
-  });
+  if (knowledgePage) knowledgePage.classList.add("hidden");
   const isSubPage = !!this._promoSubPage;
   if (hubGrid) hubGrid.classList.toggle("hidden", isSubPage);
   // شريط الموسم وبطاقة القطع الأسطورية تخصّ الواجهة الرئيسية فقط — تُخفى في الصفحات الفرعية
@@ -101,13 +92,11 @@ GameUI.prototype.renderPromotion = function() {
   if (isSubPage) {
     const pageMap = {
       'knowledge': knowledgePage,
-      'rewards': rewardsPage
     };
     const targetPage = pageMap[this._promoSubPage];
     if (targetPage) {
       targetPage.classList.remove("hidden");
       if (this._promoSubPage === 'knowledge') this._renderKnowledgePage();
-      if (this._promoSubPage === 'rewards') this._renderFullRewardsPage();
     }
   }
   this._bindCloseButtons();
@@ -284,84 +273,6 @@ GameUI.prototype._renderWeaponsLibraryPage = function() {
       this.updateTopBar();
     });
   });
-};
-
-GameUI.prototype._renderPromotionHub = function() {
-  const hubGrid = document.getElementById("promo-hub-grid");
-  if (!hubGrid) return;
-  hubGrid.textContent = "";
-  const army = this.army;
-  const unitLvl = army?.unitLevel || 1;
-  const trainLvl = army?.trainingLevel || 1;
-  const cards = [
-    {
-      id: 'army-yard', name: 'ساحة الجيش', desc: 'تدريب وتطوير الجنود',
-      badge: `${unitLvl}`, badgeColor: '#ff6b6b',
-      img: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 200 180%22%3E%3Crect fill=%22%232c1a0a%22 width=%22200%22 height=%22180%22/%3E%3Ctext x=%22100%22 y=%22110%22 font-size=%2270%22 text-anchor=%22middle%22%3E%F0%9F%92%AA%3C/text%3E%3C/svg%3E',
-      grad: 'linear-gradient(to bottom, rgba(255,68,68,0.25), rgba(44,26,10,0.95))'
-    },
-    {
-      id: 'weapons', name: 'الأسلحة', desc: 'مكتبة الأسلحة الأسطورية',
-      badge: '!', badgeColor: '#9b59b6',
-      img: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 200 180%22%3E%3Crect fill=%22%233a2518%22 width=%22200%22 height=%22180%22/%3E%3Ctext x=%22100%22 y=%22110%22 font-size=%2270%22 text-anchor=%22middle%22%3E%F0%9F%97%A1%EF%B8%8F%3C/text%3E%3C/svg%3E',
-      grad: 'linear-gradient(to bottom, rgba(155,89,182,0.25), rgba(44,26,10,0.95))'
-    },
-    {
-      id: 'knowledge', name: 'المعرفة', desc: 'شجرة العلوم والتطوير',
-      badge: `${trainLvl}`, badgeColor: '#2ecc71',
-      img: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 200 150%22%3E%3Crect fill=%22%232c1a0a%22 width=%22200%22 height=%22150%22/%3E%3Ctext x=%22100%22 y=%22100%22 font-size=%2260%22 text-anchor=%22middle%22%3E%F0%9F%93%9C%3C/text%3E%3C/svg%3E',
-      grad: 'linear-gradient(to bottom, rgba(46,204,113,0.25), rgba(44,26,10,0.95))'
-    },
-    {
-      id: 'rewards', name: 'صندوق المكافآت', desc: 'المكافآت اليومية والإنجازات',
-      badge: '🎁',
-      img: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 200 150%22%3E%3Crect fill=%22%233a2518%22 width=%22200%22 height=%22150%22/%3E%3Ctext x=%22100%22 y=%22100%22 font-size=%2260%22 text-anchor=%22middle%22%3E%F0%9F%8E%81%3C/text%3E%3C/svg%3E',
-      grad: 'linear-gradient(to bottom, rgba(243,156,18,0.25), rgba(44,26,10,0.95))'
-    },
-    {
-      id: 'kingdom', name: 'مباني المملكة', desc: 'بيت الزعيم · الثكنات · المكتبة',
-      badge: '🏛️',
-      img: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 200 150%22%3E%3Crect fill=%22%233a2518%22 width=%22200%22 height=%22150%22/%3E%3Ctext x=%22100%22 y=%22100%22 font-size=%2260%22 text-anchor=%22middle%22%3E%F0%9F%8F%9B%EF%B8%8F%3C/text%3E%3C/svg%3E',
-      grad: 'linear-gradient(to bottom, rgba(212,175,55,0.25), rgba(44,26,10,0.95))'
-    },
-    {
-      id: 'shop', name: 'المتجر', desc: 'شراء بنود وموارد',
-      badge: '🛒',
-      img: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 200 150%22%3E%3Crect fill=%22%232c1a0a%22 width=%22200%22 height=%22150%22/%3E%3Ctext x=%22100%22 y=%22100%22 font-size=%2260%22 text-anchor=%22middle%22%3E%F0%9F%9B%92%3C/text%3E%3C/svg%3E',
-      grad: 'linear-gradient(to bottom, rgba(52,152,219,0.25), rgba(44,26,10,0.95))'
-    },
-  ];
-  for (const c of cards) {
-    const card = document.createElement("div");
-    card.className = "promo-card-new";
-    card.style.backgroundImage = `url('${c.img}')`;
-    card.innerHTML = `
-      <div class="promo-card-overlay" style="background:${c.grad}">
-        <div class="promo-card-top">
-          ${c.badge ? `<span class="promo-badge" style="background:${c.badgeColor}">${c.badge}</span>` : ''}
-        </div>
-        <div class="promo-card-bottom">
-          <div class="promo-card-title">${c.name}</div>
-          <div class="promo-card-desc">${c.desc}</div>
-        </div>
-      </div>
-    `;
-    card.addEventListener('click', () => {
-      if (c.id === 'weapons') {
-        this._openWeaponsLibrary();
-      } else if (c.id === 'army-yard') {
-        this._openArmyYard();
-      } else if (c.id === 'shop') {
-        this._openShop();
-      } else if (c.id === 'kingdom') {
-        this._openKingdomBuildings();
-      } else {
-        this._promoSubPage = c.id;
-        this.renderPromotion();
-      }
-    });
-    hubGrid.appendChild(card);
-  }
 };
 
 GameUI.prototype._renderUpgradeTree = function() {
@@ -932,35 +843,10 @@ GameUI.prototype._renderShopPage = function() {
       </div>`;
   }
 
+  // صرف العملات له مكان واحد: السوق (يُنفَّذ على الخادم بنفس الأسعار). كان مكررًا هنا.
   html += `
-    <div class="shop-section-title" style="margin-top:16px">💎 صرف العملات</div>
-    <div style="margin-bottom:10px;font-size:0.65rem;color:var(--text-secondary);text-align:center">حوّل بين العملات المختلفة</div>
+    <button class="shop-exchange-link" id="shop-go-exchange" type="button" style="width:100%;margin-top:16px;padding:10px;font-size:0.8rem;font-weight:700;background:var(--accent-red);color:#fff;border:none;border-radius:10px;cursor:pointer;font-family:inherit">🔄 صرف العملات في السوق</button>
   `;
-
-  // 💰 صرف العملات — أسعار موحّدة مع السوق (TradeMarket.SHOP_UNITS): البيع بسعر
-  // السوق والشراء بهامش 20%. كانت ذهب→10 💵 و50 💵→ذهب أي ربح 2× لكل دورة.
-  const U = TradeMarket.SHOP_UNITS;
-  const exchanges = [
-    { id: 'exchange_gold_cash', icon: '🔄', name: 'ذهب → مال', desc: `${U.gold_to_cash.pay} 🪙 → ${U.gold_to_cash.get} 💵`, from: 'gold', to: 'cash', unit: U.gold_to_cash },
-    { id: 'exchange_cash_gold', icon: '🔄', name: 'مال → ذهب', desc: `${U.cash_to_gold.pay} 💵 → ${U.cash_to_gold.get} 🪙`, from: 'cash', to: 'gold', unit: U.cash_to_gold },
-    { id: 'exchange_gems_cash', icon: '💎', name: 'جوهرة → مال', desc: `${U.gems_to_cash.pay} 💎 → ${U.gems_to_cash.get} 💵`, from: 'gems', to: 'cash', unit: U.gems_to_cash },
-    { id: 'exchange_cash_gems', icon: '💎', name: 'مال → جوهرة', desc: `${U.cash_to_gems.pay} 💵 → ${U.cash_to_gems.get} 💎`, from: 'cash', to: 'gems', unit: U.cash_to_gems },
-  ];
-
-  for (const ex of exchanges) {
-    const canEx = eco.canAfford(ex.from, ex.unit.pay);
-    html += `
-      <div class="shop-item${canEx ? ' shop-item-available' : ' shop-item-locked'}" style="display:flex;align-items:center;gap:8px;">
-        <div style="font-size:1.5rem;min-width:36px;text-align:center">${ex.icon}</div>
-        <div style="flex:1">
-          <div style="font-size:0.8rem;font-weight:700;color:var(--text-primary)">${ex.name}</div>
-          <div style="font-size:0.65rem;color:var(--text-secondary)">${ex.desc}</div>
-        </div>
-        <div style="text-align:center;min-width:70px">
-          <button class="shop-exchange-btn" data-shop="${ex.id}" ${canEx ? '' : 'disabled'} style="padding:5px 12px;font-size:0.7rem;font-weight:700;background:${canEx ? 'var(--accent-red)' : '#666'};color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:inherit">صرف</button>
-        </div>
-      </div>`;
-  }
 
   container.innerHTML = html;
 
@@ -1017,65 +903,12 @@ GameUI.prototype._renderShopPage = function() {
     });
   });
 
-  // ربط أزرار الصرف
-  container.querySelectorAll('.shop-exchange-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const id = btn.dataset.shop;
-      switch(id) {
-        case 'exchange_gold_cash': {
-          const u = TradeMarket.SHOP_UNITS.gold_to_cash;
-          if (eco.canAfford('gold', u.pay)) {
-            eco.spend('gold', u.pay);
-            eco.addRaw('cash', u.get);
-            window._dkServerActions?.syncShopExchange?.(id, u, () => { this._renderShopPage(); this.updateTopBar(); });
-            this.showNotification(`🔄 صرفت ${u.pay} 🪙 → ${u.get} 💵`);
-          }
-          break;
-        }
-        case 'exchange_cash_gold': {
-          const u = TradeMarket.SHOP_UNITS.cash_to_gold;
-          if (eco.canAfford('cash', u.pay)) {
-            eco.spend('cash', u.pay);
-            eco.addRaw('gold', u.get);
-            window._dkServerActions?.syncShopExchange?.(id, u, () => { this._renderShopPage(); this.updateTopBar(); });
-            this.showNotification(`🔄 صرفت ${u.pay} 💵 → ${u.get} 🪙`);
-          }
-          break;
-        }
-        case 'exchange_cash_gems': {
-          const u = TradeMarket.SHOP_UNITS.cash_to_gems;
-          if (eco.canAfford('cash', u.pay)) {
-            eco.spend('cash', u.pay);
-            eco.addRaw('gems', u.get);
-            window._dkServerActions?.syncShopExchange?.(id, u, () => { this._renderShopPage(); this.updateTopBar(); });
-            this.showNotification(`🔄 صرفت ${u.pay} 💵 → ${u.get} 💎`);
-          }
-          break;
-        }
-        case 'exchange_gems_cash':
-          if (!eco.canAfford('gems', 1)) break;
-          this.showConfirmDialog({
-            icon: "💎",
-            title: "💰 صرف جوهرة → فلوس",
-            desc: `التاجر الغريب يعرض عليك صرف جوهرة واحدة بـ ${TradeMarket.SHOP_UNITS.gems_to_cash.get} 💵. هل توافق؟`,
-            cost: `1 💎 ← ${TradeMarket.SHOP_UNITS.gems_to_cash.get} 💵`,
-            okLabel: "✅ صرف 1 💎",
-            onConfirm: () => {
-              const u = TradeMarket.SHOP_UNITS.gems_to_cash;
-              eco.spend('gems', u.pay);
-              eco.addRaw('cash', u.get);
-              window._dkServerActions?.syncShopExchange?.('exchange_gems_cash', u, () => { this._renderShopPage(); this.updateTopBar(); });
-              this.showNotification(`💎 صرفت 1 💎 → ${u.get} 💵`);
-              this._renderShopPage();
-              this.updateTopBar();
-            }
-          });
-          return;
-      }
-      this._renderShopPage();
-      this.updateTopBar();
-    });
+  document.getElementById('shop-go-exchange')?.addEventListener('click', () => {
+    document.getElementById('shop-overlay')?.remove();
+    document.body.style.overflow = '';
+    this.showScreen('market');
   });
+
 };
 
 GameUI.prototype._renderArmyYardPage = function() {
@@ -1172,131 +1005,6 @@ GameUI.prototype._renderArmyYardPage = function() {
       this.updateTopBar();
       this.showNotification(`⬆️ مستوى التدريب → ${army.trainingLevel}`);
     }
-  });
-};
-
-GameUI.prototype._renderFullRewardsPage = function() {
-  const container = document.getElementById("rewards-content");
-  if (!container) return;
-  container.textContent = "";
-  const dl = this.dailyLogin;
-  const ach = this.achievements;
-  const dlState = dl ? dl.getState() : null;
-  const allAchievements = ach ? ach.getAll() : [];
-  const completed = allAchievements.filter(a => a.completed).length;
-  const claimable = allAchievements.filter(a => a.completed && !a.claimed).length;
-  const total = allAchievements.length;
-
-  const rewards = dlState?.rewards || [];
-  const currentDay = dlState?.currentDay || 0;
-  const canClaim = !!dlState?.canClaim;
-  const today = new Date().toDateString();
-  const isNewDay = (dlState?.lastClaimDate || "") !== today;
-
-  const RES_ICON = { gold: '🪙', cash: '💵', gems: '💎', scrolls: '📜', hammers: '🔨', artifacts: '🏺', food: '🌾', water: '💧', salt: '🧂' };
-  const fmtReward = (r) => Object.entries(r || {}).map(([k, v]) => `<span class="s11-res"><i>${RES_ICON[k] || '📦'}</i>${Number(v).toLocaleString()}</span>`).join('');
-
-  // ── كبسولة العدد أعلى الصفحة ──
-  let html = `
-    <div class="s11-summary">
-      <div class="s11-sum"><span class="s11-sum-num">${currentDay}/${rewards.length}</span><span class="s11-sum-lbl">أيام متتالية</span></div>
-      <div class="s11-sum"><span class="s11-sum-num">${completed}/${total}</span><span class="s11-sum-lbl">إنجازات مكتملة</span></div>
-      <div class="s11-sum ${claimable ? 'hot' : ''}"><span class="s11-sum-num">${claimable}</span><span class="s11-sum-lbl">جاهز للاستلام</span></div>
-    </div>`;
-
-  // ── المكافأة اليومية ──
-  html += `
-    <div class="s11-card">
-      <div class="s11-card-head"><span class="s11-card-icon">📅</span><span>المكافأة اليومية</span></div>
-      <div class="s11-days">
-  `;
-  for (let i = 0; i < rewards.length; i++) {
-    const r = rewards[i];
-    const dayNum = i + 1;
-    const isClaimed = dayNum <= currentDay;
-    const isToday = dayNum === currentDay + 1 && isNewDay;
-    const big = rewards.length >= 6 && dayNum === rewards.length;
-    html += `
-      <div class="s11-day ${isClaimed ? 'claimed' : (isToday ? 'today' : 'locked')} ${big ? 'big' : ''}">
-        <div class="s11-day-num">اليوم ${dayNum}</div>
-        <div class="s11-day-icon">${r.icon}</div>
-        <div class="s11-day-label">${r.label}</div>
-        ${isClaimed ? '<div class="s11-day-check">✓</div>' : (isToday ? '<div class="s11-day-check now">الآن</div>' : '')}
-      </div>`;
-  }
-  html += `</div>`;
-  if (canClaim) {
-    html += `<button class="s11-claim-btn" id="rw-daily-claim" type="button">📦 استلم مكافأة اليوم</button>`;
-  } else {
-    html += `<div class="s11-done">✅ تم استلام مكافأة اليوم — عد غداً</div>`;
-  }
-  html += `</div>`;
-
-  // ── الإنجازات ──
-  html += `
-    <div class="s11-card">
-      <div class="s11-card-head"><span class="s11-card-icon">🏆</span><span>الإنجازات</span><span class="s11-count">${completed}/${total}</span></div>
-      <div class="s11-ach-list">
-  `;
-  // القابلة للاستلام أولاً ثم غير المكتملة ثم المستلمة
-  const sorted = [...allAchievements].sort((a, b) => {
-    const ra = a.completed && !a.claimed ? 0 : (!a.claimed ? 1 : 2);
-    const rb = b.completed && !b.claimed ? 0 : (!b.claimed ? 1 : 2);
-    return ra - rb;
-  });
-  for (const a of sorted) {
-    const isClaimed = a.claimed;
-    const isCompleted = a.completed;
-    const pct = a.target > 0 ? Math.min(100, (a.progress / a.target) * 100) : 0;
-    html += `
-      <div class="s11-ach ${isClaimed ? 'claimed' : ''} ${isCompleted && !isClaimed ? 'ready' : ''}">
-        <div class="s11-ach-icon">${a.icon}</div>
-        <div class="s11-ach-info">
-          <div class="s11-ach-title">${a.title}</div>
-          <div class="s11-ach-desc">${a.desc}</div>
-          <div class="s11-ach-track"><div class="s11-ach-fill" style="width:${pct}%"></div></div>
-          <div class="s11-ach-foot">
-            <span class="s11-ach-progress">${Math.min(a.progress, a.target)}/${a.target}</span>
-            <span class="s11-ach-reward">${fmtReward(a.reward)}</span>
-          </div>
-        </div>
-        ${isCompleted && !isClaimed ? `<button class="s11-ach-claim-btn" data-ach-id="${a.id}" type="button">استلم</button>` : (isClaimed ? '<div class="s11-ach-done">✓</div>' : '')}
-      </div>`;
-  }
-  html += `</div></div>`;
-  container.innerHTML = html;
-
-  document.getElementById("rw-daily-claim")?.addEventListener("click", () => {
-    if (!dl) return;
-    // 🛡️ الاستلام الفعلي يتم على الخادم — هذا الـ callback يُستدعى فقط بعد
-    // التأكيد. مُسلسَل فوق معالج main.js (الإنجازات) بدل استبداله.
-    const origOnClaim = dl._onClaim;
-    dl._onClaim = (day, reward, premiumReward) => {
-      if (origOnClaim) origOnClaim(day, reward, premiumReward);
-      this._renderFullRewardsPage();
-      this.updateTopBar();
-      this.showNotification('✅ تم استلام المكافأة اليومية!');
-    };
-    if (!dl.claim()) {
-      this.showNotification('❌ المكافأة مستلمة مسبقاً');
-    }
-  });
-  container.querySelectorAll(".s11-ach-claim-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const id = btn.dataset.achId;
-      if (!ach) return;
-      // 🛡️ الاستلام الفعلي يتم على الخادم — هذا الـ callback يُستدعى فقط بعد التأكيد
-      ach._onClaimResponse = (msg) => {
-        if (msg.ok) {
-          this._renderFullRewardsPage();
-          this.updateTopBar();
-          this.showNotification('✅ تم استلام مكافأة الإنجاز!');
-        } else if (msg.reason !== 'already_claimed') {
-          this.showNotification('❌ تعذّر استلام المكافأة');
-        }
-      };
-      ach.claim(id);
-    });
   });
 };
 

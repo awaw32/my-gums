@@ -1,6 +1,6 @@
 const ACHIEVEMENTS = [
   { id: "first_kill", title: "الدم الأول", desc: "اقتل أول وحش", icon: "🗡️", target: 1, type: "kills", reward: { gold: 50 } },
-  { id: "kill_10", title: "صائاد", desc: "اقتل 10 وحوش", icon: "🏹", target: 10, type: "kills", reward: { gold: 100, gems: 5 } },
+  { id: "kill_10", title: "صائد", desc: "اقتل 10 وحوش", icon: "🏹", target: 10, type: "kills", reward: { gold: 100, gems: 5 } },
   { id: "kill_50", title: "صياد محترف", desc: "اقتل 50 وحشاً", icon: "⚔️", target: 50, type: "kills", reward: { gold: 300, gems: 15 } },
   { id: "kill_100", title: "سفاح الصحراء", desc: "اقتل 100 وحش", icon: "💀", target: 100, type: "kills", reward: { gold: 600, gems: 30 } },
   { id: "kill_500", title: "أسطورة الصيد", desc: "اقتل 500 وحش", icon: "👑", target: 500, type: "kills", reward: { gold: 2000, gems: 100 } },

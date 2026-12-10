@@ -329,3 +329,12 @@ describe('Prestige System', () => {
     expect(village.completedVillages).toHaveLength(0);
   });
 });
+
+describe('بوابة القرى تطابق بوابة الفصول', () => {
+  it('مستوى فتح كل قرية = مستوى إنهاء فصل القرية التي قبلها', () => {
+    for (let i = 2; i < STORY_VILLAGES.length; i++) {
+      const prevChapter = STORY_CHAPTERS.find(ch => ch.id === STORY_VILLAGES[i - 1].chapterId);
+      expect(STORY_VILLAGES[i].levelRequired).toBe(prevChapter.levelRequired);
+    }
+  });
+});

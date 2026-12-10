@@ -310,7 +310,7 @@ function mountWalletButton(ui) {
   });
   bar.appendChild(btn);
 }
-/** ثلاثة مشاهد صحراوية مرسومة بنفس لوحة اللعبة */
+/** مشاهد أنماط الحرب، مرسومة بنفس لوحة اللعبة */
 const SCENES = {
   extraction: sceneURI(`
     <defs>
@@ -376,6 +376,23 @@ const SCENES = {
     <g fill="#5ee0d8" opacity="0.9">
       <path d="M150 150 l6 -14 l6 14 z"/><path d="M172 152 l5 -11 l5 11 z"/>
     </g>`),
+  royale: sceneURI(`
+    <defs>
+      <linearGradient id="s4" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#3b1d3f"/><stop offset="55%" stop-color="#a8462e"/>
+        <stop offset="100%" stop-color="#e2a35a"/>
+      </linearGradient>
+    </defs>
+    <rect width="320" height="170" fill="url(#s4)"/>
+    <ellipse cx="160" cy="132" rx="150" ry="40" fill="#c0392b" opacity="0.28"/>
+    <ellipse cx="160" cy="132" rx="96" ry="26" fill="none" stroke="#ffd36b" stroke-width="3" stroke-dasharray="8 6"/>
+    <path d="M0 140 C70 126 120 150 190 138 C250 128 290 146 320 138 L320 170 L0 170 Z" fill="#8f5525"/>
+    <g fill="#2c120d">
+      <path d="M126 128 l6 -22 l6 22 z"/><circle cx="132" cy="102" r="4"/>
+      <path d="M182 130 l6 -22 l6 22 z"/><circle cx="188" cy="104" r="4"/>
+      <path d="M154 124 l6 -24 l6 24 z"/><circle cx="160" cy="96" r="4.4"/>
+    </g>
+    <g fill="#ffe08a"><path d="M150 84 l4 -8 l3 6 l3 -6 l4 8 z"/></g>`),
 };
 
 /* ══════════════════════════════════════════════════════════════════
@@ -422,19 +439,31 @@ function buildLandsScreen() {
  * `proxy` → زر وظيفي قائم (يُشغَّل بالنقر عليه) حفاظاً على ربطه في main.js.
  * أُسقطت العناصر بلا معنى في القصة: المظاهر · إحصائياتي · العب مع صديق.
  */
+// نقطة التنبيه تظهر فقط حين يوجد فعلًا ما يُستلم أو يُتابع (كانت ثابتة دائمًا)
+function hasClaimableAchievement(ui) {
+  const all = ui.achievements?.getAll?.() || [];
+  return all.some(a => a.completed && !a.claimed);
+}
+function hasDailyReward(ui) {
+  const dl = ui.dailyLogin;
+  return !!dl && dl.lastClaimDate !== new Date().toDateString();
+}
+function hasActiveEvent(ui) {
+  return (ui.events?.getActiveEvents?.() || []).length > 0;
+}
+
 const QUICK_LINKS = [
-  { id: "progression_guide", icon: "🧭", label: "دليل التطور", dot: false },
-  { id: "achievements", icon: "🏆", label: "الإنجازات", dot: true },
-  { id: "events_panel", icon: "🎊", label: "الأحداث", dot: true },
-  { id: "quests", icon: "📜", label: "المهام", dot: false },
-  { id: "daily", icon: "🏛️", label: "مجلس الشيوخ", dot: true },
-  { id: "oases", icon: "🌴", label: "الواحات", dot: false },
-  { id: "inventory", icon: "📦", label: "المخزون", dot: false },
-  { id: "market", icon: "🏪", label: "السوق", dot: false },
-  { id: "prestige_panel", icon: "🔄", label: "الارتقاء", dot: false },
-  { proxy: "hero-toggle-btn", icon: "🦸", label: "البطل", dot: false },
-  { proxy: "br-enter-btn", icon: "⚔️", label: "المعركة", dot: false },
-  { id: "settings", icon: "⚙️", label: "الإعدادات", dot: false },
+  { id: "progression_guide", icon: "🧭", label: "دليل التطور" },
+  { id: "achievements", icon: "🏆", label: "الإنجازات", dot: hasClaimableAchievement },
+  { id: "events_panel", icon: "🎊", label: "الأحداث", dot: hasActiveEvent },
+  { id: "quests", icon: "📜", label: "المهام" },
+  { id: "daily", icon: "🏛️", label: "مجلس الشيوخ", dot: hasDailyReward },
+  { id: "oases", icon: "🌴", label: "الواحات" },
+  { id: "inventory", icon: "📦", label: "المخزون" },
+  { id: "market", icon: "🏪", label: "السوق" },
+  { id: "prestige_panel", icon: "🔄", label: "إعادة الميلاد", dot: (ui) => !!ui.prestige?.canPrestige },
+  { proxy: "hero-toggle-btn", icon: "🦸", label: "البطل" },
+  { id: "settings", icon: "⚙️", label: "الإعدادات" },
 ];
 
 function renderQuickLinks(ui) {
@@ -443,7 +472,7 @@ function renderQuickLinks(ui) {
   row.innerHTML = QUICK_LINKS.map((l, i) => `
     <button class="dk-icon-btn" type="button" data-idx="${i}">
       <span class="dk-icon-frame">${l.icon}</span>
-      ${l.dot ? `<span class="dk-icon-dot"></span>` : ""}
+      ${typeof l.dot === "function" && l.dot(ui) ? `<span class="dk-icon-dot"></span>` : ""}
       <span class="dk-icon-label">${l.label}</span>
     </button>`).join("");
 
@@ -923,6 +952,14 @@ const WAR_MODES = [
     scene: SCENES.cave,
     alert: false,
   },
+  {
+    // المعركة الملكية كانت تُفتح من قائمة الأيقونات وحدها، بعيدًا عن بقية أنماط القتال
+    id: "royale",
+    title: "المعركة الملكية",
+    sub: "المنطقة تضيق — كن آخر من يبقى أو اهرب من نقطة الإخلاء",
+    scene: SCENES.royale,
+    alert: false,
+  },
 ];
 
 function buildWarScreen() {
@@ -957,7 +994,7 @@ function buildWarScreen() {
 
 /**
  * لا نعيد بناء شاشة الترقية من الصفر: صفحاتها الفرعية (شجرة المعرفة،
- * صندوق المكافآت، نافذة تفاصيل الترقية) مبنيّة بالكامل داخل الشاشة
+ * نافذة تفاصيل الترقية) مبنيّة بالكامل داخل الشاشة
  * الأصلية وموصولة بدوالّ تُخاطب معرّفاتها. نكتفي بتزيينها: عنوان كبير
  * بنمط اللعبة + شبكة بطاقتين في الصف.
  */
@@ -998,10 +1035,6 @@ function renderPromotionHub(ui) {
     {
       id: "knowledge", icon: "📜", label: "المعرفة", note: "شجرة العلوم والتطوير",
       badge: String(knowledgeLvl), badgeCls: "green",
-    },
-    {
-      id: "rewards", icon: "🎁", label: "صندوق المكافآت", note: "المكافآت اليومية والإنجازات",
-      badge: "!", badgeCls: "red",
     },
     {
       // 🏛️ كانت هذه المباني الخمسة معرّفة على الخادم بلا أي واجهة ترسل ترقيتها
@@ -1363,6 +1396,21 @@ function renderWeaponsLibrary(ui) {
    5) حقن كل ذلك في GameUI
    ══════════════════════════════════════════════════════════════════ */
 
+/** الشريط العلوي عائم (absolute) فوق الخريطة. في بقية الشاشات كان يغطي عنوان الشاشة
+ *  وأول سطر منها؛ نقيس ارتفاعه الفعلي (يتغير بعدد الصفوف) ونحجز مكانه عبر متغير CSS. */
+function trackTopBarHeight() {
+  const apply = () => {
+    const bar = document.getElementById("top-bar");
+    if (!bar) return;
+    const h = Math.ceil(bar.getBoundingClientRect().height);
+    if (h > 0) document.documentElement.style.setProperty("--dk-topbar-h", `${h}px`);
+  };
+  apply();
+  const bar = document.getElementById("top-bar");
+  if (bar && typeof ResizeObserver !== "undefined") new ResizeObserver(apply).observe(bar);
+  else window.addEventListener("resize", apply);
+}
+
 export function injectDesertKingdomUI(GameUI) {
   GameUI.prototype.buildTerritoriesScreen = buildLandsScreen;
 
@@ -1416,8 +1464,7 @@ export function injectDesertKingdomUI(GameUI) {
     div.className = "screen-panel dk-screen";
     div.innerHTML = `
       ${titleBar("المرتبة")}
-      <div id="ranking-list"></div>
-      <div class="version-badge" id="version-badge"></div>`;
+      <div id="ranking-list"></div>`;
     return div;
   };
 
@@ -1453,6 +1500,8 @@ export function injectDesertKingdomUI(GameUI) {
     }
     return out;
   };
+
+  trackTopBarHeight();
 
   const originalShowScreen = GameUI.prototype.showScreen;
   GameUI.prototype.showScreen = function (name) {
@@ -1666,7 +1715,7 @@ function renderProfileHtml(ui, prefs, activeTab = "overview") {
         <div class="dk-prof-stat"><span>👑 انتصارات الحرب</span><b>${brWins}</b></div>
         <div class="dk-prof-stat"><span>🏕️ القرية الحالية</span><b>${escProfileHtml(villageName)}</b></div>
         <div class="dk-prof-stat"><span>🛡️ التحالف</span><b>${escProfileHtml(allianceName)}</b></div>
-        <div class="dk-prof-stat"><span>✨ رتبة الارتقاء</span><b>${prestigeLvl}</b></div>
+        <div class="dk-prof-stat"><span>✨ مرات إعادة الميلاد</span><b>${prestigeLvl}</b></div>
       </div>
       <div style="background:#FAF3E0;border:1.5px solid #C8A25A;border-radius:12px;padding:10px;margin-top:4px;">
         ${renderPowerBreakdown(ui)}
