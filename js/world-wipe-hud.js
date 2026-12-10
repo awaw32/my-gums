@@ -74,12 +74,23 @@ export function injectWipeHudMethods(WorldMap) {
     const dpr = window.devicePixelRatio || 1;
     ctx.scale(dpr, dpr);
     const cw = ctx.canvas.width / dpr;
-    ctx.fillStyle = "rgba(0,0,0,0.5)";
-    ctx.fillRect(cw - 130, 8, 122, 28);
-    ctx.fillStyle = alive > 0 ? "#4cd964" : "#ff4444";
-    ctx.font = "bold 11px Cairo, sans-serif";
-    ctx.textAlign = "right";
-    ctx.fillText(`🛡️ ${alive}/${total}`, cw - 12, 28);
+    // شارة «الجنود» بطابع خشبي بدل مستطيل رمادي بلا معنى
+    const label = `⚔️ الجنود ${alive}/${total}`;
+    ctx.font = "800 12px Cairo, sans-serif";
+    const w = Math.ceil(ctx.measureText(label).width) + 20;
+    const x = cw - 10 - w, y = 10, h = 26, r = 13;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+    ctx.fillStyle = "rgba(40,22,8,0.82)";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = alive > 0 ? "rgba(255,201,60,0.8)" : "#ff4444";
+    ctx.stroke();
+    ctx.fillStyle = alive > 0 ? "#fff3d6" : "#ff8a80";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, x + w / 2, y + h / 2 + 1);
     ctx.restore();
   };
 

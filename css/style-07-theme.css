@@ -722,12 +722,13 @@ button {
   box-shadow: 0 3px 0 #a5641a, 0 8px 14px rgba(0, 0, 0, 0.35) !important;
 }
 
+/* عمود الكاميرا يمينًا فوق المينيماب: 📍 ثم ＋ ثم － (قدرات البطل فوقها) */
 #zoom-in-btn {
-  bottom: calc(196px + var(--safe-b)) !important;
+  bottom: calc(248px + var(--safe-b)) !important;
 }
 
 #zoom-out-btn {
-  bottom: calc(248px + var(--safe-b)) !important;
+  bottom: calc(300px + var(--safe-b)) !important;
 }
 
 /* أزرار العالم (شات/تمركز/حفلة/PvP/نجدة): عمود يسار بتباعد صريح بلا تراكب */
@@ -749,26 +750,29 @@ button {
 }
 
 #recenter-btn {
+  left: auto !important;
+  right: 14px !important;
+  bottom: calc(196px + var(--safe-b)) !important;
+}
+
+/* عمود اجتماعي يسارًا، لكل زر اسم صغير تحته: 💬 شات ← 🆘 نجدة ← 👥 صديق ← 🎯 أهداف */
+#chat-toggle-btn {
   bottom: calc(96px + var(--safe-b)) !important;
 }
 
-#chat-toggle-btn {
-  bottom: calc(150px + var(--safe-b)) !important;
-}
-
 #tribe-help-btn {
-  bottom: calc(204px + var(--safe-b)) !important;
+  bottom: calc(160px + var(--safe-b)) !important;
 }
 
 #party-world-btn {
-  bottom: calc(258px + var(--safe-b)) !important;
+  bottom: calc(224px + var(--safe-b)) !important;
   background: linear-gradient(180deg, #62e08a, #1f9d55) !important;
   color: #06240f !important;
   border-color: #0f6b34 !important;
 }
 
 #pvp-targets-btn {
-  bottom: calc(312px + var(--safe-b)) !important;
+  bottom: calc(288px + var(--safe-b)) !important;
   background: linear-gradient(180deg, #ff9a7a, #d8432e) !important;
   color: #fff3d6 !important;
   border-color: #8f2a18 !important;
@@ -787,13 +791,34 @@ button {
     height: 36px !important;
     font-size: 0.9rem !important;
   }
-  #zoom-in-btn { bottom: calc(150px + var(--safe-b)) !important; }
-  #zoom-out-btn { bottom: calc(194px + var(--safe-b)) !important; }
-  #recenter-btn { bottom: calc(78px + var(--safe-b)) !important; }
-  #chat-toggle-btn { bottom: calc(120px + var(--safe-b)) !important; }
-  #tribe-help-btn { bottom: calc(162px + var(--safe-b)) !important; }
-  #party-world-btn { bottom: calc(204px + var(--safe-b)) !important; }
-  #pvp-targets-btn { bottom: calc(246px + var(--safe-b)) !important; }
+  #recenter-btn { bottom: calc(150px + var(--safe-b)) !important; }
+  #zoom-in-btn { bottom: calc(192px + var(--safe-b)) !important; }
+  #zoom-out-btn { bottom: calc(234px + var(--safe-b)) !important; }
+  #chat-toggle-btn { bottom: calc(70px + var(--safe-b)) !important; }
+  #tribe-help-btn { bottom: calc(120px + var(--safe-b)) !important; }
+  #party-world-btn { bottom: calc(170px + var(--safe-b)) !important; }
+  #pvp-targets-btn { bottom: calc(220px + var(--safe-b)) !important; }
+  .hero-quickbar { bottom: calc(280px + var(--safe-b)) !important; gap: 4px !important; }
+  .hero-quick-btn { width: 36px !important; height: 36px !important; font-size: 1rem !important; }
+}
+
+/* اسم صغير تحت كل زر في العمود الاجتماعي (كانت أيقونات بلا شرح) */
+#chat-toggle-btn[data-label]::after,
+#tribe-help-btn[data-label]::after,
+#party-world-btn[data-label]::after,
+#pvp-targets-btn[data-label]::after {
+  content: attr(data-label);
+  position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+  margin-top: 2px; padding: 0 5px; border-radius: 6px;
+  font: 800 9px/13px Cairo, sans-serif; white-space: nowrap; pointer-events: none;
+  color: #fff3d6; background: rgba(40, 22, 8, 0.78); text-shadow: none;
+}
+
+/* قدرات البطل: عمود يمين فوق أزرار الكاميرا (كانت فوق ＋/－ مباشرة فتتراكب) */
+.hero-quickbar {
+  right: 14px !important;
+  bottom: calc(362px + var(--safe-b)) !important;
+  gap: 6px !important;
 }
 
 /* شريط «خطواتك الأولى»: شريط رفيع أعلى المحتوى بدل تغطية أزرار اللعب */

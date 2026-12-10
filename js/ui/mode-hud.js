@@ -46,6 +46,7 @@ export function mountModeHud(modeName) {
         <span class="mh-icon">${t.icon}</span>
         <span class="mh-name">${t.name}</span>
         <span class="mh-big-wrap"><span class="mh-big-label"></span><span class="mh-big"></span></span>
+        <button type="button" class="mh-toggle" aria-label="إخفاء أو إظهار التفاصيل والشنطة" title="إخفاء/إظهار">▾</button>
       </div>
       <div class="mh-bar"><div class="mh-bar-fill"></div></div>
       <div class="mh-objective"></div>
@@ -56,6 +57,35 @@ export function mountModeHud(modeName) {
   `;
   document.body.appendChild(root);
   last = {};
+  // 🎒 البطاقة تُطوى وتُفتح أثناء اللعب (تبقى مطوية بين الجولات إن أراد اللاعب)
+  applyCollapsed(readCollapsed());
+  root.querySelector(".mh-toggle")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const next = !root.classList.contains("mh-collapsed");
+    applyCollapsed(next);
+    try { localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0"); } catch { /* التخزين اختياري */ }
+  });
+}
+
+const COLLAPSE_KEY = "mh_collapsed";
+
+function readCollapsed() {
+  try { return localStorage.getItem(COLLAPSE_KEY) === "1"; } catch { return false; }
+}
+
+function applyCollapsed(on) {
+  if (!root) return;
+  root.classList.toggle("mh-collapsed", !!on);
+  const t = root.querySelector(".mh-toggle");
+  if (t) {
+    t.textContent = on ? "🎒" : "▴";
+    t.setAttribute("aria-expanded", String(!on));
+  }
+}
+
+/** للاختبار: هل البطاقة مطوية الآن */
+export function isModeHudCollapsed() {
+  return !!root?.classList.contains("mh-collapsed");
 }
 
 export function unmountModeHud() {
