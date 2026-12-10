@@ -583,6 +583,9 @@ export class NetworkSync {
       case "player_left":
         if (w.store) w.store.set('notification', { text: `🚪 ${msg.username} خرج من الصحراء`, t: Date.now() });
         break;
+      case "chat_history":
+        if (w._onChatHistory && Array.isArray(msg.list)) w._onChatHistory(msg.list);
+        break;
       case "broadcast_chat":
         if (w._onChatMessage) w._onChatMessage(msg.username, msg.message, msg.channel);
         break;

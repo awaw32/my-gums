@@ -71,6 +71,10 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   // مباريات المعركة الملكية النشطة: username → { matchId, startedAt } (من الخادم فقط)
   const activeBrMatches = new Map();
 
+  // 💬 آخر رسائل الشات العام: تُرسل للاعب عند دخوله ليرى ما كُتب قبل وصوله
+  const CHAT_HISTORY_MAX = 20;
+  const chatHistory = [];
+
   // 🌊🤝 غرف الحشد التعاوني لكل حزب (server/logic/coopHorde.js)
   const coopHorde = createCoopHorde();
   const sendCoopState = (room) => {
@@ -413,6 +417,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         // 🏛️ مزامنة حالة رحلة الشيخ الموسمية (هل المسار المميز مفتوح لهذا الموسم؟)
         if (seasonPassManager && ws.readyState === 1) {
           ws.send(JSON.stringify({ type: "season_pass_state", ...seasonPassManager.getSeasonState(username) }));
+        }
+        if (chatHistory.length && ws.readyState === 1) {
+          ws.send(JSON.stringify({ type: "chat_history", list: chatHistory }));
         }
         // 🏪 مزامنة قوائم السوق النشطة (إن وُجدت) للاعب المنضمّ حديثاً
         if (marketManager && ws.readyState === 1) {
@@ -907,6 +914,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             }
           }
         } else {
+          chatHistory.push(chatPayload);
+          if (chatHistory.length > CHAT_HISTORY_MAX) chatHistory.shift();
           const chatMsg = JSON.stringify({ type: "broadcast_chat", ...chatPayload });
           worldClients.forEach((c) => { if (c.ws.readyState === 1) c.ws.send(chatMsg); });
           if (broadcastBus) broadcastBus.publish("chat", chatPayload);

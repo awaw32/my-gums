@@ -247,3 +247,101 @@ body .kb-up-btn:disabled {
   background: linear-gradient(180deg, #eee5d7, #ded0be) !important; color: #8b7556 !important;
   border-color: #cbbba4 !important; box-shadow: none !important; cursor: not-allowed; filter: none !important;
 }
+
+/* ═══════════ «أراضي»: ترتيب الأعلى (العملات ← القرية ← ماذا تبقّى ← القائمة) وشريط الشات أسفلها ═══════════ */
+/* العملات الرئيسية الثلاث بعرض متساوٍ، والثانوية الأربع في شبكة متساوية تحتها */
+body #top-bar .top-res-primary { justify-content: stretch !important; gap: 5px !important; }
+body #top-bar .top-res-primary .top-res {
+  flex: 1 1 0 !important; justify-content: center; height: 30px !important; padding: 2px 8px !important;
+}
+body #top-bar .top-res-primary .res-icon { width: 18px !important; height: 18px !important; flex-basis: 18px !important; }
+body #top-bar .top-res-primary .res-val { font-size: 0.85rem !important; font-weight: 900 !important; }
+body #top-bar .top-res-minor {
+  display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 5px !important; flex: 1 1 auto !important;
+}
+body #top-bar .top-res-minor .top-res {
+  justify-content: center; height: 26px !important; padding: 2px 6px !important; min-width: 0;
+}
+body #top-bar .top-res-minor .top-res:not([style*="none"]) { display: inline-flex; }
+body #top-bar .top-res .res-val { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+body.dk-lands-mode #lands-village-info.dk-village-pill { top: calc(var(--safe-t, 0px) + 96px) !important; }
+
+body.dk-lands-mode .dk-guide {
+  top: calc(var(--safe-t, 0px) + 142px);
+  bottom: auto;
+}
+
+body.dk-lands-mode .dk-hud-toggle { top: calc(var(--safe-t, 0px) + 228px) !important; }
+body.dk-lands-mode .dk-hud-block { top: calc(var(--safe-t, 0px) + 228px) !important; }
+/* كل أيقونات القائمة ظاهرة: تلتف إلى صف ثانٍ بدل أن تختفي خارج الشاشة */
+body.dk-lands-mode .dk-icon-row { flex-wrap: wrap !important; overflow: visible !important; }
+
+/* 💬 شريط الشات فوق أزرار التنقل */
+body .dk-chat-strip {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(var(--bottom-h, 72px) + var(--safe-b, 0px) + 8px);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 5px 6px 5px 10px;
+  border-radius: 14px;
+  direction: rtl;
+  text-align: right;
+  font-family: inherit;
+  color: #fff7e0;
+  background: linear-gradient(180deg, rgba(58, 35, 16, 0.88), rgba(38, 22, 9, 0.9));
+  border: 1.5px solid rgba(233, 185, 73, 0.85);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+}
+body .dk-chat-tag {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 900;
+  color: #2b1d0e;
+  background: linear-gradient(180deg, #ffe9a8, #e9b949);
+}
+body .dk-chat-strip[data-channel="alliance"] .dk-chat-tag { background: linear-gradient(180deg, #ffc88a, #e0862c); }
+body .dk-chat-strip[data-channel="whisper"] .dk-chat-tag { background: linear-gradient(180deg, #e3c4f5, #b07ad6); }
+body .dk-chat-line {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body .dk-chat-line b { color: #ffd36b; }
+body .dk-chat-open {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-size: 0.95rem;
+  background: rgba(255, 233, 168, 0.18);
+}
+/* الشات الكامل فوق شريط التنقل حين يُفتح من «أراضي» */
+body.dk-lands-mode #chat-panel {
+  bottom: calc(var(--bottom-h, 72px) + var(--safe-b, 0px));
+  z-index: 120;
+  border-radius: 16px 16px 0 0;
+  background: linear-gradient(180deg, #fff8e6, #f1dfb6);
+  border-top: 2px solid #c9a24a;
+  color: #3a2312;
+}
+body.dk-lands-mode #chat-panel .chat-header { background: transparent; color: #3a2312; border-bottom: 1px solid rgba(201, 162, 74, 0.5); }
+body.dk-lands-mode #chat-panel .chat-tab { color: #5a3a1a; font-weight: 800; background: transparent; }
+body.dk-lands-mode #chat-panel .chat-tab.active { color: #2b1d0e; background: linear-gradient(180deg, #ffe9a8, #e9b949); border-radius: 10px; }
+body.dk-lands-mode #chat-panel .chat-msg { color: #3a2312; }
+body.dk-lands-mode #chat-panel .chat-author { color: #9a5b12 !important; }

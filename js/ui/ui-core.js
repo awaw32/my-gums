@@ -539,6 +539,17 @@ export class GameUI {
       this.world._onChatMessage = (username, msg, channel) => {
         this.addChatMessage(username, msg, channel);
         this.addChatToOverlay(username, msg);
+        this._onChatUpdate?.();
+      };
+      // 💬 سجل الشات العام عند الدخول (بلا عدّ للإنجازات)
+      this.world._onChatHistory = (list) => {
+        if (!this._chatMessageCache) this._chatMessageCache = [];
+        if (this._chatMessageCache.length) return;
+        for (const m of list.slice(-20)) {
+          if (m && m.username && m.message) this._chatMessageCache.push({ username: m.username, msg: m.message, channel: m.channel || "general" });
+        }
+        this._filterChatMessages();
+        this._onChatUpdate?.();
       };
     }
     const chatToggle = document.getElementById("chat-toggle-btn");
@@ -589,7 +600,6 @@ export class GameUI {
     const playerEl = document.getElementById("chat-overlay-player");
     if (msgEl) msgEl.textContent = msg;
     if (playerEl) playerEl.textContent = `${username}:`;
-    if (this.achievements) this.achievements.updateProgress('chat_messages', 1);
   }
 
   updatePlayerPanel(players) {
