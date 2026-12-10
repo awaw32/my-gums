@@ -39,11 +39,14 @@ export function canUpgradeKingdomBuilding(levels, economy, buildingId) {
   if (current >= def.maxLevel) return { allowed: false, reason: "المبنى في أقصى مستواه" };
   const palace = levels.chiefPalace || 0;
   if (buildingId !== "chiefPalace" && current >= palace) {
-    return { allowed: false, reason: `ارفع بيت الزعيم أولًا (المستوى ${palace})` };
+    return { allowed: false, reason: `ارفع بيت الزعيم إلى المستوى ${current + 1} أولًا` };
   }
   const cost = computeKingdomBuildingCost(buildingId, current);
   for (const [res, val] of Object.entries(cost)) {
-    if (!economy.canAfford(res, val)) return { allowed: false, reason: `تحتاج ${val} ${res}`, cost };
+    if (!economy.canAfford(res, val)) {
+      const have = Math.floor(economy.resources?.[res] || 0);
+      return { allowed: false, reason: `ينقصك ${RES_ICON[res] || ""} ${val - have} ${RES_NAME[res] || ""}`.replace(/\s+/g, " ").trim(), cost };
+    }
   }
   return { allowed: true, cost };
 }
@@ -182,3 +185,4 @@ export function renderKingdomBuildings(kb, _economy) {
 }
 
 const RES_ICON = { cash: "💵", gold: "🪙", hammers: "🔨", scrolls: "📜", gems: "💎" };
+const RES_NAME = { cash: "مال", gold: "ذهب", hammers: "مطارق", scrolls: "مخطوطات", gems: "جواهر" };
