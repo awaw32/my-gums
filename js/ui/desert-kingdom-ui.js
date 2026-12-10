@@ -431,14 +431,7 @@ function buildLandsScreen() {
   div.innerHTML = `
     <div class="dk-lands-vignette"></div>
 
-    <button class="dk-hud-toggle" id="dk-hud-toggle" type="button" aria-expanded="true" title="إخفاء/إظهار الأيقونات">
-      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-        <path d="M6 15 L12 9 L18 15" fill="none" stroke="currentColor" stroke-width="2.6"
-          stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      <span class="dk-hud-toggle-label">القائمة</span>
-      <span class="dk-hud-toggle-dot dk-hidden"></span>
-    </button>
+
 
     <div class="dk-hud-block" id="dk-hud-block">
       <div class="dk-icon-row" id="dk-icon-row"></div>
@@ -453,7 +446,18 @@ function buildLandsScreen() {
       </div>
     </div>
 
-    <div id="lands-village-info" class="dk-village-pill"></div>
+    <!-- القرية في الوسط وزر القائمة على يسارها -->
+    <div class="dk-village-row">
+      <div id="lands-village-info" class="dk-village-pill"></div>
+      <button class="dk-hud-toggle" id="dk-hud-toggle" type="button" aria-expanded="true" title="إخفاء/إظهار الأيقونات">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <path d="M6 15 L12 9 L18 15" fill="none" stroke="currentColor" stroke-width="2.6"
+          stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="dk-hud-toggle-label">القائمة</span>
+      <span class="dk-hud-toggle-dot dk-hidden"></span>
+    </button>
+    </div>
 
     <!-- 🧭 «ماذا تبقّى لك»: خطوات القرية بالترتيب، تحت شريط العملات -->
     <div class="dk-guide" id="dk-guide" aria-label="ماذا تبقّى لك"></div>
@@ -744,6 +748,17 @@ function renderLandsBuildings(ui) {
   bindHudToggle();
   renderMissionChips(ui);
   renderQuickLinks(ui);
+  syncMenuOffset();
+  requestAnimationFrame(syncMenuOffset);
+}
+
+/** «ماذا تبقّى لك» ينزل تحت القائمة حين تكون مفتوحة (ارتفاعها صف أو صفان حسب المستوى) */
+function syncMenuOffset() {
+  const block = document.getElementById("dk-hud-block");
+  const lands = block?.closest(".dk-lands");
+  if (!lands) return;
+  const h = block.classList.contains("dk-collapsed") ? 0 : block.offsetHeight;
+  lands.style.setProperty("--dk-menu-h", `${h}px`);
 }
 
 /** زر إخفاء/إظهار صفّ الأيقونات وشرائح المهام — يبقى محفوظاً بين الجلسات */
@@ -756,6 +771,7 @@ function bindHudToggle() {
     block.classList.toggle("dk-collapsed", hidden);
     btn.classList.toggle("is-collapsed", hidden);
     btn.setAttribute("aria-expanded", String(!hidden));
+    syncMenuOffset();
     layoutLandsCanvas();
   };
 

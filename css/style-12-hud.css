@@ -264,17 +264,45 @@ body #top-bar .top-res-minor .top-res {
   justify-content: center; height: 26px !important; padding: 2px 6px !important; min-width: 0;
 }
 body #top-bar .top-res-minor .top-res:not([style*="none"]) { display: inline-flex; }
-body #top-bar .top-res .res-val { font-variant-numeric: tabular-nums; white-space: nowrap; }
+body #top-bar .top-res .res-val {
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+  overflow: visible !important; text-overflow: clip !important; max-width: none !important;
+}
+body #top-bar .top-res-primary .top-res { padding: 2px 5px !important; gap: 3px !important; }
+body #top-bar .top-res-primary .res-val { font-size: 0.78rem !important; letter-spacing: -0.2px; }
 
-body.dk-lands-mode #lands-village-info.dk-village-pill { top: calc(var(--safe-t, 0px) + 96px) !important; }
+/* 🏠 مباني القرية أصغر قليلًا، وقاعدتها تبقى على منصّتها */
+body .dk-building .dk-b-art { transform: scale(0.84); transform-origin: 50% 92%; }
 
+/* صف القرية: الاسم في الوسط وزر القائمة على يساره */
+body.dk-lands-mode .dk-village-row {
+  position: absolute; top: calc(var(--safe-t, 0px) + 96px); left: 8px; right: 8px; z-index: 26;
+  display: flex; align-items: center; justify-content: center; gap: 8px; direction: rtl; pointer-events: none;
+}
+body.dk-lands-mode .dk-village-row > * { pointer-events: auto; }
+body.dk-lands-mode .dk-village-row #lands-village-info.dk-village-pill {
+  position: static !important; transform: none !important; top: auto !important; left: auto !important; margin: 0 !important;
+}
+body.dk-lands-mode .dk-village-row .dk-hud-toggle {
+  position: relative !important; top: auto !important; left: auto !important;
+  flex: 0 0 auto; width: auto !important; height: 40px !important; padding: 0 12px !important;
+  display: inline-flex !important; align-items: center; gap: 5px; border-radius: 12px !important;
+  background: linear-gradient(180deg, #ffe9a8, #e9b949 60%, #c88f22) !important;
+  border: 2px solid #fff1c2 !important; color: #3a2312 !important;
+  box-shadow: 0 2px 0 #7a4f12, 0 3px 8px rgba(0, 0, 0, 0.3) !important;
+}
+body.dk-lands-mode .dk-village-row .dk-hud-toggle .dk-hud-toggle-label { display: inline !important; font-size: 0.72rem; font-weight: 900; }
+body.dk-lands-mode .dk-village-row .dk-hud-toggle .dk-hud-toggle-dot { position: absolute; top: -3px; left: -3px; }
+
+/* القائمة تنسدل تحت صف القرية، و«ماذا تبقّى لك» ينزل تحتها */
+body.dk-lands-mode .dk-hud-block { top: calc(var(--safe-t, 0px) + 142px) !important; z-index: 24 !important; }
+body.dk-lands-mode .dk-icon-row { padding-left: 6px !important; }
 body.dk-lands-mode .dk-guide {
-  top: calc(var(--safe-t, 0px) + 142px);
+  top: calc(var(--safe-t, 0px) + 144px + var(--dk-menu-h, 0px));
   bottom: auto;
+  transition: top 0.2s ease;
 }
 
-body.dk-lands-mode .dk-hud-toggle { top: calc(var(--safe-t, 0px) + 228px) !important; }
-body.dk-lands-mode .dk-hud-block { top: calc(var(--safe-t, 0px) + 228px) !important; }
 /* كل أيقونات القائمة ظاهرة: تلتف إلى صف ثانٍ بدل أن تختفي خارج الشاشة */
 body.dk-lands-mode .dk-icon-row { flex-wrap: wrap !important; overflow: visible !important; }
 
