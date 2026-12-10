@@ -14,6 +14,11 @@ export function sharesWorldWith(myMode, theirMode) {
   return myMode === "campaign" || myMode === "battle_royale" || myMode === "extraction";
 }
 
+/** 🌊🤝 في الحشد التعاوني يرى اللاعب أعضاء فريقه فقط (js/modes/horde-coop.js) */
+export function isCoopMate(w, myMode, theirMode, name) {
+  return myMode === "horde" && theirMode === "horde" && !!w?._coopMates?.has?.(name);
+}
+
 export class NetworkSync {
   constructor(apiBase, username) {
     this.apiBase = apiBase;
@@ -272,7 +277,7 @@ export class NetworkSync {
       if (!name || name === this.username) continue;
       // 🗺️ لا نعرض إلا من هم في الوضع نفسه (العالم المفتوح أو المعركة الملكية)،
       // وأوضاع الكهف/الحشد/الاستخراج فردية فلا يظهر فيها أحد.
-      if (!sharesWorldWith(myMode, p.mode || "campaign")) continue;
+      if (!sharesWorldWith(myMode, p.mode || "campaign") && !isCoopMate(w, myMode, p.mode, name)) continue;
       activeUsernames.add(name);
       const x = p.x_position ?? w.W / 2 + (Math.random() - 0.5) * 400;
       const y = p.y_position ?? w.H / 2 + (Math.random() - 0.5) * 400;
@@ -587,6 +592,19 @@ export class NetworkSync {
         if (w.store) w.store.set('notification', { text: `🆘 ${msg.playerName} يطلب النجدة!`, t: Date.now() });
         if (w._onTribeHelp) w._onTribeHelp(msg.x, msg.y, msg.playerName);
         break;
+      case "voice_peers":
+      case "voice_peer_joined":
+      case "voice_peer_left":
+      case "voice_signal":
+        window._voiceChat?.handle?.(msg)?.catch?.(() => {});
+        break;
+      case "voice_error":
+        if (w.store) w.store.set('notification', { text: `🎙️ ${msg.reason || 'تعذر تشغيل الصوت'}`, t: Date.now() });
+        window._voiceChat?.stop?.();
+        break;
+      case "coop_horde_state":
+        w._activeMode?.onCoopState?.(msg);
+        break;
       case "raid_allies":
         w._raidAllies = new Set(Array.isArray(msg.allies) ? msg.allies : []);
         break;
@@ -633,11 +651,13 @@ export class NetworkSync {
       case "br_bandit_spawn":
         if (w.mode === "battle_royale" && msg.bandit) w.bandits.push(msg.bandit);
         break;
+      // 👑 المباراة يحسمها الخادم (server/logic/brMatch.js). كانت رسالة br_match_end من
+      // أي عضو تُظهر شاشة الفوز للجميع وتطلب مكافأة لكلٍّ منهم
       case "br_player_eliminated":
-        if (w.store) w.store.set('notification', { text: `💀 ${msg.playerId} قُتل بواسطة ${msg.by}`, t: Date.now() });
-        break;
-      case "br_match_end":
-        if (w.mode === "battle_royale") { w.matchEnded = true; w.matchStarted = false; if (this.onBRMatchEnd) this.onBRMatchEnd(msg); }
+      case "br_player_extracted":
+      case "br_match_result":
+      case "br_duel_result":
+        w._onBrServerMessage?.(msg);
         break;
       case "equip_weapon_ack":
         if (msg.ok === false) {

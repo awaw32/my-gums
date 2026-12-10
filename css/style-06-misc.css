@@ -1086,14 +1086,14 @@ body.dk-war-mode .notification-container { top: auto !important; bottom: calc(26
 .mode-hud.mh-cave { --mh-a: #c39bff; --mh-b: #3a1f6b; --mh-bg: rgba(14, 10, 26, 0.88); }
 .mh-card {
   position: fixed; z-index: 55; left: 8px; top: calc(var(--safe-t, 0px) + 78px);
-  width: min(250px, 62vw); padding: 8px 10px 8px; border-radius: 14px;
+  width: min(270px, 66vw); padding: 8px 10px 8px; border-radius: 14px;
   background: var(--mh-bg); border: 2px solid var(--mh-a);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(0, 0, 0, 0.35);
   color: #fff; font-family: Cairo, sans-serif;
 }
 .mh-head { display: flex; align-items: center; gap: 6px; }
 .mh-icon { font-size: 1.2rem; }
-.mh-name { font-weight: 800; font-size: 0.78rem; color: var(--mh-a); flex: 1; white-space: nowrap; }
+.mh-name { font-weight: 800; font-size: 0.78rem; color: var(--mh-a); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mh-big-wrap { display: flex; align-items: baseline; gap: 4px; }
 .mh-big-label { font-size: 0.62rem; color: #e8d9c0; }
 .mh-big { font-weight: 900; font-size: 1.35rem; line-height: 1; color: #fff; text-shadow: 0 0 10px var(--mh-a); font-variant-numeric: tabular-nums; }
@@ -1107,6 +1107,22 @@ body.dk-war-mode .notification-container { top: auto !important; bottom: calc(26
 }
 .mh-chip.hot { background: var(--mh-a); color: #1a0e04; border-color: transparent; animation: mh-pulse 0.9s infinite; }
 @keyframes mh-pulse { 50% { transform: scale(1.07); } }
+
+/* زر طيّ البطاقة: مطوية = سطر الاسم والوقت والشارات فقط، والشنطة تُفتح بلمسة */
+.mh-toggle {
+  pointer-events: auto; flex: none; width: 30px; height: 30px; margin-inline-start: 2px;
+  border-radius: 9px; border: 1.5px solid var(--mh-a); background: rgba(255, 255, 255, 0.1);
+  color: var(--mh-a); font-size: 0.95rem; line-height: 1; display: flex; align-items: center; justify-content: center;
+  cursor: pointer; touch-action: manipulation;
+}
+.mh-toggle:active { transform: scale(0.9); }
+.mode-hud.mh-collapsed .mh-card { width: auto; max-width: min(270px, 66vw); padding: 6px 8px; }
+.mode-hud.mh-collapsed .mh-bar,
+.mode-hud.mh-collapsed .mh-objective,
+.mode-hud.mh-collapsed .mh-loot-slots,
+.mode-hud.mh-collapsed .mh-loot-sum { display: none; }
+.mode-hud.mh-collapsed .mh-loot { border-top: 0; margin-top: 0; padding-top: 0; }
+.mode-hud.mh-collapsed .mh-chips { margin-top: 4px; }
 
 .mh-banner {
   position: fixed; z-index: 95; left: 50%; top: 46%; transform: translate(-50%, -50%) scale(0.6);
@@ -1452,3 +1468,12 @@ body.dk-war-mode .notification-container { top: auto !important; bottom: calc(26
 .ay-role span { font-size: 0.7rem; font-weight: 700; white-space: nowrap; }
 .ay-role.locked { opacity: 0.6; }
 .ay-role.locked img { filter: grayscale(1); }
+
+/* زر اللغة في شاشة الدخول */
+#name-overlay .login-card { position: relative; }
+#name-overlay .login-lang {
+  display: block; margin: -6px 0 8px auto;
+  background: rgba(255, 245, 220, 0.12); color: #ffe6a6;
+  border: 1px solid rgba(200, 162, 90, 0.6); border-radius: 999px;
+  padding: 4px 12px; font-size: 0.8rem; font-weight: 700; cursor: pointer;
+}

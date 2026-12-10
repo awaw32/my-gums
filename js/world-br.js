@@ -305,8 +305,10 @@ export function injectBRMethods(WorldMap) {
     this._checkBRWinner();
   };
 
+  /** 👑 الفائز يعلنه الخادم (br_match_result)؛ محليًا نحسم فقط مباراة بلا خادم
+   *  (لا اتصال) حتى لا يعلن عميلٌ فوزه وحده بقائمة لاعبين ناقصة */
   WorldMap.prototype._checkBRWinner = function () {
-    if (!this.matchStarted) return;
+    if (!this.matchStarted || this._activeBrMatchId) return;
     let aliveCount = 0;
     for (const [, p] of this.otherPlayers) {
       if (p.username !== this.username && p.br_alive !== false) aliveCount++;
@@ -407,6 +409,41 @@ export function injectBRMethods(WorldMap) {
       ctx.fillStyle = "#ff6600";
       ctx.fillRect(-14, -22, 28 * hpPct, 3);
       ctx.restore();
+    }
+  };
+
+  /** 👑 رسائل المباراة من الخادم (js/network-sync.js) */
+  WorldMap.prototype._onBrServerMessage = function (msg) {
+    if (this.mode !== "battle_royale") return;
+    const me = this.username;
+    const note = (text) => { if (this.store) this.store.set("notification", { text, t: Date.now() }); };
+    if (msg.type === "br_player_eliminated") {
+      if (msg.playerId === me) {
+        if (!this.matchEnded) {
+          if (this.leader) this.leader.hp = 0;
+          this.killFeed.push({ text: `💀 ${msg.by} أخرجك من المباراة`, time: 3 });
+          this._endBRMatch("eliminated");
+        }
+        return;
+      }
+      const p = this.otherPlayers.get(msg.playerId);
+      if (p) p.br_alive = false;
+      if (msg.by === me) this.brKills = Number.isFinite(msg.kills) ? msg.kills : this.brKills + 1;
+      const by = msg.by === "zone" ? "العاصفة" : msg.by === "bandit" ? "قطاع الطرق" : msg.by === "left" ? "الانسحاب" : msg.by;
+      const text = `💀 ${msg.playerId} خرج بواسطة ${by}`;
+      this.killFeed.push({ text, time: 3 });
+      note(text);
+    } else if (msg.type === "br_player_extracted") {
+      if (msg.playerId !== me) note(`🚁 ${msg.playerId} أخلى وخرج من المباراة`);
+    } else if (msg.type === "br_match_result") {
+      if (this.matchEnded) return;
+      this._endBRMatch(msg.winner === me ? "winner" : "timeout");
+    } else if (msg.type === "br_duel_result") {
+      if (!msg.ok) { note(`⚔️ ${msg.reason || "تعذر الهجوم"}`); return; }
+      if (msg.won) {
+        if (this.leader && this.leader.hp <= 0) this.leader.hp = Math.round((this.leader.maxHp || 120) * 0.3);
+        note(`⚔️ هزمت ${msg.opponent}!`);
+      }
     }
   };
 }

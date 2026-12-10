@@ -59,12 +59,58 @@ let _dropIdCounter = 0;
 const DROP_CLEANUP_MS = 60000;
 
 const proximity = require("../logic/proximity");
+const { createCoopHorde, COOP_MODE } = require("../logic/coopHorde");
+const { createBrMatches } = require("../logic/brMatch");
+const { createVoiceRooms } = require("../logic/voiceSignal");
 const { startResearch, finishResearchNow, settleResearch, researchState } = require("../db/research");
 
 function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards }) {
 
   // مباريات المعركة الملكية النشطة: username → { matchId, startedAt } (من الخادم فقط)
   const activeBrMatches = new Map();
+
+  // 🌊🤝 غرف الحشد التعاوني لكل حزب (server/logic/coopHorde.js)
+  const coopHorde = createCoopHorde();
+  const sendCoopState = (room) => {
+    const msg = JSON.stringify(coopHorde.publicState(room));
+    for (const name of room.members.keys()) {
+      const cl = worldClients.get(name);
+      if (cl && !cl._disconnectedAt && cl.ws.readyState === 1) cl.ws.send(msg);
+    }
+  };
+  const coopLeave = (name) => {
+    const room = coopHorde.leave(name);
+    if (room && room.members.size) sendCoopState(room);
+  };
+
+  // 🎙️ غرف الصوت للحزب: إشارات WebRTC فقط (server/logic/voiceSignal.js)
+  const voiceRooms = createVoiceRooms();
+  const sendTo = (name, obj) => {
+    const cl = worldClients.get(name);
+    if (cl && !cl._disconnectedAt && cl.ws.readyState === 1) cl.ws.send(JSON.stringify(obj));
+  };
+  const voiceLeave = (name) => {
+    const r = voiceRooms.leave(name);
+    if (r) for (const p of r.peers) sendTo(p, { type: "voice_peer_left", username: name });
+  };
+
+  // 👑 مباريات المعركة الملكية على الخادم (server/logic/brMatch.js)
+  const brMatches = createBrMatches();
+  const sendToMatch = (m, obj) => {
+    const msg = JSON.stringify(obj);
+    for (const name of m.members) {
+      const cl = worldClients.get(name);
+      if (cl && !cl._disconnectedAt && cl.ws.readyState === 1) cl.ws.send(msg);
+    }
+  };
+  /** سقوط لاعب في المباراة: يُبث للأعضاء، وإن حُسمت المباراة تُعلن النتيجة */
+  const brEliminate = (name, by) => {
+    const r = brMatches.eliminate(name, by);
+    if (!r.ok) return r;
+    sendToMatch(r.match, { type: "br_player_eliminated", playerId: name, by: r.killer || by || "zone", kills: r.killer ? r.match.kills.get(r.killer) : undefined });
+    if (r.ended) sendToMatch(r.match, brMatches.resultMsg(r.match));
+    return r;
+  };
 
   // تنظيف اللاعبين المنقطعين كل 10 ثوانٍ (مهلة 30 ثانية)
   setInterval(() => {
@@ -75,6 +121,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     for (const [name, c] of worldClients) {
       if (c._disconnectedAt && now - c._disconnectedAt > 30000) {
         worldClients.delete(name);
+        coopLeave(name);
+        brEliminate(name, "left");
+        voiceLeave(name);
         const leaveMsg = JSON.stringify({ type: "player_left", username: name });
         worldClients.forEach((cl) => { if (cl.ws.readyState === 1) cl.ws.send(leaveMsg); });
         logger.info({ username: name }, "[WorldWS] cleanup after disconnect timeout");
@@ -109,6 +158,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   }
 
   function flushWorld() {
+    for (const room of coopHorde.tick()) sendCoopState(room);
+    for (const m of brMatches.tick()) sendToMatch(m, brMatches.resultMsg(m));
     const list = [];
     worldClients.forEach((c) => {
       // 👻 المنقطع تُحفظ حالته 30ث لإعادة الاتصال، لكنه لا يُعرض كشبح متجمّد
@@ -378,6 +429,13 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             }
             c.mode = newMode;
             c._modeChangedAt = now;
+            if (prevMode === COOP_MODE) coopLeave(c.username);
+            if (prevMode === "battle_royale") brEliminate(c.username, "left");
+            if (newMode === COOP_MODE && c._coopWanted) {
+              const room = coopHorde.join(c);
+              if (room) sendCoopState(room);
+            }
+            c._coopWanted = false;
             // ⏱️ بداية جولة النمط بساعة الخادم: مكافأة نهايتها تُقاس بالزمن الفعلي
             if (pveModeRewards?.isTimedMode?.(newMode)) c._modeRun = { mode: newMode, startedAt: now };
             // 🏴 دخول الغارة: حماية قصيرة عند الظهور، والحقيبة تبدأ فارغة
@@ -483,6 +541,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (c && c.ws === ws) {
           c._explicitLeave = true;
           worldClients.delete(username);
+          coopLeave(username);
+          brEliminate(username, "left");
+          voiceLeave(username);
           const despawnMsg = JSON.stringify({ type: "player_despawn", username });
           worldClients.forEach((cl) => {
             if (cl.ws.readyState === 1) cl.ws.send(despawnMsg);
@@ -603,6 +664,22 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (!c || !tc) return;
         if (tc._disconnectedAt) {
           if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "الخصم غادر العالم" }));
+          return;
+        }
+        // 👑 مبارزة داخل المعركة الملكية: الخادم يحسمها، والخاسر يخرج من المباراة
+        if (c.mode === "battle_royale" && tc.mode === "battle_royale") {
+          const block = brMatches.duelBlock(username, targetName, c.x, c.y, tc.x, tc.y);
+          if (block) {
+            if (ws.readyState === 1) ws.send(JSON.stringify({ type: "br_duel_result", ok: false, reason: block, opponent: targetName }));
+            return;
+          }
+          const battle = simulatePvPFull(c, tc);
+          const winner = battle.attackerWon ? username : targetName;
+          const loser = battle.attackerWon ? targetName : username;
+          for (const [cl, won] of [[c, battle.attackerWon], [tc, !battle.attackerWon]]) {
+            if (cl.ws.readyState === 1) cl.ws.send(JSON.stringify({ type: "br_duel_result", ok: true, won, opponent: cl === c ? targetName : username }));
+          }
+          brEliminate(loser, winner);
           return;
         }
         // 🗺️ القتال الحر في العالم المفتوح فقط، وبين لاعبين في الوضع نفسه
@@ -950,6 +1027,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const c = worldClients.get(username);
         if (!c) return;
         const code = generatePartyCode();
+        if (c.partyCode !== code) voiceLeave(username);
         c.partyCode = code;
         if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ type: "party_created", code }));
       } else if (msg.type === "party_join" && username) {
@@ -961,6 +1039,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ type: "party_join_failed", reason: "كود غير صحيح" }));
           return;
         }
+        if (c.partyCode !== code) voiceLeave(username);
         c.partyCode = code;
         const joinedMsg = JSON.stringify({ type: "party_member_joined", username: esc(username), code });
         worldClients.forEach((cl) => { if (cl.partyCode === code && cl.ws.readyState === 1) cl.ws.send(joinedMsg); });
@@ -977,6 +1056,16 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const matchId = `br_${Date.now()}_${generatePartyCode()}`;
         const startedAt = Date.now();
         const brMsg = JSON.stringify({ type: "br_match_start", matchId, mapSize: msg.mapSize, matchDuration: msg.matchDuration });
+        // 👑 أعضاء المباراة على الخادم: من في المجموعة وداخل المعركة الملكية فعلًا
+        const brMembers = [];
+        worldClients.forEach((c) => {
+          if (!inSameBrGroup(c, brClient) || c._disconnectedAt) return;
+          // من هو حيّ في مباراة جارية يبقى فيها (كما في activeBrMatches)
+          const cur = c === brClient ? null : brMatches.matchOf(c.username);
+          if (cur && !cur.ended && cur.alive.has(c.username)) return;
+          if (c === brClient || c.mode === "battle_royale") brMembers.push(c.username);
+        });
+        brMatches.start(matchId, brMembers, msg.matchDuration);
         worldClients.forEach((c) => {
           if (inSameBrGroup(c, brClient)) {
             c._activeBrMatchId = matchId;
@@ -1003,28 +1092,37 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         worldClients.forEach((c) => { if (inSameBrGroup(c, brClient) && c.ws.readyState === 1) c.ws.send(bMsg); });
         if (broadcastBus) broadcastBus.publish("br_bandit_spawn", { partyCode: brClient.partyCode, bandit: msg.bandit });
       } else if (msg.type === "br_player_eliminated" && username) {
-        const brClient = worldClients.get(username);
-        if (!brClient || !brClient.br_alive) return;
-        const eMsg = JSON.stringify({ type: "br_player_eliminated", playerId: msg.playerId, by: msg.by });
-        worldClients.forEach((c) => { if (inSameBrGroup(c, brClient) && c.ws.readyState === 1) c.ws.send(eMsg); });
-        if (broadcastBus) broadcastBus.publish("br_player_eliminated", { partyCode: brClient.partyCode, playerId: msg.playerId, by: msg.by });
+        // 👑 لا يُعلن لاعبٌ سقوط غيره: الساقط بالمنطقة أو قطاع الطرق يبلغ عن نفسه،
+        // وسقوط المبارزات يحسمه الخادم في resolve_pvp
+        if (msg.playerId !== username) return;
+        const by = msg.by === "bandit" ? "bandit" : "zone";
+        brEliminate(username, by);
       } else if (msg.type === "br_match_end" && username) {
-        const brClient = worldClients.get(username);
-        if (!brClient || !brClient.br_alive) return;
-        const endMsg = JSON.stringify({ type: "br_match_end", winner: msg.winner, kills: msg.kills });
-        worldClients.forEach((c) => { if (inSameBrGroup(c, brClient) && c.ws.readyState === 1) c.ws.send(endMsg); });
-        if (broadcastBus) broadcastBus.publish("br_match_end", { partyCode: brClient.partyCode, winner: msg.winner, kills: msg.kills });
+        // نهاية المباراة يعلنها الخادم (br_match_result). من العميل نقبل الإخلاء فقط
+        if (msg.reason === "extraction") {
+          const r = brMatches.extract(username);
+          if (r.ok) {
+            sendToMatch(r.match, { type: "br_player_extracted", playerId: username });
+            if (r.ended) sendToMatch(r.match, brMatches.resultMsg(r.match));
+          }
+        }
       } else if (msg.type === "br_claim_reward" && username && battleRoyaleRewards) {
         // 🛡️ حد أقصى يومي سيرفري + معرف مباراة فريد matchId لمنع تكرار المكافأة
         // 🛡️ المعرّف ووقت البدء من الخادم فقط: قبول msg.matchId كان يسمح بإرسال معرّف
         // جديد كل مرة، فتسقط حماية «مباراة واحدة = مكافأة واحدة» بالكامل.
         const active = activeBrMatches.get(username) || null;
-        const check = plausibleBrClaim({
+        // 👑 المكافأة للفائز أو لمن أخلى فقط، وبقتلى الخادم
+        const tracked = brMatches.matchOf(username);
+        const sameMatch = !!tracked && tracked.id === active?.matchId;
+        const outcome = brMatches.outcomeOf(username);
+        const serverKills = sameMatch ? brMatches.killsOf(username) : 0;
+        let check = plausibleBrClaim({
           matchStartedAt: active?.startedAt,
-          kills: msg.kills,
+          kills: Math.min(serverKills, Math.max(0, Math.floor(Number(msg.kills) || 0))),
           requestedGems: msg.gems,
           requestedGold: msg.gold,
         });
+        if (check.ok && sameMatch && outcome !== "winner" && outcome !== "extracted") check = { ok: false, reason: "not_winner" };
         const result = check.ok
           ? battleRoyaleRewards.claimReward(username, check.gems, check.gold, active.matchId)
           : { ok: false, reason: check.reason };
@@ -1039,6 +1137,36 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (ws.readyState === 1) {
           ws.send(JSON.stringify({ type: "br_claim_reward_response", ...result }));
         }
+      } else if (msg.type === "voice_join" && username) {
+        const c = worldClients.get(username);
+        const r = voiceRooms.join(username, c?.partyCode);
+        if (!r.ok) { sendTo(username, { type: "voice_error", reason: r.reason }); return; }
+        sendTo(username, { type: "voice_peers", peers: r.peers });
+        for (const p of r.peers) sendTo(p, { type: "voice_peer_joined", username });
+      } else if (msg.type === "voice_leave" && username) {
+        voiceLeave(username);
+      } else if (msg.type === "voice_signal" && username) {
+        const to = String(msg.to || "");
+        if (voiceRooms.signalBlock(username, to, msg.data)) return;
+        sendTo(to, { type: "voice_signal", from: username, data: msg.data });
+      } else if (msg.type === "coop_horde_join" && username) {
+        // 🌊🤝 دخول الحشد مع الحزب: غرفة مشتركة لكود الحزب
+        // الطلب قد يسبق رسالة الموقع التي تُبدّل الوضع إلى horde: يُحفظ ويُنفّذ عند التبديل
+        const c = worldClients.get(username);
+        if (c && c.mode !== COOP_MODE && c.partyCode) c._coopWanted = true;
+        else {
+          const room = c && c.mode === COOP_MODE ? coopHorde.join(c) : null;
+          if (room) sendCoopState(room);
+          else if (ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_horde_solo" }));
+        }
+      } else if (msg.type === "coop_horde_kill" && username) {
+        coopHorde.reportKills(username, msg.n);
+      } else if (msg.type === "coop_horde_boss_hit" && username) {
+        coopHorde.hitBoss(username, msg.dmg);
+      } else if (msg.type === "coop_horde_down" && username) {
+        coopHorde.markDown(username);
+      } else if (msg.type === "coop_horde_leave" && username) {
+        coopLeave(username);
       } else if (msg.type === "pve_run_start" && username && pveModeRewards) {
         // ⏱️ جولة جديدة (أول دخول أو «العب مجددًا» داخل النمط نفسه)
         const c = worldClients.get(username);

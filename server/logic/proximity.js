@@ -31,10 +31,13 @@ function visibleFor(viewer, entries, allianceOf = () => "") {
   const out = [];
   for (const e of entries) {
     if (e.username === viewer.username) continue;
+    const c = e._c;
+    const partyMate = !!viewer.partyCode && c.partyCode === viewer.partyCode;
+    // 🌊🤝 الحشد فردي إلا مع أعضاء حزبك (الحشد التعاوني)
+    if (mode === "horde" && e.mode === "horde" && partyMate) { out.push(e); continue; }
     if (!sharesWorld(mode, e.mode)) continue;
     if (mode === "battle_royale") { out.push(e); continue; }
-    const c = e._c;
-    const mate = (viewer.partyCode && c.partyCode === viewer.partyCode) || (vAlliance && allianceOf(c) === vAlliance);
+    const mate = partyMate || (vAlliance && allianceOf(c) === vAlliance);
     const near = Number.isFinite(viewer.x) && Number.isFinite(c.x) && Math.hypot(viewer.x - c.x, viewer.y - c.y) <= PROX_RADIUS;
     if (mate || near) out.push(e);
   }

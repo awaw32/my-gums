@@ -180,6 +180,48 @@ export function showResourceSources(ui, cost, { title = "الموارد غير �
   return el;
 }
 
+/** من أين ترفع قوتك — حين يمنعك وحش أقوى منك من البناء */
+export const POWER_SOURCES = [
+  { dest: "army", text: "ارفع مستوى الجنود وطوّر التدريب" },
+  { dest: "weapons", text: "اشترِ سلاحًا أقوى أو رقِّ سلاحك" },
+  { dest: "knowledge", text: "أبحاث القتال ترفع الضرر والصحة" },
+  { dest: "map", text: "اصطد الوحوش لترفع مستواك" },
+];
+
+export function showPowerSources(ui, need, have, { title = "قوتك غير كافية" } = {}) {
+  if (typeof document === "undefined") return null;
+  document.getElementById("res-source-overlay")?.remove();
+  const n = Math.ceil(Number(need) || 0), h = Math.floor(Number(have) || 0);
+  const pct = n > 0 ? Math.min(100, Math.round((h / n) * 100)) : 100;
+  const el = document.createElement("div");
+  el.id = "res-source-overlay";
+  el.className = "res-source-overlay";
+  el.innerHTML = `
+    <div class="rso-card" role="dialog" aria-label="${esc(title)}">
+      <button type="button" class="rso-x" data-close aria-label="إغلاق">✕</button>
+      <div class="rso-title">${esc(title)}</div>
+      <div class="rso-sub">ارفع قوتك ثم ارجع وقاتل الحارس</div>
+      <div class="rso-res">
+        <div class="rso-head"><span style="font-size:1.6rem">⚔️</span>
+          <div class="rso-name"><b>القوة</b><small>ينقصك <span class="rso-miss">${formatNumber(Math.max(1, n - h))}</span> · معك ${formatNumber(h)} من ${formatNumber(n)}</small></div>
+        </div>
+        <div class="rso-bar"><i style="width:${pct}%"></i></div>
+        ${POWER_SOURCES.map((s) => {
+          const d = DESTINATIONS[s.dest] || { icon: "➡️", label: s.dest };
+          return `<div class="rso-src"><span class="rso-src-ic">${d.icon}</span><span class="rso-src-t"><b>${esc(d.label)}</b><small>${esc(s.text)}</small></span>
+            <button type="button" class="rso-go" data-go="${esc(s.dest)}">اذهب</button></div>`;
+        }).join("")}
+      </div>
+    </div>`;
+  document.body.appendChild(el);
+  el.addEventListener("click", (e) => {
+    if (e.target === el || e.target.closest("[data-close]")) { el.remove(); return; }
+    const b = e.target.closest("[data-go]");
+    if (b) { el.remove(); goTo(ui, b.dataset.go); }
+  });
+  return el;
+}
+
 /** مستمع واحد للعبة كلها: أي زر يحمل data-need يفتح النافذة بدل الترقية */
 export function installNeedResHandler(ui) {
   if (typeof document === "undefined" || document._needResInstalled) return;

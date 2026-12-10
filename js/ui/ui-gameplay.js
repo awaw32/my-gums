@@ -2,6 +2,7 @@ import { formatNumber } from "../economy.js";
 import { ITEM_DEFS } from "../inventory.js";
 import { escapeHtml } from "../dom-utils.js";
 import { MODE_GUIDES, EXTRACTION_UPGRADES } from "../mode-progress.js";
+import { showResourceSources, showPowerSources } from "./resource-sources.js";
 
 export function injectGameplayMethods(GameUI) {
 
@@ -466,7 +467,7 @@ GameUI.prototype._openLandsUpgradeModal = function(id) {
         if (costEl) costEl.textContent = 'تكلفة الترقية: ' + newCostText;
         this.updateTopBar();
       } else {
-        this._landsToast('موارد غير كافية');
+        showResourceSources(this, b.currentUpgradeCost, { title: `ترقية ${b.name}` });
       }
     };
   }
@@ -1566,7 +1567,7 @@ GameUI.prototype.showBuildingModal = function(b, cardEl) {
       </div>
     </div>
     <button id="modal-action-btn" class="bm-action ${canFight && canAffordCost ? "bm-action-on" : "bm-action-off"}">
-      ${!canAffordCost ? `💰 تحتاج ${costText}` : canFight ? `⚔️ مقاتلة ${b.monsterName}` : `💥 قوة غير كافية (تحتاج ${b.currentMonsterPower.toFixed(0)})`}
+      ${!canAffordCost ? `💰 تحتاج ${costText} · من أين؟` : canFight ? `⚔️ مقاتلة ${b.monsterName}` : `💥 تحتاج قوة ${b.currentMonsterPower.toFixed(0)} · كيف أرفعها؟`}
     </button>
   `;
   overlay.classList.remove("hidden");
@@ -1583,9 +1584,12 @@ GameUI.prototype.showBuildingModal = function(b, cardEl) {
       this.doFight(b, cardEl);
     };
   } else if (actionBtn) {
+    // ينقصه شيء: الزر يفتح «من أين أجلب الناقص» بدل أن يغلق النافذة فقط
     actionBtn.onclick = () => {
       overlay.classList.add("hidden");
       document.body.classList.remove("modal-open");
+      if (!canAffordCost) showResourceSources(this, b.cost, { title: `بناء ${b.name}` });
+      else showPowerSources(this, b.currentMonsterPower, playerPower, { title: `قوتك لا تكفي لحارس ${b.name}` });
     };
   }
   overlay.onclick = (e) => {

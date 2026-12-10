@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
 import { missingResources, needAttr, needOrDisabled, RESOURCE_SOURCES } from "../js/ui/resource-sources.js";
 import { DESTINATIONS } from "../js/ui/goto.js";
@@ -35,5 +36,39 @@ describe("🧭 من أين أجلب المورد", () => {
     expect(formatCount(14000)).toBe("14.0K");
     expect(formatCount(250000)).toBe("250K");
     expect(formatCount(2500000)).toBe("2.5M");
+  });
+});
+
+describe("💪 من أين أرفع قوتي + طيّ بطاقة النمط", () => {
+  it("كل مصدر للقوة يقود إلى وجهة معروفة", async () => {
+    const { POWER_SOURCES } = await import("../js/ui/resource-sources.js");
+    expect(POWER_SOURCES.length).toBeGreaterThan(2);
+    for (const s of POWER_SOURCES) expect(DESTINATIONS[s.dest]).toBeTruthy();
+  });
+
+  it("نافذة القوة تعرض الناقص وتُغلق", async () => {
+    if (typeof document === "undefined") return;
+    const { showPowerSources } = await import("../js/ui/resource-sources.js");
+    const el = showPowerSources({}, 7000, 5740, { title: "قوتك لا تكفي" });
+    expect(el.textContent).toContain("قوتك لا تكفي");
+    expect(el.querySelectorAll(".rso-go").length).toBeGreaterThan(2);
+    el.querySelector("[data-close]").click();
+    expect(document.getElementById("res-source-overlay")).toBeNull();
+  });
+
+  it("بطاقة النمط تُطوى وتُفتح ويُحفظ اختيار اللاعب", async () => {
+    if (typeof document === "undefined") return;
+    const { mountModeHud, unmountModeHud, isModeHudCollapsed } = await import("../js/ui/mode-hud.js");
+    localStorage.removeItem("mh_collapsed");
+    mountModeHud("extraction");
+    expect(isModeHudCollapsed()).toBe(false);
+    document.querySelector(".mh-toggle").click();
+    expect(isModeHudCollapsed()).toBe(true);
+    unmountModeHud();
+    mountModeHud("horde");
+    expect(isModeHudCollapsed()).toBe(true);
+    document.querySelector(".mh-toggle").click();
+    expect(isModeHudCollapsed()).toBe(false);
+    unmountModeHud();
   });
 });
