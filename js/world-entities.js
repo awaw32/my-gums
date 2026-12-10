@@ -340,6 +340,13 @@ export function injectEntitiesMethods(WorldMap) {
       ctx.scale(1 / (u.facing || 1), 1);
     }
 
+    // 🐎 شارة الدور للوحدات الخاصة (فارس/كشّاف/حصار) فوق شريط الصحة
+    if (u.img) {
+      ctx.font = "11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(u.icon, 0, -34);
+    }
+
     // شريط الصحة فوق الرأس (كان يقطع الوجه)
     const hp = u.hp / u.maxHp;
     const uBarW = u.radius * 1.7;

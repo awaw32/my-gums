@@ -68,6 +68,8 @@ const PlayerSaveSchema = z.object({
     collectedTotal: z.number().min(0).max(1e15).optional(),
   }).strict().optional(),
   research: z.record(z.string().max(60), z.number().int().min(0).max(50)).optional(),
+  // 🪖 تشكيلة الجنود الثمانية (js/army.js) — أدوار معروفة فقط
+  armyFormation: z.array(z.enum(["warrior", "archer", "shield", "cavalry", "scout", "siege"])).max(8).optional(),
   xp: z.number().min(0).optional(),
   level: z.number().int().min(1).max(200).optional(),
   allianceLevel: z.number().int().min(0).max(100).optional(),

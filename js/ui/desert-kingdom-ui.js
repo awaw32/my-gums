@@ -21,6 +21,7 @@ import { weaponTier, weaponTierName } from "../combat/weapon-art.js";
 import { WEAPON_COMBAT_STATS } from "../combat-engine.js";
 import { computeLandsGuide } from "./lands-guide.js";
 import { needAttr, setNeed } from "./resource-sources.js";
+import { SOLDIER_ROLES, UNIT_UNLOCKS, sanitizeFormation } from "../army.js";
 
 const RES_ICON = {
   gold: "🪙",
@@ -1137,7 +1138,25 @@ const SOLDIER_CARDS = [
   { id: "warrior", name: "مقاتل", icon: "🗡️", img: "assets/images/army/warrior_scimitar_96.png", dmg: 5, range: 25, hp: 40, tint: "#c0692f" },
   { id: "archer", name: "قناص", icon: "🏹", img: "assets/images/army/archer_desert_96.png", dmg: 3, range: 60, hp: 25, tint: "#2e8f6f" },
   { id: "shield", name: "درع", icon: "🛡️", img: "assets/images/army/shield_bearer_96.png", dmg: 2, range: 20, hp: 70, tint: "#4a6fa5" },
+  { id: "cavalry", name: "فارس", icon: "🐎", img: "assets/images/army/horse_lancer_96.png", dmg: 6, range: 28, hp: 55, tint: "#8a4b1c" },
+  { id: "scout", name: "كشّاف", icon: "🦅", img: "assets/images/army/bedouin_scout_96.png", dmg: 3, range: 30, hp: 22, tint: "#b08a3a" },
+  { id: "siege", name: "مهندس حصار", icon: "💣", img: "assets/images/army/siege_engineer_96.png", dmg: 14, range: 120, hp: 30, tint: "#5a4636" },
 ];
+const CARD_BY_ID = Object.fromEntries(SOLDIER_CARDS.map((u) => [u.id, u]));
+
+/** 🪖 تشكيلة الجنود الثمانية: اضغط خانة لتبديل دورها بين الأدوار المفتوحة */
+function formationHtml(army) {
+  const f = sanitizeFormation(army.formation, army.unitLevel || 1);
+  return `
+    <div class="dk-ay-title">🪖 تشكيلة جنودك <span class="dk-ay-count">اضغط خانة لتبديلها</span></div>
+    <div class="dk-ay-slots">
+      ${f.map((r, i) => {
+        const u = CARD_BY_ID[r];
+        return `<button type="button" class="dk-ay-slot" data-slot="${i}" style="--tint:${u.tint}">
+          <img src="${u.img}" alt="" draggable="false"><span>${u.name}</span></button>`;
+      }).join("")}
+    </div>`;
+}
 
 function bar(pct, tint) {
   return `<div class="dk-ay-bar"><i style="width:${Math.max(0, Math.min(100, pct))}%;background:${tint}"></i></div>`;
@@ -1189,15 +1208,22 @@ function renderArmyYard(ui) {
     <!-- الكتائب -->
     <div class="dk-ay-title">⚔️ كتائب الجيش</div>
     <div class="dk-ay-units">
-      ${SOLDIER_CARDS.map(u => `
-        <div class="dk-ay-unit" style="--tint:${u.tint}">
+      ${SOLDIER_CARDS.map(u => {
+        const need = UNIT_UNLOCKS[u.id] || 1;
+        const locked = unitLvl < need;
+        return `
+        <div class="dk-ay-unit ${locked ? "locked" : ""}" style="--tint:${u.tint}" data-no-emoji>
+          ${locked ? `<div class="dk-ay-lock">🔒 جنود Lv.${need}</div>` : ""}
           <div class="dk-ay-unit-ic"><img src="${u.img}" alt="${u.name}" loading="lazy" draggable="false"></div>
           <div class="dk-ay-unit-name">${u.name}</div>
           <div class="dk-ay-unit-stats">
             <span>⚔ ${u.dmg}</span><span>🎯 ${u.range}</span><span>❤ ${u.hp}</span>
           </div>
-        </div>`).join("")}
+          ${SOLDIER_ROLES[u.id]?.desc ? `<div class="dk-ay-unit-desc">${SOLDIER_ROLES[u.id].desc}</div>` : ""}
+        </div>`;
+      }).join("")}
     </div>
+    ${formationHtml(army)}
 
     <!-- الترقيات -->
     <div class="dk-ay-title">🎖️ تطوير القوة</div>
@@ -1259,6 +1285,18 @@ function renderArmyYard(ui) {
       ui.updateTopBar?.();
       ui.showNotification?.(`⬆️ مستوى التدريب → ${army.trainingLevel}`);
     }
+  });
+  c.querySelectorAll(".dk-ay-slot").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const i = Number(btn.dataset.slot);
+      const role = army.cycleFormationSlot(i);
+      // الجنود المرافقون يُعاد تكوينهم فورًا خارج الأنماط
+      const w = ui.world;
+      if (w?.armyUnits && !w._activeMode && w.armyUnits.length) w.initArmyUnits(w.armyUnits.length);
+      ui._onSave?.();
+      ui.showNotification?.(`🪖 الخانة ${i + 1} ← ${CARD_BY_ID[role].name}`);
+      renderArmyYard(ui);
+    });
   });
   c.querySelectorAll(".dk-ay-wpn").forEach(btn => {
     btn.addEventListener("click", () => {

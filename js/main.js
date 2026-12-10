@@ -1,6 +1,6 @@
 import { GameEconomy, getXpForLevel } from "./economy.js";
 import { GameVillage } from "./village.js";
-import { GameArmy } from "./army.js";
+import { GameArmy, sanitizeFormation } from "./army.js";
 import { GameUI } from "./ui.js";
 import { WorldMap } from "./world.js";
 import { spawnLevelUp, spawnGoldBurst, spawnXpGain } from "./particles.js";
@@ -322,6 +322,7 @@ async function loadFromDatabase(economy, army, village, username) {
       }
       army.unitLevel = data.unitLevel || 1;
       army.trainingLevel = data.trainingLevel || 1;
+      army.formation = sanitizeFormation(data.armyFormation, army.unitLevel);
       economy.buildings = data.buildings || {};
       economy.research = data.research || {};
       if (data.weapons && Array.isArray(data.weapons)) {
@@ -1116,6 +1117,7 @@ async function init() {
       army_power: economy.power,
       unitLevel: army.unitLevel,
       trainingLevel: army.trainingLevel,
+      armyFormation: army.formation,
       // 🛡️ نرسل الأسلحة المملوكة فعلياً فقط — army.weapons يحتوي كل تعريفات
       // الأسلحة (owned:false افتراضياً)، وإرسالها كلها يجعل الخادم يظنّها
       // أسلحة جديدة ظهرت دفعة واحدة، فيرفض الحفظ بالكامل (anti-cheat).

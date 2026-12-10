@@ -13,7 +13,7 @@ import { getVisualTroopCount, getTroopFormation } from "./combat/troop-visuals.j
 import { drawWeaponGlow, drawWeaponStarIcons } from "./combat/weapon-visuals.js";
 import { spriteFactory } from "./sprite-factory.js";
 import { IsometricSystem, DepthSorter } from "./isometric.js";
-import { SOLDIER_ROLES } from "./army.js";
+import { SOLDIER_ROLES, sanitizeFormation, roleHitMultiplier, roleDodges } from "./army.js";
 import { getBossPhaseConfig, triggerBossPhase } from "./combat/epic-bosses.js";
 import { injectPartyMethods } from "./world-party.js";
 import { injectModesMethods } from "./world-modes.js";
@@ -753,7 +753,8 @@ export class WorldMap {
   // ==================== تهيئة الجيش ====================
   initArmyUnits(count) {
     this.armyUnits = [];
-    const roles = ["warrior", "archer", "shield", "warrior", "archer", "warrior", "shield", "warrior"];
+    // 🪖 تشكيلة اللاعب من ساحة الجيش (الأدوار المقفلة تعود للافتراضي)
+    const roles = sanitizeFormation(this.army?.formation, this.army?.unitLevel || 1);
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const dist = 20 + Math.random() * 25;
@@ -779,6 +780,8 @@ export class WorldMap {
         roleName: role.name,
         icon: role.icon,
         color: role.color,
+        img: role.img || null,
+        cd: role.cd || null,
       });
     }
   }
@@ -1340,10 +1343,11 @@ export class WorldMap {
           unit.attackCD -= dt;
           if (unit.attackCD <= 0) {
             const crit = this._rollCrit();
-            const totalDmg = Math.floor((unit.baseDmg + unit.dmgBonus + crit.weaponDmg * 0.3) * (unit.role === "shield" ? 0.7 : crit.multiplier));
-            const isCrit = crit.isCrit && unit.role !== "shield";
+            const roleMult = roleHitMultiplier(unit, unit.fighting);
+            const totalDmg = Math.floor((unit.baseDmg + unit.dmgBonus + crit.weaponDmg * 0.3) * (unit.role === "shield" ? 0.7 : crit.multiplier) * roleMult);
+            const isCrit = (crit.isCrit && unit.role !== "shield") || roleMult > 1;
             this.damageMonster(unit.fighting, totalDmg, isCrit);
-            unit.attackCD = unit.role === "archer" ? 1.0 : unit.role === "shield" ? 0.8 : 0.6;
+            unit.attackCD = unit.cd || (unit.role === "archer" ? 1.0 : unit.role === "shield" ? 0.8 : 0.6);
           }
         }
         continue;
@@ -1492,6 +1496,8 @@ export class WorldMap {
               // هجوم عادي
               if (target === this.leader) {
                 this.damageHero(m.damage);
+              } else if (roleDodges(target)) {
+                this.worldFx.push({ x: target.x, y: target.y - 18, text: "تفادى!", color: "#9be7ff", life: 0.6, maxLife: 0.6 });
               } else {
                 target.hp = Math.max(0, target.hp - m.damage);
               }
