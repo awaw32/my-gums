@@ -1042,3 +1042,31 @@ body.dk-war-mode #player-panel,
 body.dk-war-mode #pvp-targets-btn,
 body.dk-war-mode #party-world-btn { display: none !important; }
 body.dk-war-mode .notification-container { top: auto !important; bottom: calc(26% + var(--safe-b, 0px)); }
+
+/* 🏆 بطاقة موسم الحرب في صفحة الحرب */
+.war-season-card {
+  margin: 8px 0 14px; padding: 12px 14px 10px; border-radius: 16px; color: #fff;
+  background: linear-gradient(135deg, #5c2c14 0%, #8e3b12 55%, #c0701c 100%);
+  border: 2px solid #d4a017; box-shadow: 0 6px 18px rgba(92, 44, 20, 0.35);
+}
+.wsn-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.wsn-title { font-weight: 900; font-size: 1.05rem; color: #ffd700; }
+.wsn-sub { font-size: 0.78rem; color: #ffe9c2; }
+.wsn-track {
+  position: relative; height: 10px; margin: 18px 14px 62px; border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+}
+.wsn-fill { height: 100%; border-radius: 6px; background: linear-gradient(90deg, #ffd700, #ff8c00); }
+.wsn-tier { position: absolute; top: -5px; transform: translateX(50%); display: flex; flex-direction: column; align-items: center; width: 64px; }
+[dir="ltr"] .wsn-tier { transform: translateX(-50%); }
+.wsn-tier-dot { width: 18px; height: 18px; border-radius: 50%; background: #3a1a0a; border: 2px solid #c4a87a; }
+.wsn-tier.reached .wsn-tier-dot { background: #ffd700; border-color: #fff; box-shadow: 0 0 10px #ffd700; }
+.wsn-tier-label { font-size: 0.62rem; text-align: center; line-height: 1.1; margin-top: 2px; color: #ffe9c2; }
+.wsn-tier-reward { font-size: 0.6rem; color: #f5d7a0; margin-top: 2px; white-space: nowrap; }
+.wsn-tier-btn {
+  margin-top: 2px; padding: 2px 6px; border: none; border-radius: 8px; font: 800 0.62rem Cairo, sans-serif;
+  background: #27ae60; color: #fff; white-space: nowrap; cursor: pointer; animation: wsn-pulse 1.2s infinite;
+}
+.wsn-tier-btn.done { background: transparent; animation: none; }
+@keyframes wsn-pulse { 50% { transform: scale(1.08); } }
+.wsn-hint { font-size: 0.7rem; color: #ffe9c2; text-align: center; }

@@ -936,6 +936,12 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (ws.readyState === 1) {
           ws.send(JSON.stringify(resp));
         }
+      } else if (msg.type === "war_season_get" && username && pveModeRewards) {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "war_season_state", season: pveModeRewards.getWarSeason(username) }));
+      } else if (msg.type === "war_season_claim" && username && pveModeRewards) {
+        const result = pveModeRewards.claimWarSeasonTier(username, msg.tier);
+        if (result && result.ok) recordEconomyEvent({ username, action: "war_season_tier", deltas: result.granted, requestId: null });
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "war_season_claim_response", ...result }));
       } else if (msg.type === "mode_challenge_claim" && username && pveModeRewards) {
         const challengeId = typeof msg.challengeId === "string" ? msg.challengeId.slice(0, 40) : "";
         const result = pveModeRewards.claimChallenge(username, challengeId);

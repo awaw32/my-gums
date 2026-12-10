@@ -291,7 +291,8 @@ export class ExtractionMode {
     if (w._sendWS) {
       w._sendWS({
         type: "pve_claim_reward", mode: "extraction",
-        payload: { gold: deposited, xp: xpGain, deposited: this._totalDeposited },
+        // final:false = تسليم أثناء الجولة، فلا تُحتسب نقاط الموسم إلا عند نهايتها
+        payload: { gold: deposited, xp: xpGain, deposited: this._totalDeposited, final: false },
       });
     }
     this._extractionXp += xpGain;

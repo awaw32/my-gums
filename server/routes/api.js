@@ -865,6 +865,22 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       const urlObj = new URL(req.url, `http://${req.headers.host}`);
       const sortBy = urlObj.searchParams.get("sort") || "power";
 
+      // 🏆 ترتيب موسم الحرب الحالي (نقاط يحسبها الخادم من جولات الأنماط)
+      if (sortBy === "season") {
+        const key = Math.floor(Date.now() / (30 * 24 * 60 * 60 * 1000));
+        const source = databaseHelper.mongoConnected
+          ? await Player.find({}, { username: 1, warSeason: 1, _id: 0 }).lean().catch(() => [])
+          : Array.from(memStore.values());
+        const sorted = source
+          .map(p => ({ username: p.username, value: p.warSeason?.key === key ? Math.floor(Number(p.warSeason.points) || 0) : 0 }))
+          .filter(p => p.username && p.value > 0)
+          .sort((a, b) => b.value - a.value)
+          .slice(0, 20);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(sorted));
+        return true;
+      }
+
       // ⚔️ أبطال أنماط الحرب: أفضل رقم يسجله الخادم (pveModeRewards → modeBests)
       if (sortBy === "horde" || sortBy === "cave" || sortBy === "extraction") {
         const source = databaseHelper.mongoConnected

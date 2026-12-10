@@ -41,6 +41,7 @@ GameUI.prototype.buildWarScreen = function() {
   div.className = "screen-panel";
   div.innerHTML = `
     <div class="panel-header">⚔️ ساحات الحرب</div>
+    <div id="war-season-card" class="war-season-card"></div>
     <div class="war-modes-row">
       <button class="war-mode-btn" id="extraction-enter-btn" data-mode="extraction">
         <div class="war-mode-icon">🪙</div>
@@ -196,6 +197,7 @@ GameUI.prototype.renderRanking = function() {
 // ⚔️ أبطال أنماط الحرب: أفضل 10 في كل نمط (الأرقام يسجلها الخادم عند استلام المكافأة)
 GameUI.prototype._renderModeBoards = function(list, apiBase) {
   const boards = [
+    { id: "season", icon: "🏆", title: "موسم الحرب: أكثر نقاط", unit: "نقطة" },
     { id: "horde", icon: "🌊", title: "الحشد: أعلى موجة", unit: "موجة" },
     { id: "cave", icon: "🕯️", title: "الكهف: أعمق طابق", unit: "طابق" },
     { id: "extraction", icon: "🪙", title: "الاستخراج: أكثر ذهب في جولة", unit: "🪙" },
@@ -485,6 +487,9 @@ GameUI.prototype._landsToast = function(msg) {
 };
 
 GameUI.prototype.renderWar = function() {
+  // موسم الحرب يُحدَّث في كل فتح للصفحة
+  this.renderWarSeason();
+  this.world?._sendWS?.({ type: "war_season_get" });
   if (this._warListenersAttached) return;
   this._warListenersAttached = true;
   const modes = ['extraction', 'horde', 'cave'];
@@ -515,6 +520,45 @@ GameUI.prototype.renderWar = function() {
 
   // ==================== ⚜️ قسم الحرب القبلية ====================
   this._renderTribalWarSection();
+};
+
+/** 🏆 بطاقة موسم الحرب: النقاط، مراحل الجوائز، والأيام المتبقية (البيانات من الخادم) */
+GameUI.prototype.renderWarSeason = function() {
+  const el = document.getElementById("war-season-card");
+  if (!el) return;
+  const s = this.world?._warSeason;
+  if (!s || !Array.isArray(s.tiers)) {
+    el.innerHTML = `<div class="wsn-title">🏆 موسم الحرب</div><div class="wsn-sub">⏳ جاري التحميل...</div>`;
+    return;
+  }
+  const daysLeft = Math.max(0, Math.ceil((s.endsAt - Date.now()) / 86400000));
+  const max = s.tiers[s.tiers.length - 1].points;
+  const pct = Math.min(100, (s.points / max) * 100);
+  const icons = { gold: "🪙", gems: "💎", desertGem: "💠", cash: "💵" };
+  const tiersHtml = s.tiers.map((t, i) => {
+    const reached = s.points >= t.points;
+    const claimed = s.claimed.includes(i);
+    const reward = Object.entries(t.reward).map(([k, v]) => `${formatNumber(v)}${icons[k] || ""}`).join(" ");
+    return `<div class="wsn-tier${reached ? " reached" : ""}${claimed ? " claimed" : ""}" style="inset-inline-start:${(t.points / max) * 100}%">
+      <div class="wsn-tier-dot"></div>
+      <div class="wsn-tier-label">${t.name}<br><small>${formatNumber(t.points)}</small></div>
+      ${claimed ? '<div class="wsn-tier-btn done">✅</div>' : reached ? `<button class="wsn-tier-btn" data-tier="${i}">🎁 ${reward}</button>` : `<div class="wsn-tier-reward">${reward}</div>`}
+    </div>`;
+  }).join("");
+  el.innerHTML = `
+    <div class="wsn-head">
+      <div class="wsn-title">🏆 موسم الحرب</div>
+      <div class="wsn-sub">⏳ ${daysLeft} يوم متبقٍ · 🔥 ${formatNumber(s.points)} نقطة</div>
+    </div>
+    <div class="wsn-track"><div class="wsn-fill" style="width:${pct}%"></div>${tiersHtml}</div>
+    <div class="wsn-hint">اجمع النقاط من جولات الحشد والكهف والاستخراج (حتى ${formatNumber(s.dailyLeft)} نقطة متبقية اليوم)</div>
+  `;
+  el.querySelectorAll(".wsn-tier-btn[data-tier]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      btn.disabled = true;
+      this.world?._sendWS?.({ type: "war_season_claim", tier: Number(btn.dataset.tier) });
+    });
+  });
 };
 
 GameUI.prototype._renderTribalWarSection = function() {
