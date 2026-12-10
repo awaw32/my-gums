@@ -236,22 +236,56 @@ export class GameUI {
     // 🛡️ main.js يتولى بالفعل تسلسل السينمائيك + مشاهد القصة للاعب الجديد — لا تكرر العرض
     if (window._newPlayerStoryPending) return;
     const storyManager = window._storyManager;
-    if (!storyManager || !storyManager.canShowStory()) {
-      // لا توجد مشاهد قصة — ابدأ التدريب مباشرة إذا كان مطلوباً
+    if (!storyManager || !storyManager.isNextSceneDue?.()) {
+      // لا مشهد مستحق الآن — ابدأ التدريب مباشرة إذا كان مطلوباً
       this.initTutorial();
       return;
     }
+    // مشهد واحد عند الدخول ثم اللعب فورًا؛ الباقي يأتي بعد كل مبنى (maybeShowStoryBeat)
     setTimeout(() => {
-      this.showStoryScene(() => {
-        // بعد انتهاء القصة، ابدأ التدريب إذا كان مطلوباً
-        this.initTutorial();
-      });
+      this.showStoryScene(() => this.initTutorial(), { limit: 1 });
     }, 1000);
   }
 
-  showStoryScene(callback) {
+  /**
+   * 📖 مشهد القصة التالي إن حان وقته (بعد بناء مبنى أو اكتمال شروط الزعيم).
+   * لا يقاطع نافذة أو مشهد معركة أو نمطًا: ينتظر حتى تُغلق (حتى دقيقة).
+   * @param {number} delay
+   * @param {{bossOnly?: boolean}} [opts] bossOnly: عند رفع المستوى نعرض مشهد الزعيم فقط
+   */
+  maybeShowStoryBeat(delay = 1500, opts = {}) {
+    const sm = window._storyManager;
+    const due = () => sm?.isNextSceneDue?.() && (!opts.bossOnly || sm.peekNextScene?.()?.isBoss);
+    if (!due() || this._storyBeatTimer) return;
+    let tries = 0;
+    const attempt = () => {
+      this._storyBeatTimer = null;
+      if (!due() || document.getElementById("story-overlay")) return;
+      const busy = this.world?._activeMode || document.querySelector(".battle-scene, .victory-banner")
+        || document.getElementById("tutorial-overlay")?.style.display === "flex"
+        || !document.getElementById("modal-overlay")?.classList.contains("hidden");
+      if (busy) {
+        if (++tries < 30) this._storyBeatTimer = setTimeout(attempt, 2000);
+        return;
+      }
+      this.showStoryScene(null, { limit: 1 });
+    };
+    this._storyBeatTimer = setTimeout(attempt, delay);
+  }
+
+  /**
+   * @param {Function} callback بعد انتهاء العرض
+   * @param {{limit?: number}} [opts] عدد المشاهد في هذه الجلسة (القصة تُروى على مراحل)
+   */
+  showStoryScene(callback, opts = {}) {
     const storyManager = window._storyManager;
     if (!storyManager) return;
+    const limit = opts.limit ?? Infinity;
+    // 🦅 مشهد الزعيم لا يُعرض قبل أوانه (المباني والمستوى أولًا)
+    if (storyManager.isNextSceneDue && !storyManager.isNextSceneDue()) {
+      if (callback) callback();
+      return;
+    }
 
     const scene = storyManager.getNextScene();
     if (!scene) {
@@ -356,8 +390,8 @@ export class GameUI {
 
     nextBtn.onclick = () => {
       overlay.remove();
-      if (storyManager.hasMoreScenes()) {
-        this.showStoryScene(callback);
+      if (limit > 1 && storyManager.isNextSceneDue?.()) {
+        this.showStoryScene(callback, { limit: limit - 1 });
       } else {
         if (callback) callback();
       }
@@ -368,7 +402,8 @@ export class GameUI {
       // 🛡️ "تخطي" كان يزيل النافذة فقط بلا تقديم currentScene — فتُعرض نفس
       // المشاهد المتبقية من جديد في الدخول التالي. الآن يتخطى كل المشاهد
       // المتبقية في هذا الفصل فعلياً (نفس أثر مشاهدتها جميعاً بلا مكافآت خيارات).
-      while (storyManager.hasMoreScenes()) {
+      // يتوقف قبل مشهد الزعيم: هو دعوة للمعركة لا نص يُتخطّى
+      while (storyManager.hasMoreScenes() && !storyManager.peekNextScene()?.isBoss) {
         storyManager.getNextScene();
       }
       if (callback) callback();
@@ -428,11 +463,18 @@ export class GameUI {
   }
 
   showTutorialStep() {
-    const step = this.tutorial.current;
+    let step = this.tutorial.current;
+    // خطوة «ابنِ خيمة القائد» لا معنى لها إن بنى اللاعب مبنى قبل ظهورها
+    if (step?.id === "territories" && this.village?.buildings?.some((b) => b.state === "ready" || b.state === "building")) {
+      this.tutorial.next();
+      this.tutorial.saveToDisk?.();
+      step = this.tutorial.current;
+    }
     if (!step) return;
     // لا يُفتح الدرس فوق مشهد قصة أو حوار سينمائي ما زال على الشاشة (كانا يظهران
     // معًا للاعب الجديد، والحوار يحجب أزرار الدرس). ننتظر حتى يُغلق.
-    const blocking = document.querySelector(".cinematic-dialogue, .cinematic-overlay, #story-overlay");
+    const modalOpen = !document.getElementById("modal-overlay")?.classList.contains("hidden");
+    const blocking = modalOpen || document.querySelector(".cinematic-dialogue, .cinematic-overlay, #story-overlay, .battle-scene");
     if (blocking && (this._tutorialWaits = (this._tutorialWaits || 0) + 1) <= 120) {
       clearTimeout(this._tutorialWaitTimer);
       this._tutorialWaitTimer = setTimeout(() => this.showTutorialStep(), 1000);

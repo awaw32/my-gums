@@ -312,6 +312,24 @@ export class StoryManager {
     return null;
   }
 
+  /** المشهد التالي بلا تقديم (لتقرير هل يُعرض الآن) */
+  peekNextScene() {
+    const scenes = this.getCurrentScenes();
+    return this.currentScene < scenes.length ? scenes[this.currentScene] : null;
+  }
+
+  /**
+   * هل يحين عرض المشهد التالي الآن؟ مشاهد القصة تُروى على مراحل بدل جدار
+   * نصوص في البداية: مشهد عند الدخول، ومشهد بعد كل مبنى، ومشهد الزعيم فقط حين
+   * لا يبقى بين اللاعب وإكمال الفصل إلا الزعيم.
+   */
+  isNextSceneDue() {
+    const next = this.peekNextScene();
+    if (!next) return false;
+    if (!next.isBoss) return true;
+    return this.getChapterBlockReason()?.code === "boss";
+  }
+
   hasMoreScenes() {
     const scenes = this.getCurrentScenes();
     return this.currentScene < scenes.length;

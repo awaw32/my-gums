@@ -157,7 +157,11 @@ describe('🧭 مداخل التطوير داخل مركز التطوير', () =
 
 describe('🧭 شريط الأيقونات السريعة يغطي بقية الأنظمة', () => {
   it('كل مدخل سريع يعمل ويصل لشاشته', () => {
+    // الأيقونات تُفتح تدريجيًا بالمستوى؛ نختبرها كلها عند مستوى متقدم
+    const lvl = economy.level;
+    economy.level = 95;
     openScreen('territories');
+    economy.level = lvl;
     const btns = [...document.querySelectorAll('#dk-icon-row .dk-icon-btn')];
     expect(btns.length).toBeGreaterThanOrEqual(8);
     for (const btn of btns) {

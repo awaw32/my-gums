@@ -1,4 +1,5 @@
 import { installI18n, getLang, setLang } from "./i18n.js";
+import { iconsUnlockedAt } from "./ui/desert-kingdom-ui.js";
 import { GameEconomy, getXpForLevel } from "./economy.js";
 import { GameVillage } from "./village.js";
 import { GameArmy, sanitizeFormation } from "./army.js";
@@ -1001,7 +1002,8 @@ async function init() {
   village.setBuildingCallbacks(
     () => {
       achievements.updateProgress('builds', 1); audio.playSound('build'); hero.addXp(10);
-      if (world._ftue?.active) world._ftue.onBuildingBuilt();
+      // 📖 القصة تُروى على مراحل: مشهد بعد كل مبنى، ومشهد الزعيم حين يحين
+      ui.maybeShowStoryBeat?.(1800);
     },
     () => { achievements.updateProgress('upgrades', 1); audio.playSound('upgrade'); hero.addXp(8); }
   );
@@ -1366,6 +1368,7 @@ async function init() {
 
   // ربط أحداث الإنجازات الأخرى
   economy._onLevelUp = (lvl) => {
+    ui.maybeShowStoryBeat?.(2500, { bossOnly: true });
     ui.showNotification(`🎉 ترقيت إلى المستوى ${lvl}!`);
     celebrate('level_up', `المستوى ${lvl} 🏅`);
     spawnLevelUp(window.innerWidth / 2, window.innerHeight / 2);
@@ -1373,6 +1376,7 @@ async function init() {
     achievements.setProgress('player_level', lvl);
     hero.addXp(30);
     ui.checkBuildingUnlocks(lvl);
+    for (const name of iconsUnlockedAt(lvl)) ui.showNotification(`🔓 فُتح في القائمة: ${name}`);
   };
 
   world._onMonsterKilled = (_monster) => {
@@ -1622,7 +1626,7 @@ async function init() {
     storyManager.playVictoryScene().then(() => {
       if (storyManager.hasMoreScenes()) {
         setTimeout(() => {
-          ui.showStoryScene(() => { });
+          ui.showStoryScene(() => { }, { limit: 1 });
         }, 1500);
       }
     });

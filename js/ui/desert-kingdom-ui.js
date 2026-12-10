@@ -435,6 +435,8 @@ function buildLandsScreen() {
         <path d="M6 15 L12 9 L18 15" fill="none" stroke="currentColor" stroke-width="2.6"
           stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
+      <span class="dk-hud-toggle-label">القائمة</span>
+      <span class="dk-hud-toggle-dot dk-hidden"></span>
     </button>
 
     <div class="dk-hud-block" id="dk-hud-block">
@@ -479,33 +481,76 @@ function hasActiveEvent(ui) {
   return (ui.events?.getActiveEvents?.() || []).length > 0;
 }
 
+// minLevel: الأيقونة تظهر حين تصبح مفيدة (فتح تدريجي) بدل 11 أيقونة من اليوم الأول.
+// عند ظهورها أول مرة تحمل شارة «جديد» حتى يفتحها اللاعب.
 const QUICK_LINKS = [
-  { id: "progression_guide", icon: "🧭", label: "دليل التطور" },
-  { id: "achievements", icon: "🏆", label: "الإنجازات", dot: hasClaimableAchievement },
-  { id: "events_panel", icon: "🎊", label: "الأحداث", dot: hasActiveEvent },
   { id: "quests", icon: "📜", label: "المهام" },
-  { id: "daily", icon: "🏛️", label: "مجلس الشيوخ", dot: hasDailyReward },
-  { id: "oases", icon: "🌴", label: "الواحات" },
-  { id: "inventory", icon: "📦", label: "المخزون" },
-  { id: "market", icon: "🏪", label: "السوق" },
-  { id: "prestige_panel", icon: "🔄", label: "إعادة الميلاد", dot: (ui) => !!ui.prestige?.canPrestige },
   { proxy: "hero-toggle-btn", icon: "🦸", label: "البطل" },
+  { id: "inventory", icon: "📦", label: "المخزون" },
+  { id: "daily", icon: "🏛️", label: "مجلس الشيوخ", dot: hasDailyReward },
+  { id: "achievements", icon: "🏆", label: "الإنجازات", dot: hasClaimableAchievement, minLevel: 3 },
+  { id: "progression_guide", icon: "🧭", label: "دليل التطور", minLevel: 4 },
+  { id: "events_panel", icon: "🎊", label: "الأحداث", dot: hasActiveEvent, minLevel: 5 },
+  { id: "market", icon: "🏪", label: "السوق", minLevel: 6 },
+  { id: "oases", icon: "🌴", label: "الواحات", minLevel: 8 },
+  { id: "prestige_panel", icon: "🔄", label: "إعادة الميلاد", dot: (ui) => !!ui.prestige?.canPrestige, minLevel: 90,
+    show: (ui) => (ui.prestige?.level || 0) > 0 },
   { id: "settings", icon: "⚙️", label: "الإعدادات" },
 ];
+
+const SEEN_KEY = "dk_icons_seen";
+function seenIcons() {
+  try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || "[]")); } catch { return new Set(); }
+}
+function markIconSeen(key) {
+  const s = seenIcons();
+  if (s.has(key)) return;
+  s.add(key);
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify([...s])); } catch { /* بلا تخزين */ }
+}
+const linkKey = (l) => l.id || l.proxy;
+
+/** أسماء الأيقونات التي تُفتح عند هذا المستوى بالضبط (لإشعار «فُتح») */
+export function iconsUnlockedAt(level) {
+  return QUICK_LINKS.filter((l) => l.minLevel === level).map((l) => `${l.icon} ${l.label}`);
+}
+
+/** الأيقونات المفتوحة الآن (تُصدَّر للاختبار) */
+export function visibleQuickLinks(ui) {
+  const lvl = Number(ui?.economy?.level) || 1;
+  return QUICK_LINKS.filter((l) => !l.minLevel || lvl >= l.minLevel || (l.show && l.show(ui)));
+}
 
 function renderQuickLinks(ui) {
   const row = document.getElementById("dk-icon-row");
   if (!row) return;
-  row.innerHTML = QUICK_LINKS.map((l, i) => `
+  const links = visibleQuickLinks(ui);
+  const seen = seenIcons();
+  // أول تشغيل: كل ما يظهر الآن يُعدّ مرئيًا (الشارة للأيقونات التي تُفتح لاحقًا فقط)
+  if (!localStorage.getItem(SEEN_KEY)) {
+    links.forEach((l) => seen.add(linkKey(l)));
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seen])); } catch { /* بلا تخزين */ }
+  }
+  let anyDot = false;
+  row.innerHTML = links.map((l, i) => {
+    const dot = typeof l.dot === "function" && l.dot(ui);
+    const isNew = !seen.has(linkKey(l));
+    if (dot || isNew) anyDot = true;
+    return `
     <button class="dk-icon-btn" type="button" data-idx="${i}">
       <span class="dk-icon-frame">${l.icon}</span>
-      ${typeof l.dot === "function" && l.dot(ui) ? `<span class="dk-icon-dot"></span>` : ""}
+      ${dot ? `<span class="dk-icon-dot"></span>` : ""}
+      ${isNew ? `<span class="dk-icon-new">جديد</span>` : ""}
       <span class="dk-icon-label">${l.label}</span>
-    </button>`).join("");
+    </button>`;
+  }).join("");
+  document.querySelector(".dk-hud-toggle-dot")?.classList.toggle("dk-hidden", !anyDot);
 
   row.querySelectorAll(".dk-icon-btn").forEach(btn => {
-    const link = QUICK_LINKS[Number(btn.dataset.idx)];
+    const link = links[Number(btn.dataset.idx)];
     btn.addEventListener("click", () => {
+      markIconSeen(linkKey(link));
+      btn.querySelector(".dk-icon-new")?.remove();
       if (link.id) ui.showScreen(link.id);
       else if (link.proxy) document.getElementById(link.proxy)?.click();
     });
@@ -1541,12 +1586,29 @@ export function injectDesertKingdomUI(GameUI) {
     // الخريطة تمتد خلف شريط التنقل (بلا فراغ أسفل الشاشة)
     document.body.classList.toggle("dk-lands-mode", name === "territories");
     const out = originalShowScreen.call(this, name);
+    // ↩️ شاشات القائمة (المهام، السوق، الدليل...) لم يكن لها زر رجوع في رأسها
+    if (NAV_SCREENS.has(name)) this._lastNavScreen = name;
+    else addBackButton(this);
     if (name === "territories") {
       requestAnimationFrame(() => layoutLandsCanvas());
       setTimeout(layoutLandsCanvas, 120);
     }
     return out;
   };
+}
+
+const NAV_SCREENS = new Set(["territories", "promotion", "war", "alliance", "ranking"]);
+
+function addBackButton(ui) {
+  const root = ui.els?.content?.firstElementChild;
+  if (!root || root.querySelector(":scope > .dk-back-btn")) return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "dk-back-btn";
+  btn.setAttribute("aria-label", "رجوع");
+  btn.textContent = "→ رجوع";
+  btn.onclick = () => ui.showScreen(ui._lastNavScreen || "territories");
+  root.prepend(btn);
 }
 
 /* ═════════════ ملف اللاعب عند الضغط على دائرة الأفاتار ═════════════ */

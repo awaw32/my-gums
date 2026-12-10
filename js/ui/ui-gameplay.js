@@ -1,3 +1,4 @@
+import { showBattleScene, relativeDifficulty } from "./battle-scene.js";
 import { formatNumber } from "../economy.js";
 import { ITEM_DEFS } from "../inventory.js";
 import { escapeHtml } from "../dom-utils.js";
@@ -1516,8 +1517,8 @@ GameUI.prototype.showBuildingModal = function(b, cardEl) {
   const overlay = document.getElementById("modal-overlay");
   const card = document.getElementById("modal-card");
   if (!overlay || !card) return;
-  const diff = this.village.getMonsterDifficulty(b.currentMonsterPower);
   const playerPower = this.economy.power || 0;
+  const diff = relativeDifficulty(b.currentMonsterPower, playerPower);
   const canFight = playerPower >= b.currentMonsterPower;
   const canAffordCost = b.canAfford(this.economy);
   const costText = Object.entries(b.cost).map(([res, amt]) => {
@@ -1547,7 +1548,7 @@ GameUI.prototype.showBuildingModal = function(b, cardEl) {
       </div>
       <div class="bm-row">
         <span>📊 الصعوبة</span>
-        <b class="bm-warn">${diff}</b>
+        <b class="${diff.cls}">${diff.label}</b>
       </div>
       <div class="bm-row">
         <span>⏱️ وقت البناء</span>
@@ -1793,20 +1794,31 @@ GameUI.prototype.doFight = function(b, card) {
     this.showFloatingText(card, "💰 موارد غير كافية!", "#ff9500");
     return;
   }
+  const enemyPower = b.currentMonsterPower;
   const won = b.fight(playerPower, this.economy);
+  const refresh = () => {
+    this.renderPromotion();
+    this.updateTopBar();
+    this._renderLandsBuildings();
+  };
   if (!won) {
-    this.showFloatingText(card, "💥 غير كافٍ! قوّ جيشك", "#ff4444");
+    showBattleScene({ enemyName: b.monsterName, enemyPower, playerPower, won: false,
+      title: "قوّ جيشك ثم عد", onDone: refresh });
     return;
   }
   // تحديث حالة الأراضي الداخلية لتطابق حالة المبنى
   if (this._landsState && this._landsState[b.id]) {
     this._landsState[b.id].state = 'building';
   }
-  this.showFloatingText(card, "⚔️ انتصرت! 🎉", "#4cd964");
-  this.economy.addXp(50);
-  this.renderPromotion();
-  this.updateTopBar();
-  this._renderLandsBuildings();
+  window._audio?.playSound?.('pvp_win');
+  refresh();
+  showBattleScene({
+    enemyName: b.monsterName, enemyPower, playerPower, won: true,
+    title: `هزمت ${b.monsterName}`,
+    rewards: ["⭐ +50 خبرة", `🏗️ بدأ بناء ${b.name} (${b.constructDuration} ث)`],
+    // الخبرة بعد إغلاق المشهد حتى لا يغطيه احتفال «مستوى جديد»
+    onDone: () => { this.economy.addXp(50); refresh(); },
+  });
 };
 
 GameUI.prototype.showFloatingText = function(parent, text, color) {
