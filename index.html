@@ -25,6 +25,51 @@
 
   <!-- ===== Auto-Update ===== -->
   <script src="config/storage-guard.js?v=20260703"></script>
+  <!-- بلا ملف التنسيق يظهر كل ما عليه class="hidden" (ومنه رسالة الخطأ) فوق بعضه -->
+  <style>.hidden{display:none!important}</style>
+  <script>
+    // 🩹 إصلاح ذاتي: إن فشل تحميل حزمة اللعبة (CSS/JS) بسبب نسخة قديمة مخزّنة
+    // بعد تحديث، أو انقطاع مؤقت، نمسح عامل الخدمة والذاكرة المؤقتة ونعيد التحميل
+    // مرة واحدة في الدقيقة على الأكثر.
+    (function () {
+      var KEY = 'dk_heal_at';
+      function heal() {
+        try {
+          var last = +sessionStorage.getItem(KEY) || 0;
+          if (Date.now() - last < 60000) return;
+          sessionStorage.setItem(KEY, String(Date.now()));
+        } catch (e) { /* بلا تخزين: نحاول مرة */ }
+        var jobs = [];
+        try {
+          if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+            jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
+              return Promise.all(rs.map(function (r) { return r.unregister(); }));
+            }));
+          }
+        } catch (e) { /* تجاهل */ }
+        try {
+          if (window.caches && caches.keys) {
+            jobs.push(caches.keys().then(function (ks) {
+              return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+            }));
+          }
+        } catch (e) { /* تجاهل */ }
+        Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+      }
+      window.__dkHeal = heal;
+      // زر «حاول مجدداً» يعمل حتى لو لم تُحمَّل حزمة اللعبة أصلًا
+      window.__dkHealForce = function () {
+        try { sessionStorage.removeItem(KEY); } catch (e) { /* تجاهل */ }
+        heal();
+      };
+      window.addEventListener('error', function (e) {
+        var t = e.target;
+        if (!t || t === window) return;
+        var src = t.src || t.href || '';
+        if (/\/assets\/index-/.test(src)) heal();
+      }, true);
+    })();
+  </script>
   <script>
     // 📲 يُلتقط حدث التثبيت مبكرًا لأنه قد يسبق تحميل js/pwa-install.js
     window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__dkInstallPrompt = e; });
@@ -91,7 +136,7 @@
         <div style="font-size:2rem;margin-bottom:10px">😵</div>
         <div style="font-weight:700;font-size:0.9rem;color:#e74c3c">عذراً! تعذر تحميل اللعبة</div>
         <div style="font-size:0.75rem;color:var(--beige-dark);margin:8px 0 16px">قد يكون اتصالك بالإنترنت ضعيفاً أو الخادم مشغولاً</div>
-        <button id="reload-btn" style="padding:12px 32px;min-height:44px;background:linear-gradient(135deg,#d97706,#f59e0b);color:#fff;border:none;border-radius:12px;font-size:0.85rem;font-weight:700;cursor:pointer;font-family:inherit">🔄 حاول مجدداً</button>
+        <button id="reload-btn" onclick="(window.__dkHealForce || function () { location.reload(); })()" style="padding:12px 32px;min-height:44px;background:linear-gradient(135deg,#d97706,#f59e0b);color:#fff;border:none;border-radius:12px;font-size:0.85rem;font-weight:700;cursor:pointer;font-family:inherit">🔄 حاول مجدداً</button>
       </div>
     </div>
   </div>

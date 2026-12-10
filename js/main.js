@@ -2194,7 +2194,7 @@ async function init() {
     }
   });
 
-  document.getElementById('reload-btn')?.addEventListener('click', () => location.reload());
+  // زر «حاول مجدداً» له onclick في index.html (يمسح الذاكرة المؤقتة ثم يعيد التحميل)
 
   window.addEventListener("beforeunload", () => {
     try { saveGame(economy, village, army); saveToDB(); persistGameSession(economy, village, army); } catch { }
