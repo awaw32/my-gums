@@ -24,9 +24,13 @@ const LOOT_CAP_RATIO     = 0.12;             // 12% من قوة الخاسر ك�
 /**
  * حالة حرب واحدة بين قبيلتين
  */
+// عدّاد يمنع تصادم المعرّف: حربان في الملّي ثانية نفسها برقم عشوائي واحد
+// (1 من 9999) كانت الثانية تكتب فوق الأولى في activeWars
+let warSeq = 0;
 function createWarRecord(attackerAlliance, defenderAlliance, _stats) {
+  warSeq = (warSeq + 1) % 1e6;
   return {
-    id: `war_${Date.now()}_${Math.floor(Math.random() * 9999)}`,
+    id: `war_${Date.now()}_${warSeq}_${Math.floor(Math.random() * 9999)}`,
     attacker: {                              // القبيلة المعتدية (الغازية)
       allianceId: attackerAlliance.allianceId || "",
       name:    attackerAlliance.name,
