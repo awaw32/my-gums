@@ -1,0 +1,146 @@
+"use strict";
+
+/**
+ * =============================================================================
+ *  👑 المعركة الملكية على الخادم: من بقي حيًا، ومن قتل من، ومن الفائز
+ * =============================================================================
+ *  كانت المباراة كلها على جهاز اللاعب: أي عضو يعلن «انتهت» فيرى الجميع شاشة
+ *  الفوز، والقتلى عدّاد محلي. الآن الخادم يحفظ لكل مباراة:
+ *    - الأعضاء والأحياء، والقتلى لكل لاعب (من مبارزات يحسمها الخادم)
+ *    - الخروج بالإخلاء، والسقوط بالمنطقة أو قطاع الطرق (يُبلغ عنه الساقط نفسه)
+ *    - الفائز: آخر حيّ حين تبدأ المباراة بلاعبين أو أكثر
+ *  المكافأة تُصرف فقط للفائز أو لمن أخلى، وبقتلى الخادم لا بقتلى العميل.
+ * =============================================================================
+ */
+
+const BR_MIN_DURATION_MS = 60 * 1000;
+const BR_MAX_DURATION_MS = 15 * 60 * 1000;
+const BR_DEFAULT_DURATION_MS = 10 * 60 * 1000;
+const BR_GRACE_MS = 30 * 1000;
+const BR_DUEL_RANGE = 220;
+const BR_DUEL_COOLDOWN_MS = 5000;
+
+function clampDuration(sec) {
+  const ms = Math.floor(Number(sec) * 1000);
+  if (!Number.isFinite(ms) || ms <= 0) return BR_DEFAULT_DURATION_MS;
+  return Math.max(BR_MIN_DURATION_MS, Math.min(BR_MAX_DURATION_MS, ms));
+}
+
+function createBrMatches({ now = () => Date.now() } = {}) {
+  const matches = new Map();
+  const byUser = new Map();
+
+  function start(id, usernames, durationSec) {
+    const t = now();
+    const members = new Set(usernames.filter(Boolean));
+    // من كان في مباراة سابقة لم تنته يغادرها (لا يُحسب حيًا في مباراتين)
+    for (const u of members) {
+      const old = matchOf(u);
+      if (old && old.id !== id) eliminate(u, "left");
+    }
+    const m = {
+      id, startedAt: t, durationMs: clampDuration(durationSec), members, alive: new Set(members),
+      kills: new Map(), extracted: new Set(), ended: false, winner: null, lastDuel: new Map(),
+    };
+    matches.set(id, m);
+    for (const u of members) byUser.set(u, id);
+    return m;
+  }
+
+  function matchOf(username) {
+    const id = byUser.get(username);
+    return id ? matches.get(id) || null : null;
+  }
+
+  function finish(m, winner) {
+    if (m.ended) return;
+    m.ended = true;
+    m.winner = winner || null;
+    m.endedAt = now();
+  }
+
+  /** نهاية بالبقاء: مباراة بدأت بلاعبين أو أكثر وبقي فيها حيّ واحد أو لا أحد */
+  function checkEnd(m) {
+    if (m.ended || m.members.size < 2) return false;
+    if (m.alive.size > 1) return false;
+    const [last] = m.alive;
+    finish(m, last && !m.extracted.has(last) ? last : null);
+    return true;
+  }
+
+  /** @returns {{ok:boolean, match?:object, ended?:boolean, killer?:string|null}} */
+  function eliminate(username, by) {
+    const m = matchOf(username);
+    if (!m || m.ended || !m.alive.has(username)) return { ok: false };
+    m.alive.delete(username);
+    const killer = by && by !== username && m.alive.has(by) ? by : null;
+    if (killer) m.kills.set(killer, (m.kills.get(killer) || 0) + 1);
+    return { ok: true, match: m, killer, ended: checkEnd(m) };
+  }
+
+  function extract(username) {
+    const m = matchOf(username);
+    if (!m || m.ended || !m.alive.has(username)) return { ok: false };
+    m.alive.delete(username);
+    m.extracted.add(username);
+    return { ok: true, match: m, ended: checkEnd(m) };
+  }
+
+  /** @returns {string|null} سبب منع المبارزة، أو null إن جازت */
+  function duelBlock(a, b, ax, ay, bx, by) {
+    const m = matchOf(a);
+    if (!m || m.ended) return "لا مباراة جارية";
+    if (matchOf(b) !== m) return "الخصم ليس في مباراتك";
+    if (!m.alive.has(a)) return "خرجت من المباراة";
+    if (!m.alive.has(b)) return "الخصم خرج من المباراة";
+    if (![ax, ay, bx, by].every(Number.isFinite) || Math.hypot(ax - bx, ay - by) > BR_DUEL_RANGE) return "اقترب أكثر من خصمك";
+    const t = now();
+    if (m.lastDuel.has(a) && t - m.lastDuel.get(a) < BR_DUEL_COOLDOWN_MS) return "انتظر قليلًا قبل الهجوم";
+    m.lastDuel.set(a, t);
+    return null;
+  }
+
+  function killsOf(username) {
+    return matchOf(username)?.kills.get(username) || 0;
+  }
+
+  /** winner | extracted | alive | eliminated | none */
+  function outcomeOf(username) {
+    const m = matchOf(username);
+    if (!m) return "none";
+    if (m.extracted.has(username)) return "extracted";
+    if (m.ended && m.winner === username) return "winner";
+    if (m.alive.has(username)) return "alive";
+    return "eliminated";
+  }
+
+  /** انتهاء الوقت وتنظيف المباريات القديمة. يُرجع المباريات التي انتهت الآن */
+  function tick() {
+    const t = now();
+    const ended = [];
+    for (const [id, m] of matches) {
+      if (!m.ended && t > m.startedAt + m.durationMs + BR_GRACE_MS) {
+        finish(m, null);
+        ended.push(m);
+      }
+      if (m.ended && t - m.endedAt > 20 * 60 * 1000) {
+        matches.delete(id);
+        for (const u of m.members) if (byUser.get(u) === id) byUser.delete(u);
+      }
+    }
+    return ended;
+  }
+
+  function resultMsg(m) {
+    return {
+      type: "br_match_result",
+      matchId: m.id,
+      winner: m.winner,
+      kills: Object.fromEntries(m.kills),
+    };
+  }
+
+  return { matches, start, matchOf, eliminate, extract, duelBlock, killsOf, outcomeOf, tick, resultMsg };
+}
+
+module.exports = { createBrMatches, clampDuration, BR_DUEL_RANGE, BR_DUEL_COOLDOWN_MS, BR_MAX_DURATION_MS };

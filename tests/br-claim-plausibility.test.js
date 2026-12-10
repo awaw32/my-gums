@@ -112,13 +112,24 @@ describe("br_claim_reward عبر worldHandler الحقيقي", () => {
     beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(T0); });
     afterEach(() => { vi.useRealTimers(); });
 
-    it("يصرف مكافأة محدودة بزمن المباراة، ومرة واحدة فقط", () => {
+    it("لا مكافأة لمن بقي حيًا دون فوز أو إخلاء", () => {
+      const a = env.connect("p_alive");
+      a.send({ type: "br_match_start", mapSize: 100, matchDuration: 600 });
+      vi.setSystemTime(T0 + 60_000);
+      a.send({ type: "br_claim_reward", gems: 500, gold: 500, kills: 0 });
+      const res = a.ws.received.find((m) => m.type === "br_claim_reward_response");
+      expect(res).toMatchObject({ ok: false, reason: "not_winner" });
+    });
+
+    it("يصرف مكافأة الإخلاء بقتلى الخادم لا بقتلى العميل، ومرة واحدة فقط", () => {
       const a = env.connect("p_ok");
       a.send({ type: "br_match_start", mapSize: 100, matchDuration: 600 });
-      vi.setSystemTime(T0 + 60_000); // دقيقة → 12 قتيلًا كحد أقصى
+      vi.setSystemTime(T0 + 60_000);
+      a.send({ type: "br_match_end", reason: "extraction" });
+      // العميل يدّعي 20 قتيلًا، والخادم لم يسجل أي مبارزة: تُحسب صفرًا
       a.send({ type: "br_claim_reward", gems: 9999, gold: 9999, kills: 20 });
       const res = a.ws.received.find((m) => m.type === "br_claim_reward_response");
-      expect(res).toMatchObject({ ok: true, grantedGems: 100 + 12 * 25, grantedGold: 100 + 12 * 30, capped: true });
+      expect(res).toMatchObject({ ok: true, grantedGems: 100, grantedGold: 100, capped: true });
 
       vi.setSystemTime(T0 + 70_000);
       a.ws.received.length = 0;

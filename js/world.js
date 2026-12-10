@@ -281,6 +281,18 @@ export class WorldMap {
     const tgt = target || this._pvpAttackTarget;
     if (!tgt) return;
 
+    // 👑 في المعركة الملكية: الخادم يحسم المبارزة ويُخرج الخاسر (server/logic/brMatch.js)،
+    // بلا مكاسب أو خسائر نقدية محلية
+    if (this.mode === "battle_royale") {
+      this._sendWS({ type: "resolve_pvp", target: tgt.username });
+      this._pvpAttackTarget = null;
+      this._isPvPEngaged = false;
+      this._pvpDamageCD = 0;
+      this._pvpResultSent = false;
+      this._pvpParticles = [];
+      return;
+    }
+
     const won = iWon !== undefined ? iWon : false;
     const myPower = this.economy ? this.economy.power : 5000;
     const theirPower = tgt.army_power || 5000;

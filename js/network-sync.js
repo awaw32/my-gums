@@ -641,11 +641,13 @@ export class NetworkSync {
       case "br_bandit_spawn":
         if (w.mode === "battle_royale" && msg.bandit) w.bandits.push(msg.bandit);
         break;
+      // 👑 المباراة يحسمها الخادم (server/logic/brMatch.js). كانت رسالة br_match_end من
+      // أي عضو تُظهر شاشة الفوز للجميع وتطلب مكافأة لكلٍّ منهم
       case "br_player_eliminated":
-        if (w.store) w.store.set('notification', { text: `💀 ${msg.playerId} قُتل بواسطة ${msg.by}`, t: Date.now() });
-        break;
-      case "br_match_end":
-        if (w.mode === "battle_royale") { w.matchEnded = true; w.matchStarted = false; if (this.onBRMatchEnd) this.onBRMatchEnd(msg); }
+      case "br_player_extracted":
+      case "br_match_result":
+      case "br_duel_result":
+        w._onBrServerMessage?.(msg);
         break;
       case "equip_weapon_ack":
         if (msg.ok === false) {
