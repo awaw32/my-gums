@@ -177,7 +177,7 @@ describe('🧭 دليل التطور يغطي كل أنظمة التطوير', (
     expect(fresh, fresh.join(' | ')).toEqual([]);
     const body = document.getElementById('pg-body');
     const text = body.textContent;
-    for (const label of ['مباني القرية','الفصول والانتقال','الجيش والتدريب','الأسلحة والنجوم','الواحات','الاستثمار','شجرة الترقيات','شجرة البحوث','مباني المملكة السيادية','البرستيج','التحالف','الحرب القبلية']) {
+    for (const label of ['مباني القرية','الفصول والانتقال','الجيش والتدريب','الأسلحة والنجوم','الواحات','الاستثمار','شجرة الترقيات','شجرة البحوث','مباني المملكة السيادية','إعادة الميلاد','التحالف','الحرب القبلية']) {
       expect(text, 'مسار مفقود في الدليل: ' + label).toContain(label);
     }
     expect(body.querySelectorAll('.pg-open-btn').length).toBeGreaterThanOrEqual(12);
