@@ -1592,7 +1592,7 @@ export function injectDesertKingdomUI(GameUI) {
     const out = originalShowScreen.call(this, name);
     // ↩️ شاشات القائمة (المهام، السوق، الدليل...) لم يكن لها زر رجوع في رأسها
     if (NAV_SCREENS.has(name)) this._lastNavScreen = name;
-    else addBackButton(this);
+    updatePageHead(this, name);
     if (name === "territories") {
       requestAnimationFrame(() => layoutLandsCanvas());
       setTimeout(layoutLandsCanvas, 120);
@@ -1603,16 +1603,33 @@ export function injectDesertKingdomUI(GameUI) {
 
 const NAV_SCREENS = new Set(["territories", "promotion", "war", "alliance", "ranking"]);
 
-function addBackButton(ui) {
+/* 🏷️ رأس الصفحة: اسمها في المنتصف وزر رجوع، بلا شريط العملات (يظهر في «أراضي» فقط) */
+const PAGE_TITLES = {
+  war: "حرب", promotion: "الترقية", alliance: "التحالف", ranking: "المرتبة",
+  achievements: "الإنجازات", inventory: "المخزن", events_panel: "الأحداث", prestige_panel: "المجد",
+  daily: "المكافأة اليومية", oases: "الواحات", quests: "المهام", mystats: "إحصائياتي",
+  settings: "الإعدادات", market: "السوق", cosmetics_shop: "متجر المظاهر", progression_guide: "دليل التقدم",
+  challenges: "التحديات",
+};
+
+function updatePageHead(ui, name) {
+  let head = document.getElementById("dk-page-head");
+  if (name === "territories") { head?.classList.remove("show"); return; }
+  if (!head) {
+    head = document.createElement("div");
+    head.id = "dk-page-head";
+    head.innerHTML = `
+      <button type="button" class="dk-page-back" aria-label="رجوع"><span class="dk-page-back-arrow">➜</span></button>
+      <div class="dk-page-title"><span class="dk-title-diamond"></span><span class="dk-page-title-text"></span><span class="dk-title-diamond"></span></div>
+      <span class="dk-page-spacer"></span>`;
+    document.body.appendChild(head);
+  }
   const root = ui.els?.content?.firstElementChild;
-  if (!root || root.querySelector(":scope > .dk-back-btn")) return;
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "dk-back-btn";
-  btn.setAttribute("aria-label", "رجوع");
-  btn.textContent = "→ رجوع";
-  btn.onclick = () => ui.showScreen(ui._lastNavScreen || "territories");
-  root.prepend(btn);
+  const own = root?.querySelector(".dk-title-bar .dk-title-text")?.textContent?.trim();
+  head.querySelector(".dk-page-title-text").textContent = own || PAGE_TITLES[name] || "";
+  const target = NAV_SCREENS.has(name) ? "territories" : (ui._lastNavScreen || "territories");
+  head.querySelector(".dk-page-back").onclick = () => ui.showScreen(target);
+  head.classList.add("show");
 }
 
 /* ═════════════ ملف اللاعب عند الضغط على دائرة الأفاتار ═════════════ */

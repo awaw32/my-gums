@@ -3588,8 +3588,41 @@ body:has(#gameCanvas.hidden) #mini-map {
    وعنوان الصفحة (حرب، الترقية، ...) مخفي لأن زر التنقل السفلي يدل عليها. */
 body:not(.dk-lands-mode) #top-bar { display: none !important; }
 body:not(.dk-lands-mode) #screen-content {
-  padding-top: calc(env(safe-area-inset-top, 0px) + 8px) !important;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 66px) !important;
 }
+#dk-page-head { display: none; }
+body:not(.dk-lands-mode) #dk-page-head.show {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 60;
+  display: flex; align-items: center; gap: 10px;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 10px 8px;
+  background:
+    radial-gradient(120% 90% at 50% -20%, rgba(255, 214, 130, 0.22), transparent 60%),
+    linear-gradient(180deg, #4a2d13 0%, #331e0b 100%);
+  border-bottom: 2px solid #c9a24a;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+/* داخل الأنماط والخريطة تُخفى الواجهة عبر style على #screen-content */
+body:has(#screen-content[style*="none"]) #dk-page-head { display: none !important; }
+.dk-page-back {
+  flex: 0 0 auto; width: 42px; height: 42px; border-radius: 12px; cursor: pointer;
+  display: grid; place-items: center; font-size: 1.15rem; font-weight: 900; color: #3a2312;
+  background: linear-gradient(180deg, #ffe9a8, #e9b949 60%, #c88f22);
+  border: 2px solid #fff1c2; box-shadow: 0 2px 0 #7a4f12, 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+.dk-page-back:active { transform: translateY(2px); box-shadow: 0 0 0 #7a4f12; }
+html[dir="ltr"] .dk-page-back-arrow { display: inline-block; transform: scaleX(-1); }
+.dk-page-title {
+  flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 42px; padding: 0 14px; border-radius: 14px;
+  background: linear-gradient(180deg, #fffaf0 0%, #f4e5c6 55%, #e7cfa2 100%);
+  border: 2px solid var(--dk-line, #c9a24a); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.5);
+}
+.dk-page-title-text {
+  font-family: "Amiri", "Cairo", serif; font-size: 1.35rem; font-weight: 700;
+  color: var(--dk-ink, #3a2312); text-shadow: 0 1px 0 #fff; white-space: nowrap;
+}
+.dk-page-spacer { flex: 0 0 42px; }
+body:not(.dk-lands-mode) .dk-back-btn { display: none !important; }
 body:not(.dk-lands-mode) .dk-screen .dk-title-bar { display: none !important; }
 
 /* 🏆 أفضل رقم وتحدي اليوم على بطاقة النمط */
