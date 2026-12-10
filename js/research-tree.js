@@ -13,6 +13,7 @@ export const RESEARCH_DEFS = {
       desertShield: {
         id: "desertShield",
         name: "درع الصحراء",
+        icon: "🛡️",
         maxLevel: 20,
         baseCost: { cash: 200, gold: 5 },
         costScale: 1.22,
@@ -22,6 +23,8 @@ export const RESEARCH_DEFS = {
       pursuitTactic: {
         id: "pursuitTactic",
         name: "تكتيك الملاحقة",
+        icon: "🏇",
+        requires: "desertShield",
         maxLevel: 15,
         baseCost: { cash: 150, gold: 3 },
         costScale: 1.25,
@@ -38,6 +41,7 @@ export const RESEARCH_DEFS = {
       insight: {
         id: "insight",
         name: "الفراسة",
+        icon: "👁️",
         maxLevel: 25,
         baseCost: { cash: 100, gold: 2, gems: 1 },
         costScale: 1.18,
@@ -47,6 +51,8 @@ export const RESEARCH_DEFS = {
       trade: {
         id: "trade",
         name: "التجارة",
+        icon: "🐪",
+        requires: "insight",
         maxLevel: 20,
         baseCost: { cash: 150, gold: 4 },
         costScale: 1.20,
@@ -67,6 +73,7 @@ export const RESEARCH_DEFS = {
       mirage: {
         id: "mirage",
         name: "سراب الصحراء",
+        icon: "🌫️",
         maxLevel: 10,
         baseCost: { cash: 500, gold: 20, desertGem: 1 },
         costScale: 1.3,
@@ -76,6 +83,8 @@ export const RESEARCH_DEFS = {
       ancientWisdom: {
         id: "ancientWisdom",
         name: "حكمة القدماء",
+        icon: "📜",
+        requires: "mirage",
         maxLevel: 10,
         baseCost: { cash: 500, gold: 20, desertGem: 1 },
         costScale: 1.3,
@@ -85,6 +94,8 @@ export const RESEARCH_DEFS = {
       forbiddenAlchemy: {
         id: "forbiddenAlchemy",
         name: "الخيمياء المحرَّمة",
+        icon: "⚗️",
+        requires: "ancientWisdom",
         maxLevel: 10,
         baseCost: { cash: 500, gold: 20, desertGem: 1 },
         costScale: 1.3,
@@ -95,6 +106,16 @@ export const RESEARCH_DEFS = {
   },
 };
 
+/** ⏳ مدة بحث المستوى التالي (ثوانٍ): 30ث للأول، وتكبر ×1.35 لكل مستوى، حتى 6 ساعات */
+export function researchDuration(level) {
+  return Math.min(6 * 3600, Math.max(10, Math.round(30 * Math.pow(1.35, level || 0))));
+}
+
+/** 💎 كلفة الإنهاء الفوري: جوهرة لكل دقيقة متبقية (جوهرة واحدة على الأقل) */
+export function finishNowGems(remainingMs) {
+  return Math.max(1, Math.ceil((remainingMs || 0) / 60000));
+}
+
 export class ResearchTree {
   constructor(economy) {
     this.economy = economy;
@@ -103,6 +124,8 @@ export class ResearchTree {
     this.palaceLevel = 1;
     this.prestigeLevel = 0; // يُضبط من main.js بعد إنشاء PrestigeManager
     this._onChanged = null;
+    /** البحث الجاري: { cat, skill, endsAt, total } — بحث واحد في كل وقت */
+    this.active = null;
   }
 
   getSkillDef(categoryId, skillId) {
@@ -142,6 +165,14 @@ export class ResearchTree {
     const key = `${categoryId}.${skillId}`;
     const current = this.research[key] || 0;
     if (current >= def.maxLevel) return { allowed: false, reason: "الحد الأقصى" };
+    if (def.requires && this.getLevel(categoryId, def.requires) < 1) {
+      const req = this.getSkillDef(categoryId, def.requires);
+      return { allowed: false, locked: true, reason: `🔒 ابحث «${req?.name || def.requires}» أولًا` };
+    }
+    if (this.active) {
+      const a = this.getSkillDef(this.active.cat, this.active.skill);
+      return { allowed: false, busy: true, reason: `⏳ «${a?.name || "بحث"}» قيد البحث الآن` };
+    }
     const maxFromAcademy = this.academyLevel * 2;
     if (current >= maxFromAcademy) return { allowed: false, reason: `أكاديمية الأبحاث مستوى ${this.academyLevel} تسمح بحد أقصى ${maxFromAcademy}` };
     if (current >= this.palaceLevel) return { allowed: false, reason: `بيت الزعيم مستوى ${this.palaceLevel} يمنع الترقية أكثر` };
@@ -155,16 +186,44 @@ export class ResearchTree {
     return { allowed: true, cost };
   }
 
-  upgrade(categoryId, skillId) {
+  upgrade(categoryId, skillId, now = Date.now()) {
     const check = this.canUpgrade(categoryId, skillId);
     if (!check.allowed) return false;
-    const key = `${categoryId}.${skillId}`;
     for (const [res, val] of Object.entries(check.cost)) {
       this.economy.spend(res, val);
     }
-    this.research[key] = (this.research[key] || 0) + 1;
-    if (this._onChanged) this._onChanged(categoryId, skillId, this.research[key]);
+    // ⏳ البحث يأخذ وقتًا: المستوى يُحتسب عند انتهائه (tick)
+    const total = researchDuration(this.getLevel(categoryId, skillId)) * 1000;
+    this.active = { cat: categoryId, skill: skillId, endsAt: now + total, total };
+    if (this._onChanged) this._onChanged(categoryId, skillId, this.getLevel(categoryId, skillId));
     return true;
+  }
+
+  /** الوقت المتبقي للبحث الجاري (ms) */
+  remainingMs(now = Date.now()) {
+    return this.active ? Math.max(0, this.active.endsAt - now) : 0;
+  }
+
+  /** يُستدعى دوريًا: إن انتهى البحث يرفع المستوى. @returns {object|null} ما اكتمل */
+  tick(now = Date.now()) {
+    const a = this.active;
+    if (!a || now < a.endsAt) return null;
+    this.active = null;
+    const key = `${a.cat}.${a.skill}`;
+    const def = this.getSkillDef(a.cat, a.skill);
+    this.research[key] = Math.min(def?.maxLevel ?? Infinity, (this.research[key] || 0) + 1);
+    if (this._onChanged) this._onChanged(a.cat, a.skill, this.research[key]);
+    return { cat: a.cat, skill: a.skill, level: this.research[key], name: def?.name || a.skill };
+  }
+
+  /** 💎 إنهاء البحث الجاري فورًا بالجواهر */
+  finishNow(now = Date.now()) {
+    if (!this.active) return { ok: false, reason: "لا يوجد بحث جارٍ" };
+    const gems = finishNowGems(this.remainingMs(now));
+    if (!this.economy.canAfford("gems", gems)) return { ok: false, reason: "الجواهر غير كافية", gems };
+    this.economy.spend("gems", gems);
+    this.active.endsAt = now;
+    return { ok: true, gems, done: this.tick(now) };
   }
 
   getEffects() {
@@ -193,6 +252,10 @@ export class ResearchTree {
     if (saved.research) this.research = { ...saved.research };
     if (saved.academyLevel !== undefined) this.academyLevel = saved.academyLevel;
     if (saved.palaceLevel !== undefined) this.palaceLevel = saved.palaceLevel;
+    const a = saved.active;
+    this.active = a && this.getSkillDef(a.cat, a.skill) && Number.isFinite(a.endsAt)
+      ? { cat: a.cat, skill: a.skill, endsAt: a.endsAt, total: Number(a.total) || 0 }
+      : null;
   }
 
   getSaveData() {
@@ -200,6 +263,7 @@ export class ResearchTree {
       research: this.research,
       academyLevel: this.academyLevel,
       palaceLevel: this.palaceLevel,
+      active: this.active,
     };
   }
 }
