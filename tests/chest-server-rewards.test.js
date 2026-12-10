@@ -68,3 +68,16 @@ describe("تحديات الأنماط اليومية على الخادم", () =>
     expect(r.claimChallenge("u", "hack").reason).toBe("unknown_challenge");
   });
 });
+
+describe("أفضل رقم في الأنماط على الخادم", () => {
+  it("يسجل أعلى موجة بعد فحص المعقولية ولا ينزل", () => {
+    const { r, store } = setup();
+    r.claimModeReward("u", "horde", { wave: 7, kills: 20, gold: 10 });
+    expect(store.get("u").modeBests.horde).toBe(7);
+    store.get("u").pveDailyRewards.lastClaimByMode.horde = 0;
+    r.claimModeReward("u", "horde", { wave: 3, kills: 5, gold: 10 });
+    expect(store.get("u").modeBests.horde).toBe(7);
+    expect(r.claimModeReward("u", "horde", { wave: 999 }).reason).toBe("implausible_data");
+    expect(store.get("u").modeBests.horde).toBe(7);
+  });
+});

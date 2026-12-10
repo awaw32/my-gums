@@ -98,6 +98,17 @@ const MODE_CHALLENGES = {
 };
 const MAX_CHALLENGES_PER_DAY = 3;
 
+// الحقل الذي يُرتَّب به كل نمط
+const MODE_BEST_FIELD = { horde: "wave", cave: "depth", extraction: "deposited" };
+
+function recordModeBest(pData, mode, payload) {
+  const field = MODE_BEST_FIELD[mode];
+  if (!field) return;
+  const v = Math.max(0, Math.floor(Number(payload[field]) || 0));
+  if (!pData.modeBests || typeof pData.modeBests !== "object") pData.modeBests = {};
+  if (v > (pData.modeBests[mode] || 0)) pData.modeBests[mode] = v;
+}
+
 function createPveModeRewards(deps) {
   const { memStore, getDefaultPlayer, markDirty } = deps;
 
@@ -173,12 +184,20 @@ function createPveModeRewards(deps) {
       return { ok: false, reason: "too_frequent" };
     }
 
+    // 🏆 أفضل رقم لكل نمط للترتيب العالمي: يُسجَّل بعد فحص المعقولية والتبريد،
+    // حتى لو بلغ اللاعب سقف المكافأة اليومي
+    recordModeBest(pData, mode, payload);
+
     const requested = {
       gold: Math.max(0, Math.floor(Number(payload.gold) || 0)),
       xp: Math.max(0, Math.floor(Number(payload.xp) || 0)),
     };
     const { granted, capped } = clampToCap(state, mode, requested);
     if (!granted.gold && !granted.xp) {
+      state.lastClaimByMode[mode] = Date.now();
+      pData.pveDailyRewards = state;
+      memStore.set(username, pData);
+      markDirty(username);
       return { ok: false, reason: "daily_cap_reached" };
     }
 
@@ -270,4 +289,4 @@ function createPveModeRewards(deps) {
   return { claimModeReward, claimAllianceRaidReward, claimChest, claimChallenge };
 }
 
-module.exports = { createPveModeRewards, rollChestReward, MODE_CHALLENGES, MODE_LIMITS, DAILY_CAPS, ALLIANCE_RAID_REWARDS, CHEST_DAILY_LIMITS };
+module.exports = { createPveModeRewards, rollChestReward, recordModeBest, MODE_BEST_FIELD, MODE_CHALLENGES, MODE_LIMITS, DAILY_CAPS, ALLIANCE_RAID_REWARDS, CHEST_DAILY_LIMITS };

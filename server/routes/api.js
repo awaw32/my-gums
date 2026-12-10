@@ -865,6 +865,21 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       const urlObj = new URL(req.url, `http://${req.headers.host}`);
       const sortBy = urlObj.searchParams.get("sort") || "power";
 
+      // ⚔️ أبطال أنماط الحرب: أفضل رقم يسجله الخادم (pveModeRewards → modeBests)
+      if (sortBy === "horde" || sortBy === "cave" || sortBy === "extraction") {
+        const source = databaseHelper.mongoConnected
+          ? await Player.find({}, { username: 1, modeBests: 1, _id: 0 }).lean().catch(() => [])
+          : Array.from(memStore.values());
+        const sorted = source
+          .map(p => ({ username: p.username, value: Math.floor(Number(p.modeBests?.[sortBy]) || 0) }))
+          .filter(p => p.username && p.value > 0)
+          .sort((a, b) => b.value - a.value)
+          .slice(0, 20);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(sorted));
+        return true;
+      }
+
       // 🔥 ترتيب أسبوعي — يُصفَّر تلقائياً كل أسبوع (قتلات هذا الأسبوع فقط)
       if (sortBy === "weekly") {
         const nowWeek = Math.floor(Date.now() / (7 * 24 * 3600 * 1000));

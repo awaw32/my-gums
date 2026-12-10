@@ -83,6 +83,7 @@ const playerSchema = new mongoose.Schema({
   pushSubscription: { type: Object, default: null },
   weeklyKills:    { type: Number, default: 0 },
   weekKey:        { type: Number, default: 0 },
+  modeBests:      { type: Object, default: {} }, // أفضل رقم في أنماط الحرب يسجله الخادم (pveModeRewards)
   legendaryItems: { type: Array, default: [] }, // عناصر فاز بها اللاعب من مزاد الجمعة الأسطوري
   lastFoodDecayCheck: { type: Number, default: 0 },
   isNewPlayer: { type: Boolean, default: true }, // يُصبح false بعد إكمال قصة البداية FTUE

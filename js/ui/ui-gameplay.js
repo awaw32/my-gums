@@ -130,6 +130,7 @@ GameUI.prototype.renderRanking = function() {
   tabs.innerHTML = `
     <button class="ranking-tab${mode === 'all' ? ' active' : ''}" data-mode="all">🏆 الأقوى</button>
     <button class="ranking-tab${mode === 'weekly' ? ' active' : ''}" data-mode="weekly">🔥 أبطال الأسبوع</button>
+    <button class="ranking-tab${mode === 'modes' ? ' active' : ''}" data-mode="modes">⚔️ أبطال الأنماط</button>
     <button class="ranking-tab${mode === 'honor' ? ' active' : ''}" data-mode="honor">🏅 لوحة الشرف</button>
   `;
   tabs.querySelectorAll(".ranking-tab").forEach(btn => {
@@ -141,6 +142,10 @@ GameUI.prototype.renderRanking = function() {
 
   if (mode === "honor") {
     this._renderHonorBoard(list);
+    return;
+  }
+  if (mode === "modes") {
+    this._renderModeBoards(list, apiBase);
     return;
   }
 
@@ -185,6 +190,39 @@ GameUI.prototype.renderRanking = function() {
     })
     .catch(() => {
       list.innerHTML = `<div style="text-align:center;padding:20px;color:var(--red)">❌ فشل التحميل</div>`;
+    });
+};
+
+// ⚔️ أبطال أنماط الحرب: أفضل 10 في كل نمط (الأرقام يسجلها الخادم عند استلام المكافأة)
+GameUI.prototype._renderModeBoards = function(list, apiBase) {
+  const boards = [
+    { id: "horde", icon: "🌊", title: "الحشد: أعلى موجة", unit: "موجة" },
+    { id: "cave", icon: "🕯️", title: "الكهف: أعمق طابق", unit: "طابق" },
+    { id: "extraction", icon: "🪙", title: "الاستخراج: أكثر ذهب في جولة", unit: "🪙" },
+  ];
+  list.innerHTML = `<div style="text-align:center;padding:20px;color:var(--beige-dark)">⏳ جاري التحميل...</div>`;
+  const myName = this.world?.username || "";
+  Promise.all(boards.map(b => fetch(`${apiBase}/api/leaderboard?sort=${b.id}`)
+    .then(r => (r.ok ? r.json() : []))
+    .catch(() => [])))
+    .then(results => {
+      list.innerHTML = boards.map((b, bi) => {
+        const rows = (results[bi] || []).slice(0, 10);
+        const body = rows.length
+          ? rows.map((p, i) => {
+            const isMe = p.username === myName;
+            const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1);
+            return `<div class="rank-card${isMe ? " rank-card-me" : ""}">
+              <div class="rank-num">${medal}</div>
+              <div class="rank-info">
+                <div class="rank-name">${isMe ? "⭐ " : ""}${escapeHtml(p.username)}${isMe ? " (أنت)" : ""}</div>
+                <div class="rank-power">${formatNumber(p.value)} ${b.unit}</div>
+              </div>
+            </div>`;
+          }).join("")
+          : `<div class="ranking-weekly-note">لا أحد بعد. ادخل ${b.icon} وكن الأول!</div>`;
+        return `<div class="panel-header" style="margin-top:12px">${b.icon} ${b.title}</div>${body}`;
+      }).join("");
     });
 };
 
