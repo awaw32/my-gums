@@ -446,4 +446,26 @@ describe("العلاج اليدوي داخل النمط", () => {
     expect(m.useHealNow(world)).toBe(true);
     expect(m.healCount()).toBe(0);
   });
+
+  it("خانة باندج بعينها: تستخدم الباندج لا الجرعة، وتحترم التبريد والدم الممتلئ", async () => {
+    const { LoadoutManager } = await import("../js/loadout-manager.js");
+    const used = [];
+    const inventory = {
+      items: { bandage: { count: 1, level: 1 }, heal_potion: { count: 1, level: 1 } },
+      useItem: (id, w) => { used.push(id); w.leader.hp += 10; inventory.items[id].count--; return true; },
+    };
+    const m = new LoadoutManager({}, inventory, {});
+    m.bagLevel = 2;
+    m.setMode("horde");
+    m.equippedItems = ["bandage", "heal_potion"];
+    const world = { _activeMode: {}, leader: { hp: 50, maxHp: 100 } };
+    expect(m.itemCount("bandage")).toBe(1);
+    expect(m.useItemNow(world, "bandage")).toBe(true);
+    expect(used).toEqual(["bandage"]);
+    expect(m.useItemNow(world, "heal_potion")).toBe(false); // تبريد
+    m.tick({ leader: { hp: 100, maxHp: 100 }, _activeMode: {} }, 3);
+    world.leader.hp = 100;
+    expect(m.useItemNow(world, "heal_potion")).toBe(false); // الدم ممتلئ
+    expect(m.useItemNow(world, "fire_sword")).toBe(false);
+  });
 });

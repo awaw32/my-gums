@@ -1028,13 +1028,22 @@ body.screen-shake { animation: screen-shake-kf 0.5s ease-in-out; }
 .lod-mode-upg-max { color: #ffd700; font-weight: 700; font-size: 0.78rem; }
 
 /* 🧪 زر العلاج اليدوي داخل أنماط الحرب */
+.mode-heal-box {
+  position: fixed; right: 12px; top: 44%; z-index: 60; display: flex; flex-direction: column; gap: 8px;
+}
 .mode-heal-btn {
-  position: fixed; right: 14px; top: 48%; z-index: 60;
-  min-width: 64px; height: 52px; padding: 0 12px; border-radius: 26px; border: 2px solid #ffd700;
+  position: relative; width: 54px; height: 54px; padding: 0; border-radius: 50%; border: 2px solid #ffd700;
   background: radial-gradient(circle at 30% 30%, #e74c3c, #8e1b10); color: #fff;
   font: 800 1rem Cairo, sans-serif; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); cursor: pointer;
+  display: grid; place-items: center;
 }
-.mode-heal-btn:disabled { filter: grayscale(0.7); opacity: 0.6; }
+.mode-heal-btn .mhb-icon { font-size: 1.45rem; line-height: 1; }
+.mode-heal-btn .mhb-n {
+  position: absolute; bottom: -4px; left: -4px; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px;
+  background: #fff8e6; color: #3a2312; font-size: 0.7rem; font-weight: 900; display: grid; place-items: center;
+  border: 1.5px solid #c9a24a;
+}
+.mode-heal-btn:disabled { filter: grayscale(0.75); opacity: 0.6; }
 
 /* ⚔️ أنماط الحرب: لا لاعبين آخرين ولا PvP في النمط، فلوحة «المتصلون» وزر الأهداف
    كانا يغطيان لوحة النمط. والإشعارات تنزل تحت لوحة النمط بدل أن تغطيها. */

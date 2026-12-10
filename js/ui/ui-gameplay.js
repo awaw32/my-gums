@@ -1426,35 +1426,53 @@ GameUI.prototype._enterModeDirect = function(modeName) {
   this._showModeHealButton();
 };
 
-/** 🧪 زر علاج يدوي داخل النمط (يظهر فقط إن كان في الشنطة عنصر علاج) */
+/** 🩹 خانات العلاج داخل النمط: زر لكل عنصر علاج مجهَّز (باندج، جرعة) بعدده،
+ *  ومؤقت تهدئة ظاهر. تظهر فقط إن كان في الشنطة منها شيء. */
 GameUI.prototype._showModeHealButton = function() {
   document.getElementById('mode-heal-btn')?.remove();
   clearInterval(this._modeHealTimer);
   const mgr = window._loadoutManager;
   if (!mgr || !this.world?._activeMode) return;
-  const btn = document.createElement('button');
-  btn.id = 'mode-heal-btn';
-  btn.className = 'mode-heal-btn';
-  btn.type = 'button';
-  btn.setAttribute('aria-label', 'علاج');
-  document.body.appendChild(btn);
+  const ITEMS = [
+    { id: 'bandage', icon: '🩹', name: 'باندج' },
+    { id: 'heal_potion', icon: '🧪', name: 'جرعة' },
+  ];
+  const box = document.createElement('div');
+  box.id = 'mode-heal-btn';
+  box.className = 'mode-heal-box';
+  box.innerHTML = ITEMS.map(it => `
+    <button type="button" class="mode-heal-btn" data-item="${it.id}" aria-label="${it.name}">
+      <span class="mhb-icon">${it.icon}</span><span class="mhb-n">0</span>
+    </button>`).join('');
+  document.body.appendChild(box);
   const refresh = () => {
     if (!this.world?._activeMode) {
-      btn.remove();
+      box.remove();
       clearInterval(this._modeHealTimer);
       return;
     }
-    const n = mgr.healCount();
-    btn.style.display = n > 0 ? '' : 'none';
-    btn.textContent = `🧪 ${n}`;
-    btn.disabled = mgr._healCooldown > 0;
+    const full = this.world.leader && this.world.leader.hp >= this.world.leader.maxHp;
+    let any = false;
+    box.querySelectorAll('.mode-heal-btn').forEach((btn) => {
+      const n = mgr.itemCount(btn.dataset.item);
+      btn.style.display = n > 0 ? '' : 'none';
+      if (n > 0) any = true;
+      btn.querySelector('.mhb-n').textContent = n;
+      btn.disabled = mgr._healCooldown > 0 || full;
+    });
+    box.style.display = any ? '' : 'none';
   };
-  btn.addEventListener('click', () => {
-    if (mgr.useHealNow(this.world)) this._markDirty?.();
+  box.addEventListener('click', (e) => {
+    const btn = e.target.closest('.mode-heal-btn');
+    if (!btn) return;
+    if (mgr.useItemNow(this.world, btn.dataset.item)) {
+      this._markDirty?.();
+      window._audio?.playSound?.('heal');
+    }
     refresh();
   });
   refresh();
-  this._modeHealTimer = setInterval(refresh, 500);
+  this._modeHealTimer = setInterval(refresh, 300);
 };
 
 // ═══════════════════════════════════════════════════════════════════
