@@ -1,5 +1,6 @@
 import { showModeEndScreen, RES_IMG } from "../ui/mode-end-screen.js";
 import { updateModeHud, showModeBanner, formatClock, drawPointer } from "../ui/mode-hud.js";
+import { requestCoopJoin, isCoop, onCoopState, tickCoop, onCoopKill, interceptCoopDeath, coopHud } from "./horde-coop.js";
 
 /** 🔥 الكومبو: كل قتلة خلال هذه المدة من السابقة ترفع العدّاد، وكل درجة تزيد نقاط القتلة 5% */
 const COMBO_WINDOW = 2.5;
@@ -50,6 +51,8 @@ export class HordeMode {
     this._spawnTimer = 0;
     this._hordeActive = true;
     this.world._sendWS?.({ type: "pve_run_start", mode: "horde" }); // ⏱️ بداية الجولة بساعة الخادم
+    this._runRecorded = false;
+    requestCoopJoin(this); // 🌊🤝 إن كان في حزب: موجات مشتركة مع رفاقه
     this._hordeOver = false;
     this._hordeScore = 0;
     this._combo = 0;
@@ -119,6 +122,14 @@ export class HordeMode {
     if (this._comboTimer > 0) {
       this._comboTimer -= dt;
       if (this._comboTimer <= 0) this._combo = 0;
+    }
+
+    // 🌊🤝 الحشد التعاوني: الموجات والنهاية بيد الخادم
+    if (isCoop(this)) {
+      this._monstersAlive = 0;
+      for (const m of w.monsters) if (m.alive) this._monstersAlive++;
+      tickCoop(this, dt);
+      return;
     }
 
     // تحديث حالة الوحوش العدوانية
@@ -213,6 +224,7 @@ export class HordeMode {
   onMonsterKilled(monster) {
     if (!this._hordeActive || this._hordeOver) return;
     const w = this.world;
+    if (isCoop(this)) onCoopKill(this, monster);
     this._hordeKills++;
     this._waveKills++;
     // 🔥 الكومبو: القتل المتتابع يضاعف النقاط حتى ×2
@@ -305,6 +317,12 @@ export class HordeMode {
     }
   }
 
+  /** حالة غرفة الحشد التعاوني من الخادم */
+  onCoopState(msg) { onCoopState(this, msg); }
+
+  /** في الحشد التعاوني: السقوط حتى الموجة التالية بدل نهاية الجولة */
+  interceptDeath() { return interceptCoopDeath(this); }
+
   /** @returns {boolean} true إن كانت شاشة النتيجة المخصصة عُرضت (لمنع ازدواج شاشة الهزيمة العامة) */
   onWipe() {
     this._endHorde(false);
@@ -352,6 +370,19 @@ export class HordeMode {
   /** 🎮 بطاقة الحشد (DOM) + سهم نحو الزعيم إن ابتعد */
   drawUI(ctx, cam) {
     const w = this.world;
+    if (isCoop(this) && !this._hordeOver) {
+      const h = coopHud(this);
+      updateModeHud({
+        bigLabel: "موجة الفريق",
+        big: `${this._wave}/${this._maxWave}`,
+        objective: h.objective,
+        progress: h.progress,
+        chips: h.chips,
+        alert: this._coopDown ? "danger" : h.boss ? "warn" : "none",
+      });
+      if (h.boss && w.leader) drawPointer(ctx, cam, w.leader, h.boss, { icon: "👹", color: "#ff4d3d", minDist: 260 });
+      return;
+    }
     const boss = this._boss && this._boss.alive !== false && this._boss.hp > 0 ? this._boss : null;
     let objective;
     let progress;
@@ -389,6 +420,9 @@ export class HordeMode {
 
   exit() {
     const w = this.world;
+    if (this._coop) w._sendWS?.({ type: "coop_horde_leave" });
+    this._coop = null;
+    w._coopMates = null;
     w.mode = "campaign";
     w._pvpDisabled = false;
     w.monsters = [];

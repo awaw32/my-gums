@@ -59,12 +59,27 @@ let _dropIdCounter = 0;
 const DROP_CLEANUP_MS = 60000;
 
 const proximity = require("../logic/proximity");
+const { createCoopHorde, COOP_MODE } = require("../logic/coopHorde");
 const { startResearch, finishResearchNow, settleResearch, researchState } = require("../db/research");
 
 function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards }) {
 
   // مباريات المعركة الملكية النشطة: username → { matchId, startedAt } (من الخادم فقط)
   const activeBrMatches = new Map();
+
+  // 🌊🤝 غرف الحشد التعاوني لكل حزب (server/logic/coopHorde.js)
+  const coopHorde = createCoopHorde();
+  const sendCoopState = (room) => {
+    const msg = JSON.stringify(coopHorde.publicState(room));
+    for (const name of room.members.keys()) {
+      const cl = worldClients.get(name);
+      if (cl && !cl._disconnectedAt && cl.ws.readyState === 1) cl.ws.send(msg);
+    }
+  };
+  const coopLeave = (name) => {
+    const room = coopHorde.leave(name);
+    if (room && room.members.size) sendCoopState(room);
+  };
 
   // تنظيف اللاعبين المنقطعين كل 10 ثوانٍ (مهلة 30 ثانية)
   setInterval(() => {
@@ -75,6 +90,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     for (const [name, c] of worldClients) {
       if (c._disconnectedAt && now - c._disconnectedAt > 30000) {
         worldClients.delete(name);
+        coopLeave(name);
         const leaveMsg = JSON.stringify({ type: "player_left", username: name });
         worldClients.forEach((cl) => { if (cl.ws.readyState === 1) cl.ws.send(leaveMsg); });
         logger.info({ username: name }, "[WorldWS] cleanup after disconnect timeout");
@@ -109,6 +125,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   }
 
   function flushWorld() {
+    for (const room of coopHorde.tick()) sendCoopState(room);
     const list = [];
     worldClients.forEach((c) => {
       // 👻 المنقطع تُحفظ حالته 30ث لإعادة الاتصال، لكنه لا يُعرض كشبح متجمّد
@@ -378,6 +395,12 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             }
             c.mode = newMode;
             c._modeChangedAt = now;
+            if (prevMode === COOP_MODE) coopLeave(c.username);
+            if (newMode === COOP_MODE && c._coopWanted) {
+              const room = coopHorde.join(c);
+              if (room) sendCoopState(room);
+            }
+            c._coopWanted = false;
             // ⏱️ بداية جولة النمط بساعة الخادم: مكافأة نهايتها تُقاس بالزمن الفعلي
             if (pveModeRewards?.isTimedMode?.(newMode)) c._modeRun = { mode: newMode, startedAt: now };
             // 🏴 دخول الغارة: حماية قصيرة عند الظهور، والحقيبة تبدأ فارغة
@@ -483,6 +506,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (c && c.ws === ws) {
           c._explicitLeave = true;
           worldClients.delete(username);
+          coopLeave(username);
           const despawnMsg = JSON.stringify({ type: "player_despawn", username });
           worldClients.forEach((cl) => {
             if (cl.ws.readyState === 1) cl.ws.send(despawnMsg);
@@ -1039,6 +1063,24 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (ws.readyState === 1) {
           ws.send(JSON.stringify({ type: "br_claim_reward_response", ...result }));
         }
+      } else if (msg.type === "coop_horde_join" && username) {
+        // 🌊🤝 دخول الحشد مع الحزب: غرفة مشتركة لكود الحزب
+        // الطلب قد يسبق رسالة الموقع التي تُبدّل الوضع إلى horde: يُحفظ ويُنفّذ عند التبديل
+        const c = worldClients.get(username);
+        if (c && c.mode !== COOP_MODE && c.partyCode) c._coopWanted = true;
+        else {
+          const room = c && c.mode === COOP_MODE ? coopHorde.join(c) : null;
+          if (room) sendCoopState(room);
+          else if (ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_horde_solo" }));
+        }
+      } else if (msg.type === "coop_horde_kill" && username) {
+        coopHorde.reportKills(username, msg.n);
+      } else if (msg.type === "coop_horde_boss_hit" && username) {
+        coopHorde.hitBoss(username, msg.dmg);
+      } else if (msg.type === "coop_horde_down" && username) {
+        coopHorde.markDown(username);
+      } else if (msg.type === "coop_horde_leave" && username) {
+        coopLeave(username);
       } else if (msg.type === "pve_run_start" && username && pveModeRewards) {
         // ⏱️ جولة جديدة (أول دخول أو «العب مجددًا» داخل النمط نفسه)
         const c = worldClients.get(username);

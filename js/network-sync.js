@@ -14,6 +14,11 @@ export function sharesWorldWith(myMode, theirMode) {
   return myMode === "campaign" || myMode === "battle_royale" || myMode === "extraction";
 }
 
+/** 🌊🤝 في الحشد التعاوني يرى اللاعب أعضاء فريقه فقط (js/modes/horde-coop.js) */
+export function isCoopMate(w, myMode, theirMode, name) {
+  return myMode === "horde" && theirMode === "horde" && !!w?._coopMates?.has?.(name);
+}
+
 export class NetworkSync {
   constructor(apiBase, username) {
     this.apiBase = apiBase;
@@ -272,7 +277,7 @@ export class NetworkSync {
       if (!name || name === this.username) continue;
       // 🗺️ لا نعرض إلا من هم في الوضع نفسه (العالم المفتوح أو المعركة الملكية)،
       // وأوضاع الكهف/الحشد/الاستخراج فردية فلا يظهر فيها أحد.
-      if (!sharesWorldWith(myMode, p.mode || "campaign")) continue;
+      if (!sharesWorldWith(myMode, p.mode || "campaign") && !isCoopMate(w, myMode, p.mode, name)) continue;
       activeUsernames.add(name);
       const x = p.x_position ?? w.W / 2 + (Math.random() - 0.5) * 400;
       const y = p.y_position ?? w.H / 2 + (Math.random() - 0.5) * 400;
@@ -586,6 +591,9 @@ export class NetworkSync {
         w._tribeHelpMarker = { x: msg.x, y: msg.y, playerName: msg.playerName, expiresAt: Date.now() + 60000 };
         if (w.store) w.store.set('notification', { text: `🆘 ${msg.playerName} يطلب النجدة!`, t: Date.now() });
         if (w._onTribeHelp) w._onTribeHelp(msg.x, msg.y, msg.playerName);
+        break;
+      case "coop_horde_state":
+        w._activeMode?.onCoopState?.(msg);
         break;
       case "raid_allies":
         w._raidAllies = new Set(Array.isArray(msg.allies) ? msg.allies : []);
