@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { RESEARCH_DEFS, canUpgradeResearch, applyResearchUpgrade, getResearchEffects } from '../server/db/research.js';
+import { RESEARCH_DEFS, canUpgradeResearch, startResearch, getResearchEffects } from '../server/db/research.js';
 
 // 🛡️ قبل هذا الإصلاح كانت فئة "secret" معرَّفة على العميل (js/research-tree.js)
 // فقط، تُفتح عند برستيج 3، لكن غير موجودة إطلاقاً في server/db/research.js —
@@ -35,9 +35,9 @@ describe('🏜️ البحوث السرية (server/db/research.js)', () => {
   it('يسمح بترقية بحث سري للاعب بلغ برستيج المستوى المطلوب فعلياً ودفع الثمن', () => {
     const player = basePlayer({ prestigeLevel: 3 });
     const before = { ...player };
-    const result = applyResearchUpgrade(player, 'secret', 'mirage');
+    const result = startResearch(player, 'secret', 'mirage');
     expect(result.ok).toBe(true);
-    expect(result.newLevel).toBe(1);
+    expect(result.active).toMatchObject({ cat: 'secret', skill: 'mirage' });
     const expectedCost = RESEARCH_DEFS.secret.skills.mirage.baseCost;
     expect(player.cash).toBe(before.cash - expectedCost.cash);
     expect(player.gold).toBe(before.gold - expectedCost.gold);
@@ -48,14 +48,14 @@ describe('🏜️ البحوث السرية (server/db/research.js)', () => {
     // حتى لو "ادّعى" العميل أنه بلغ البرستيج عبر أي حقل آخر، القيمة الوحيدة
     // الموثوقة هي playerData.prestigeLevel المخزّنة فعلياً على الخادم
     const player = basePlayer({ prestigeLevel: 0 });
-    const result = applyResearchUpgrade(player, 'secret', 'ancientWisdom');
+    const result = startResearch(player, 'secret', 'ancientWisdom');
     expect(result.ok).toBe(false);
     expect(player.research['secret.ancientWisdom']).toBeUndefined();
   });
 
   it('البحوث العسكرية/الاقتصادية العادية تبقى تعمل بلا شرط برستيج (لا رجعية كسرت)', () => {
     const player = basePlayer({ prestigeLevel: 0 });
-    const result = applyResearchUpgrade(player, 'military', 'desertShield');
+    const result = startResearch(player, 'military', 'desertShield');
     expect(result.ok).toBe(true);
   });
 

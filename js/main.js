@@ -1,6 +1,6 @@
 import { GameEconomy, getXpForLevel } from "./economy.js";
 import { GameVillage } from "./village.js";
-import { GameArmy } from "./army.js";
+import { GameArmy, sanitizeFormation } from "./army.js";
 import { GameUI } from "./ui.js";
 import { WorldMap } from "./world.js";
 import { spawnLevelUp, spawnGoldBurst, spawnXpGain } from "./particles.js";
@@ -322,6 +322,7 @@ async function loadFromDatabase(economy, army, village, username) {
       }
       army.unitLevel = data.unitLevel || 1;
       army.trainingLevel = data.trainingLevel || 1;
+      army.formation = sanitizeFormation(data.armyFormation, army.unitLevel);
       economy.buildings = data.buildings || {};
       economy.research = data.research || {};
       if (data.weapons && Array.isArray(data.weapons)) {
@@ -420,6 +421,7 @@ async function init() {
   const upgradeTree = new UpgradeTree(economy);
   upgradeTree.setArmyRef(army);
   const researchTree = new ResearchTree(economy);
+  window._researchTree = researchTree;
   const allianceManager = new AllianceManager(economy);
   allianceManager.setMyName(PLAYER_USERNAME);
   // 🛡️ يربط مكافأة دخل مستوى التحالف (incomeMult) فعلياً بدخل القرية/الواحات —
@@ -436,6 +438,7 @@ async function init() {
   const world = new WorldMap(economy, PLAYER_USERNAME, API_BASE, army);
   const store = new GameStore();
   const netSync = new NetworkSync(API_BASE, PLAYER_USERNAME);
+  researchTree.send = (msg) => netSync.send(msg);
   world.netSync = netSync;
   netSync.world = world;
   window._netSync = netSync; // 🛡️ يتيح زر "إعادة المحاولة" في مؤشر الانقطاع استدعاء retryConnection()
@@ -688,6 +691,11 @@ async function init() {
   try {
     const notificationManager = new NotificationManager();
     ui = new GameUI(village, army, economy, world, oasisManager, upgradeTree, researchTree, allianceManager, achievements, dailyLogin, prestige, inventory, events, tutorial, store, quests, warManager, notificationManager, reputation);
+    // 🔬 رد الخادم على البحث: تحديث الموارد وشاشة المعرفة إن كانت مفتوحة
+    world._onResearchState = () => {
+      ui?.updateTopBar?.();
+      if (ui?.currentScreen === 'promotion' && ui._promoSubPage === 'knowledge') ui._renderKnowledgePage?.();
+    };
     ui._tradeMarket = tradeMarket;
     world._ui = ui;
     installNeedResHandler(ui); // 🧭 أزرار الترقية الناقصة موارد تفتح «من أين أجلبه»
@@ -1109,6 +1117,7 @@ async function init() {
       army_power: economy.power,
       unitLevel: army.unitLevel,
       trainingLevel: army.trainingLevel,
+      armyFormation: army.formation,
       // 🛡️ نرسل الأسلحة المملوكة فعلياً فقط — army.weapons يحتوي كل تعريفات
       // الأسلحة (owned:false افتراضياً)، وإرسالها كلها يجعل الخادم يظنّها
       // أسلحة جديدة ظهرت دفعة واحدة، فيرفض الحفظ بالكامل (anti-cheat).
@@ -1560,6 +1569,7 @@ async function init() {
 
   // ⏳ اكتمال البحث الجاري (البحوث تأخذ وقتًا: js/research-tree.js)
   _gameIntervals.push(setInterval(() => {
+    researchTree.checkPending();
     const done = researchTree.tick();
     if (!done) return;
     ui.showNotification(`🔬 اكتمل بحث «${done.name}» ← المستوى ${done.level}`);

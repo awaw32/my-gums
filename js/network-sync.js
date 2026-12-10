@@ -298,6 +298,7 @@ export class NetworkSync {
         existing.weaponGemLevel = p.weaponGemLevel ?? existing.weaponGemLevel ?? 1;
         existing.repTitle = p.repTitle ?? existing.repTitle ?? "محايد";
         existing.repIcon = p.repIcon ?? existing.repIcon ?? "😐";
+        existing.downed = !!p.downed;
       } else {
         w.otherPlayers.set(name, {
           username: name,
@@ -325,6 +326,7 @@ export class NetworkSync {
           repIcon: p.repIcon || "😐",
           prestigeLevel: p.prestigeLevel || 0,
           cosmetics: p.cosmetics || null,
+          downed: !!p.downed,
         });
       }
     }
@@ -347,6 +349,7 @@ export class NetworkSync {
 
     this._ws.onopen = () => {
       this._wsReconnectCount = 0;
+      this._researchSynced = false;
       const w = this.world;
       this.send({
         type: "join", username: this.username,
@@ -451,6 +454,8 @@ export class NetworkSync {
         if (w.store) w.store.set('players', msg.list || []);
         break;
       case "world_monsters":
+        // 🔬 أول رد بعد join: نطلب حالة البحث الموثوقة من الخادم
+        if (!this._researchSynced) { this._researchSynced = true; window._researchTree?.sync?.(); }
         this.syncMonsters(msg.list || []);
         // 🛡️ أول رسالة يرسلها الخادم بعد نجاح join فعلياً (اتصال جديد أو إعادة
         // اتصال) — نقطة موثوقة لإعادة إرسال أي أوامر تراكمت أثناء الانقطاع
@@ -590,6 +595,21 @@ export class NetworkSync {
         break;
       case "raid_gift":
         w._activeMode?.onRaidGift?.(msg);
+        break;
+      case "raid_down_ack":
+        w._activeMode?.onRaidDownAck?.(msg);
+        break;
+      case "raid_ally_downed":
+        w._activeMode?.onRaidAllyDowned?.(msg);
+        break;
+      case "raid_revived":
+        w._activeMode?.onRaidRevived?.(msg);
+        break;
+      case "raid_revive_ok":
+        w._activeMode?.onRaidReviveOk?.(msg);
+        break;
+      case "raid_revive_failed":
+        if (w.store) w.store.set('notification', { text: `❌ ${msg.reason}`, t: Date.now() });
         break;
       case "raid_give_ok":
         w._activeMode?.onRaidGiveOk?.(msg);
@@ -743,18 +763,17 @@ export class NetworkSync {
           w.store.set('notification', { text: `❌ ${msg.reason}`, t: Date.now() });
         }
         break;
-      case "upgrade_research_ack":
-        if (msg.ok) {
-          if (w.economy) {
-            if (!w.economy.research) w.economy.research = {};
-            w.economy.research[`${msg.categoryId}.${msg.skillId}`] = msg.newLevel;
-          }
-          if (w._onResearchUpgraded) w._onResearchUpgraded(msg);
-          if (w.store) w.store.set('notification', { text: `🧠 ${msg.skillId} → المستوى ${msg.newLevel}`, t: Date.now() });
-        } else if (w.store) {
-          w.store.set('notification', { text: `❌ ${msg.reason}`, t: Date.now() });
-        }
+      case "research_state": {
+        // 🔬 الخادم هو المرجع في البحث: مستوياته والبحث الجاري ووقت انتهائه
+        const rt = window._researchTree;
+        if (!rt) break;
+        const before = JSON.stringify(rt.research);
+        const r = rt.applyServerState(msg);
+        if (w.economy) w.economy.research = { ...rt.research };
+        if (r.rejected && w.store) w.store.set('notification', { text: `❌ ${r.reason || "رفض الخادم البحث"}`, t: Date.now() });
+        if (w._onResearchState) w._onResearchState(msg, before !== JSON.stringify(rt.research));
         break;
+      }
       // ==================== 🏜️ رسائل الحرب القبلية ====================
       case "war_declared":
         if (w.store) w.store.set('notification', { text: `⚔️ ${msg.attacker} أعلنت الغزوة على ${msg.defender}!`, t: Date.now() });

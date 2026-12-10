@@ -24,6 +24,10 @@ const RAID_SPAWN_PROTECTION_MS = 15000;
 const RAID_LOSER_PROTECTION_MS = 20000;
 const RAID_HEAL_MAX = 200;
 const RAID_GIVE_ITEMS = new Set(["bandage", "heal_potion"]);
+// 💚 الإنعاش: من يسقط وله حليف في الغارة يبقى «ساقطًا» مدة قصيرة بدل الموت
+const RAID_DOWN_MS = 25000;
+const RAID_REVIVE_RANGE = 160;
+const RAID_REVIVE_HP_RATIO = 0.35;
 
 function inRaid(c) {
   return !!c && (c.mode || "campaign") === RAID_MODE && !c._disconnectedAt;
@@ -48,6 +52,8 @@ function raidAttackBlock(c, tc, now, memStore) {
   if (!inRaid(c) || !inRaid(tc)) return "القتال هنا داخل غارة الاستخراج فقط";
   if (c === tc) return "هدف غير صالح";
   if (areRaidAllies(c, tc, memStore)) return "🤝 حليفك — لا قتال بين الحلفاء";
+  if (isDowned(c, now)) return "أنت ساقط — انتظر حليفك";
+  if (isDowned(tc, now)) return "خصمك ساقط";
   if (!Number.isFinite(c.x) || !Number.isFinite(tc.x) || Math.hypot(c.x - tc.x, c.y - tc.y) > RAID_ATTACK_RANGE) {
     return "اقترب أكثر من خصمك";
   }
@@ -83,6 +89,31 @@ function clampHeal(v) {
   return Number.isFinite(n) ? Math.max(1, Math.min(RAID_HEAL_MAX, n)) : 30;
 }
 
+/** هل اللاعب ساقط الآن (ينتظر الإنعاش)؟ */
+function isDowned(c, now) {
+  return !!c && Number(c.downedUntil) > now;
+}
+
+/** @returns {string|null} سبب رفض السقوط (حينها يموت اللاعب موتًا عاديًا) */
+function raidDownBlock(c, clients, memStore, now) {
+  if (!inRaid(c)) return "خارج الغارة";
+  if (isDowned(c, now)) return "ساقط بالفعل";
+  if (raidAlliesOf(c, clients, memStore).length === 0) return "لا حليف معك";
+  return null;
+}
+
+/** @returns {string|null} سبب رفض الإنعاش */
+function raidReviveBlock(c, tc, now, memStore) {
+  if (!inRaid(c) || !inRaid(tc)) return "الإنعاش داخل غارة الاستخراج فقط";
+  if (!areRaidAllies(c, tc, memStore)) return "تنعش حلفاءك فقط";
+  if (isDowned(c, now)) return "لا تستطيع وأنت ساقط";
+  if (!isDowned(tc, now)) return "حليفك ليس ساقطًا";
+  if (!Number.isFinite(c.x) || !Number.isFinite(tc.x) || Math.hypot(c.x - tc.x, c.y - tc.y) > RAID_REVIVE_RANGE) {
+    return "اقترب من حليفك";
+  }
+  return null;
+}
+
 /** أسماء حلفاء اللاعب الموجودين معه في الغارة */
 function raidAlliesOf(c, clients, memStore) {
   const out = [];
@@ -107,4 +138,10 @@ module.exports = {
   applyRaidOutcome,
   raidGiveBlock,
   raidAlliesOf,
+  RAID_DOWN_MS,
+  RAID_REVIVE_RANGE,
+  RAID_REVIVE_HP_RATIO,
+  isDowned,
+  raidDownBlock,
+  raidReviveBlock,
 };

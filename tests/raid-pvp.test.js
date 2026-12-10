@@ -135,3 +135,58 @@ describe('🏴 غارة الاستخراج', () => {
     expect(raid.raidAlliesOf(clients.get('a'), clients, mem)).toEqual(['b']);
   });
 });
+
+describe('💚 السقوط والإنعاش في الغارة', () => {
+  function allies(env) {
+    const a = enterRaid(env, 'a1', 1000, 1000, 500);
+    const b = enterRaid(env, 'b1', 1050, 1000);
+    env.worldClients.get('a1').partyCode = 'P1';
+    env.worldClients.get('b1').partyCode = 'P1';
+    return { a, b };
+  }
+
+  it('من له حليف يسقط بدل الموت، وحليفه يُبلَّغ وينعشه عن قرب', () => {
+    const env = makeEnv();
+    const { a, b } = allies(env);
+    a.send({ type: 'raid_down' });
+    expect(a.received.find(m => m.type === 'raid_down_ack')?.ok).toBe(true);
+    expect(b.received.find(m => m.type === 'raid_ally_downed')?.name).toBe('a1');
+    b.send({ type: 'raid_revive', target: 'a1' });
+    expect(b.received.find(m => m.type === 'raid_revive_ok')).toBeTruthy();
+    expect(a.received.find(m => m.type === 'raid_revived')?.from).toBe('b1');
+    expect(env.worldClients.get('a1').downedUntil).toBe(0);
+  });
+
+  it('بلا حليف لا سقوط: الموت عادي', () => {
+    const env = makeEnv();
+    const a = enterRaid(env, 'solo', 1000, 1000);
+    a.send({ type: 'raid_down' });
+    expect(a.received.find(m => m.type === 'raid_down_ack')?.ok).toBe(false);
+  });
+
+  it('لا إنعاش من بعيد ولا لغريب ولا بعد انتهاء المهلة', () => {
+    const env = makeEnv();
+    const { a, b } = allies(env);
+    const s = enterRaid(env, 'stranger', 1010, 1000);
+    a.send({ type: 'raid_down' });
+    s.send({ type: 'raid_revive', target: 'a1' });
+    expect(s.received.find(m => m.type === 'raid_revive_failed')).toBeTruthy();
+    env.worldClients.get('b1').x = 3000;
+    b.send({ type: 'raid_revive', target: 'a1' });
+    expect(b.received.find(m => m.type === 'raid_revive_failed')?.reason).toMatch(/اقترب/);
+    env.worldClients.get('b1').x = 1050;
+    env.worldClients.get('a1').downedUntil = Date.now() - 1;
+    b.received.length = 0;
+    b.send({ type: 'raid_revive', target: 'a1' });
+    expect(b.received.find(m => m.type === 'raid_revive_failed')).toBeTruthy();
+  });
+
+  it('الساقط لا يُهاجَم ولا يهاجم', () => {
+    const env = makeEnv();
+    const { a } = allies(env);
+    const s = enterRaid(env, 'stranger', 1010, 1000);
+    a.send({ type: 'raid_down' });
+    s.send({ type: 'raid_attack', target: 'a1' });
+    expect(s.received.find(m => m.type === 'raid_attack_failed')?.reason).toMatch(/ساقط/);
+  });
+});

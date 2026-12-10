@@ -1430,3 +1430,25 @@ body.dk-war-mode .notification-container { top: auto !important; bottom: calc(26
 #name-overlay .login-or::before, #name-overlay .login-or::after { content: ""; flex: 1; height: 1px; background: rgba(200, 162, 90, 0.45); }
 #name-overlay .login-note { font-size: 0.62rem; color: #d9c49a; text-align: center; margin: 0; line-height: 1.5; }
 #name-overlay .login-note a { color: #ffd75e; text-decoration: underline; }
+
+/* 🪖 تشكيلة الجنود في ساحة الجيش */
+.ay-hint { font-size: 0.75rem; opacity: 0.8; margin-bottom: 8px; line-height: 1.5; }
+.ay-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.ay-slot {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 64px; padding: 4px; border-radius: 12px; font-family: inherit; color: inherit;
+  background: rgba(255, 255, 255, 0.06); border: 1.5px solid rgba(214, 164, 70, 0.45); cursor: pointer;
+}
+.ay-slot:active { transform: scale(0.96); }
+.ay-slot img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1.5px solid #e0b64c; }
+.ay-slot-ic { font-size: 1.5rem; line-height: 38px; }
+.ay-slot small { font-size: 0.68rem; font-weight: 700; }
+.ay-slot.role-cavalry, .ay-slot.role-scout, .ay-slot.role-siege { border-color: #e0b64c; background: rgba(224, 182, 76, 0.14); }
+.ay-roles { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.ay-role { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.12); }
+.ay-role img { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; }
+.ay-role div { flex: 1; display: flex; flex-direction: column; }
+.ay-role small { font-size: 0.7rem; opacity: 0.8; }
+.ay-role span { font-size: 0.7rem; font-weight: 700; white-space: nowrap; }
+.ay-role.locked { opacity: 0.6; }
+.ay-role.locked img { filter: grayscale(1); }

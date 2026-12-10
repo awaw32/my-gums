@@ -3597,3 +3597,23 @@ body:not(.dk-lands-mode) #screen-content {
   font-size: 0.62rem; font-weight: 800; color: #ffd700; white-space: pre;
   background: rgba(30, 14, 4, 0.6); border: 1px solid rgba(255, 215, 0, 0.35);
 }
+
+/* 🪖 الأدوار المقفلة وتشكيلة الجنود */
+.dk-ay-unit.locked .dk-ay-unit-ic img { filter: grayscale(1) brightness(0.8); }
+.dk-ay-unit.locked { opacity: 0.75; }
+.dk-ay-lock {
+  position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 2;
+  font-size: 0.58rem; font-weight: 900; color: #fff; white-space: nowrap;
+  background: rgba(60, 35, 10, 0.85); padding: 2px 6px; border-radius: 8px;
+}
+.dk-ay-unit-desc { font-size: 0.56rem; color: #6b4a1e; margin-top: 3px; line-height: 1.35; }
+.dk-ay-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.dk-ay-slot {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 5px;
+  border-radius: 12px; font-family: inherit; cursor: pointer;
+  background: linear-gradient(180deg, #fffdf6, #f4e6c9); border: 1.8px solid var(--tint, #d9b570);
+  box-shadow: 0 2px 4px rgba(120, 80, 20, 0.15);
+}
+.dk-ay-slot:active { transform: scale(0.95); }
+.dk-ay-slot img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 2px solid #d19b3e; }
+.dk-ay-slot span { font-size: 0.62rem; font-weight: 900; color: #3f2408; }

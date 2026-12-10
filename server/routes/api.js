@@ -828,6 +828,22 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
               merged.weekKey = nowWeek;
               merged.weeklyKills = prevWeekly + killsDelta;
             }
+            // ⏳ البحث ملك الخادم: مستوياته والبحث الجاري لا تُقبل من الحفظ،
+            // بل تُعاد من الحالة الموثوقة (research_start/finish_now على WS).
+            {
+              const { migrateResearch, settleResearch } = require("../db/research");
+              const srv = {
+                research: existing.research, researchTree: existing.researchTree,
+                researchActive: existing.researchActive, researchServer: existing.researchServer,
+              };
+              migrateResearch(srv);
+              settleResearch(srv);
+              merged.research = srv.research;
+              merged.researchActive = srv.researchActive;
+              merged.researchServer = true;
+              const tree = (data.researchTree && typeof data.researchTree === "object") ? data.researchTree : (existing.researchTree || {});
+              merged.researchTree = { ...tree, research: { ...srv.research }, active: srv.researchActive };
+            }
             memStore.set(username, merged);
             markDirty(username);
             if (databaseHelper.mongoConnected) {

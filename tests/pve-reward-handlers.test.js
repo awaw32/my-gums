@@ -40,14 +40,15 @@ function createTestEnv() {
   return { memStore, handleWorldConnection };
 }
 
-function makeConnectedClient(handleWorldConnection, username) {
+function makeConnectedClient(handleWorldConnection, username, mode) {
   const ws = makeFakeWs();
   ws.on = (event, cb) => { if (event === 'message') ws._onMessage = cb; };
   ws.close = () => {};
   const req = { socket: { remoteAddress: '127.0.0.1' } };
   handleWorldConnection(ws, req);
   const send = (msg) => ws._onMessage(Buffer.from(JSON.stringify(msg)));
-  send({ type: 'join', username });
+  // الدخول وسط جولة (بعد إعادة تشغيل الخادم مثلًا): بدايتها مجهولة فلا فحص زمن
+  send({ type: 'join', username, mode });
   ws.received.length = 0;
   return { ws, send };
 }
@@ -55,12 +56,20 @@ function makeConnectedClient(handleWorldConnection, username) {
 describe('🛡️ رسائل pve_claim_reward وalliance_raid_claim_reward (worldHandler.js الحقيقي)', () => {
   it('pve_claim_reward يمنح الذهب فعلياً في memStore ويرد بنجاح', () => {
     const { memStore, handleWorldConnection } = createTestEnv();
-    const client = makeConnectedClient(handleWorldConnection, 'p1');
+    const client = makeConnectedClient(handleWorldConnection, 'p1', 'horde');
     client.send({ type: 'pve_claim_reward', mode: 'horde', payload: { gold: 300, xp: 100, wave: 5, kills: 20 } });
     const resp = client.ws.received.find(m => m.type === 'pve_claim_reward_response');
     expect(resp.ok).toBe(true);
     expect(resp.grantedGold).toBe(300);
     expect(memStore.get('p1').gold).toBe(300);
+  });
+
+  it('pve_claim_reward يرفض مكافأة نمط لم يبدأ اللاعب جولته على الخادم', () => {
+    const { handleWorldConnection } = createTestEnv();
+    const client = makeConnectedClient(handleWorldConnection, 'p1');
+    client.send({ type: 'pve_claim_reward', mode: 'horde', payload: { gold: 100, wave: 3, kills: 5 } });
+    const resp = client.ws.received.find(m => m.type === 'pve_claim_reward_response');
+    expect(resp.reason).toBe('no_run');
   });
 
   it('pve_claim_reward يرفض بيانات مستحيلة فيزيائياً (wave خيالية)', () => {
@@ -92,8 +101,8 @@ describe('🛡️ رسائل pve_claim_reward وalliance_raid_claim_reward (worl
 
   it('لا يخلط الحدود اليومية بين لاعبين مختلفين', () => {
     const { memStore, handleWorldConnection } = createTestEnv();
-    const p1 = makeConnectedClient(handleWorldConnection, 'p1');
-    const p2 = makeConnectedClient(handleWorldConnection, 'p2');
+    const p1 = makeConnectedClient(handleWorldConnection, 'p1', 'cave');
+    const p2 = makeConnectedClient(handleWorldConnection, 'p2', 'cave');
     p1.send({ type: 'pve_claim_reward', mode: 'cave', payload: { gold: 500, depth: 3 } });
     p2.send({ type: 'pve_claim_reward', mode: 'cave', payload: { gold: 700, depth: 4 } });
     expect(memStore.get('p1').gold).toBe(500);

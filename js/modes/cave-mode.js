@@ -50,6 +50,7 @@ export class CaveMode {
     this._caveMonstersKilled = 0;
     this._caveScore = 0;
     this._caveActive = true;
+    this.world._sendWS?.({ type: "pve_run_start", mode: "cave" }); // ⏱️ بداية الجولة بساعة الخادم
     this._caveVictoryAchieved = false;
     this._exploredRooms = new Set(["entrance"]);
     this._currentRoom = "entrance";

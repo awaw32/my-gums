@@ -340,6 +340,13 @@ export function injectEntitiesMethods(WorldMap) {
       ctx.scale(1 / (u.facing || 1), 1);
     }
 
+    // 🐎 شارة الدور للوحدات الخاصة (فارس/كشّاف/حصار) فوق شريط الصحة
+    if (u.img) {
+      ctx.font = "11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(u.icon, 0, -34);
+    }
+
     // شريط الصحة فوق الرأس (كان يقطع الوجه)
     const hp = u.hp / u.maxHp;
     const uBarW = u.radius * 1.7;
@@ -419,7 +426,7 @@ export function injectEntitiesMethods(WorldMap) {
     ctx.textAlign = "center";
     ctx.strokeStyle = "rgba(0,0,0,0.7)";
     ctx.lineWidth = 3;
-    const label = !inRaid ? p.username : `${ally ? "🤝" : "⚔️"} ${p.username}`;
+    const label = !inRaid ? p.username : `${p.downed ? "💀" : ally ? "🤝" : "⚔️"} ${p.username}`;
     if (inRaid) ctx.strokeText(label, 0, -p.radius - 10);
     ctx.fillText(label, 0, -p.radius - 10);
     ctx.restore();

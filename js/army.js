@@ -2,7 +2,41 @@ export const SOLDIER_ROLES = {
   warrior:  { name: "مقاتل", baseDmg: 5,  range: 25,  hp: 40, speed: 135, icon: "🗡️", color: "#3d2b1f" },
   archer:   { name: "قناص",  baseDmg: 3,  range: 60,  hp: 25, speed: 120, icon: "🏹", color: "#2c1810" },
   shield:   { name: "درع",   baseDmg: 2,  range: 20,  hp: 70, speed: 100, icon: "🛡️", color: "#4a4a6a" },
+  // 🐎 وحدات تُفتح بمستوى الجنود في ساحة الجيش (UNIT_UNLOCKS)
+  cavalry:  { name: "فارس", baseDmg: 6,  range: 28,  hp: 55, speed: 175, icon: "🐎", color: "#6b3b16", img: "horse-lancer", cd: 0.7, desc: "ضربته الأولى على كل هدف ×2.5" },
+  scout:    { name: "كشّاف", baseDmg: 3, range: 30,  hp: 22, speed: 195, icon: "🦅", color: "#8a6a3a", img: "bedouin-scout", cd: 0.5, desc: "سريع جدًا ويتفادى 35% من الضربات" },
+  siege:    { name: "مهندس حصار", baseDmg: 14, range: 120, hp: 30, speed: 80, icon: "💣", color: "#4b3a2a", img: "siege-engineer", cd: 2.2, desc: "قذائف بعيدة، وضرره على الزعماء ×2" },
 };
+
+/** مستوى الجنود المطلوب لفتح كل دور في التشكيلة */
+export const UNIT_UNLOCKS = { warrior: 1, archer: 1, shield: 1, cavalry: 5, scout: 10, siege: 20 };
+export const DEFAULT_FORMATION = ["warrior", "archer", "shield", "warrior", "archer", "warrior", "shield", "warrior"];
+export const FORMATION_SIZE = 8;
+
+/** تشكيلة صالحة: 8 أدوار، والمقفل منها يعود للافتراضي */
+export function sanitizeFormation(f, unitLevel = 1) {
+  const out = [];
+  for (let i = 0; i < FORMATION_SIZE; i++) {
+    const r = Array.isArray(f) ? f[i] : null;
+    out.push(SOLDIER_ROLES[r] && (UNIT_UNLOCKS[r] || 1) <= unitLevel ? r : DEFAULT_FORMATION[i]);
+  }
+  return out;
+}
+
+/** ضرر الضربة حسب الدور: شحنة الفارس الأولى، وقذيفة الحصار على الزعماء */
+export function roleHitMultiplier(unit, target) {
+  if (unit.role === "cavalry" && unit._chargedAt !== target) {
+    unit._chargedAt = target;
+    return 2.5;
+  }
+  if (unit.role === "siege" && target?.isBoss) return 2;
+  return 1;
+}
+
+/** هل يتفادى الجندي الضربة؟ (الكشّاف فقط) */
+export function roleDodges(unit, rand = Math.random) {
+  return unit.role === "scout" && rand() < 0.35;
+}
 
 export const WEAPON_DATA = [
   { id: "w1", name: "سيف بدوي", desc: "سيف قصير خفيف", basePower: 5, gemCost: 10, cashPrice: 100, requireLevel: 1 },
@@ -101,6 +135,23 @@ export class GameArmy {
     this.maxTrainingLevel = 20;
     this.barracksLevel = 1;
     this.b4TrainingBonus = 1;
+    /** 🪖 تشكيلة الجنود الثمانية المرافقين للقائد */
+    this.formation = [...DEFAULT_FORMATION];
+  }
+
+  /** الأدوار المفتوحة الآن بمستوى الجنود */
+  unlockedRoles() {
+    return Object.keys(SOLDIER_ROLES).filter((r) => (UNIT_UNLOCKS[r] || 1) <= this.unitLevel);
+  }
+
+  /** يغيّر دور خانة إلى الدور المفتوح التالي. @returns {string} الدور الجديد */
+  cycleFormationSlot(i) {
+    const roles = this.unlockedRoles();
+    const f = sanitizeFormation(this.formation, this.unitLevel);
+    const cur = roles.indexOf(f[i]);
+    f[i] = roles[(cur + 1) % roles.length];
+    this.formation = f;
+    return f[i];
   }
 
   getMaxUnits(barracksLevel) {

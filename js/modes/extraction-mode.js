@@ -3,6 +3,7 @@ import { updateModeHud, showModeBanner, formatClock, drawPointer, renderLootBar 
 import { RelicBag } from "./relic-loot.js";
 import {
   onRaidPlayerTap, tickRaid, onRaidResult, onRaidGift, onRaidGiveOk, raidSurroundings, RAID_WARN_RANGE,
+  interceptRaidDeath, tickDowned, onRaidDownAck, onRaidRevived, onRaidAllyDowned, onRaidReviveOk,
 } from "./raid-client.js";
 
 /** 📍 نقاط تسليم ثابتة يعرفها الجميع: اللاعبون يلتقون عندها (الغارة المشتركة) */
@@ -41,6 +42,8 @@ export class ExtractionMode {
     this._extractionTimer = 0;
     this._extractionTimeLimit = 360; // 6 دقائق (وقت كافٍ للاستخراج)
     this._extractionActive = true;
+    this._downed = null;
+    this._downExpired = false;
     this._extractionKills = 0;
     this._currentUpgrades = {
       bagSize: 1,
@@ -65,6 +68,9 @@ export class ExtractionMode {
     this._extractionKills = 0;
     this._extractionTimer = this._extractionTimeLimit;
     this._extractionActive = true;
+    this.world._sendWS?.({ type: "pve_run_start", mode: "extraction" }); // ⏱️ بداية الجولة بساعة الخادم
+    this._downed = null;
+    this._downExpired = false;
     this._trips = 0;
     this._relicsDelivered = 0;
     this._endShown = false;
@@ -235,6 +241,11 @@ export class ExtractionMode {
   onRaidResult(msg) { onRaidResult(this, msg); }
   onRaidGift(msg) { onRaidGift(this, msg); }
   onRaidGiveOk(msg) { onRaidGiveOk(this, msg); }
+  interceptDeath() { return interceptRaidDeath(this); }
+  onRaidDownAck(msg) { onRaidDownAck(this, msg); }
+  onRaidRevived(msg) { onRaidRevived(this, msg); }
+  onRaidAllyDowned(msg) { onRaidAllyDowned(this, msg); }
+  onRaidReviveOk(msg) { onRaidReviveOk(this, msg); }
 
   update(dt) {
     if (!this._extractionActive) return;
@@ -265,6 +276,9 @@ export class ExtractionMode {
       this._showEnd({ won: this._totalDeposited > 0, bonus, title: this._totalDeposited > 0 ? "انتهى الوقت: استخراج ناجح" : "انتهى الوقت ولم تسلّم شيئًا" });
       return;
     }
+
+    // 💀 ساقط ينتظر الإنعاش: لا حركة ولا التقاط ولا تسليم
+    if (tickDowned(this)) return;
 
     // تقليل السرعة حسب الوزن — مع تعويض جزئي من ترقية السرعة المشتراة
     const weight = this._carryingGold / this._getMaxBag();

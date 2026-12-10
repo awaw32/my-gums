@@ -58,7 +58,10 @@ const _pvpCooldownByUser = new Map();
 let _dropIdCounter = 0;
 const DROP_CLEANUP_MS = 60000;
 
-function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, applyResearchUpgrade, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards }) {
+const proximity = require("../logic/proximity");
+const { startResearch, finishResearchNow, settleResearch, researchState } = require("../db/research");
+
+function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards }) {
 
   // مباريات المعركة الملكية النشطة: username → { matchId, startedAt } (من الخادم فقط)
   const activeBrMatches = new Map();
@@ -133,13 +136,28 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         repIcon: c.repIcon || "😐",
         prestigeLevel: c.prestigeLevel || 0,
         cosmetics: c.cosmetics || null,
+        downed: raid.isDowned(c, Date.now()),
         last_active: Date.now()
       });
     });
-    const msg = JSON.stringify({ type: "world_players", list });
-    worldClients.forEach((c) => {
-      if (!c._disconnectedAt && c.ws.readyState === 1) c.ws.send(msg);
-    });
+    // 📡 بث حسب القرب عند كثرة اللاعبين (server/logic/proximity.js)
+    if (list.length < proximity.PROX_MIN_CLIENTS) {
+      const msg = JSON.stringify({ type: "world_players", list, online: list.length });
+      worldClients.forEach((c) => {
+        if (!c._disconnectedAt && c.ws.readyState === 1) c.ws.send(msg);
+      });
+    } else {
+      const entries = [];
+      let i = 0;
+      worldClients.forEach((c) => { if (!c._disconnectedAt) entries.push(Object.assign({}, list[i++], { _c: c })); });
+      const allianceOf = (c) => memStore?.get?.(c.username)?.allianceId || c.allianceId || "";
+      const strip = ({ _c, ...rest }) => rest;
+      worldClients.forEach((c) => {
+        if (c._disconnectedAt || c.ws.readyState !== 1) return;
+        const vis = proximity.visibleFor(c, entries, allianceOf).map(strip);
+        c.ws.send(JSON.stringify({ type: "world_players", list: vis, online: list.length }));
+      });
+    }
     // 🏴 الغارة: كل لاعب يعرف من حلفاؤه فيها (بلا كشف أكواد الفرق للآخرين)،
     // ويُرسل فقط عند التغيّر
     worldClients.forEach((c) => {
@@ -237,6 +255,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           ? (persisted?.equippedWeapon || "")
           : "";
         const equippedDef = trustedWeapons.find(w => w.id === trustedEquipped);
+        const prevModeRun = worldClients.get(username)?._modeRun || null;
         worldClients.set(username, {
           ws, username, color,
           x: initPos.x,
@@ -277,6 +296,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           // 🎨 مظاهر بصرية بحتة — تُقرأ من البيانات المحفوظة الموثوقة فقط
           cosmetics: persisted?.cosmetics || { swordSkin: "", camelSkin: "", titleColor: "", owned: [] },
         });
+        {
+          // ⏱️ جولة نمط جارية: نحتفظ بها عبر إعادة الاتصال، وإن دخل الخادم وسط جولة
+          // (بعد إعادة تشغيل) فوقت بدايتها مجهول فلا يُطبَّق فحص الزمن عليها
+          const jc = worldClients.get(username);
+          const jm = jc.mode;
+          jc._modeRun = prevModeRun && prevModeRun.mode === jm ? prevModeRun
+            : pveModeRewards?.isTimedMode?.(jm) ? { mode: jm, startedAt: Date.now(), unknownStart: true } : null;
+        }
         ws.send(JSON.stringify({ type: "world_monsters", list: worldMonsters }));
         ws.send(JSON.stringify({ type: "world_drops", list: worldDrops }));
         // 🏜️ مزامنة العاصفة الرملية العالمية النشطة (إن وُجدت) للاعب المنضمّ حديثاً
@@ -351,6 +378,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             }
             c.mode = newMode;
             c._modeChangedAt = now;
+            // ⏱️ بداية جولة النمط بساعة الخادم: مكافأة نهايتها تُقاس بالزمن الفعلي
+            if (pveModeRewards?.isTimedMode?.(newMode)) c._modeRun = { mode: newMode, startedAt: now };
             // 🏴 دخول الغارة: حماية قصيرة عند الظهور، والحقيبة تبدأ فارغة
             if (newMode === raid.RAID_MODE) {
               c.raidCarry = 0;
@@ -722,6 +751,40 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const heal = raid.clampHeal(msg.heal);
         if (tc.ws.readyState === 1) tc.ws.send(JSON.stringify({ type: "raid_gift", from: esc(username), item, heal }));
         if (ws.readyState === 1) ws.send(JSON.stringify({ type: "raid_give_ok", target: esc(tc.username), item }));
+      } else if (msg.type === "raid_down" && username) {
+        // 💀→💚 سقوط في الغارة: إن كان معك حليف تبقى ساقطًا مدة الإنعاش بدل الموت
+        const c = worldClients.get(username);
+        if (!c) return;
+        const block = raid.raidDownBlock(c, worldClients, memStore, now);
+        if (block) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "raid_down_ack", ok: false, reason: block }));
+          return;
+        }
+        c.downedUntil = now + raid.RAID_DOWN_MS;
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "raid_down_ack", ok: true, until: c.downedUntil, ms: raid.RAID_DOWN_MS }));
+        const note = JSON.stringify({ type: "raid_ally_downed", name: esc(username), x: c.x, y: c.y });
+        raid.raidAlliesOf(c, worldClients, memStore).forEach((n) => {
+          const a = worldClients.get(n);
+          if (a && a.ws.readyState === 1) a.ws.send(note);
+        });
+        broadcastWorld();
+      } else if (msg.type === "raid_down_end" && username) {
+        // استسلام أو انتهاء المهلة: لم يعد ساقطًا
+        const c = worldClients.get(username);
+        if (c) { c.downedUntil = 0; broadcastWorld(); }
+      } else if (msg.type === "raid_revive" && username) {
+        const c = worldClients.get(username);
+        const tc = worldClients.get(String(msg.target || ""));
+        if (!c) return;
+        const block = tc ? raid.raidReviveBlock(c, tc, now, memStore) : "حليفك غادر";
+        if (block) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "raid_revive_failed", reason: block }));
+          return;
+        }
+        tc.downedUntil = 0;
+        if (tc.ws.readyState === 1) tc.ws.send(JSON.stringify({ type: "raid_revived", from: esc(username), hpRatio: raid.RAID_REVIVE_HP_RATIO }));
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "raid_revive_ok", target: esc(tc.username) }));
+        broadcastWorld();
       } else if (msg.type === "chat" && username) {
         // 🗨️ دردشة 3 قنوات: عام (الجميع)، قبلي (أعضاء التحالف فقط)، همس (مستلم واحد)
         const channel = ["general", "alliance", "whisper"].includes(msg.channel) ? msg.channel : "general";
@@ -976,6 +1039,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (ws.readyState === 1) {
           ws.send(JSON.stringify({ type: "br_claim_reward_response", ...result }));
         }
+      } else if (msg.type === "pve_run_start" && username && pveModeRewards) {
+        // ⏱️ جولة جديدة (أول دخول أو «العب مجددًا» داخل النمط نفسه)
+        const c = worldClients.get(username);
+        const m = String(msg.mode || "");
+        if (c && pveModeRewards.isTimedMode(m)) c._modeRun = { mode: m, startedAt: now };
       } else if (msg.type === "pve_claim_reward" && username && pveModeRewards) {
         // 🛡️ حد أقصى يومي سيرفري + فحص معقولية + idempotency على مكافآت Horde/Cave/Extraction
         const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
@@ -983,7 +1051,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           const cached = getIdempotentResult(username, `pve:${requestId}`);
           if (cached) { if (ws.readyState === 1) ws.send(JSON.stringify(cached)); return; }
         }
-        const result = pveModeRewards.claimModeReward(username, msg.mode, msg.payload || {});
+        const run = worldClients.get(username)?._modeRun;
+        const result = pveModeRewards.claimModeReward(username, msg.mode, msg.payload || {}, run && run.mode === msg.mode ? run : null);
         if (result && result.ok) recordEconomyEvent({ username, action: `pve_${msg.mode}`, deltas: result, requestId });
         const resp = { type: "pve_claim_reward_response", mode: msg.mode, ...result };
         if (requestId) saveIdempotentResult(username, `pve:${requestId}`, resp);
@@ -1272,33 +1341,36 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           const reply = JSON.stringify(replyObj);
           if (c.ws.readyState === 1) c.ws.send(reply);
         }
-      } else if (msg.type === "upgrade_research" && username) {
+      } else if ((msg.type === "research_start" || msg.type === "research_finish_now" || msg.type === "research_sync") && username) {
+        // ⏳ البحث على الخادم: الكلفة ووقت الانتهاء والإنهاء بالجواهر كلها هنا.
+        // العميل يعرض المؤقت ويخصم مؤقتًا، ثم يعتمد ما يرد في research_state.
         const c = worldClients.get(username);
         if (c) {
-          const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
-          if (requestId) {
-            const cached = getIdempotentResult(username, `ur:${requestId}`);
+          const requestId = typeof msg.requestId === "string" ? msg.requestId.slice(0, 64) : null;
+          const idemKey = requestId ? `rs:${requestId}` : null;
+          if (idemKey) {
+            const cached = getIdempotentResult(username, idemKey);
             if (cached) { if (c.ws.readyState === 1) c.ws.send(JSON.stringify(cached)); return; }
           }
-          const categoryId = msg.categoryId;
-          const skillId = msg.skillId;
-          if (!categoryId || !skillId) {
-            if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ type: "upgrade_research_ack", ok: false, reason: "بيانات البحث ناقصة" }));
-            return;
-          }
           const pData = memStore.get(username) || getDefaultPlayer(username);
-          const result = applyResearchUpgrade(pData, categoryId, skillId);
+          let result;
+          if (msg.type === "research_start") {
+            const categoryId = typeof msg.categoryId === "string" ? msg.categoryId : "";
+            const skillId = typeof msg.skillId === "string" ? msg.skillId : "";
+            result = startResearch(pData, categoryId, skillId);
+            if (result.ok) recordEconomyEvent({ username, action: "research_start", deltas: { categoryId, skillId, cost: result.cost }, requestId });
+          } else if (msg.type === "research_finish_now") {
+            result = finishResearchNow(pData);
+            if (result.ok && result.gems) recordEconomyEvent({ username, action: "research_finish_now", deltas: { gems: -result.gems }, requestId });
+          } else {
+            result = { ok: true, completed: settleResearch(pData), ...researchState(pData) };
+          }
           memStore.set(username, pData);
           markDirty(username);
-          if (result.ok && c) {
-            if (!c.research) c.research = {};
-            c.research[`${categoryId}.${skillId}`] = result.newLevel;
-            recordEconomyEvent({ username, action: "upgrade_research", deltas: { categoryId, skillId, level: result.newLevel }, requestId });
-          }
-          const replyObj = { type: "upgrade_research_ack", ...result };
-          if (requestId) saveIdempotentResult(username, `ur:${requestId}`, replyObj);
-          const reply = JSON.stringify(replyObj);
-          if (c.ws.readyState === 1) c.ws.send(reply);
+          c.research = { ...pData.research };
+          const replyObj = { type: "research_state", action: msg.type, requestId, ...result };
+          if (idemKey) saveIdempotentResult(username, idemKey, replyObj);
+          if (c.ws.readyState === 1) c.ws.send(JSON.stringify(replyObj));
         }
       }
 

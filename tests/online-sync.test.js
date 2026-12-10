@@ -83,6 +83,21 @@ describe('🚪 الحركة على الخادم', () => {
 });
 
 describe('👥 بث اللاعبين', () => {
+  it('فوق 40 لاعبًا: كل لاعب يستلم من حوله فقط مع العدد الكلي', () => {
+    vi.useFakeTimers();
+    const { handle } = makeEnv();
+    const a = join(handle, 'a', 500, 500);
+    join(handle, 'near', 600, 500);
+    for (let i = 0; i < 45; i++) join(handle, `far${i}`, 2350, 2350);
+    a.received.length = 0;
+    a.send({ type: 'update', x_position: 501, y_position: 500 });
+    vi.advanceTimersByTime(150);
+    const msg = a.received.filter(m => m.type === 'world_players').at(-1);
+    expect(msg.online).toBe(47);
+    expect(msg.list.map(p => p.username)).toEqual(['near']);
+    vi.useRealTimers();
+  });
+
   it('يجمع التحديثات في بث واحد دوري ولا يعرض المنقطعين', () => {
     vi.useFakeTimers();
     const { handle, worldClients } = makeEnv();
