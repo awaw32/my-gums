@@ -145,12 +145,13 @@ describe('🧭 مداخل التطوير داخل مركز التطوير', () =
     ui._promoSubPage = 'knowledge';
     ui.renderPromotion();
     const tabs = [...document.querySelectorAll('.knowledge-tab')].map(b => b.textContent);
-    expect(tabs.join(' ')).toContain('شجرة الترقيات');
+    expect(tabs.join(' ')).toContain('الترقيات');
     expect(tabs.join(' ')).toContain('شجرة البحوث');
-    expect(document.querySelectorAll('#upgrade-grid .upgrade-card, #upgrade-grid > *').length).toBeGreaterThan(0);
-    ui._knowledgeTab = 'research';
+    // شجرة البحوث هي التبويب الافتراضي: عقد مرئية لكل مهارة
+    expect(document.querySelectorAll('#research-tree .rt-node').length).toBeGreaterThan(0);
+    ui._knowledgeTab = 'upgrades';
     ui._renderKnowledgePage();
-    expect(document.querySelectorAll('#research-tree .research-skill-card').length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('#upgrade-grid .upgrade-card, #upgrade-grid > *').length).toBeGreaterThan(0);
   });
 });
 
