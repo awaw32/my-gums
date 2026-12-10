@@ -1,6 +1,7 @@
 import { ExtractionMode } from "./modes/extraction-mode.js";
 import { HordeMode } from "./modes/horde-mode.js";
 import { CaveMode } from "./modes/cave-mode.js";
+import { mountModeHud, unmountModeHud } from "./ui/mode-hud.js";
 
 export function injectModesMethods(WorldMap) {
   WorldMap.prototype.switchToMode = function (modeName) {
@@ -27,6 +28,8 @@ export function injectModesMethods(WorldMap) {
     if (mode) {
       this._snapshotBeforeMode();
       mode.progress = this._modeProgress();
+      // 🎮 واجهة النمط تُركَّب قبل init كي تظهر لافتة البداية
+      mountModeHud(modeName);
       mode.init();
       this._activeMode = mode;
       // واجهة مخصصة للأنماط (إخفاء «المتصلون» وأزرار PvP، ونقل الإشعارات): css/style-06-misc.css
@@ -90,6 +93,7 @@ export function injectModesMethods(WorldMap) {
     if (this._activeMode) {
       if (typeof this._activeMode.exit === 'function') this._activeMode.exit();
       this._activeMode = null;
+      unmountModeHud();
       this._restoreAfterMode();
       if (typeof document !== "undefined") document.body?.classList.remove("dk-war-mode");
     }

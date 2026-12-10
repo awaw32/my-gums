@@ -1,4 +1,11 @@
 import { showModeResultScreen } from "../ui/context-menu.js";
+import { updateModeHud, showModeBanner, formatClock, drawPointer } from "../ui/mode-hud.js";
+
+/** 🔥 الكومبو: كل قتلة خلال هذه المدة من السابقة ترفع العدّاد، وكل درجة تزيد نقاط القتلة 5% */
+const COMBO_WINDOW = 2.5;
+const COMBO_MAX_STEPS = 20;
+/** 👹 موجة زعيم كل 5 موجات */
+const BOSS_EVERY = 5;
 
 export class HordeMode {
   constructor(world) {
@@ -17,9 +24,15 @@ export class HordeMode {
     this._initialCount = 8;
     this._hordeAggroRange = 500;
     this._waveDelayTimer = 0;
-    this._waveDelayDuration = 2; // ثانيتين بين الموجات
+    this._waveDelayDuration = 3; // استراحة قصيرة بين الموجات (عدّ تنازلي ظاهر)
     this._maxWave = 20; // 20 موجة للفوز (توازن أفضل)
     this._totalSpawned = 0;
+    this._waveSpawned = 0;
+    this._waveKills = 0;
+    this._combo = 0;
+    this._comboTimer = 0;
+    this._bestCombo = 0;
+    this._boss = null;
   }
 
   init() {
@@ -38,6 +51,10 @@ export class HordeMode {
     this._hordeActive = true;
     this._hordeOver = false;
     this._hordeScore = 0;
+    this._combo = 0;
+    this._comboTimer = 0;
+    this._bestCombo = 0;
+    this._boss = null;
 
     w.leader.x = w.W / 2;
     w.leader.y = w.H / 2;
@@ -61,11 +78,9 @@ export class HordeMode {
     }
     this._wave = 1;
     this._monstersAlive = this._initialCount;
-    w.worldFx.push({
-      x: w.leader.x, y: w.leader.y - 30,
-      text: `🌊 الموجة ${this._wave}!`,
-      color: "#ff6b6b", life: 2, maxLife: 2
-    });
+    this._waveSpawned = this._initialCount;
+    this._waveKills = 0;
+    showModeBanner("🌊 الحشد", `اصمد ${this._maxWave} موجة · زعيم كل ${BOSS_EVERY} موجات`, "red", 2600);
   }
 
   _spawnHordeMonster(id) {
@@ -100,6 +115,10 @@ export class HordeMode {
     const w = this.world;
 
     this._survivalTime += dt;
+    if (this._comboTimer > 0) {
+      this._comboTimer -= dt;
+      if (this._comboTimer <= 0) this._combo = 0;
+    }
 
     // تحديث حالة الوحوش العدوانية
     this._monstersAlive = 0;
@@ -121,11 +140,11 @@ export class HordeMode {
     if (this._monstersAlive === 0 && this._wave < this._maxWave) {
       // بدء تأخير قبل الموجة التالية
       this._waveDelayTimer = this._waveDelayDuration;
-      w.worldFx.push({
-        x: w.leader.x, y: w.leader.y - 30,
-        text: `⏳ الموجة ${this._wave} اكتملت! الموجة التالية بعد ${this._waveDelayDuration}ث`,
-        color: "#4cd964", life: 2, maxLife: 2
-      });
+      // 🩹 استراحة المحارب: 10% من الدم بين الموجات
+      const heal = Math.round((w.leader.maxHp || 0) * 0.1);
+      if (heal > 0) w.leader.hp = Math.min(w.leader.maxHp, w.leader.hp + heal);
+      const nextIsBoss = (this._wave + 1) % BOSS_EVERY === 0;
+      showModeBanner(`✅ الموجة ${this._wave} انتهت`, nextIsBoss ? "👹 استعد… الزعيم قادم!" : `+${heal} ❤️ استراحة قصيرة`, nextIsBoss ? "red" : "green", 2200);
       return;
     }
 
@@ -156,25 +175,62 @@ export class HordeMode {
       const m = this._spawnHordeMonster(startIdx + i);
       w.monsters.push(m);
     }
-    this._monstersAlive = spawnCount;
-    this._totalSpawned += spawnCount;
+    const isBossWave = this._wave % BOSS_EVERY === 0;
+    if (isBossWave) w.monsters.push(this._spawnBoss(startIdx + spawnCount));
+    this._monstersAlive = spawnCount + (isBossWave ? 1 : 0);
+    this._waveSpawned = this._monstersAlive;
+    this._waveKills = 0;
+    this._totalSpawned += this._monstersAlive;
     w._reportModeStats?.("horde", { wave: this._wave, kills: this._hordeKills });
     
     // تأثير وصول الموجة
-    if (this.world && this.world.engine) this.world.engine.shake(6, 0.2);
-    
-    w.worldFx.push({
-      x: w.leader.x, y: w.leader.y - 30,
-      text: `🌊 الموجة ${this._wave}/${this._maxWave}! (${spawnCount} وحش)`,
-      color: "#ff6b6b", life: 3, maxLife: 3
-    });
+    if (this.world && this.world.engine) this.world.engine.shake(isBossWave ? 12 : 6, isBossWave ? 0.4 : 0.2);
+
+    if (isBossWave) showModeBanner("👹 موجة الزعيم!", `الموجة ${this._wave} · ${spawnCount} وحش وزعيمهم`, "red", 2800);
+    else if (this._wave === this._maxWave) showModeBanner("⚔️ الموجة الأخيرة!", "اصمد واربح الحشد", "red", 2600);
+    else showModeBanner(`🌊 الموجة ${this._wave}`, `${spawnCount} وحش قادم`, "red", 1800);
+  }
+
+  /** زعيم الموجة: أضخم وأقوى بكثير، وقتله يشفي القائد ويعطي نقاطًا كبيرة.
+   *  لا نضع isBoss: تلك علامة زعماء الحملة (غنائم محلية وفصول القصة) */
+  _spawnBoss(id) {
+    const boss = this._spawnHordeMonster(id);
+    const tier = this._wave / BOSS_EVERY; // 1..4
+    boss.hp = Math.floor(boss.hp * (6 + tier * 2));
+    boss.maxHp = boss.hp;
+    boss.damage = Math.floor(boss.damage * (1.4 + tier * 0.15));
+    boss.radius = Math.round(boss.radius * 1.8);
+    boss.rewardMoney *= 5;
+    boss.rewardGold *= 5;
+    boss.name = `👹 زعيم الموجة ${this._wave}`;
+    boss._hordeBoss = true;
+    boss._aggressiveRange = 2000;
+    this._boss = boss;
+    return boss;
   }
 
   onMonsterKilled(monster) {
     if (!this._hordeActive || this._hordeOver) return;
     const w = this.world;
     this._hordeKills++;
-    this._hordeScore += 10 + this._wave * 2;
+    this._waveKills++;
+    // 🔥 الكومبو: القتل المتتابع يضاعف النقاط حتى ×2
+    this._combo = this._comboTimer > 0 ? this._combo + 1 : 1;
+    this._comboTimer = COMBO_WINDOW;
+    this._bestCombo = Math.max(this._bestCombo, this._combo);
+    const comboMult = 1 + Math.min(this._combo - 1, COMBO_MAX_STEPS) * 0.05;
+    this._hordeScore += Math.round((10 + this._wave * 2) * comboMult);
+    if (this._combo === 10 || this._combo === 20 || this._combo === 40) {
+      showModeBanner(`🔥 كومبو ×${this._combo}`, `النقاط ×${comboMult.toFixed(2)}`, "gold", 1400);
+    }
+    if (monster._hordeBoss) {
+      this._boss = null;
+      this._hordeScore += 150 * (this._wave / BOSS_EVERY);
+      const heal = Math.round((w.leader.maxHp || 0) * 0.3);
+      if (heal > 0) w.leader.hp = Math.min(w.leader.maxHp, w.leader.hp + heal);
+      if (w.engine) w.engine.shake(10, 0.35);
+      showModeBanner("🏆 سقط الزعيم!", `+${heal} ❤️ ونقاط مضاعفة`, "gold", 2400);
+    }
 
     // إزالة التضاعف الأسي — بدلاً من ذلك نضيف نقاط ومكافآت أكثر
     // الوحوش الجديدة تأتي فقط مع الموجة الجديدة
@@ -183,14 +239,8 @@ export class HordeMode {
     // تطلب من الخادم نصف النقاط خبرةً — أي نفس (5 + الموجة) لكل قتلة. كان منحها
     // هنا أيضًا على العميل مباشرة يضاعف خبرة الحشد ويتجاوز سقف الخادم اليومي.
     
-    // تأثير كومبو كل 5 قتلى
     if (this._hordeKills % 5 === 0) {
       w._reportModeStats?.("horde", { wave: this._wave, kills: this._hordeKills });
-      w.worldFx.push({
-        x: monster.x, y: monster.y - 30,
-        text: `🔥 ${this._hordeKills} قتلى! كومبو!`,
-        color: "#ff6b6b", life: 1.5, maxLife: 1.5
-      });
     }
   }
 
@@ -239,7 +289,8 @@ export class HordeMode {
         stats: [
           { label: "الموجة المُحقّقة", value: `${this._wave} / ${this._maxWave}` },
           { label: "عدد القتلى", value: this._hordeKills },
-          { label: "وقت الصمود", value: `${Math.floor(this._survivalTime)} ث` },
+          { label: "وقت الصمود", value: formatClock(this._survivalTime) },
+          { label: "أعلى كومبو", value: `×${this._bestCombo}` },
           { label: newRecord ? "🎉 رقم قياسي جديد!" : "أفضل موجة لك", value: Math.max(prevBest, this._wave) },
         ],
         rewardLine: `+${bonus} 🪙`,
@@ -291,70 +342,42 @@ export class HordeMode {
     ctx.restore();
   }
 
-  drawUI(ctx) {
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const dpr = window.devicePixelRatio || 1;
-    ctx.scale(dpr, dpr);
-    const cw = ctx.canvas.width / dpr;
-    // 🛡️ إزاحة رأسية بمقدار ارتفاع الشريط العلوي كي لا يُخفي الشريط أعلى اللوحة
-    const oy = 62;
-
-    // لوحة الحالة أعلى اليسار (بمنأى عن لوحة اللاعبين/الخريطة المصغّرة على اليمين)
-    ctx.fillStyle = "rgba(0,0,0,0.6)";
-    const panelW = 200;
-    const panelH = this._hordeActive ? 130 : 100;
-    ctx.fillRect(8, 8 + oy, panelW, panelH);
-
-    ctx.fillStyle = "#ff6b6b";
-    ctx.font = "bold 14px Cairo, sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(`🌊 الموجة ${this._wave}/${this._maxWave}`, 14, 28 + oy);
-
-    ctx.fillStyle = "#fdcb6e";
-    ctx.font = "bold 12px Cairo, sans-serif";
-    ctx.fillText(`⚔️ ${this._hordeKills} قتلى`, 14, 48 + oy);
-
-    ctx.fillStyle = "#ff9ff3";
-    ctx.fillText(`👹 ${this._monstersAlive} حي`, 14, 68 + oy);
-
-    ctx.fillStyle = "#4cd964";
-    const mins = Math.floor(this._survivalTime / 60);
-    const secs = Math.floor(this._survivalTime % 60);
-    ctx.fillText(`⏱ ${mins}:${secs.toString().padStart(2, '0')}`, 14, 88 + oy);
-
-    // شريط تقدم الموجات
-    if (this._hordeActive) {
-      const waveProgress = this._wave / this._maxWave;
-      ctx.fillStyle = "rgba(0,0,0,0.5)";
-      ctx.fillRect(18, 94 + oy, panelW - 20, 4);
-      ctx.fillStyle = "#ff6b6b";
-      ctx.fillRect(18, 94 + oy, (panelW - 20) * Math.min(1, waveProgress), 4);
-
-      // عدد الوحوش المتبقية في هذه الموجة
-      ctx.fillStyle = "#fdcb6e";
-      ctx.font = "bold 10px Cairo, sans-serif";
-      if (this._waveDelayTimer > 0) {
-        ctx.fillText(`⏳ الموجة التالية بعد ${Math.ceil(this._waveDelayTimer)}ث`, 14, 114 + oy);
-      } else {
-        ctx.fillText(`🏆 اكمال ${this._maxWave} موجة للفوز`, 14, 114 + oy);
-      }
+  /** 🎮 بطاقة الحشد (DOM) + سهم نحو الزعيم إن ابتعد */
+  drawUI(ctx, cam) {
+    const w = this.world;
+    const boss = this._boss && this._boss.alive !== false && this._boss.hp > 0 ? this._boss : null;
+    let objective;
+    let progress;
+    if (this._hordeOver) {
+      objective = "انتهت الجولة";
+      progress = this._wave / this._maxWave;
+    } else if (this._waveDelayTimer > 0) {
+      const nextIsBoss = (this._wave + 1) % BOSS_EVERY === 0;
+      objective = `${nextIsBoss ? "👹 الزعيم" : "🌊 الموجة التالية"} بعد ${Math.ceil(this._waveDelayTimer)}ث`;
+      progress = 1 - this._waveDelayTimer / this._waveDelayDuration;
+    } else if (boss) {
+      objective = `👹 اهزم الزعيم · ${Math.ceil((boss.hp / boss.maxHp) * 100)}%`;
+      progress = boss.hp / boss.maxHp;
+    } else {
+      objective = `اقضِ على الموجة: ${this._monstersAlive} متبقٍ`;
+      progress = this._waveSpawned > 0 ? 1 - this._monstersAlive / this._waveSpawned : 0;
     }
-
-    // شريط XP
-    ctx.fillStyle = "#f39c12";
-    ctx.font = "bold 10px Cairo, sans-serif";
-    ctx.fillText(`🏆 ${this._hordeScore} نقطة`, 14, panelH + 24 + oy);
-
-    // تحذير إذا عدد الوحوش كبير
-    if (this._monstersAlive > 30) {
-      ctx.fillStyle = "rgba(255,0,0,0.7)";
-      ctx.font = "bold 16px Cairo, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(`⚠️ ${this._monstersAlive} وحش!`, cw / 2, 60 + oy);
-    }
-
-    ctx.restore();
+    const hpRatio = w.leader?.maxHp ? w.leader.hp / w.leader.maxHp : 1;
+    const chips = [
+      { icon: "⚔️", text: this._hordeKills },
+      { icon: "⏱", text: formatClock(this._survivalTime) },
+      { icon: "🏆", text: this._hordeScore },
+    ];
+    if (this._combo >= 3) chips.unshift({ icon: "🔥", text: `×${this._combo}`, hot: true });
+    updateModeHud({
+      bigLabel: "الموجة",
+      big: `${this._wave}/${this._maxWave}`,
+      objective,
+      progress,
+      chips,
+      alert: hpRatio < 0.3 ? "danger" : this._monstersAlive > 30 || boss ? "warn" : "none",
+    });
+    if (boss && w.leader) drawPointer(ctx, cam, w.leader, boss, { icon: "👹", color: "#ff4d3d", minDist: 260 });
   }
 
   exit() {

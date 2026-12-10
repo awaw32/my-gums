@@ -1070,3 +1070,57 @@ body.dk-war-mode .notification-container { top: auto !important; bottom: calc(26
 .wsn-tier-btn.done { background: transparent; animation: none; }
 @keyframes wsn-pulse { 50% { transform: scale(1.08); } }
 .wsn-hint { font-size: 0.7rem; color: #ffe9c2; text-align: center; }
+
+/* ═══════════ 🎮 واجهة الأنماط داخل الخريطة (js/ui/mode-hud.js) ═══════════ */
+.mode-hud { --mh-a: #ffd700; --mh-b: #8e5a12; --mh-bg: rgba(40, 22, 6, 0.86); pointer-events: none; direction: rtl; }
+.mode-hud.mh-horde { --mh-a: #ff6b5a; --mh-b: #8e1b10; --mh-bg: rgba(48, 10, 8, 0.86); }
+.mode-hud.mh-cave { --mh-a: #c39bff; --mh-b: #3a1f6b; --mh-bg: rgba(14, 10, 26, 0.88); }
+.mh-card {
+  position: fixed; z-index: 55; left: 8px; top: calc(var(--safe-t, 0px) + 78px);
+  width: min(250px, 62vw); padding: 8px 10px 8px; border-radius: 14px;
+  background: var(--mh-bg); border: 2px solid var(--mh-a);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(0, 0, 0, 0.35);
+  color: #fff; font-family: Cairo, sans-serif;
+}
+.mh-head { display: flex; align-items: center; gap: 6px; }
+.mh-icon { font-size: 1.2rem; }
+.mh-name { font-weight: 800; font-size: 0.78rem; color: var(--mh-a); flex: 1; white-space: nowrap; }
+.mh-big-wrap { display: flex; align-items: baseline; gap: 4px; }
+.mh-big-label { font-size: 0.62rem; color: #e8d9c0; }
+.mh-big { font-weight: 900; font-size: 1.35rem; line-height: 1; color: #fff; text-shadow: 0 0 10px var(--mh-a); font-variant-numeric: tabular-nums; }
+.mh-bar { height: 7px; margin: 6px 0 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.mh-bar-fill { height: 100%; width: 0; border-radius: 4px; background: linear-gradient(90deg, var(--mh-b), var(--mh-a)); transition: width 0.25s ease-out; }
+.mh-objective { font-size: 0.72rem; font-weight: 700; color: #ffe9c2; line-height: 1.35; }
+.mh-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.mh-chip {
+  font-size: 0.66rem; font-weight: 800; padding: 1px 7px; border-radius: 9px;
+  background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.18); white-space: nowrap;
+}
+.mh-chip.hot { background: var(--mh-a); color: #1a0e04; border-color: transparent; animation: mh-pulse 0.9s infinite; }
+@keyframes mh-pulse { 50% { transform: scale(1.07); } }
+
+.mh-banner {
+  position: fixed; z-index: 95; left: 50%; top: 46%; transform: translate(-50%, -50%) scale(0.6);
+  min-width: 220px; max-width: 86vw; padding: 10px 20px; border-radius: 18px; text-align: center;
+  background: radial-gradient(ellipse at center, rgba(30, 14, 4, 0.92), rgba(30, 14, 4, 0.75));
+  border: 2px solid var(--mh-a); color: #fff; font-family: Cairo, sans-serif; opacity: 0;
+}
+.mh-banner.show { animation: mh-banner-in 2.2s ease-out forwards; }
+.mh-banner.hidden { display: none; }
+.mh-banner-title { white-space: nowrap; font-size: 1.35rem; font-weight: 900; color: var(--mh-a); text-shadow: 0 0 14px var(--mh-a); }
+.mh-banner-sub { font-size: 0.8rem; direction: rtl; unicode-bidi: plaintext; font-weight: 700; color: #ffe9c2; }
+.mh-banner.tone-red { --mh-a: #ff4d3d; }
+.mh-banner.tone-green { --mh-a: #4cd964; }
+.mh-banner.tone-purple { --mh-a: #c39bff; }
+@keyframes mh-banner-in {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  12% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+  20% { transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -60%) scale(1); }
+}
+
+.mh-edge { position: fixed; inset: 0; z-index: 50; pointer-events: none; transition: box-shadow 0.4s; }
+.mh-edge.alert-warn { box-shadow: inset 0 0 60px rgba(255, 170, 0, 0.45); }
+.mh-edge.alert-danger { animation: mh-danger 1s infinite; }
+@keyframes mh-danger { 0%, 100% { box-shadow: inset 0 0 50px rgba(255, 30, 30, 0.35); } 50% { box-shadow: inset 0 0 90px rgba(255, 30, 30, 0.7); } }

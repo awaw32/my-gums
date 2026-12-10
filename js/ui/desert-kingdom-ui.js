@@ -19,6 +19,7 @@
 import { formatNumber, RESOURCE_TYPES } from "../economy.js";
 import { weaponTier, weaponTierName } from "../combat/weapon-art.js";
 import { WEAPON_COMBAT_STATS } from "../combat-engine.js";
+import { computeLandsGuide } from "./lands-guide.js";
 
 const RES_ICON = {
   gold: "🪙",
@@ -129,12 +130,11 @@ function layoutLandsCanvas() {
  * وتحفظ الاسم كاملاً. تُستدعى بعد كل تخطيط أو إعادة رسم أو طيّ للأيقونات.
  */
 function nudgeLandsBuildings() {
-  const row = document.getElementById("dk-mission-row");
   const hud = document.getElementById("dk-hud-block");
   const box = document.getElementById("lands-buildings");
-  if (!row || !box) return;
-  const hidden = !!hud && hud.classList.contains("dk-collapsed");
-  const hudBottom = hidden ? 0 : row.getBoundingClientRect().bottom;
+  if (!hud || !box) return;
+  const hidden = hud.classList.contains("dk-collapsed");
+  const hudBottom = hidden ? 0 : hud.getBoundingClientRect().bottom;
   box.querySelectorAll(".dk-building").forEach((el) => {
     el.style.setProperty("--dk-nudge-y", "0px");
     if (hidden || !hudBottom) return;
@@ -435,7 +435,6 @@ function buildLandsScreen() {
 
     <div class="dk-hud-block" id="dk-hud-block">
       <div class="dk-icon-row" id="dk-icon-row"></div>
-      <div class="dk-mission-row" id="dk-mission-row"></div>
     </div>
 
 
@@ -446,6 +445,9 @@ function buildLandsScreen() {
         <div id="lands-buildings" class="dk-lands-buildings"></div>
       </div>
     </div>
+
+    <!-- 🧭 «ماذا تبقّى لك»: خطوات القرية بالترتيب، ظاهرة دائمًا على الشاشة الرئيسية -->
+    <div class="dk-guide" id="dk-guide" aria-label="ماذا تبقّى لك"></div>
 
     <div id="lands-village-info" class="dk-village-pill"></div>
     <button id="lands-next-village-btn" class="dk-cta dk-hidden" style="position:relative;z-index:6;align-self:center;margin:6px 0 8px"></button>
@@ -505,76 +507,56 @@ function renderQuickLinks(ui) {
     });
   });
 }
+/**
+ * 🧭 «ماذا تبقّى لك» — حتى 3 مربعات متسلسلة (بناء ← ترقية ← انتقال) من
+ * js/ui/lands-guide.js. المربع الذي تحققت شروطه يختفي، والخطوة الحالية مميزة.
+ */
 function renderMissionChips(ui) {
-  const row = document.getElementById("dk-mission-row");
+  const row = document.getElementById("dk-guide");
   if (!row || !ui.village) return;
-  const built = ui.village.buildings.filter(b => b.state === "ready");
+  row._ui = ui;
+  const steps = computeLandsGuide({ village: ui.village, economy: ui.economy, storyManager: window._storyManager });
+  const sig = JSON.stringify(steps);
+  if (row._sig === sig) return;
+  row._sig = sig;
+  row.style.display = steps.length ? "" : "none";
+  row.innerHTML = steps.map((c, i) => `
+    <button type="button" class="dk-guide-card${i === 0 ? " is-current" : ""}${c.ready ? " is-ready" : ""}${c.locked ? " is-locked" : ""}" data-idx="${i}">
+      <span class="dk-guide-step">${c.step}</span>
+      <span class="dk-guide-head">
+        <span class="dk-guide-icon">${c.icon}</span>
+        <span class="dk-guide-title">${c.title}</span>
+      </span>
+      <span class="dk-guide-need">${c.need}</span>
+      <span class="dk-guide-track">
+        <span class="dk-guide-fill" style="width:${c.pct}%"></span>
+        <span class="dk-guide-val">${c.val}</span>
+      </span>
+    </button>`).join("");
 
-  const chips = [];
-
-  // 1) أقرب مبنى للترقية
-  const nextUp = built
-    .filter(b => b.level < b.maxLevel)
-    .sort((a, b) => a.level - b.level)[0];
-  if (nextUp) {
-    const pct = Math.round((nextUp.level / nextUp.maxLevel) * 100);
-    chips.push({
-      icon: nextUp.icon || "🏛️",
-      label: `ترقية ${nextUp.name}`,
-      val: `${nextUp.level}/${nextUp.maxLevel}`,
-      pct,
-      id: nextUp.id,
-      kind: "upgrade",
+  row.querySelectorAll(".dk-guide-card").forEach(el => {
+    const c = steps[Number(el.dataset.idx)];
+    el.addEventListener("click", () => {
+      const a = c.action || {};
+      if (a.type === "building" && a.id) ui._onLandsBuildingClick(a.id);
+      else if (a.type === "upgrade" && a.id) ui._openLandsUpgradeModal(a.id);
+      else if (a.type === "campaign") ui.showNotification?.(c.need);
+      else if (a.type === "move") {
+        const nextBtn = document.getElementById("lands-next-village-btn");
+        if (!c.locked && typeof nextBtn?.onclick === "function") nextBtn.onclick();
+        else ui.showNotification?.(c.need);
+      }
     });
-  }
-
-  // 2) المستوى الإجمالي
-  const totalLvl = built.reduce((s, b) => s + b.level, 0);
-  const totalMax = built.reduce((s, b) => s + b.maxLevel, 0) || 1;
-  chips.push({
-    icon: "🏰",
-    label: "المستوى الإجمالي",
-    val: `${totalLvl}/${totalMax}`,
-    pct: Math.round((totalLvl / totalMax) * 100),
-    id: null,
-    kind: "total",
   });
+}
 
-  // 3) مباني القرية
-  chips.push({
-    icon: "🧱",
-    label: "مباني القرية",
-    val: `${built.length}/${ui.village.buildings.length}`,
-    pct: Math.round((built.length / Math.max(1, ui.village.buildings.length)) * 100),
-    id: null,
-    kind: "built",
-  });
-
-  // 🎯 الشرائح مؤشّر تقدّم فقط: تختفي الشريحة التي أُنجزت مهامها، ويختفي
-  // الصف كله عند إتمام كل المهام — فيبقى اللاعب يرى ما تبقّى لا ما انتهى.
-  const visible = chips.filter(c => {
-    if (c.kind === "upgrade") return !!nextUp;
-    if (c.kind === "total") return totalLvl < totalMax;
-    if (c.kind === "built") return built.length < ui.village.buildings.length;
-    return true;
-  });
-
-  row.style.display = visible.length ? "" : "none";
-  row.innerHTML = visible.map(c => `
-    <div class="dk-mission" ${c.id ? `data-bid="${c.id}" role="button" tabindex="0"` : ""}>
-      <div class="dk-mission-icon">${c.icon}</div>
-      <div class="dk-mission-body">
-        <div class="dk-mission-label">${c.label}</div>
-        <div class="dk-mission-track">
-          <div class="dk-mission-fill" style="width:${c.pct}%"></div>
-          <span class="dk-mission-val">${c.val}</span>
-        </div>
-      </div>
-    </div>`).join("");
-
-  row.querySelectorAll(".dk-mission[data-bid]").forEach(el => {
-    el.addEventListener("click", () => ui._openLandsUpgradeModal(el.dataset.bid));
-  });
+// الموارد والقوة تتغير باستمرار (إنتاج المباني، غنائم): تحديث خفيف كل ثانيتين
+// ما دامت شاشة أراضي ظاهرة؛ لا يُعاد الرسم إلا إن تغيّر المحتوى فعلًا
+if (typeof window !== "undefined" && !window._dkGuideTimer) {
+  window._dkGuideTimer = setInterval(() => {
+    const row = document.getElementById("dk-guide");
+    if (row?._ui && row.offsetParent) renderMissionChips(row._ui);
+  }, 2000);
 }
 
 function renderLandsBuildings(ui) {
