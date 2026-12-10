@@ -86,6 +86,26 @@ describe('Combat Resolver (Server-Authoritative)', () => {
     expect(wins).toBeGreaterThanOrEqual(8);
   });
 
+  it('PvP بقوى واقعية: المهاجم الأقوى بضعفين يفوز، والأضعف يخسر', () => {
+    // قبل الإصلاح: فوق 5000 قوة يقتل كل طرف الآخر من الضربة الأولى فيفوز المدافع دائمًا
+    for (const [aPow, dPow] of [[20000, 10000], [120000, 60000], [400000, 200000]]) {
+      const attacker = { ...basePlayer(), level: 50, army_power: aPow };
+      const defender = { ...basePlayer(), level: 50, army_power: dPow };
+      let wins = 0;
+      for (let i = 0; i < 20; i++) if (simulatePvPFull(attacker, defender).attackerWon) wins++;
+      expect(wins, `${aPow} vs ${dPow}`).toBeGreaterThanOrEqual(18);
+      let reverse = 0;
+      for (let i = 0; i < 20; i++) if (simulatePvPFull(defender, attacker).attackerWon) reverse++;
+      expect(reverse, `${dPow} vs ${aPow}`).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('PvP بقوى واقعية تستمر عدة جولات ولا تُحسم بضربة واحدة', () => {
+    const a = { ...basePlayer(), army_power: 60000 };
+    const b = { ...basePlayer(), army_power: 60000 };
+    expect(simulatePvPFull(a, b).rounds).toBeGreaterThanOrEqual(3);
+  });
+
   it('computeLoot should give reasonable cash for winner', () => {
     const loot = computeLoot(10000, true);
     expect(loot.cash).toBeGreaterThanOrEqual(10);

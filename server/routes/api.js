@@ -548,6 +548,10 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           player.cash = (Number(player.cash) || 0) + reward.offlineCash;
           player.gold = (Number(player.gold) || 0) + reward.offlineGold;
           player.food = Math.max(0, (Number(player.food) || 0) - reward.offlineFood);
+          const materials = reward.offlineMaterials || {};
+          for (const [res, amount] of Object.entries(materials)) {
+            player[res] = (Number(player[res]) || 0) + amount;
+          }
           player.lastOfflineClaimAt = now;
           player.last_active = now;
           player.saveVersion = (player.saveVersion || 0) + 1;
@@ -560,7 +564,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           recordEconomyEvent({
             username,
             action: "claim_offline",
-            deltas: { cash: reward.offlineCash, gold: reward.offlineGold, food: -reward.offlineFood },
+            deltas: { cash: reward.offlineCash, gold: reward.offlineGold, food: -reward.offlineFood, ...materials },
             requestId,
           });
           const resp = {
@@ -569,10 +573,12 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             offlineCash: reward.offlineCash,
             offlineGold: reward.offlineGold,
             offlineFood: reward.offlineFood,
+            offlineMaterials: materials,
             realOfflineSeconds: reward.realOfflineSeconds,
             cash: player.cash,
             gold: player.gold,
             food: player.food,
+            materials: Object.fromEntries(Object.keys(materials).map(r => [r, player[r]])),
             lastOfflineClaimAt: now,
             saveVersion: player.saveVersion,
           };

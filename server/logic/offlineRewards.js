@@ -14,6 +14,13 @@ const OASIS_INCOME_MAP = {
   5: 200,
 };
 
+// مباني القرى التي تنتج موارد صناعة (مرآة لـ production في js/story.js)
+const BUILDING_CYCLE_SEC = 5;
+const OFFLINE_MATERIAL_BUILDINGS = {
+  wadi: { b2: { leather: 0.3 }, b5: { water: 3 } },
+  mountain: { b5: { copper: 0.6 } },
+};
+
 function oasisIdKey(id) {
   if (typeof id === "number") return id;
   return Number(String(id || "").replace(/^oasis_/, ""));
@@ -62,21 +69,44 @@ function computeServerOfflineRewards(player, now = Date.now()) {
     }
   }
 
+  // 🧪 موارد الصناعة أثناء الغياب — نفس معدلات المباني في js/story.js (كل 5 ثوانٍ × (1 + 0.1×المستوى))
+  // ومعدل الأعشاب في js/oasis-manager.js (0.05/ث لكل واحة معادية محتلة).
+  const village = typeof player.currentVillageId === "string" ? player.currentVillageId : "wadi";
+  const materialRates = OFFLINE_MATERIAL_BUILDINGS[village] || {};
+  const materialsPerSec = { water: 0, leather: 0, copper: 0, herbs: 0 };
+  for (const [bId, prod] of Object.entries(materialRates)) {
+    const b = lands[bId];
+    if (!b || b.state !== "ready") continue;
+    const lvl = Math.max(1, Number(b.level) || 1);
+    for (const [res, perCycle] of Object.entries(prod)) {
+      materialsPerSec[res] += (perCycle / BUILDING_CYCLE_SEC) * (1 + 0.1 * lvl);
+    }
+  }
+  const hostileCaptured = oases.filter(o => o && o.captured && (o.status ? o.status === "hostile" : oasisIdKey(o.id) !== 1)).length;
+  materialsPerSec.herbs += 0.05 * hostileCaptured;
+  const offlineMaterials = {};
+  for (const [res, perSec] of Object.entries(materialsPerSec)) {
+    const amount = Math.floor(perSec * offlineSeconds * 0.5);
+    if (amount > 0) offlineMaterials[res] = amount;
+  }
+
   const offlineCash = Math.max(0, Math.floor(villageCashPerSec * offlineSeconds * 0.5));
   const offlineGold = Math.max(0, Math.floor(oasisGoldPerSec * offlineSeconds * 0.5));
   const offlineFood = Math.max(0, Math.floor(8 * offlineSeconds * 0.02));
 
   return {
-    eligible: offlineCash > 0 || offlineGold > 0,
+    eligible: offlineCash > 0 || offlineGold > 0 || Object.keys(offlineMaterials).length > 0,
     offlineCash,
     offlineGold,
     offlineFood,
+    offlineMaterials,
     realOfflineSeconds,
     offlineSeconds,
   };
 }
 
 module.exports = {
+  OFFLINE_MATERIAL_BUILDINGS,
   MAX_OFFLINE_SECONDS,
   MIN_OFFLINE_SECONDS,
   computeServerOfflineRewards,

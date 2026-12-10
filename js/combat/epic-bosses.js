@@ -264,9 +264,4 @@ export function getEpicBossLootTable(bossId) {
   return getBossPhaseConfig(bossId)?.lootTable || null;
 }
 
-/** اسم قديم — يبقى للتوافق مع أي مستدعٍ سابق */
-export function getEpicBossLoot(bossId, _world) {
-  return rollEpicBossLoot(bossId);
-}
-
 export { PHASE_MINIONS };

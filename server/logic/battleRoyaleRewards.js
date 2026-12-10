@@ -35,6 +35,42 @@ const MAX_KILLS_PER_CLAIM = 20;
 const MAX_GEMS_PER_CLAIM = 50 + MAX_KILLS_PER_CLAIM * 25;
 const MAX_GOLD_PER_CLAIM = 100 + MAX_KILLS_PER_CLAIM * 30;
 
+// 🛡️ تحقق الخادم من معقولية المطالبة: الخادم وحده يعرف متى بدأت المباراة (br_match_start)
+// - لا مكافأة بلا مباراة بدأها الخادم فعلًا
+// - مباراة أقصر من 30 ثانية لا تكفي للوصول لنقطة الإخلاء أو تصفية الخصوم
+// - مباراة أقدم من 20 دقيقة انتهت حتمًا (المدة الافتراضية 10 دقائق)
+// - القتلى محدودة بزمن المباراة: قتيل واحد كل 5 ثوانٍ على الأكثر
+const MIN_MATCH_AGE_MS = 30 * 1000;
+const MAX_MATCH_AGE_MS = 20 * 60 * 1000;
+const SECONDS_PER_KILL = 5;
+
+/** يحسب أقصى مكافأة معقولة لمطالبة BR من بيانات يملكها الخادم.
+ *  المعادلتان في العميل: الإخلاء 50+25ق جواهر و100+30ق ذهب، والفوز 100+10ق و50+5ق؛
+ *  السقف هنا يغطي الأعلى منهما، فلا يخسر اللاعب الشريف شيئًا. */
+function plausibleBrClaim({ matchStartedAt, now = Date.now(), kills, requestedGems, requestedGold }) {
+  if (!Number.isFinite(matchStartedAt) || matchStartedAt <= 0) {
+    return { ok: false, reason: "no_active_match" };
+  }
+  const ageMs = now - matchStartedAt;
+  if (ageMs < MIN_MATCH_AGE_MS) return { ok: false, reason: "match_too_short" };
+  if (ageMs > MAX_MATCH_AGE_MS) return { ok: false, reason: "match_expired" };
+
+  const killsByTime = Math.floor(ageMs / 1000 / SECONDS_PER_KILL);
+  const claimedKills = Number.isFinite(Number(kills)) && kills !== null && kills !== undefined
+    ? Math.max(0, Math.floor(Number(kills)))
+    : MAX_KILLS_PER_CLAIM;
+  const allowedKills = Math.min(MAX_KILLS_PER_CLAIM, killsByTime, claimedKills);
+
+  const gemsCap = 100 + allowedKills * 25;
+  const goldCap = 100 + allowedKills * 30;
+  return {
+    ok: true,
+    allowedKills,
+    gems: Math.min(gemsCap, Math.max(0, Math.floor(Number(requestedGems) || 0))),
+    gold: Math.min(goldCap, Math.max(0, Math.floor(Number(requestedGold) || 0))),
+  };
+}
+
 function createBattleRoyaleRewards(deps) {
   const { memStore, getDefaultPlayer, markDirty } = deps;
 
@@ -117,6 +153,10 @@ function createBattleRoyaleRewards(deps) {
 
 module.exports = {
   createBattleRoyaleRewards,
+  plausibleBrClaim,
+  MIN_MATCH_AGE_MS,
+  MAX_MATCH_AGE_MS,
+  SECONDS_PER_KILL,
   MAX_GEMS_PER_DAY,
   MAX_GOLD_PER_DAY,
   MIN_CLAIM_INTERVAL_MS,

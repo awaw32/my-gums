@@ -1,11 +1,12 @@
-const CACHE_VERSION = 'v11';
+const CACHE_VERSION = 'v12';
 const CACHE_NAME = `desert-kingdom-${CACHE_VERSION}`;
 
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/sw.js',
-  '/config/images.js'
+  '/config/images.js',
+  '/config/storage-guard.js'
 ];
 
 self.addEventListener('install', (event) => {

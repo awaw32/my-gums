@@ -204,12 +204,20 @@ function defenseDamageMultiplier(defenseBuffPercent) {
   return 1 - clampedPercent / 100;
 }
 
+// نسبة قوة الجيش التي تُضاف لصحة اللاعب في PvP فقط (الوحوش لا تتأثر)
+const PVP_ARMY_HP_FACTOR = 0.3;
+
 function simulatePvPFull(attacker, defender) {
   const aStats = computePlayerStats(attacker);
   const bStats = computePlayerStats(defender);
 
-  const aHp = aStats.maxHp;
-  const bHp = bStats.maxHp;
+  // ⚖️ الجيش يحمل الضربات أيضًا، لا يضرب فقط: الضرر ينمو مع army_power (÷10)
+  // بينما maxHp ثابت تقريبًا (~150)، فكان كل لاعب فوق 5000 قوة يقتل خصمه من الضربة
+  // الأولى، ويموت الطرفان معًا فيُحسب الفوز للمدافع دائمًا — المهاجم يخسر ولو كان
+  // أقوى بعشرين ضعفًا. بهذه الإضافة تستمر المعركة المتكافئة ~5 جولات، والأقوى
+  // بضعفين يفوز بثبات.
+  const aHp = aStats.maxHp + Math.floor(Math.max(0, attacker.army_power || 0) * PVP_ARMY_HP_FACTOR);
+  const bHp = bStats.maxHp + Math.floor(Math.max(0, defender.army_power || 0) * PVP_ARMY_HP_FACTOR);
 
   const aDmg = Math.max(1, Math.floor(aStats.totalDamage * 0.6));
   const bDmg = Math.max(1, Math.floor(bStats.totalDamage * 0.6));
@@ -238,7 +246,8 @@ function simulatePvPFull(attacker, defender) {
     rounds++;
   }
 
-  const attackerWon = bCur <= 0 && aCur > 0;
+  // سقوط الطرفين في نفس الجولة: يفوز من بقي له نصيب أكبر من صحته (التعادل التام للمدافع)
+  const attackerWon = bCur <= 0 && (aCur > 0 || aCur / aHp > bCur / bHp);
 
   return {
     attackerWon,
