@@ -1,5 +1,17 @@
 import { celebrate } from "./celebrations.js";
 
+/** وضع العالم الحالي كما يفهمه الخادم: campaign (العالم المفتوح) أو battle_royale أو وضع فردي */
+export function currentWorldMode(w) {
+  const m = w?.mode;
+  return ["battle_royale", "cave", "horde", "extraction"].includes(m) ? m : "campaign";
+}
+
+/** هل يرى اللاعبان بعضهما؟ نفس الوضع، والأوضاع الفردية لا يظهر فيها أحد */
+export function sharesWorldWith(myMode, theirMode) {
+  if (myMode !== theirMode) return false;
+  return myMode === "campaign" || myMode === "battle_royale";
+}
+
 export class NetworkSync {
   constructor(apiBase, username) {
     this.apiBase = apiBase;
@@ -100,13 +112,15 @@ export class NetworkSync {
     if (!force && this._lastSentState &&
         this._lastSentState.x === px && this._lastSentState.y === py &&
         this._lastSentState.hp === hp &&
+        this._lastSentState.mode === currentWorldMode(w) &&
         this._lastSentState.kills === w.sessionStats.kills &&
         now - this._lastSentState.ts < 1000) {
       return;
     }
-    this._lastSentState = { x: px, y: py, hp, kills: w.sessionStats.kills, ts: now };
+    this._lastSentState = { x: px, y: py, hp, kills: w.sessionStats.kills, ts: now, mode: currentWorldMode(w) };
     const update = {
       type: "update",
+      mode: currentWorldMode(w),
       x_position: px,
       y_position: py,
       army_power: w.economy ? w.economy.power : 5000,
@@ -239,13 +253,18 @@ export class NetworkSync {
   syncOtherPlayers(players) {
     const w = this.world;
     if (!w) return;
-    const now = Date.now();
+    // ⏱️ وقت الاستلام المحلي بدل last_active القادم من ساعة الخادم: كان فرق
+    // ساعة الجوال عن الخادم (أكثر من 10ث) يُخفي كل اللاعبين عن صاحبه. الخادم
+    // لا يرسل إلا المتصلين فعلاً، فالقائمة نفسها هي مصدر «من هو موجود».
+    const lastActive = Date.now();
+    const myMode = currentWorldMode(w);
     const activeUsernames = new Set();
     for (const p of players) {
       const name = p.username;
       if (!name || name === this.username) continue;
-      const lastActive = p.last_active ? new Date(p.last_active).getTime() : 0;
-      if (now - lastActive > 10000) continue;
+      // 🗺️ لا نعرض إلا من هم في الوضع نفسه (العالم المفتوح أو المعركة الملكية)،
+      // وأوضاع الكهف/الحشد/الاستخراج فردية فلا يظهر فيها أحد.
+      if (!sharesWorldWith(myMode, p.mode || "campaign")) continue;
       activeUsernames.add(name);
       const x = p.x_position ?? w.W / 2 + (Math.random() - 0.5) * 400;
       const y = p.y_position ?? w.H / 2 + (Math.random() - 0.5) * 400;
@@ -323,6 +342,7 @@ export class NetworkSync {
       const w = this.world;
       this.send({
         type: "join", username: this.username,
+        mode: currentWorldMode(w),
         x_position: Math.floor(w?.leader?.x || 1200),
         y_position: Math.floor(w?.leader?.y || 1200),
         army_power: w?.economy ? w.economy.power : 5000,
@@ -626,6 +646,12 @@ export class NetworkSync {
         break;
       }
       case "move_rejected":
+        // يعيد الخادم آخر موقع معتمد: نعود إليه فعلاً حتى تتطابق رؤيتنا مع ما يراه الآخرون
+        if (w.leader && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
+          w.leader.x = msg.x;
+          w.leader.y = msg.y;
+          w.leader.path = null;
+        }
         // 🛡️ تهدئة الإشعار (مرة كل 4 ثوانٍ كحد أقصى) حتى لا يغرق الشاشة أثناء التذبذب
         if (w.store && Date.now() - (this._lastMoveRejectToastAt || 0) > 4000) {
           this._lastMoveRejectToastAt = Date.now();

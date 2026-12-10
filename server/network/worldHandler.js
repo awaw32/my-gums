@@ -35,6 +35,22 @@ function playerColor(username) {
   return PLAYER_COLORS[Math.abs(h) % PLAYER_COLORS.length];
 }
 
+// 🗺️ أوضاع اللعب التي يرسلها العميل. «campaign» = العالم المفتوح المشترك.
+const WORLD_MODES = new Set(["campaign", "battle_royale", "cave", "horde", "extraction"]);
+function normalizeMode(mode, fallback = "campaign") {
+  return typeof mode === "string" && WORLD_MODES.has(mode) ? mode : (fallback || "campaign");
+}
+
+// 🏕️ نقطة الإحياء بعد الهزيمة: مركز الواحة (js/world-wipe-hud.js → W/2, H/2)
+const RESPAWN_X = 1200;
+const RESPAWN_Y = 1200;
+function isRespawnPoint(x, y) {
+  return Number.isFinite(x) && Number.isFinite(y) && Math.hypot(x - RESPAWN_X, y - RESPAWN_Y) <= 24;
+}
+
+// ⏳ تبريد PvP لكل اسم مستخدم (كان لكل اتصال، فإعادة الاتصال تصفّره)
+const _pvpCooldownByUser = new Map();
+
 let _dropIdCounter = 0;
 const DROP_CLEANUP_MS = 60000;
 
@@ -69,10 +85,29 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     }
   }, 30000);
 
-  function broadcastWorld(excludeWs = null) {
+  // 📡 بث مواقع اللاعبين: كان يُبث فوراً مع كل رسالة update من كل لاعب
+  // (≈12 رسالة/ث لكل لاعب متحرك × قائمة كل اللاعبين = حمل تربيعي على نواة واحدة).
+  // الآن تُعلَّم القائمة «متسخة» وتُبث مرة واحدة كل BROADCAST_MS للجميع.
+  const BROADCAST_MS = 100;
+  let _worldDirty = false;
+  const _broadcastTimer = setInterval(() => {
+    if (!_worldDirty) return;
+    _worldDirty = false;
+    flushWorld();
+  }, BROADCAST_MS);
+  if (_broadcastTimer.unref) _broadcastTimer.unref();
+
+  function broadcastWorld() {
+    _worldDirty = true;
+  }
+
+  function flushWorld() {
     const list = [];
     worldClients.forEach((c) => {
+      // 👻 المنقطع تُحفظ حالته 30ث لإعادة الاتصال، لكنه لا يُعرض كشبح متجمّد
+      if (c._disconnectedAt) return;
       list.push({
+        mode: c.mode || "campaign",
         username: c.username, x_position: c.x, y_position: c.y,
         army_power: c.army_power,
         kills: c.kills || 0,
@@ -99,7 +134,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     });
     const msg = JSON.stringify({ type: "world_players", list });
     worldClients.forEach((c) => {
-      if (c.ws !== excludeWs && c.ws.readyState === 1) c.ws.send(msg);
+      if (!c._disconnectedAt && c.ws.readyState === 1) c.ws.send(msg);
     });
   }
 
@@ -153,8 +188,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (existing && existing._disconnectedAt) {
           existing.ws = ws;
           delete existing._disconnectedAt;
-          existing.x = msg.x_position ?? existing.x;
-          existing.y = msg.y_position ?? existing.y;
+          {
+            const { clampPosition } = require("../validation/movement");
+            const p = clampPosition(Number(msg.x_position ?? existing.x) || existing.x, Number(msg.y_position ?? existing.y) || existing.y);
+            existing.x = p.x;
+            existing.y = p.y;
+            existing._lastMoveTs = Date.now();
+            existing.mode = normalizeMode(msg.mode, existing.mode);
+          }
           // 🛡️ قوة الجيش/المستوى تبقى كما كانت وقت الانقطاع (من الخادم) — لا تُقرأ من رسالة العميل
           existing.hp = msg.hp ?? existing.hp;
           existing.maxHp = msg.maxHp ?? existing.maxHp;
@@ -186,6 +227,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           ws, username, color,
           x: initPos.x,
           y: initPos.y,
+          mode: normalizeMode(msg.mode),
           _lastMoveTs: Date.now(),
           army_power: persisted?.army_power || 5000,
           kills: msg.kills || 0,
@@ -278,20 +320,34 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       } else if (msg.type === "update" && username) {
         const c = worldClients.get(username);
         if (c) {
-          const { validatePosition } = require("../validation/movement");
+          const { validatePosition, clampPosition } = require("../validation/movement");
           const now = Date.now();
           const timeDelta = now - (c._lastMoveTs || now);
+          // 🗺️ الوضع الحالي (العالم المفتوح / المعركة الملكية / كهف…): كل وضع خريطة
+          // منفصلة بنفس الإحداثيات، فلا يرى اللاعب ولا يقاتل إلا من في وضعه.
+          const newMode = normalizeMode(msg.mode, c.mode);
+          const modeChanged = newMode !== (c.mode || "campaign");
+          if (modeChanged) {
+            c.mode = newMode;
+            c._modeChangedAt = now;
+          }
           if (msg.x_position !== undefined || msg.y_position !== undefined) {
             const lastX = c.x;
             const lastY = c.y;
             const newX = msg.x_position ?? lastX;
             const newY = msg.y_position ?? lastY;
-            const result = validatePosition(newX, newY, lastX, lastY, timeDelta);
+            // 🚪 قفزات مشروعة: تبديل الوضع ينقل اللاعب لخريطة أخرى، والإحياء بعد
+            // الهزيمة يعيده لمركز الواحة. كانت تُرفض كـ«حركة سريعة جداً» فيبقى
+            // موقعه على الخادم قديماً وتُرفض كل تحديثاته بعدها (يتجمّد عند الآخرين).
+            const isLegitJump = modeChanged || isRespawnPoint(newX, newY);
+            const result = isLegitJump
+              ? { valid: Number.isFinite(newX) && Number.isFinite(newY), clamped: clampPosition(newX, newY), reason: "invalid coordinates" }
+              : validatePosition(newX, newY, lastX, lastY, timeDelta);
             if (!result.valid) {
               if (c.ws.readyState === 1) {
-                c.ws.send(JSON.stringify({ type: "move_rejected", reason: result.reason }));
+                // نرسل الموقع المعتمد حتى يعود العميل إليه فعلاً بدل الانفصال الدائم
+                c.ws.send(JSON.stringify({ type: "move_rejected", reason: result.reason, x: c.x, y: c.y }));
               }
-              broadcastWorld(ws);
               return;
             }
             c.x = result.clamped.x;
@@ -457,6 +513,13 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         // العميل يستطيع إرسال أي رقم هنا لتضليل الضحية نفسياً/اجتماعياً
         // (لا تأثير اقتصادي مباشر، لكنه لا يزال ادّعاءً كاذباً غير موثوق).
         const ac = worldClients.get(attacker);
+        // 🛡️ إشعار الهجوم فقط لخصم قريب في نفس الوضع — كان يصل لأي لاعب في أي مكان
+        // فيُستغل لإزعاج اللاعبين بإشعارات هجوم وهمية.
+        const sameMode = (ac?.mode || "campaign") === (tc?.mode || "campaign");
+        const near = ac && tc && Math.hypot(ac.x - tc.x, ac.y - tc.y) <= 260;
+        const lastNotify = ac?._lastPvpNotifyAt || 0;
+        if (!ac || !sameMode || !near || Date.now() - lastNotify < 2000) return;
+        ac._lastPvpNotifyAt = Date.now();
         if (tc && tc.ws.readyState === 1) {
           tc.ws.send(JSON.stringify({ type: "pvp_notify", attacker: esc(attacker), power: ac?.army_power || 0 }));
         }
@@ -467,6 +530,15 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const c = worldClients.get(username);
         const tc = worldClients.get(targetName);
         if (!c || !tc) return;
+        if (tc._disconnectedAt) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "الخصم غادر العالم" }));
+          return;
+        }
+        // 🗺️ القتال الحر في العالم المفتوح فقط، وبين لاعبين في الوضع نفسه
+        if ((c.mode || "campaign") !== "campaign" || (tc.mode || "campaign") !== "campaign") {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "القتال بين اللاعبين متاح في العالم المفتوح فقط" }));
+          return;
+        }
 
         const dx = c.x - tc.x;
         const dy = c.y - tc.y;
@@ -499,12 +571,13 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "🛡️ الخصم محمي بعد هزيمته — لا يمكن مهاجمته الآن" }));
           return;
         }
-        const lastPvP = _pvpCooldowns.get(username) || 0;
+        const lastPvP = Math.max(_pvpCooldowns.get(username) || 0, _pvpCooldownByUser.get(username) || 0);
         if (now - lastPvP < 5000) {
           if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "انتظر قليلاً قبل PvP" }));
           return;
         }
         _pvpCooldowns.set(username, now);
+        _pvpCooldownByUser.set(username, now);
 
         // حساب المعركة من الخادم بشكل حاسم — هذه هي النتيجة الرسمية الوحيدة المعتمدة
         const battle = simulatePvPFull(c, tc);
@@ -512,8 +585,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const loserClient = won ? tc : c;
         // ⏳ يبدأ عدّاد الحماية بعد الحسم مباشرة (نفس مدة العميل: 30ث)
         loserClient.protectedUntil = Date.now() + 30_000;
-        const winnerGain = Math.min(computeLoot(loserClient.army_power || 5000, true).cash, 25000);
-        const loserLoss = Math.min(computeLoot(loserClient.army_power || 5000, false).cash, 50000);
+        // 💰 الخسارة لا تتجاوز ما يملكه الخاسر فعلاً، والربح لا يتجاوز الخسارة: كان
+        // الفائز يربح حتى من خصم مفلس (طباعة نقود من العدم، ومزرعة حسابات وهمية).
+        const loserCashNow = Math.max(0, memStore.get(won ? targetName : username)?.cash || 0);
+        const loserLoss = Math.min(computeLoot(loserClient.army_power || 5000, false).cash, 50000, loserCashNow);
+        const winnerGain = Math.min(computeLoot(loserClient.army_power || 5000, true).cash, 25000, loserLoss);
 
         // 🛡️ تطبيق المكافآت/الخسائر على الخادم — بدون هذا، لا توجد عواقب اقتصادية حقيقية لـ PvP
         const winnerName = won ? username : targetName;
@@ -539,7 +615,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             opponent: username,
             won: !won,
             cashDelta: won ? -loserLoss : winnerGain,
-            myPower: msg.myPower || 0,
+            myPower: c.army_power || 0,
           }));
         }
         if (c.ws.readyState === 1) {
@@ -1172,4 +1248,4 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   };
 }
 
-module.exports = { createWorldHandler, playerColor };
+module.exports = { createWorldHandler, playerColor, normalizeMode, isRespawnPoint };
