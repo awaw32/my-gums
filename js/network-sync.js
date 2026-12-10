@@ -869,10 +869,10 @@ export class NetworkSync {
         if (w._handleBRRewardResponse) w._handleBRRewardResponse(msg);
         break;
       // ==================== 🛡️ مكافآت أوضاع PvE (Horde/Cave/Extraction) ====================
-      case "war_season_state":
+      case "pve_season_state":
         if (w._handleWarSeason) w._handleWarSeason(msg.season);
         break;
-      case "war_season_claim_response":
+      case "pve_season_claim_response":
         if (w._handleWarSeasonClaim) w._handleWarSeasonClaim(msg);
         break;
       case "mode_challenge_claim_response":
