@@ -35,6 +35,38 @@ const MODE_LIMITS = {
   alliance_raid: { maxRaidLevel: 4 },
 };
 
+// ⏱️ أسرع ما يمكن لعبه فعليًا: الخادم يعرف متى بدأت الجولة (تغيّر وضع اللاعب)،
+// فموجة الحشد تحتاج 3 ث استراحة + وقت القتل، والنزول في الكهف يحتاج عبور
+// الطابق، والتسليم في الاستخراج يحتاج جمعًا ومشيًا. الأرقام متساهلة عمدًا.
+const MIN_SEC_PER_WAVE = 5;
+const MIN_SEC_PER_DEPTH = 6;
+const MAX_DEPOSIT_PER_SEC = 400;
+const TIMED_MODES = new Set(["horde", "cave", "extraction"]);
+const RUN_MAX_AGE_MS = 60 * 60 * 1000;
+
+/**
+ * @param {{mode:string, startedAt:number, unknownStart?:boolean}|null} run
+ * @returns {string|null} سبب الرفض، أو null إن كان التقدم ممكنًا في الزمن المنقضي
+ */
+function runPlausibility(mode, payload, run, now = Date.now()) {
+  if (!TIMED_MODES.has(mode)) return null;
+  if (!run) return "no_run";
+  if (run.unknownStart) return null;
+  const t = Math.max(0, (now - run.startedAt) / 1000);
+  if (t * 1000 > RUN_MAX_AGE_MS) return "run_expired";
+  const wave = Math.max(0, Number(payload.wave) || 0);
+  const depth = Math.max(0, Number(payload.depth) || 0);
+  const deposited = Math.max(0, Number(payload.deposited) || 0);
+  if (mode === "horde") {
+    if (wave > 1 + Math.floor(t / MIN_SEC_PER_WAVE)) return "too_fast";
+  } else if (mode === "cave") {
+    if (depth > 1 + Math.floor(t / MIN_SEC_PER_DEPTH)) return "too_fast";
+  } else if (mode === "extraction") {
+    if (deposited > 200 + t * MAX_DEPOSIT_PER_SEC) return "too_fast";
+  }
+  return null;
+}
+
 // أقصى مكسب يومي لكل وضع — سخي لكنه غير لا-نهائي
 const DAILY_CAPS = {
   horde: { gold: 8000, xp: 6000 },
@@ -212,7 +244,7 @@ function createPveModeRewards(deps) {
 
   /** استلام مكافأة Horde/Cave/Extraction — gold/xp المطلوبة تُقصّ لسقف يومي
    *  ولا تُمنح إطلاقاً إن كانت المدخلات (wave/kills/depth/deposited) مستحيلة فيزيائياً */
-  function claimModeReward(username, mode, payload) {
+  function claimModeReward(username, mode, payload, run = undefined) {
     const limits = MODE_LIMITS[mode];
     if (!limits) return { ok: false, reason: "unknown_mode" };
 
@@ -230,6 +262,12 @@ function createPveModeRewards(deps) {
       }
     }
 
+    // run === undefined: نداء داخلي/اختبار قديم بلا معلومات جولة
+    if (run !== undefined) {
+      const why = runPlausibility(mode, payload, run);
+      if (why) return { ok: false, reason: why };
+    }
+
     const pData = memStore.get(username) || getDefaultPlayer(username);
     const state = getDailyState(pData);
 
@@ -243,7 +281,9 @@ function createPveModeRewards(deps) {
     // حتى لو بلغ اللاعب سقف المكافأة اليومي
     recordModeBest(pData, mode, payload);
     // نقاط موسم الحرب: مرة لكل جولة (طلب مكافأة نهاية الجولة يحمل wave/depth/deposited)
-    const seasonPoints = payload.final === false ? 0 : addWarSeasonPoints(pData, mode, payload);
+    // 🛡️ ومرة واحدة فقط لكل جولة يعرفها الخادم (لا تكرار طلب النهاية لجمع النقاط)
+    const seasonPoints = payload.final === false || run?.finalClaimed ? 0 : addWarSeasonPoints(pData, mode, payload);
+    if (run && payload.final !== false) run.finalClaimed = true;
 
     const requested = {
       gold: Math.max(0, Math.floor(Number(payload.gold) || 0)),
@@ -364,7 +404,8 @@ function createPveModeRewards(deps) {
     return { ok: true, tier: idx, granted: { ...tier.reward }, season: publicWarSeason(pData) };
   }
 
-  return { claimModeReward, claimAllianceRaidReward, claimChest, claimChallenge, getWarSeason, claimWarSeasonTier };
+  const isTimedMode = (m) => TIMED_MODES.has(m);
+  return { isTimedMode, claimModeReward, claimAllianceRaidReward, claimChest, claimChallenge, getWarSeason, claimWarSeasonTier };
 }
 
-module.exports = { createPveModeRewards, WAR_SEASON_TIERS, WAR_SEASON_DAILY_POINTS, modeRunPoints, addWarSeasonPoints, rollChestReward, recordModeBest, MODE_BEST_FIELD, MODE_CHALLENGES, MODE_LIMITS, DAILY_CAPS, ALLIANCE_RAID_REWARDS, CHEST_DAILY_LIMITS };
+module.exports = { createPveModeRewards, runPlausibility, WAR_SEASON_TIERS, WAR_SEASON_DAILY_POINTS, modeRunPoints, addWarSeasonPoints, rollChestReward, recordModeBest, MODE_BEST_FIELD, MODE_CHALLENGES, MODE_LIMITS, DAILY_CAPS, ALLIANCE_RAID_REWARDS, CHEST_DAILY_LIMITS };

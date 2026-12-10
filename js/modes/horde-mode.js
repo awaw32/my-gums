@@ -49,6 +49,7 @@ export class HordeMode {
     this._monstersAlive = 0;
     this._spawnTimer = 0;
     this._hordeActive = true;
+    this.world._sendWS?.({ type: "pve_run_start", mode: "horde" }); // ⏱️ بداية الجولة بساعة الخادم
     this._hordeOver = false;
     this._hordeScore = 0;
     this._combo = 0;

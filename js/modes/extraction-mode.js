@@ -68,6 +68,7 @@ export class ExtractionMode {
     this._extractionKills = 0;
     this._extractionTimer = this._extractionTimeLimit;
     this._extractionActive = true;
+    this.world._sendWS?.({ type: "pve_run_start", mode: "extraction" }); // ⏱️ بداية الجولة بساعة الخادم
     this._downed = null;
     this._downExpired = false;
     this._trips = 0;

@@ -240,6 +240,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           ? (persisted?.equippedWeapon || "")
           : "";
         const equippedDef = trustedWeapons.find(w => w.id === trustedEquipped);
+        const prevModeRun = worldClients.get(username)?._modeRun || null;
         worldClients.set(username, {
           ws, username, color,
           x: initPos.x,
@@ -280,6 +281,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           // 🎨 مظاهر بصرية بحتة — تُقرأ من البيانات المحفوظة الموثوقة فقط
           cosmetics: persisted?.cosmetics || { swordSkin: "", camelSkin: "", titleColor: "", owned: [] },
         });
+        {
+          // ⏱️ جولة نمط جارية: نحتفظ بها عبر إعادة الاتصال، وإن دخل الخادم وسط جولة
+          // (بعد إعادة تشغيل) فوقت بدايتها مجهول فلا يُطبَّق فحص الزمن عليها
+          const jc = worldClients.get(username);
+          const jm = jc.mode;
+          jc._modeRun = prevModeRun && prevModeRun.mode === jm ? prevModeRun
+            : pveModeRewards?.isTimedMode?.(jm) ? { mode: jm, startedAt: Date.now(), unknownStart: true } : null;
+        }
         ws.send(JSON.stringify({ type: "world_monsters", list: worldMonsters }));
         ws.send(JSON.stringify({ type: "world_drops", list: worldDrops }));
         // 🏜️ مزامنة العاصفة الرملية العالمية النشطة (إن وُجدت) للاعب المنضمّ حديثاً
@@ -354,6 +363,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             }
             c.mode = newMode;
             c._modeChangedAt = now;
+            // ⏱️ بداية جولة النمط بساعة الخادم: مكافأة نهايتها تُقاس بالزمن الفعلي
+            if (pveModeRewards?.isTimedMode?.(newMode)) c._modeRun = { mode: newMode, startedAt: now };
             // 🏴 دخول الغارة: حماية قصيرة عند الظهور، والحقيبة تبدأ فارغة
             if (newMode === raid.RAID_MODE) {
               c.raidCarry = 0;
@@ -1013,6 +1024,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (ws.readyState === 1) {
           ws.send(JSON.stringify({ type: "br_claim_reward_response", ...result }));
         }
+      } else if (msg.type === "pve_run_start" && username && pveModeRewards) {
+        // ⏱️ جولة جديدة (أول دخول أو «العب مجددًا» داخل النمط نفسه)
+        const c = worldClients.get(username);
+        const m = String(msg.mode || "");
+        if (c && pveModeRewards.isTimedMode(m)) c._modeRun = { mode: m, startedAt: now };
       } else if (msg.type === "pve_claim_reward" && username && pveModeRewards) {
         // 🛡️ حد أقصى يومي سيرفري + فحص معقولية + idempotency على مكافآت Horde/Cave/Extraction
         const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
@@ -1020,7 +1036,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           const cached = getIdempotentResult(username, `pve:${requestId}`);
           if (cached) { if (ws.readyState === 1) ws.send(JSON.stringify(cached)); return; }
         }
-        const result = pveModeRewards.claimModeReward(username, msg.mode, msg.payload || {});
+        const run = worldClients.get(username)?._modeRun;
+        const result = pveModeRewards.claimModeReward(username, msg.mode, msg.payload || {}, run && run.mode === msg.mode ? run : null);
         if (result && result.ok) recordEconomyEvent({ username, action: `pve_${msg.mode}`, deltas: result, requestId });
         const resp = { type: "pve_claim_reward_response", mode: msg.mode, ...result };
         if (requestId) saveIdempotentResult(username, `pve:${requestId}`, resp);
