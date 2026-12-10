@@ -48,6 +48,9 @@ function isRespawnPoint(x, y) {
   return Number.isFinite(x) && Number.isFinite(y) && Math.hypot(x - RESPAWN_X, y - RESPAWN_Y) <= 24;
 }
 
+// 🚪 العودة من نمط حرب للعالم المفتوح تُقبل فقط قرب موقع الخروج منه
+const CAMPAIGN_RETURN_TOLERANCE = 80;
+
 // ⏳ تبريد PvP لكل اسم مستخدم (كان لكل اتصال، فإعادة الاتصال تصفّره)
 const _pvpCooldownByUser = new Map();
 
@@ -327,7 +330,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           // منفصلة بنفس الإحداثيات، فلا يرى اللاعب ولا يقاتل إلا من في وضعه.
           const newMode = normalizeMode(msg.mode, c.mode);
           const modeChanged = newMode !== (c.mode || "campaign");
+          const prevMode = c.mode || "campaign";
           if (modeChanged) {
+            // 🚪 الخروج من العالم المفتوح: نحفظ آخر موقع معتمد فيه، والعودة إليه
+            // لا تُقبل إلا عند هذا الموقع أو نقطة الإحياء (كان تبديل الوضع مرتين
+            // يسمح بالقفز لأي مكان في العالم المفتوح)
+            if (prevMode === "campaign" && Number.isFinite(c.x) && Number.isFinite(c.y)) {
+              c._campaignReturn = { x: c.x, y: c.y };
+            }
             c.mode = newMode;
             c._modeChangedAt = now;
           }
@@ -339,7 +349,20 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             // 🚪 قفزات مشروعة: تبديل الوضع ينقل اللاعب لخريطة أخرى، والإحياء بعد
             // الهزيمة يعيده لمركز الواحة. كانت تُرفض كـ«حركة سريعة جداً» فيبقى
             // موقعه على الخادم قديماً وتُرفض كل تحديثاته بعدها (يتجمّد عند الآخرين).
-            const isLegitJump = modeChanged || isRespawnPoint(newX, newY);
+            let isLegitJump = modeChanged || isRespawnPoint(newX, newY);
+            if (modeChanged && newMode === "campaign" && c._campaignReturn && !isRespawnPoint(newX, newY)) {
+              const ret = c._campaignReturn;
+              if (!Number.isFinite(newX) || !Number.isFinite(newY) || Math.hypot(newX - ret.x, newY - ret.y) > CAMPAIGN_RETURN_TOLERANCE) {
+                c.x = ret.x;
+                c.y = ret.y;
+                c._lastMoveTs = now;
+                if (c.ws.readyState === 1) {
+                  c.ws.send(JSON.stringify({ type: "pos_correction", x: ret.x, y: ret.y }));
+                }
+                return;
+              }
+              isLegitJump = true;
+            }
             const result = isLegitJump
               ? { valid: Number.isFinite(newX) && Number.isFinite(newY), clamped: clampPosition(newX, newY), reason: "invalid coordinates" }
               : validatePosition(newX, newY, lastX, lastY, timeDelta);
@@ -913,6 +936,23 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (ws.readyState === 1) {
           ws.send(JSON.stringify(resp));
         }
+      } else if (msg.type === "mode_challenge_claim" && username && pveModeRewards) {
+        const challengeId = typeof msg.challengeId === "string" ? msg.challengeId.slice(0, 40) : "";
+        const result = pveModeRewards.claimChallenge(username, challengeId);
+        if (result && result.ok) recordEconomyEvent({ username, action: "mode_challenge", deltas: result.granted, requestId: null });
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "mode_challenge_claim_response", ...result }));
+      } else if (msg.type === "chest_open" && username && pveModeRewards) {
+        // 🎁 صندوق كنز: المكافأة يحددها الخادم، والعميل يرسل السياق فقط
+        const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
+        if (requestId) {
+          const cached = getIdempotentResult(username, `chest:${requestId}`);
+          if (cached) { if (ws.readyState === 1) ws.send(JSON.stringify(cached)); return; }
+        }
+        const result = pveModeRewards.claimChest(username, { context: msg.context, depth: msg.depth });
+        if (result && result.ok) recordEconomyEvent({ username, action: `chest_${result.context}`, deltas: result.reward, requestId });
+        const resp = { type: "chest_open_response", chestId: typeof msg.chestId === "string" ? msg.chestId.slice(0, 64) : null, ...result };
+        if (requestId) saveIdempotentResult(username, `chest:${requestId}`, resp);
+        if (ws.readyState === 1) ws.send(JSON.stringify(resp));
       } else if (msg.type === "alliance_raid_claim_reward" && username && pveModeRewards) {
         const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
         if (requestId) {

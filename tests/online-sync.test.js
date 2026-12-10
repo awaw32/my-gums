@@ -53,6 +53,18 @@ describe('🚪 الحركة على الخادم', () => {
     expect(worldClients.get('cheat').x).toBe(300);
   });
 
+  it('العودة من نمط حرب تُقبل فقط عند موقع الخروج من العالم المفتوح', () => {
+    const { handle, worldClients } = makeEnv();
+    const p = join(handle, 'jumper', 300, 300);
+    p.send({ type: 'update', mode: 'cave', x_position: 2000, y_position: 2000 });
+    p.send({ type: 'update', mode: 'campaign', x_position: 2200, y_position: 2200 });
+    expect(worldClients.get('jumper')).toMatchObject({ x: 300, y: 300, mode: 'campaign' });
+    expect(p.received.find(m => m.type === 'pos_correction')).toMatchObject({ x: 300, y: 300 });
+    p.send({ type: 'update', mode: 'horde', x_position: 900, y_position: 900 });
+    p.send({ type: 'update', mode: 'campaign', x_position: 310, y_position: 305 });
+    expect(worldClients.get('jumper')).toMatchObject({ x: 310, y: 305 });
+  });
+
   it('يقبل الانتقال لموقع جديد عند تبديل الوضع ويحفظ الوضع', () => {
     const { handle, worldClients } = makeEnv();
     const p = join(handle, 'caver', 300, 300);

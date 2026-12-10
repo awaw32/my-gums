@@ -60,20 +60,42 @@ export function injectInteractionMethods(WorldMap) {
     if (!chest || chest.opened) return;
     chest.opened = true;
     chest.respawnTimer = 90; // يعود بعد 90 ثانية
-    const { artifacts, cash, gold, desertGem } = chest.reward;
-    if (this.economy) {
-      if (artifacts > 0) this.economy.addRaw('artifacts', artifacts);
-      if (cash > 0) this.economy.addRaw('cash', cash);
-      if (gold > 0) this.economy.addRaw('gold', gold);
-      if (desertGem > 0) this.economy.addRaw('desertGem', desertGem);
+    // 🛡️ المكافأة يحددها الخادم: نرسل السياق فقط ونطبّق الرد في _handleChestResponse
+    if (!chest.id) chest.id = `chest_${Date.now()}_${index}`;
+    const context = this._activeMode?.modeName === "cave" ? "cave" : "world";
+    const requestId = `${chest.id}_${Date.now()}`;
+    this._pendingChests = this._pendingChests || new Map();
+    this._pendingChests.set(chest.id, chest);
+    this._sendWS({ type: "chest_open", requestId, chestId: chest.id, context, depth: this._activeMode?._caveDepth || 1 });
+    this.worldFx.push({ x: chest.x, y: chest.y, text: "🎁 ...", color: "#ffd700", life: 0.8, maxLife: 0.8 });
+  };
+
+  WorldMap.prototype._handleChestResponse = function (msg) {
+    const chest = msg.chestId && this._pendingChests ? this._pendingChests.get(msg.chestId) : null;
+    if (chest) this._pendingChests.delete(msg.chestId);
+    if (!msg.ok) {
+      if (msg.reason === "daily_cap_reached" && this.store) {
+        this.store.set('notification', { text: "⚠️ فتحت كل صناديق اليوم. تعود الصناديق غدًا", t: Date.now() });
+      } else if (chest && msg.reason === "too_frequent") {
+        chest.opened = false; // يُعاد فتحه بنقرة أخرى
+      }
+      return;
     }
-    const gemText = desertGem > 0 ? ` 💠x${desertGem}` : '';
+    const reward = msg.reward || {};
+    if (this.economy) {
+      for (const res of ["artifacts", "cash", "gold", "desertGem"]) {
+        if (reward[res] > 0) this.economy.addRaw(res, reward[res]);
+      }
+    }
+    const pos = chest || this.leader || { x: 0, y: 0 };
+    const gemText = reward.desertGem > 0 ? ` 💠x${reward.desertGem}` : '';
     this.worldFx.push({
-      x: chest.x, y: chest.y,
-      text: `🎁 ${artifacts} 🏺 +${cash} 💵 +${gold} 🪙${gemText}`,
+      x: pos.x, y: pos.y,
+      text: `🎁 ${reward.artifacts || 0} 🏺 +${reward.cash || 0} 💵 +${reward.gold || 0} 🪙${gemText}`,
       color: "#ffd700", life: 2.0, maxLife: 2.0
     });
-    if (this._onTreasureOpened) this._onTreasureOpened(chest.reward);
+    if (msg.rareItem && this._activeMode?.onRareChest) this._activeMode.onRareChest(pos);
+    if (this._onTreasureOpened) this._onTreasureOpened(reward);
   };
 
   WorldMap.prototype.onTap = function (wx, wy) {

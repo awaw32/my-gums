@@ -19,6 +19,8 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: npm
       - run: npm ci --ignore-scripts
+      # مكتبة SQLite تحتاج بناء ملفها الأصلي (تُتخطى مع --ignore-scripts) لاختبارات النسخ الاحتياطي
+      - run: npm rebuild better-sqlite3
       - run: npm run lint
       - run: npm test
 
@@ -42,4 +44,5 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: npm rebuild better-sqlite3
       - run: npx vitest run --coverage

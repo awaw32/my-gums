@@ -1,6 +1,7 @@
 import { formatNumber } from "../economy.js";
 import { ITEM_DEFS } from "../inventory.js";
 import { escapeHtml } from "../dom-utils.js";
+import { MODE_GUIDES, EXTRACTION_UPGRADES } from "../mode-progress.js";
 
 export function injectGameplayMethods(GameUI) {
 
@@ -1090,6 +1091,8 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
       {{BAG_INFO}}
       
       {{BAG_UPGRADE}}
+
+      {{MODE_INFO}}
       
       <div class="loadout-section">
         <div class="loadout-section-title">🗡️ الأسلحة (${loadoutMgr.equippedWeapons.length}/${loadoutMgr.maxWeapons})</div>
@@ -1136,7 +1139,8 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
   
   overlay.innerHTML = overlay.innerHTML
     .replace('{{BAG_INFO}}', bagInfoHtml)
-    .replace('{{BAG_UPGRADE}}', upgradeHtml);
+    .replace('{{BAG_UPGRADE}}', upgradeHtml)
+    .replace('{{MODE_INFO}}', this._modeInfoHtml(modeName));
   
   document.body.appendChild(overlay);
   overlay.querySelector('.loadout-bg')?.addEventListener('click', () => overlay.remove());
@@ -1220,11 +1224,64 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
     }
   });
   
+  // 🏆 تطويرات الاستخراج الدائمة
+  overlay.querySelectorAll('.lod-mode-upg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const prog = loadoutMgr.progress;
+      if (prog?.buyUpgrade(btn.dataset.upg, this.economy || window._economy)) {
+        this._markDirty?.();
+        this._onSave?.();
+        this.updateTopBar?.();
+        this.showNotification('⬆️ تم التطوير!');
+        overlay.remove();
+        this.showLoadoutScreen(modeName);
+      } else {
+        this.showNotification('❌ الذهب غير كافٍ');
+      }
+    });
+  });
+
   // زر الدخول للنمط
   document.getElementById('loadout-enter-btn')?.addEventListener('click', () => {
     overlay.remove();
     this._enterModeDirect(modeName);
   });
+};
+
+/** 🏆 قسم النمط في شاشة التجهيز: شرح أول مرة، أفضل رقم، تحدي اليوم، وتطويرات الاستخراج */
+GameUI.prototype._modeInfoHtml = function(modeName) {
+  const prog = window._loadoutManager?.progress;
+  if (!prog) return '';
+  const st = prog.get(modeName) || {};
+  const guide = (MODE_GUIDES[modeName] || []).map(t => `<li>${t}</li>`).join('');
+  const first = prog.isFirstTime(modeName);
+  const bestLine = modeName === 'extraction'
+    ? `🏆 أكثر ذهب سلّمته: <b>${st.bestDeposited || 0}</b> · مستوى الاستخراج <b>${st.level || 1}</b>`
+    : modeName === 'horde'
+      ? `🏆 أعلى موجة: <b>${st.bestWave || 0}</b> · أكثر قتلى: <b>${st.bestKills || 0}</b>`
+      : `🏆 أعمق طابق: <b>${st.bestDepth || 0}</b> · جواهر نادرة: <b>${st.rareFound || 0}</b>`;
+  const ch = prog.getDailyChallenges().find(c => c.mode === modeName);
+  const chLine = ch
+    ? `<div class="lod-mode-challenge${ch.claimed ? ' done' : ''}">🎯 تحدي اليوم: ${ch.text}
+        <span class="lod-mode-challenge-prog">${ch.claimed ? '✅ استلمت المكافأة' : `${ch.progress}/${ch.target}`}</span></div>`
+    : '';
+  let upg = '';
+  if (modeName === 'extraction') {
+    upg = '<div class="lod-mode-upgs">' + Object.entries(EXTRACTION_UPGRADES).map(([k, d]) => {
+      const lvl = st.upgrades?.[k] || 1;
+      const cost = prog.getUpgradeCost(k);
+      return `<div class="lod-mode-upg">
+        <span>${d.icon} ${d.name} Lv.${lvl}<small>${d.desc}</small></span>
+        ${cost ? `<button class="lod-mode-upg-btn" data-upg="${k}">⬆️ ${cost} 🪙</button>` : '<span class="lod-mode-upg-max">👑 الأقصى</span>'}
+      </div>`;
+    }).join('') + '</div>';
+  }
+  return `<div class="loadout-section lod-mode-info">
+    <details class="lod-mode-guide"${first ? ' open' : ''}><summary>📖 كيف تلعب${first ? ' (أول مرة)' : ''}</summary><ul>${guide}</ul></details>
+    <div class="lod-mode-best">${bestLine}</div>
+    ${chLine}
+    ${upg}
+  </div>`;
 };
 
 /** الدخول المباشر للنمط (بعد تطبيق العتاد) */
@@ -1267,6 +1324,38 @@ GameUI.prototype._enterModeDirect = function(modeName) {
   
   const notif = modeNotifications[modeName];
   if (notif) this.showNotification(notif.text);
+  this._showModeHealButton();
+};
+
+/** 🧪 زر علاج يدوي داخل النمط (يظهر فقط إن كان في الشنطة عنصر علاج) */
+GameUI.prototype._showModeHealButton = function() {
+  document.getElementById('mode-heal-btn')?.remove();
+  clearInterval(this._modeHealTimer);
+  const mgr = window._loadoutManager;
+  if (!mgr || !this.world?._activeMode) return;
+  const btn = document.createElement('button');
+  btn.id = 'mode-heal-btn';
+  btn.className = 'mode-heal-btn';
+  btn.type = 'button';
+  btn.setAttribute('aria-label', 'علاج');
+  document.body.appendChild(btn);
+  const refresh = () => {
+    if (!this.world?._activeMode) {
+      btn.remove();
+      clearInterval(this._modeHealTimer);
+      return;
+    }
+    const n = mgr.healCount();
+    btn.style.display = n > 0 ? '' : 'none';
+    btn.textContent = `🧪 ${n}`;
+    btn.disabled = mgr._healCooldown > 0;
+  };
+  btn.addEventListener('click', () => {
+    if (mgr.useHealNow(this.world)) this._markDirty?.();
+    refresh();
+  });
+  refresh();
+  this._modeHealTimer = setInterval(refresh, 500);
 };
 
 // ═══════════════════════════════════════════════════════════════════

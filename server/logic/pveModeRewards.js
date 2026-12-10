@@ -50,6 +50,54 @@ const ALLIANCE_RAID_REWARDS = [
   { cash: 250000, gold: 25000, gems: 1500, artifacts: 50, desertGem: 3 },
 ];
 
+// 🎁 صناديق الكنز: الخادم يحدد المكافأة (لا يقبل أرقامًا من العميل) ويحدّ عدد
+// الصناديق يوميًا وبين كل صندوقين. السياق يحدد الجدول: العالم المفتوح أو الكهف.
+const CHEST_MIN_INTERVAL_MS = 1500;
+const CHEST_DAILY_LIMITS = { world: 150, cave: 80 };
+const CHEST_MAX_CAVE_DEPTH = 10;
+const CAVE_RARE_CHANCE = 0.05;
+
+function rollChestReward(context, level, depth, rand = Math.random) {
+  if (context === "cave") {
+    const d = Math.max(1, Math.min(CHEST_MAX_CAVE_DEPTH, Math.floor(Number(depth) || 1)));
+    return {
+      reward: {
+        artifacts: Math.max(1, Math.floor((1 + rand() * 4) * d)),
+        cash: Math.floor((80 + rand() * 200) * d),
+        gold: Math.floor((20 + rand() * 60) * d),
+        desertGem: rand() < 0.1 * d ? 1 : 0,
+      },
+      rareItem: rand() < CAVE_RARE_CHANCE,
+    };
+  }
+  const lvl = Math.max(1, Math.min(100, Math.floor(Number(level) || 1)));
+  const scale = 1 + (lvl - 1) * 0.15;
+  return {
+    reward: {
+      artifacts: Math.max(1, Math.floor((1 + rand() * 3) * scale)),
+      cash: Math.floor((50 + rand() * 200) * scale),
+      gold: Math.floor((10 + rand() * 50) * scale),
+      desertGem: rand() < 0.15 ? 1 : 0,
+    },
+    rareItem: false,
+  };
+}
+
+// 🏆 تحديات الأنماط اليومية: المكافأة ثابتة هنا، وكل تحدٍّ يُستلم مرة في اليوم،
+// وبحد أقصى 3 تحديات يوميًا (واحد لكل نمط). التقدم يحسبه العميل، فالمكافأة صغيرة ومحدودة.
+const MODE_CHALLENGES = {
+  ext_deliver_300: { gold: 300, gems: 5 },
+  ext_deliver_800: { gold: 700, gems: 10 },
+  ext_trips_4: { gold: 500, gems: 8 },
+  horde_wave_5: { gold: 300, gems: 5 },
+  horde_wave_10: { gold: 800, gems: 12 },
+  horde_kills_40: { gold: 500, gems: 8 },
+  cave_depth_2: { gold: 300, gems: 5 },
+  cave_depth_4: { gold: 800, gems: 12 },
+  cave_rare_1: { gold: 600, gems: 10 },
+};
+const MAX_CHALLENGES_PER_DAY = 3;
+
 function createPveModeRewards(deps) {
   const { memStore, getDefaultPlayer, markDirty } = deps;
 
@@ -59,6 +107,8 @@ function createPveModeRewards(deps) {
       : { resetAt: 0, lastClaimAt: 0, totals: {} };
     if (Date.now() >= (state.resetAt || 0)) {
       state.totals = {};
+      state.chests = {};
+      state.challenges = [];
       state.resetAt = Date.now() + DAILY_RESET_MS;
     }
     if (!state.totals || typeof state.totals !== "object") state.totals = {};
@@ -173,7 +223,51 @@ function createPveModeRewards(deps) {
     return { ok: true, granted, capped };
   }
 
-  return { claimModeReward, claimAllianceRaidReward };
+  /** فتح صندوق كنز: المكافأة تُحسب هنا من مستوى اللاعب المحفوظ وعمق الكهف،
+   *  وتُضاف لبيانات اللاعب على الخادم. العميل يرسل السياق فقط. */
+  function claimChest(username, payload = {}, rand = Math.random) {
+    const context = payload.context === "cave" ? "cave" : "world";
+    const pData = memStore.get(username) || getDefaultPlayer(username);
+    const state = getDailyState(pData);
+    if (!state.chests || typeof state.chests !== "object") state.chests = {};
+    const now = Date.now();
+    if (now - (state.lastChestAt || 0) < CHEST_MIN_INTERVAL_MS) {
+      return { ok: false, reason: "too_frequent" };
+    }
+    const opened = state.chests[context] || 0;
+    if (opened >= CHEST_DAILY_LIMITS[context]) {
+      return { ok: false, reason: "daily_cap_reached" };
+    }
+    const { reward, rareItem } = rollChestReward(context, pData.level, payload.depth, rand);
+    for (const [res, amt] of Object.entries(reward)) {
+      if (amt > 0) pData[res] = (pData[res] || 0) + amt;
+    }
+    state.chests[context] = opened + 1;
+    state.lastChestAt = now;
+    pData.pveDailyRewards = state;
+    memStore.set(username, pData);
+    markDirty(username);
+    return { ok: true, context, reward, rareItem };
+  }
+
+  /** استلام مكافأة تحدٍّ يومي من جدول ثابت */
+  function claimChallenge(username, challengeId) {
+    const reward = MODE_CHALLENGES[challengeId];
+    if (!reward) return { ok: false, reason: "unknown_challenge" };
+    const pData = memStore.get(username) || getDefaultPlayer(username);
+    const state = getDailyState(pData);
+    if (!Array.isArray(state.challenges)) state.challenges = [];
+    if (state.challenges.includes(challengeId)) return { ok: false, reason: "already_claimed", challengeId };
+    if (state.challenges.length >= MAX_CHALLENGES_PER_DAY) return { ok: false, reason: "daily_cap_reached", challengeId };
+    for (const [res, amt] of Object.entries(reward)) pData[res] = (pData[res] || 0) + amt;
+    state.challenges.push(challengeId);
+    pData.pveDailyRewards = state;
+    memStore.set(username, pData);
+    markDirty(username);
+    return { ok: true, challengeId, granted: { ...reward } };
+  }
+
+  return { claimModeReward, claimAllianceRaidReward, claimChest, claimChallenge };
 }
 
-module.exports = { createPveModeRewards, MODE_LIMITS, DAILY_CAPS, ALLIANCE_RAID_REWARDS };
+module.exports = { createPveModeRewards, rollChestReward, MODE_CHALLENGES, MODE_LIMITS, DAILY_CAPS, ALLIANCE_RAID_REWARDS, CHEST_DAILY_LIMITS };

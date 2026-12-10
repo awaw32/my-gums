@@ -26,8 +26,11 @@ export function injectModesMethods(WorldMap) {
     }
     if (mode) {
       this._snapshotBeforeMode();
+      mode.progress = this._modeProgress();
       mode.init();
       this._activeMode = mode;
+      // واجهة مخصصة للأنماط (إخفاء «المتصلون» وأزرار PvP، ونقل الإشعارات): css/style-06-misc.css
+      if (typeof document !== "undefined") document.body?.classList.add("dk-war-mode");
       this.enterWorldMap();
     }
   };
@@ -88,6 +91,38 @@ export function injectModesMethods(WorldMap) {
       if (typeof this._activeMode.exit === 'function') this._activeMode.exit();
       this._activeMode = null;
       this._restoreAfterMode();
+      if (typeof document !== "undefined") document.body?.classList.remove("dk-war-mode");
     }
+  };
+
+  /** 🏆 سجل الأنماط والتحديات اليومية (من الشنطة). null في الاختبارات بلا واجهة */
+  WorldMap.prototype._modeProgress = function () {
+    return (typeof window !== "undefined" && window._loadoutManager?.progress) || null;
+  };
+
+  /** تُستدعى من الأنماط: final=true عند نهاية الجولة (تُحتسب جولة ورقم قياسي) */
+  WorldMap.prototype._reportModeStats = function (modeName, stats, final = false) {
+    const prog = this._modeProgress();
+    if (!prog) return;
+    const done = final ? prog.recordRun(modeName, stats) : prog.trackStats(modeName, stats);
+    for (const c of done) {
+      if (c.claimed) continue;
+      if (this.store) this.store.set('notification', { text: `🏆 تحدي اليوم مكتمل: ${c.text}!`, t: Date.now() });
+      if (this.leader) this.worldFx.push({ x: this.leader.x, y: this.leader.y - 40, text: "🏆 تحدي مكتمل!", color: "#FFD700", life: 2.5, maxLife: 2.5 });
+      this._sendWS({ type: "mode_challenge_claim", challengeId: c.id });
+    }
+    if (typeof window !== "undefined") window._markDirty?.();
+  };
+
+  WorldMap.prototype._handleChallengeResponse = function (msg) {
+    const prog = this._modeProgress();
+    if (msg.ok || msg.reason === "already_claimed") prog?.markClaimed(msg.challengeId);
+    if (!msg.ok) return;
+    const g = msg.granted || {};
+    if (this.economy) {
+      if (g.gold) this.economy.addRaw("gold", g.gold);
+      if (g.gems) this.economy.addRaw("gems", g.gems);
+    }
+    if (this.store) this.store.set('notification', { text: `🎉 مكافأة التحدي: +${g.gold || 0} 🪙 +${g.gems || 0} 💎`, t: Date.now() });
   };
 }

@@ -98,24 +98,18 @@ describe("ExtractionMode", () => {
     expect(mode._getMaxBag()).toBe(900);
   });
 
-  it("should upgrade bag when enough gold", () => {
-    expect(mode.performUpgrade("bagSize")).toBe(true);
-    expect(mode._currentUpgrades.bagSize).toBe(2);
-    expect(world.economy.gold).toBe(920);
-  });
-
-  it("should fail upgrade when not enough gold", () => {
-    world.economy.gold = 10;
-    expect(mode.performUpgrade("bagSize")).toBe(false);
-    expect(mode._currentUpgrades.bagSize).toBe(1);
-  });
-
-  it("should calculate upgrade costs correctly", () => {
-    expect(mode.getUpgradeCost("bagSize")).toBe(80);
-    expect(mode.getUpgradeCost("speed")).toBe(120);
-    expect(mode.getUpgradeCost("depositReward")).toBe(160);
-    mode._currentUpgrades.bagSize = 3;
-    expect(mode.getUpgradeCost("bagSize")).toBe(240);
+  it("يأخذ المستوى والتطويرات من السجل الدائم عند الدخول", async () => {
+    const { ModeProgress } = await import("../js/mode-progress.js");
+    const prog = new ModeProgress();
+    prog.get("extraction").upgrades.bagSize = 3;
+    prog.get("extraction").level = 4;
+    mode.progress = prog;
+    mode.init();
+    expect(mode._extractionLevel).toBe(4);
+    expect(mode._getMaxBag()).toBe(500 + 200);
+    mode._extractionXp = 5;
+    mode._checkLevelUp();
+    expect(prog.get("extraction").xp).toBe(5);
   });
 
   it("should deposit gold and increase totalDeposited", () => {

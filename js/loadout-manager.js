@@ -21,6 +21,8 @@
  * =============================================================================
  */
 
+import { ModeProgress } from "./mode-progress.js";
+
 export class LoadoutManager {
   constructor(economy, inventory, army) {
     this.economy = economy;
@@ -36,6 +38,8 @@ export class LoadoutManager {
     for (const m of LoadoutManager.MODES) this.loadouts[m] = { weapons: [], items: [] };
     this.mode = LoadoutManager.MODES[0];
     this._healCooldown = 0;
+    // 🏆 تقدم الأنماط وتحدياتها اليومية (يُحفظ مع الشنطة)
+    this.progress = new ModeProgress();
   }
 
   static MODES = ["extraction", "horde", "cave"];
@@ -309,6 +313,30 @@ export class LoadoutManager {
    * يُستدعى كل إطار داخل النمط: إن نزل دم القائد تحت 35% يُستهلك عنصر علاج
    * مجهّز واحد من المخزون (inventory.useItem يعالج وينقص العدد).
    */
+  /** 🧪 علاج يدوي من زر داخل النمط: أول عنصر علاج مجهَّز ومتوفر */
+  useHealNow(world) {
+    if (!world?.leader || !world._activeMode || this._healCooldown > 0) return false;
+    if (world.leader.hp >= world.leader.maxHp) return false;
+    for (const id of LoadoutManager.HEAL_ITEMS) {
+      if (!this.equippedItems.includes(id)) continue;
+      if ((this.inventory?.items?.[id]?.count || 0) <= 0) continue;
+      if (this.inventory.useItem(id, world)) {
+        this._healCooldown = 3;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** عدد عناصر العلاج المجهزة المتوفرة (لزر العلاج) */
+  healCount() {
+    let n = 0;
+    for (const id of LoadoutManager.HEAL_ITEMS) {
+      if (this.equippedItems.includes(id)) n += this.inventory?.items?.[id]?.count || 0;
+    }
+    return n;
+  }
+
   tick(world, dt = 0) {
     if (!world?.leader || !world._activeMode) return false;
     this._healCooldown = Math.max(0, this._healCooldown - dt);
@@ -382,6 +410,7 @@ export class LoadoutManager {
       bagLevel: this.bagLevel,
       mode: this.mode,
       loadouts,
+      progress: this.progress.getSaveData(),
       // للتوافق مع الحفظ القديم (قائمة واحدة)
       equippedWeapons: [...this.equippedWeapons],
       equippedItems: [...this.equippedItems],
@@ -401,5 +430,6 @@ export class LoadoutManager {
     }
     for (const m of LoadoutManager.MODES) { this.mode = m; this._pruneCurrent(); }
     this.mode = LoadoutManager.MODES.includes(data.mode) ? data.mode : LoadoutManager.MODES[0];
+    if (data.progress) this.progress.loadState(data.progress);
   }
 }

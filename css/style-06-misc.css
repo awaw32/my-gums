@@ -997,3 +997,48 @@ body.screen-shake { animation: screen-shake-kf 0.5s ease-in-out; }
 }
 .pvpt-empty { text-align: center; padding: 24px 8px; color: var(--text-secondary, #7d6b5a); font-size: 0.8rem; }
 .pvpt-rep { font-size: 0.62rem; font-weight: 700; color: var(--accent-gold, #b8860b); margin-right: 4px; }
+
+/* 🏆 قسم النمط في شاشة التجهيز: الشرح والرقم القياسي وتحدي اليوم والتطويرات */
+.lod-mode-info {
+  padding: 10px 12px; border-radius: 12px;
+  background: rgba(212, 160, 23, 0.07); border: 1px solid rgba(212, 160, 23, 0.2);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.lod-mode-guide summary { cursor: pointer; font-weight: 700; color: #ffd700; font-size: 0.88rem; }
+.lod-mode-guide ul { margin: 6px 0 0; padding-inline-start: 18px; color: #f5e6c8; font-size: 0.8rem; line-height: 1.7; }
+.lod-mode-best { font-size: 0.82rem; color: #f5e6c8; }
+.lod-mode-best b { color: #ffd700; }
+.lod-mode-challenge {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 8px 10px; border-radius: 10px; font-size: 0.8rem; color: #fff;
+  background: linear-gradient(135deg, rgba(192, 57, 43, 0.35), rgba(212, 160, 23, 0.25));
+}
+.lod-mode-challenge.done { background: rgba(39, 174, 96, 0.2); }
+.lod-mode-challenge-prog { font-weight: 800; color: #ffd700; white-space: nowrap; }
+.lod-mode-upgs { display: flex; flex-direction: column; gap: 6px; }
+.lod-mode-upg {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  font-size: 0.82rem; color: #f5e6c8;
+}
+.lod-mode-upg small { display: block; color: #c4a87a; font-size: 0.7rem; }
+.lod-mode-upg-btn {
+  padding: 6px 12px; border-radius: 8px; border: none; cursor: pointer; white-space: nowrap;
+  background: linear-gradient(135deg, #d4a017, #b8860b); color: #fff; font-weight: 700; font-size: 0.78rem;
+}
+.lod-mode-upg-max { color: #ffd700; font-weight: 700; font-size: 0.78rem; }
+
+/* 🧪 زر العلاج اليدوي داخل أنماط الحرب */
+.mode-heal-btn {
+  position: fixed; right: 14px; top: 48%; z-index: 60;
+  min-width: 64px; height: 52px; padding: 0 12px; border-radius: 26px; border: 2px solid #ffd700;
+  background: radial-gradient(circle at 30% 30%, #e74c3c, #8e1b10); color: #fff;
+  font: 800 1rem Cairo, sans-serif; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); cursor: pointer;
+}
+.mode-heal-btn:disabled { filter: grayscale(0.7); opacity: 0.6; }
+
+/* ⚔️ أنماط الحرب: لا لاعبين آخرين ولا PvP في النمط، فلوحة «المتصلون» وزر الأهداف
+   كانا يغطيان لوحة النمط. والإشعارات تنزل تحت لوحة النمط بدل أن تغطيها. */
+body.dk-war-mode #player-panel,
+body.dk-war-mode #pvp-targets-btn,
+body.dk-war-mode #party-world-btn { display: none !important; }
+body.dk-war-mode .notification-container { top: auto !important; bottom: calc(26% + var(--safe-b, 0px)); }

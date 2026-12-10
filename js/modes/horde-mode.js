@@ -158,6 +158,7 @@ export class HordeMode {
     }
     this._monstersAlive = spawnCount;
     this._totalSpawned += spawnCount;
+    w._reportModeStats?.("horde", { wave: this._wave, kills: this._hordeKills });
     
     // تأثير وصول الموجة
     if (this.world && this.world.engine) this.world.engine.shake(6, 0.2);
@@ -184,6 +185,7 @@ export class HordeMode {
     
     // تأثير كومبو كل 5 قتلى
     if (this._hordeKills % 5 === 0) {
+      w._reportModeStats?.("horde", { wave: this._wave, kills: this._hordeKills });
       w.worldFx.push({
         x: monster.x, y: monster.y - 30,
         text: `🔥 ${this._hordeKills} قتلى! كومبو!`,
@@ -197,6 +199,9 @@ export class HordeMode {
     this._hordeOver = true;
     this._hordeActive = false;
     const w = this.world;
+    const prevBest = this.progress?.get("horde")?.bestWave || 0;
+    this._recordRun();
+    const newRecord = this._wave > prevBest && prevBest > 0;
 
     let bonus;
     if (won) {
@@ -235,6 +240,7 @@ export class HordeMode {
           { label: "الموجة المُحقّقة", value: `${this._wave} / ${this._maxWave}` },
           { label: "عدد القتلى", value: this._hordeKills },
           { label: "وقت الصمود", value: `${Math.floor(this._survivalTime)} ث` },
+          { label: newRecord ? "🎉 رقم قياسي جديد!" : "أفضل موجة لك", value: Math.max(prevBest, this._wave) },
         ],
         rewardLine: `+${bonus} 🪙`,
       });
@@ -358,8 +364,15 @@ export class HordeMode {
     w.monsters = [];
     w.drops = [];
     w.treasureChests = [];
+    if (this._hordeActive && this._wave > 0) this._recordRun();
     this._hordeActive = false;
     this._hordeOver = false;
+  }
+
+  _recordRun() {
+    if (this._runRecorded) return;
+    this._runRecorded = true;
+    this.world._reportModeStats?.("horde", { wave: this._wave, kills: this._hordeKills }, true);
   }
 
   /** حفظ تقدم نمط الحشد */

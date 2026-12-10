@@ -428,3 +428,22 @@ describe("LoadoutManager - 🎒 نظام الشنطة", () => {
     expect(loadout.tick(world, 3)).toBe(true);
   });
 });
+
+describe("العلاج اليدوي داخل النمط", () => {
+  it("يستخدم عنصر علاج مجهزًا ويحترم التبريد", async () => {
+    const { LoadoutManager } = await import("../js/loadout-manager.js");
+    const used = [];
+    const inventory = { items: { bandage: { count: 2, level: 1 } }, useItem: (id, w) => { used.push(id); w.leader.hp += 10; inventory.items[id].count--; return true; } };
+    const m = new LoadoutManager({}, inventory, {});
+    m.bagLevel = 1;
+    m.setMode("horde");
+    m.equippedItems = ["bandage"];
+    const world = { _activeMode: {}, leader: { hp: 50, maxHp: 100 } };
+    expect(m.healCount()).toBe(2);
+    expect(m.useHealNow(world)).toBe(true);
+    expect(m.useHealNow(world)).toBe(false); // تبريد 3 ثوان
+    m.tick({ leader: { hp: 100, maxHp: 100 }, _activeMode: {} }, 3);
+    expect(m.useHealNow(world)).toBe(true);
+    expect(m.healCount()).toBe(0);
+  });
+});
