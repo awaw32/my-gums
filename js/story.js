@@ -2,7 +2,7 @@
 
 /**
  * نظام القصة والقرى - ملك الصحراء
- * كل قرية لها 4 مباني مرئية (b1-b4) + Boss نهائي
+ * كل قرية لها 5 مبانٍ (b1-b5) في نفس أماكن المنصّات على كل الخلفيات + Boss نهائي
  */
 
 // خلفيات القرى
@@ -651,6 +651,23 @@ export const STORY_VILLAGES = [
         power: 35,
         monsterName: "حارس القصر",
         monsterPower: 65000
+      },
+      {
+        id: "b5",
+        slot: "military",
+        name: "ثكنة الحرس",
+        description: "حرس القصر القديم يعود للخدمة",
+        icon: "🛡️",
+        x: 25, y: 66,
+        // 🎨 صورة مؤقتة (ثكنة الجبل) حتى تصل صورة هذا المبنى
+        img: getBuildingImages('mountain', 'b6'),
+        cost: { cash: 3500, gold: 900, hammers: 25 },
+        production: { hammers: 4, cash: 25 },
+        upgradeCost: { cash: 1750, gold: 450, hammers: 12 },
+        maxLevel: 15,
+        power: 45,
+        monsterName: "قائد حرس القصر",
+        monsterPower: 80000
       }
     ]
   },
@@ -745,22 +762,6 @@ export const STORY_VILLAGES = [
         power: 85,
         monsterName: "غول الجبل",
         monsterPower: 230000
-      },
-      {
-        id: "b6",
-        slot: "military",
-        name: "الثكنة العسكرية",
-        description: "تجنيد وتدريب الجنود بكفاءة",
-        icon: "⚔️",
-        x: 35, y: 45,
-        img: getBuildingImages('mountain', 'b6'),
-        cost: { cash: 28000, gold: 5500, hammers: 90 },
-        production: { hammers: 12, cash: 35 },
-        upgradeCost: { cash: 14000, gold: 2750, hammers: 45 },
-        maxLevel: 20,
-        power: 100,
-        monsterName: "قائد الغزاة",
-        monsterPower: 270000
       }
     ]
   },
@@ -838,6 +839,23 @@ export const STORY_VILLAGES = [
         power: 180,
         monsterName: "جيش الغزاة",
         monsterPower: 560000
+      },
+      {
+        id: "b5",
+        slot: "military",
+        name: "برج المراقبة",
+        description: "عيون المملكة على السهول",
+        icon: "🗼",
+        x: 25, y: 66,
+        // 🎨 صورة مؤقتة (ثكنة الجبل) حتى تصل صورة هذا المبنى
+        img: getBuildingImages('mountain', 'b6'),
+        cost: { cash: 110000, gold: 22000, hammers: 120 },
+        production: { hammers: 15, cash: 90 },
+        upgradeCost: { cash: 55000, gold: 11000, hammers: 60 },
+        maxLevel: 25,
+        power: 150,
+        monsterName: "قائد الغزاة",
+        monsterPower: 640000
       }
     ]
   },
@@ -915,6 +933,23 @@ export const STORY_VILLAGES = [
         power: 220,
         monsterName: "صقر الصحراء",
         monsterPower: 1120000
+      },
+      {
+        id: "b5",
+        slot: "military",
+        name: "برج الحرس الملكي",
+        description: "حماية أسوار القصر الملكي",
+        icon: "🗼",
+        x: 25, y: 66,
+        // 🎨 صورة مؤقتة (ثكنة الجبل) حتى تصل صورة هذا المبنى
+        img: getBuildingImages('mountain', 'b6'),
+        cost: { cash: 450000, gold: 90000, hammers: 250 },
+        production: { hammers: 60, cash: 450 },
+        upgradeCost: { cash: 225000, gold: 45000, hammers: 125 },
+        maxLevel: 30,
+        power: 280,
+        monsterName: "حارس العرش",
+        monsterPower: 1250000
       }
     ]
   }

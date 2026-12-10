@@ -224,6 +224,13 @@ export class WorldMap {
     }
     if (msg.grantedGold) this.economy.addRaw("gold", msg.grantedGold);
     if (msg.grantedXp) this.economy.addXp(msg.grantedXp);
+    // 🎁 صندوق نادر نهاية الجولة: الخادم أضافه لبياناته، ونضيفه هنا ليطابق الحفظ التالي
+    if (msg.rareChest) {
+      const rc = msg.rareChest;
+      if (rc.item && typeof window !== "undefined" && window._inventory?._addItem) window._inventory._addItem(rc.item, rc.count || 1);
+      else if (rc.resource) this.economy.addRaw(rc.resource, rc.count || 1);
+      if (this.store) this.store.set('notification', { text: `🎁 صندوق نادر! حصلت على ${rc.label || "قطعة"}`, t: Date.now() });
+    }
     if (msg.capped && this.store) {
       this.store.set('notification', { text: `⚠️ جزء من المكافأة قُصّ بسبب الحد الأقصى اليومي`, t: Date.now() });
     }

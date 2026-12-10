@@ -348,8 +348,23 @@ GameUI.prototype._renderMarketSellList = function(overlay) {
       </div>
       <input class="market-sell-price-input" type="number" value="${item.suggestedPrice}" min="1" data-item-id="${item.id}" placeholder="السعر" />
       <button class="market-sell-list-btn" data-item-id="${item.id}" data-count="${item.count}">📦 عرض</button>
+      <button class="market-sell-npc-btn" data-item-id="${item.id}" data-count="${item.count}" title="بيع فوري لقافلة التاجر">🐪 للتاجر ${this._tradeMarket.getMerchantPrice(item.id, item.level)} 💵</button>
     </div>
   `).join('');
+
+  // 🐪 بيع فوري لقافلة التاجر (قطعة واحدة في كل ضغطة)
+  container.querySelectorAll('.market-sell-npc-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      this._tradeMarket._onMerchantSold = (msg) => {
+        if (msg.ok) this.showNotification(`🐪 بعت ${msg.itemName} × ${msg.quantity} بـ ${msg.cash} 💵`);
+        else if (msg.reason === 'merchant_daily_limit') this.showNotification(`🐪 التاجر اشترى ما يكفيه اليوم (حد ${msg.limit} 💵)`);
+        else this.showNotification('❌ تعذّر البيع للتاجر');
+        if (document.getElementById('market-overlay')) this._renderMarketSellList(overlay);
+        this.updateTopBar?.();
+      };
+      this._tradeMarket.sellToMerchant(btn.dataset.itemId, 1);
+    });
+  });
 
   // ربط أزرار البيع — التأكيد الفعلي يصل من الخادم عبر market_list_response
   container.querySelectorAll('.market-sell-list-btn').forEach(btn => {

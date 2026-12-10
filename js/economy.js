@@ -20,6 +20,24 @@ export const RESOURCE_TYPES = {
   herbs: { name: 'أعشاب', icon: '🌿', color: '#27ae60', format: 'fixed' },
 };
 
+/**
+ * رقم قصير لخانات العملات: أقل من 1000 كما هو، ثم 1.2K و12.3K و123K و1.2M...
+ * يُقرّب للأسفل حتى لا يظهر رصيد أكبر من الحقيقي (ولا «1000K»).
+ */
+export function formatCompact(n) {
+  n = Math.max(0, Number(n) || 0);
+  if (n < 1000) return String(Math.floor(n));
+  const units = [[1e15, 'Q'], [1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
+  for (const [u, suffix] of units) {
+    if (n >= u) {
+      const v = n / u;
+      const shown = v >= 100 ? Math.floor(v) : Math.floor(v * 10) / 10;
+      return String(shown).replace(/\.0$/, '') + suffix;
+    }
+  }
+  return String(Math.floor(n));
+}
+
 export function formatNumber(n) {
   if (n >= 1e15) return (n / 1e15).toFixed(2) + 'Q';
   if (n >= 1e12) return (n / 1e12).toFixed(2) + 'T';

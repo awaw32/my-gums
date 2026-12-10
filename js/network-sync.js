@@ -648,6 +648,15 @@ export class NetworkSync {
       case "party_join_failed":
         if (w._onPartyJoinFailed) w._onPartyJoinFailed(msg.reason);
         break;
+      case "friend_gift_state":
+        w._onGiftState?.(msg);
+        break;
+      case "friend_gift_response":
+        w._onGiftResponse?.(msg);
+        break;
+      case "friend_gift_received":
+        w._onGiftReceived?.(msg);
+        break;
       case "party_state":
         w._onPartyState?.(msg.code, msg.members);
         break;
@@ -997,6 +1006,7 @@ export class NetworkSync {
       case "market_buy_response":
       case "market_remove_response":
       case "market_sale_earned":
+      case "market_sell_npc_response":
         if (window._tradeMarket) window._tradeMarket.handleNetMessage(msg);
         break;
     }

@@ -69,45 +69,46 @@ function sceneURI(svgInner) {
  * القيم نِسَب مئوية من الصورة نفسها، حتى يبقى كل مبنى داخل حوضه على أي مقاس شاشة.
  *   x, y = مركز الحوض (٪)   ·   w, h = مقاس الحوض (٪)
  */
-const VILLAGE_PLOT_GEOM = {
-  wadi: {
-    b1: { x: 45.5, y: 49.0, w: 52, h: 16.0 },   // الحوض الأوسط (خيمة القائد)
-    b2: { x: 70.0, y: 34.8, w: 36, h: 10.8 },   // أعلى اليمين (مخيم الجنود)
-    b3: { x: 25.2, y: 35.0, w: 43.5, h: 10.5 }, // أعلى اليسار (مخزن الموارد)
-    b4: { x: 71.0, y: 67.0, w: 42, h: 14.0 },   // أسفل اليمين (ساحة التدريب)
-    b5: { x: 22.5, y: 66.5, w: 41, h: 13.0 },   // أسفل اليسار (مضخة الماء)
-  },
-  palace_ruins: {
-    // مقيسة على palace_ruins-bg.webp (2.5D): المبنى يجلس وسط منصّته
-    b1: { x: 31.7, y: 34.5, w: 43.6, h: 24.5 }, // أعلى اليسار
-    b2: { x: 68.1, y: 44.4, w: 44.8, h: 25.2 }, // وسط اليمين
-    b3: { x: 31.9, y: 56.6, w: 44.8, h: 25.2 }, // أسفل اليسار
-    b4: { x: 67.8, y: 67.4, w: 45.9, h: 25.8 }, // أسفل اليمين
-  },
-  mountain: {
-    // مقيسة على mountain-bg.webp (2.5D): المبنى يجلس وسط منصّته
-    b1: { x: 50.0, y: 41.6, w: 35.7, h: 20.1 },
-    b2: { x: 23.0, y: 50.1, w: 35.5, h: 20.0 },
-    b3: { x: 77.1, y: 50.1, w: 35.7, h: 20.1 },
-    b4: { x: 50.0, y: 58.9, w: 35.7, h: 20.1 },
-    b5: { x: 23.0, y: 67.6, w: 35.5, h: 20.0 },
-    b6: { x: 77.1, y: 67.6, w: 35.7, h: 20.1 },
-  },
-  plains: {
-    // مقيسة على plains-bg.webp (2.5D): المبنى يجلس وسط منصّته
-    b1: { x: 50.3, y: 34.8, w: 43.5, h: 24.5 }, // أعلى
-    b2: { x: 23.5, y: 48.5, w: 39.8, h: 22.4 }, // يسار
-    b3: { x: 76.4, y: 48.5, w: 39.9, h: 22.5 }, // يمين
-    b4: { x: 50.0, y: 63.9, w: 46.1, h: 26.0 }, // أسفل
-  },
-  throne: {
-    // مقيسة على throne-bg.webp (2.5D): المبنى يجلس وسط منصّته
-    b1: { x: 28.2, y: 45.8, w: 43.2, h: 24.3 },
-    b2: { x: 71.3, y: 54.4, w: 43.2, h: 24.3 },
-    b3: { x: 28.5, y: 65.2, w: 42.8, h: 24.1 },
-    b4: { x: 71.3, y: 74.2, w: 43.2, h: 24.3 },
-  },
+/**
+ * 📐 أماكن المنصّات الخمس ثابتة في كل القرى (نِسَب مئوية من لوحة الخلفية 1080×1920، x,y = مركز المنصّة).
+ * المنصّات في النصف السفلي (بين 38% و80% من الارتفاع) ليبقى الأعلى فارغًا للعملات والقائمة،
+ * والأسفل لشريط الشات والتنقل. كل خلفية تُرسم بمنصّاتها في هذه الأماكن (الدليل:
+ * docs/village-plots-guide.png)، فيتغير شكل الخلفية والمباني ولا تتغير الأماكن.
+ */
+const STANDARD_PLOTS = {
+  b1: { x: 50, y: 58.5, w: 40, h: 13 }, // الوسط
+  b2: { x: 75, y: 44, w: 40, h: 13 },   // أعلى اليمين
+  b3: { x: 25, y: 44, w: 40, h: 13 },   // أعلى اليسار
+  b4: { x: 75, y: 73, w: 40, h: 13 },   // أسفل اليمين
+  b5: { x: 25, y: 73, w: 40, h: 13 },   // أسفل اليسار
 };
+// خلفية الواحة الحالية رُسمت قبل توحيد الأماكن: تبقى على قياسها حتى تصل خلفيتها الجديدة
+const WADI_LEGACY_PLOTS = {
+  b1: { x: 50.0, y: 48.0, w: 42, h: 14 },
+  b2: { x: 73.5, y: 34.7, w: 42, h: 14 },
+  b3: { x: 25.5, y: 34.7, w: 42, h: 14 },
+  b4: { x: 74.0, y: 65.1, w: 42, h: 14 },
+  b5: { x: 24.5, y: 65.1, w: 42, h: 14 },
+};
+const VILLAGE_PLOT_GEOM = {
+  wadi: WADI_LEGACY_PLOTS,
+  palace_ruins: STANDARD_PLOTS,
+  mountain: STANDARD_PLOTS,
+  plains: STANDARD_PLOTS,
+  throne: STANDARD_PLOTS,
+};
+
+// حجم الرسم الفعلي لمنصّة: الأصغر بين ارتفاعها وعرضها (اللوحة 1080×1920، والصور مربعة تقريبًا)
+const plotArtSize = (g) => Math.min(g.h, g.w * (1080 / 1920));
+
+// حجم المبنى من عرض المنصّة (وسيطها في القرية × 0.62): يملأ وسطها بهامش حوله في كل القرى
+function uniformArtH(plots) {
+  const ws = Object.values(plots).map((g) => g.w).sort((a, b) => a - b);
+  if (!ws.length) return 13;
+  const mid = ws.length >> 1;
+  const median = ws.length % 2 ? ws[mid] : (ws[mid - 1] + ws[mid]) / 2;
+  return median * (1080 / 1920) * 0.62;
+}
 
 /** يضبط لوحة الخريطة على مقاس المساحة المتاحة تماماً (بلا قصّ ولا فراغ) */
 function layoutLandsCanvas() {
@@ -431,14 +432,7 @@ function buildLandsScreen() {
   div.innerHTML = `
     <div class="dk-lands-vignette"></div>
 
-    <button class="dk-hud-toggle" id="dk-hud-toggle" type="button" aria-expanded="true" title="إخفاء/إظهار الأيقونات">
-      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-        <path d="M6 15 L12 9 L18 15" fill="none" stroke="currentColor" stroke-width="2.6"
-          stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      <span class="dk-hud-toggle-label">القائمة</span>
-      <span class="dk-hud-toggle-dot dk-hidden"></span>
-    </button>
+
 
     <div class="dk-hud-block" id="dk-hud-block">
       <div class="dk-icon-row" id="dk-icon-row"></div>
@@ -453,7 +447,18 @@ function buildLandsScreen() {
       </div>
     </div>
 
-    <div id="lands-village-info" class="dk-village-pill"></div>
+    <!-- القرية في الوسط وزر القائمة على يسارها -->
+    <div class="dk-village-row">
+      <div id="lands-village-info" class="dk-village-pill"></div>
+      <button class="dk-hud-toggle" id="dk-hud-toggle" type="button" aria-expanded="true" title="إخفاء/إظهار الأيقونات">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <path d="M6 15 L12 9 L18 15" fill="none" stroke="currentColor" stroke-width="2.6"
+          stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="dk-hud-toggle-label">القائمة</span>
+      <span class="dk-hud-toggle-dot dk-hidden"></span>
+    </button>
+    </div>
 
     <!-- 🧭 «ماذا تبقّى لك»: خطوات القرية بالترتيب، تحت شريط العملات -->
     <div class="dk-guide" id="dk-guide" aria-label="ماذا تبقّى لك"></div>
@@ -663,6 +668,8 @@ function renderLandsBuildings(ui) {
     btn.style.top = g.y + "%";
     btn.style.width = g.w + "%";
     btn.style.height = g.h + "%";
+    // كل مباني القرية بحجم رسم واحد يتناسب مع منصّاتها، والقاعدة ثابتة على منصّتها
+    btn.style.setProperty("--dk-art-scale", (uniformArtH(villagePlots) / plotArtSize(g)).toFixed(3));
     btn.dataset.id = b.id;
     btn.innerHTML = `
       <div class="dk-b-art">
@@ -688,7 +695,7 @@ function renderLandsBuildings(ui) {
     const vIdx = (ui.village.villages?.findIndex(v => v.id === ui.village.currentVillageId) ?? 0) + 1;
     infoEl.innerHTML = `
       <span class="dk-vp-icon">${villageData.icon || "🏝️"}</span>
-      <span>القرية رقم ${vIdx} — ${villageData.name}</span>
+      <span>القرية ${vIdx} — ${villageData.name}</span>
       <span class="dk-vp-count">${progress.built}/${progress.total}</span>`;
   }
 
@@ -744,6 +751,17 @@ function renderLandsBuildings(ui) {
   bindHudToggle();
   renderMissionChips(ui);
   renderQuickLinks(ui);
+  syncMenuOffset();
+  requestAnimationFrame(syncMenuOffset);
+}
+
+/** «ماذا تبقّى لك» ينزل تحت القائمة حين تكون مفتوحة (ارتفاعها صف أو صفان حسب المستوى) */
+function syncMenuOffset() {
+  const block = document.getElementById("dk-hud-block");
+  const lands = block?.closest(".dk-lands");
+  if (!lands) return;
+  const h = block.classList.contains("dk-collapsed") ? 0 : block.offsetHeight;
+  lands.style.setProperty("--dk-menu-h", `${h}px`);
 }
 
 /** زر إخفاء/إظهار صفّ الأيقونات وشرائح المهام — يبقى محفوظاً بين الجلسات */
@@ -756,6 +774,7 @@ function bindHudToggle() {
     block.classList.toggle("dk-collapsed", hidden);
     btn.classList.toggle("is-collapsed", hidden);
     btn.setAttribute("aria-expanded", String(!hidden));
+    syncMenuOffset();
     layoutLandsCanvas();
   };
 

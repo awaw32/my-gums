@@ -1,4 +1,4 @@
-import { formatNumber } from "../economy.js";
+import { formatNumber, formatCompact } from "../economy.js";
 import { getLang, setLang } from "../i18n.js";
 import { injectPromotionMethods } from "./ui-promotion.js";
 import { injectGameplayMethods } from "./ui-gameplay.js";
@@ -1785,6 +1785,15 @@ export class GameUI {
     return div;
   }
 
+  /** 🌴 إشعار واحد لكل واحة حين تصل قوتك 90% من المطلوب */
+  _checkNearOasis() {
+    const near = this.oasisManager?.getNearOasis?.();
+    if (!near) return;
+    const key = "dk_oasis_near_" + near.id;
+    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch { return; }
+    this.showNotification?.(`${near.icon} اقتربت من ${near.name}! ينقصك ${near.gap.toLocaleString()} 💪 فقط`);
+  }
+
   renderOases() {
     const container = document.getElementById("oases-content");
     if (!container || !this.oasisManager) {
@@ -1806,6 +1815,7 @@ export class GameUI {
             ${o.captured 
               ? '<div class="oasis-status">✅ مأسور</div>' 
               : `<div class="oasis-req">⚔️ ${(o.capturePower || 0).toLocaleString()} 💪${o.gold ? ` · ${o.gold} 🪙` : ''}${o.captureWater ? ` · ${o.captureWater} 💧` : ''}</div>
+                 ${(() => { const r = this.oasisManager.getBlockReason(o.id); return r?.code === 'power_near' ? `<div class="oasis-near">🔥 ${r.text}</div>` : ''; })()}
                  <button class="action-btn oasis-capture-btn" data-oasis="${o.id}" data-idx="${i}">⚔️ احتل</button>`
             }
           </div>
@@ -1836,35 +1846,36 @@ export class GameUI {
   updateTopBar() {
     const eco = this.economy;
     if (this.els.goldDisplay) {
-      this.els.goldDisplay.textContent = formatNumber(eco.gold);
+      this.els.goldDisplay.textContent = formatCompact(eco.gold);
     }
     if (this.els.cashDisplay) {
-      this.els.cashDisplay.textContent = formatNumber(eco.cash);
+      this.els.cashDisplay.textContent = formatCompact(eco.cash);
     }
     if (this.els.foodDisplay) {
-      this.els.foodDisplay.textContent = formatNumber(eco.food);
+      this.els.foodDisplay.textContent = formatCompact(eco.food);
     }
     if (this.els.powerDisplay) {
-      this.els.powerDisplay.textContent = formatNumber(eco.power);
+      this.els.powerDisplay.textContent = formatCompact(eco.power);
     }
     if (this.els.gemsDisplay) {
-      this.els.gemsDisplay.textContent = formatNumber(eco.gems || 0);
+      this.els.gemsDisplay.textContent = formatCompact(eco.gems || 0);
     }
     // 🛡️ لم يكن للاعب أي مكان دائم لمعرفة رصيد المطارق/المخطوطات/الآثار/
     // جوهرة الصحراء — تُنفَق فعلياً في تكاليف الترقية والتصنيع ورفع نجوم
     // الأسلحة، لكنها كانت غائبة تماماً خارج شاشات محددة (السوق مثلاً).
     if (this.els.hammersDisplay) {
-      this.els.hammersDisplay.textContent = formatNumber(eco.hammers || 0);
+      this.els.hammersDisplay.textContent = formatCompact(eco.hammers || 0);
     }
     if (this.els.scrollsDisplay) {
-      this.els.scrollsDisplay.textContent = formatNumber(eco.scrolls || 0);
+      this.els.scrollsDisplay.textContent = formatCompact(eco.scrolls || 0);
     }
     if (this.els.artifactsDisplay) {
-      this.els.artifactsDisplay.textContent = formatNumber(eco.artifacts || 0);
+      this.els.artifactsDisplay.textContent = formatCompact(eco.artifacts || 0);
     }
     if (this.els.desertGemDisplay) {
-      this.els.desertGemDisplay.textContent = formatNumber(eco.desertGem || 0);
+      this.els.desertGemDisplay.textContent = formatCompact(eco.desertGem || 0);
     }
+    this._checkNearOasis?.();
     // 🏜️ شريطا العطش/الحرارة — يظهران فقط أثناء وجود اللاعب على الخريطة (خارج الواحة)
     const onMap = !!(this.world && this.world.running);
     if (this.els.topThirst) {

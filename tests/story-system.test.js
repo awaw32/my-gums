@@ -150,14 +150,11 @@ describe('Village System', () => {
     expect(village.buildings).toHaveLength(5);
   });
 
-  it('should have 4 buildings in palace_ruins', () => {
-    village.initVillage('palace_ruins');
-    expect(village.buildings).toHaveLength(4);
-  });
-
-  it('should have 6 buildings in mountain', () => {
-    village.initVillage('mountain');
-    expect(village.buildings).toHaveLength(6);
+  it('كل قرية فيها 5 مبانٍ b1-b5 (أماكن المنصّات واحدة في كل الخلفيات)', () => {
+    for (const id of ['wadi', 'palace_ruins', 'mountain', 'plains', 'throne']) {
+      village.initVillage(id);
+      expect(village.buildings.map(b => b.id)).toEqual(['b1', 'b2', 'b3', 'b4', 'b5']);
+    }
   });
 
   it('should require resources for building cost', () => {

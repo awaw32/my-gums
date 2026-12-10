@@ -89,6 +89,9 @@ const playerSchema = new mongoose.Schema({
   weekKey:        { type: Number, default: 0 },
   modeBests:      { type: Object, default: {} },
   warSeason:      { type: Object, default: null }, // نقاط موسم الحرب وجوائزه المستلمة (pveModeRewards) // أفضل رقم في أنماط الحرب يسجله الخادم (pveModeRewards)
+  playMates:      { type: [String], default: undefined }, // 🎁 رفاق الحزب (friendGifts) يسجلهم الخادم
+  friendGifts:    { type: mongoose.Schema.Types.Mixed, default: null }, // هدايا اليوم المرسلة/المستلمة
+  merchantSales:  { type: mongoose.Schema.Types.Mixed, default: null }, // 🐪 ما باعه للتاجر اليوم
   legendaryItems: { type: Array, default: [] }, // عناصر فاز بها اللاعب من مزاد الجمعة الأسطوري
   lastFoodDecayCheck: { type: Number, default: 0 },
   isNewPlayer: { type: Boolean, default: true }, // يُصبح false بعد إكمال قصة البداية FTUE

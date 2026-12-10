@@ -43,6 +43,11 @@ const NPC_SELLER = "🐪 قافلة التاجر";
 const NPC_STOCK_SIZE = 4;
 const NPC_PRICE_MULT = 1.3;
 const NPC_RESTOCK_MS = 60 * 60 * 1000;
+// 🐪 التاجر يشتري أيضًا: بـ 60% من السعر المقترح (عروض اللاعبين تبقى أربح)،
+// وبحد يومي من المال لكل لاعب حتى لا يصبح مطبعة نقود.
+const NPC_BUY_MULT = 0.6;
+const NPC_BUY_DAILY_CASH = 5000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 // 🛡️ يطابق CONVERSION_RATES في js/trade-market.js حرفياً — نفس مصدر الحقيقة
 // للسعر المعروض للاعب. لا صلة له بمعدلات mismatch سابقة؛ هذا الجدول نفسه
@@ -244,6 +249,32 @@ function createMarketManager(deps) {
     return { ok: true, totalCost, fee, item: { itemId: listing.itemId, itemName: listing.itemName }, quantity: qty };
   }
 
+  /** بيع قطعة لقافلة التاجر مباشرة: السعر من الخادم، والقطعة تُخصم من المخزون الموثوق */
+  function sellToMerchant(username, itemId, quantity, now = Date.now()) {
+    const def = TRADEABLE_ITEMS[itemId];
+    if (!def) return { ok: false, reason: "unknown_item" };
+    const qty = Math.floor(Number(quantity) || 0);
+    if (qty <= 0 || qty > MAX_QUANTITY) return { ok: false, reason: "invalid_quantity" };
+    const pData = memStore.get(username) || getDefaultPlayer(username);
+    const owned = pData.inventory?.items?.[itemId];
+    const level = Number(owned?.level) || 1;
+    const unit = Math.max(1, Math.floor(getSuggestedPrice(itemId, level) * NPC_BUY_MULT));
+    const day = Math.floor(now / DAY_MS);
+    const sales = pData.merchantSales && pData.merchantSales.day === day ? pData.merchantSales : { day, cash: 0 };
+    const room = NPC_BUY_DAILY_CASH - sales.cash;
+    if (room < unit) return { ok: false, reason: "merchant_daily_limit", limit: NPC_BUY_DAILY_CASH };
+    const sellQty = Math.min(qty, Math.floor(room / unit));
+    const taken = deductOwnedItem(username, itemId, sellQty);
+    if (!taken.ok) return { ok: false, reason: "not_owned" };
+    const cash = unit * sellQty;
+    const fresh = memStore.get(username) || pData;
+    fresh.cash = (fresh.cash || 0) + cash;
+    fresh.merchantSales = { day, cash: sales.cash + cash };
+    memStore.set(username, fresh);
+    markDirty(username);
+    return { ok: true, itemId, itemName: def.name, quantity: sellQty, unitPrice: unit, cash, limited: sellQty < qty };
+  }
+
   /** إلغاء عرض — البائع فقط، لا يمس المال؛ العنصر يعود فعلياً لمخزون البائع
    *  الموثوق سيرفرياً (كان قد خُصم منه فعلياً عند العرض في listItem) */
   function removeListing(username, listingId) {
@@ -316,7 +347,7 @@ function createMarketManager(deps) {
     }
   }
 
-  return { listItem, buyListing, removeListing, convertResource, getActiveListings, cleanupExpired, getSuggestedPrice };
+  return { listItem, buyListing, sellToMerchant, removeListing, convertResource, getActiveListings, cleanupExpired, getSuggestedPrice };
 }
 
-module.exports = { createMarketManager, NPC_SELLER, TRADEABLE_ITEMS, MARKET_FEE_PERCENT, MAX_LISTINGS_PER_PLAYER };
+module.exports = { createMarketManager, NPC_BUY_MULT, NPC_BUY_DAILY_CASH, NPC_SELLER, TRADEABLE_ITEMS, MARKET_FEE_PERCENT, MAX_LISTINGS_PER_PLAYER };

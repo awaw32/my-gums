@@ -196,8 +196,27 @@ function publicWarSeason(pData, now = Date.now()) {
   };
 }
 
+// 🎁 صندوق نادر نهاية الجولة: فرصة صغيرة مرة لكل جولة مكتملة، بحد يومي.
+// القطعة تُضاف لمخزون اللاعب على الخادم (أو المخطوطات لرصيده) ويُبلغ العميل بها.
+const RARE_CHEST_CHANCE = 0.08;
+const RARE_CHEST_DAILY_MAX = 3;
+const RARE_CHEST_POOL = [
+  { weight: 50, item: "heal_potion", count: 1, label: "🧪 جرعة علاج" },
+  { weight: 25, item: "heal_potion", count: 2, label: "🧪 جرعتا علاج" },
+  { weight: 25, resource: "scrolls", count: 2, label: "📜 مخطوطتان" },
+];
+
+function rollRareChest(rand = Math.random) {
+  if (rand() >= RARE_CHEST_CHANCE) return null;
+  const total = RARE_CHEST_POOL.reduce((a, e) => a + e.weight, 0);
+  let r = rand() * total;
+  for (const e of RARE_CHEST_POOL) { r -= e.weight; if (r < 0) return { ...e }; }
+  return { ...RARE_CHEST_POOL[0] };
+}
+
 function createPveModeRewards(deps) {
   const { memStore, getDefaultPlayer, markDirty } = deps;
+  const rand = deps.rand || Math.random;
 
   function getDailyState(pData) {
     const state = pData.pveDailyRewards && typeof pData.pveDailyRewards === "object"
@@ -207,6 +226,7 @@ function createPveModeRewards(deps) {
       state.totals = {};
       state.chests = {};
       state.challenges = [];
+      state.rareChests = 0;
       state.resetAt = Date.now() + DAILY_RESET_MS;
     }
     if (!state.totals || typeof state.totals !== "object") state.totals = {};
@@ -282,6 +302,7 @@ function createPveModeRewards(deps) {
     recordModeBest(pData, mode, payload);
     // نقاط موسم الحرب: مرة لكل جولة (طلب مكافأة نهاية الجولة يحمل wave/depth/deposited)
     // 🛡️ ومرة واحدة فقط لكل جولة يعرفها الخادم (لا تكرار طلب النهاية لجمع النقاط)
+    const firstFinal = payload.final !== false && !run?.finalClaimed;
     const seasonPoints = payload.final === false || run?.finalClaimed ? 0 : addWarSeasonPoints(pData, mode, payload);
     if (run && payload.final !== false) run.finalClaimed = true;
 
@@ -301,11 +322,27 @@ function createPveModeRewards(deps) {
     applyGrant(pData, state, mode, granted);
     state.lastClaimAt = Date.now();
     state.lastClaimByMode[mode] = state.lastClaimAt;
+    let rareChest = null;
+    if (firstFinal && (state.rareChests || 0) < RARE_CHEST_DAILY_MAX) {
+      rareChest = rollRareChest(rand);
+      if (rareChest) {
+        state.rareChests = (state.rareChests || 0) + 1;
+        if (rareChest.item) {
+          if (!pData.inventory || typeof pData.inventory !== "object") pData.inventory = { items: {}, maxCapacity: 20 };
+          if (!pData.inventory.items || typeof pData.inventory.items !== "object") pData.inventory.items = {};
+          const prev = pData.inventory.items[rareChest.item] || { count: 0, level: 1 };
+          pData.inventory.items[rareChest.item] = { count: (Number(prev.count) || 0) + rareChest.count, level: Number(prev.level) || 1 };
+        } else {
+          pData[rareChest.resource] = (pData[rareChest.resource] || 0) + rareChest.count;
+        }
+        delete rareChest.weight;
+      }
+    }
     pData.pveDailyRewards = state;
     memStore.set(username, pData);
     markDirty(username);
 
-    return { ok: true, grantedGold: granted.gold || 0, grantedXp: granted.xp || 0, capped, seasonPoints, season: publicWarSeason(pData) };
+    return { ok: true, grantedGold: granted.gold || 0, grantedXp: granted.xp || 0, capped, seasonPoints, season: publicWarSeason(pData), rareChest };
   }
 
   /** استلام مكافأة غارة تحالف فردية — raidLevel يحدد جدول المكافآت الثابت
@@ -408,4 +445,4 @@ function createPveModeRewards(deps) {
   return { isTimedMode, claimModeReward, claimAllianceRaidReward, claimChest, claimChallenge, getWarSeason, claimWarSeasonTier };
 }
 
-module.exports = { createPveModeRewards, runPlausibility, WAR_SEASON_TIERS, WAR_SEASON_DAILY_POINTS, modeRunPoints, addWarSeasonPoints, rollChestReward, recordModeBest, MODE_BEST_FIELD, MODE_CHALLENGES, MODE_LIMITS, DAILY_CAPS, ALLIANCE_RAID_REWARDS, CHEST_DAILY_LIMITS };
+module.exports = { createPveModeRewards, rollRareChest, RARE_CHEST_DAILY_MAX, runPlausibility, WAR_SEASON_TIERS, WAR_SEASON_DAILY_POINTS, modeRunPoints, addWarSeasonPoints, rollChestReward, recordModeBest, MODE_BEST_FIELD, MODE_CHALLENGES, MODE_LIMITS, DAILY_CAPS, ALLIANCE_RAID_REWARDS, CHEST_DAILY_LIMITS };

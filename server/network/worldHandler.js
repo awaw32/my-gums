@@ -11,6 +11,7 @@ const generatePartyCode = customAlphabet("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", 6);
 const { plausibleBrClaim, MAX_MATCH_AGE_MS: BR_MATCH_TTL_MS } = require("../logic/battleRoyaleRewards");
 const raid = require("../logic/raidPvp");
 const { createPartyMatch, partyMembers, MAX_PARTY } = require("../logic/partyMatch");
+const friendGifts = require("../logic/friendGifts");
 const PARTY_JOIN_MAX = 6; // حد الشات الصوتي المباشر
 
 /** مجموعة المعركة الملكية: أعضاء نفس الحفلة. من لا حفلة له (null) ينتمي للساحة
@@ -115,8 +116,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     voiceLeave(c.username);
     c.partyCode = code;
     if (old) sendPartyState(old);
-    if (code) sendPartyState(code);
-    else sendTo(c.username, { type: "party_state", code: null, members: [] });
+    if (code) {
+      sendPartyState(code);
+      // 🎁 من لعبوا معًا في حزب يصيرون أصدقاء يمكن إهداؤهم (يسجلها الخادم وحده)
+      friendGifts.recordPlayMates(memStore, getDefaultPlayer, markDirty, partyMembers(worldClients, code));
+    } else sendTo(c.username, { type: "party_state", code: null, members: [] });
   };
   const partyDisconnect = (name, code) => {
     partyMatch.cancel(name);
@@ -996,6 +1000,20 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (ws.readyState === 1) {
           ws.send(JSON.stringify(resp));
         }
+      } else if (msg.type === "friend_gift_status" && username) {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "friend_gift_state", ...friendGifts.giftStatus(memStore, getDefaultPlayer, username) }));
+      } else if (msg.type === "friend_gift_send" && username) {
+        const to = String(msg.to || "").slice(0, 30);
+        const result = friendGifts.sendGift(memStore, getDefaultPlayer, markDirty, username, to);
+        if (result.ok) {
+          recordEconomyEvent({ username: to, action: "friend_gift", deltas: { from: username, ...result.reward } });
+          sendTo(to, { type: "friend_gift_received", from: username, reward: result.reward });
+        }
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "friend_gift_response", ...result, ...friendGifts.giftStatus(memStore, getDefaultPlayer, username) }));
+      } else if (msg.type === "market_sell_npc" && username && marketManager) {
+        const result = marketManager.sellToMerchant(username, String(msg.itemId || ""), msg.quantity);
+        if (result.ok) recordEconomyEvent({ username, action: "market_sell_npc", deltas: { itemId: result.itemId, quantity: result.quantity, cash: result.cash } });
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "market_sell_npc_response", ...result }));
       } else if (msg.type === "market_remove" && username && marketManager) {
         const result = marketManager.removeListing(username, msg.listingId);
         if (ws.readyState === 1) {

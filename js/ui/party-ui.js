@@ -30,9 +30,10 @@ export function openPartyModal(world) {
         wireEvents(el, world);
       }
     };
-    _storeUnsubs = ["partyCode", "partyMembers", "quickMatch"].map((k) => world.store.on(k, rerender));
+    _storeUnsubs = ["partyCode", "partyMembers", "quickMatch", "friendGifts"].map((k) => world.store.on(k, rerender));
   }
   world.requestPartyState?.();
+  world.requestGiftStatus?.();
 }
 
 export function closePartyModal() {
@@ -112,12 +113,23 @@ function quickHtml(world, connected) {
 
 function matesHtml(world, connected) {
   const inParty = new Set(world.partyMembers || []);
-  const mates = getRecentMates().filter((m) => !inParty.has(m.name)).slice(0, 6);
-  if (!mates.length) return "";
-  return `<div class="party-divider">رفاق لعبت معهم</div>
-    <div class="party-mates">${mates
-      .map((m) => `<div class="party-mate"><span>🧑 ${escHtml(m.name)}</span>
-        <button class="party-share-btn party-invite-btn" data-name="${escHtml(m.name)}" ${connected ? "" : "disabled"}>✉️ ادعُ</button></div>`)
+  // 🎁 رفاق يعرفهم الخادم (لعبتم معًا في حزب) + رفاق محفوظون محليًا
+  const gift = world._giftState || { mates: [], sentTo: [], sendsLeft: 0 };
+  const serverMates = new Set(gift.mates || []);
+  const names = [...new Set([...(gift.mates || []), ...getRecentMates().map((m) => m.name)])]
+    .filter((n) => n && n !== world.username && !inParty.has(n)).slice(0, 8);
+  if (!names.length) return "";
+  const giftBtn = (n) => {
+    if (!serverMates.has(n)) return "";
+    const sent = (gift.sentTo || []).includes(n);
+    const off = !connected || sent || gift.sendsLeft <= 0;
+    return `<button class="party-share-btn party-gift-btn" data-name="${escHtml(n)}" ${off ? "disabled" : ""}>${sent ? "✅ أُهديت" : "🎁 هدية"}</button>`;
+  };
+  return `<div class="party-divider">رفاق لعبت معهم${serverMates.size ? ` · 🎁 ${Math.max(0, gift.sendsLeft)} هدايا اليوم` : ""}</div>
+    <div class="party-mates">${names
+      .map((n) => `<div class="party-mate"><span>🧑 ${escHtml(n)}</span>
+        ${giftBtn(n)}
+        <button class="party-share-btn party-invite-btn" data-name="${escHtml(n)}" ${connected ? "" : "disabled"}>✉️ ادعُ</button></div>`)
       .join("")}</div>`;
 }
 
@@ -146,6 +158,12 @@ function wireEvents(overlay, world) {
       world.inviteToParty?.(b.dataset.name);
       b.disabled = true;
       b.textContent = "✅ أُرسلت";
+    }));
+
+  overlay.querySelectorAll(".party-gift-btn").forEach((b) =>
+    b.addEventListener("click", () => {
+      b.disabled = true;
+      world.sendFriendGift?.(b.dataset.name);
     }));
 
   overlay.querySelector("#party-share-wa")?.addEventListener("click", () => {
