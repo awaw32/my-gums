@@ -3584,11 +3584,13 @@ body:has(#gameCanvas.hidden) #mini-map {
 .dk-prof-copy-btn:active {
   transform: scale(0.95);
 }
-/* خارج الأراضي: نحجز مكان الشريط العلوي العائم حتى لا يغطي عنوان الشاشة
-   (--dk-topbar-h يقيسه desert-kingdom-ui.js من ارتفاع الشريط الفعلي) */
+/* 📱 خارج الأراضي: الصفحة تأخذ الشاشة كاملة. شريط العملات يظهر في «أراضي» فقط،
+   وعنوان الصفحة (حرب، الترقية، ...) مخفي لأن زر التنقل السفلي يدل عليها. */
+body:not(.dk-lands-mode) #top-bar { display: none !important; }
 body:not(.dk-lands-mode) #screen-content {
-  padding-top: calc(var(--dk-topbar-h, 90px) + 4px) !important;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 8px) !important;
 }
+body:not(.dk-lands-mode) .dk-screen .dk-title-bar { display: none !important; }
 
 /* 🏆 أفضل رقم وتحدي اليوم على بطاقة النمط */
 .dk-card-best:empty { display: none; }
