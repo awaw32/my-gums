@@ -17,7 +17,7 @@ export const VILLAGE_BACKGROUNDS = {
 // صور المباني حسب القرية والحالة
 // 🎨 القرى التي اكتملت لها أصول 2.5D جديدة (صور شفافة webp بدل SVG التجريبي)
 // true = كل مباني القرية، أو قائمة بالمباني التي رُسمت لها أصول 2.5D حتى الآن
-const VILLAGE_ART_25D = { wadi: true, palace_ruins: true, mountain: ['b1', 'b2', 'b3'] };
+const VILLAGE_ART_25D = { wadi: true, palace_ruins: true, mountain: true, plains: true, throne: true };
 
 function has25DArt(villageId, buildingId) {
   const art = VILLAGE_ART_25D[villageId];
@@ -736,7 +736,7 @@ export const STORY_VILLAGES = [
         description: "استخراج الذهب من باطن الجبل",
         icon: "⛏️",
         x: 55, y: 55,
-        img: { empty: 'assets/images/buildings/mountain/b5-empty.svg', building: 'assets/images/buildings/mountain/b5-building.svg', built: 'assets/images/buildings/mountain/b5-built.png' },
+        img: getBuildingImages('mountain', 'b5'),
         cost: { cash: 22000, gold: 4500, hammers: 60 },
         // ⛏️ مصدر النحاس الأول: منجم الذهب (كان بلا مصدر لعب)
         production: { gold: 40, cash: 25, copper: 0.6 },
@@ -753,7 +753,7 @@ export const STORY_VILLAGES = [
         description: "تجنيد وتدريب الجنود بكفاءة",
         icon: "⚔️",
         x: 35, y: 45,
-        img: { empty: 'assets/images/buildings/mountain/b6-empty.svg', building: 'assets/images/buildings/mountain/b6-building.svg', built: 'assets/images/buildings/mountain/b6-built.png' },
+        img: getBuildingImages('mountain', 'b6'),
         cost: { cash: 28000, gold: 5500, hammers: 90 },
         production: { hammers: 12, cash: 35 },
         upgradeCost: { cash: 14000, gold: 2750, hammers: 45 },
