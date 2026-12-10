@@ -448,12 +448,14 @@ export class CaveMode {
     // 🪨 أرضية دهاليز صخرية مجسمة
     ctx.fillStyle = "#262330";
     ctx.fillRect(0, 0, w.W, w.H);
+    const painted = w._fillGround?.(ctx, "cave");
+    if (painted) w._drawGroundProps?.(ctx, "cave", ["crystal", "lava", "rocks"], 0.6);
 
-    // بلاطات حجرية أرضية وتصدعات الكهف
+    // بلاطات حجرية أرضية وتصدعات الكهف (فقط إن لم تُحمَّل الأرضية المرسومة)
     ctx.save();
     ctx.strokeStyle = "rgba(70, 60, 85, 0.4)";
     ctx.lineWidth = 1.5;
-    const step = 120;
+    const step = painted ? Infinity : 120;
     for (let x = 0; x < w.W; x += step) {
       ctx.beginPath();
       ctx.moveTo(x, 0);

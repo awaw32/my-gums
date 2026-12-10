@@ -334,9 +334,11 @@ export class HordeMode {
     // 🏛️ أرضية ساحة معركة قديمة مجسمة (ألواح صخرية رملية)
     ctx.fillStyle = "#E5D2B0";
     ctx.fillRect(0, 0, w.W, w.H);
+    const painted = w._fillGround?.(ctx, "horde");
+    if (painted) w._drawGroundProps?.(ctx, "horde", ["bones", "deadtree", "rocks", "crates", "campfire"], 0.8);
 
-    // شبكة الألواح الحجرية الكبيرة
-    const tileSize = 160;
+    // شبكة الألواح الحجرية الكبيرة (فقط إن لم تُحمَّل الأرضية المرسومة)
+    const tileSize = painted ? Infinity : 160;
     ctx.save();
     ctx.strokeStyle = "rgba(180, 145, 95, 0.25)";
     ctx.lineWidth = 2;
