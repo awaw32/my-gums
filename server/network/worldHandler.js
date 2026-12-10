@@ -8,6 +8,13 @@ const { recordEconomyEvent, getIdempotentResult, saveIdempotentResult } = requir
 const { sendPush } = require("../push");
 const { customAlphabet } = require("nanoid");
 const generatePartyCode = customAlphabet("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", 6);
+const { plausibleBrClaim, MAX_MATCH_AGE_MS: BR_MATCH_TTL_MS } = require("../logic/battleRoyaleRewards");
+
+/** مجموعة المعركة الملكية: أعضاء نفس الحفلة. من لا حفلة له (null) ينتمي للساحة
+ *  العامة المشتركة، وهذا مقصود (انظر tests/matchmaking.test.js). */
+function inSameBrGroup(c, brClient) {
+  return c === brClient || c.partyCode === brClient.partyCode;
+}
 
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c] || c); }
 
@@ -33,9 +40,15 @@ const DROP_CLEANUP_MS = 60000;
 
 function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, applyResearchUpgrade, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards }) {
 
+  // مباريات المعركة الملكية النشطة: username → { matchId, startedAt } (من الخادم فقط)
+  const activeBrMatches = new Map();
+
   // تنظيف اللاعبين المنقطعين كل 10 ثوانٍ (مهلة 30 ثانية)
   setInterval(() => {
     const now = Date.now();
+    for (const [name, m] of activeBrMatches) {
+      if (now - m.startedAt > BR_MATCH_TTL_MS) activeBrMatches.delete(name);
+    }
     for (const [name, c] of worldClients) {
       if (c._disconnectedAt && now - c._disconnectedAt > 30000) {
         worldClients.delete(name);
@@ -746,10 +759,17 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           brClient._lastMoveTs = Date.now();
         }
         const matchId = `br_${Date.now()}_${generatePartyCode()}`;
+        const startedAt = Date.now();
         const brMsg = JSON.stringify({ type: "br_match_start", matchId, mapSize: msg.mapSize, matchDuration: msg.matchDuration });
         worldClients.forEach((c) => {
-          if (c.partyCode === brClient.partyCode) {
+          if (inSameBrGroup(c, brClient)) {
             c._activeBrMatchId = matchId;
+            // يبقى بعد انقطاع الاتصال وعودته، فلا يخسر اللاعب مكافأته. المرسل يبدأ
+            // مباراة جديدة دائمًا؛ أما بقية المجموعة فلا نمسّ مباراة جارية لم يُطالَب بها،
+            // كي لا يُصفّر لاعبٌ في الساحة العامة توقيتَ مباريات الآخرين.
+            if (c.username && (c === brClient || !activeBrMatches.has(c.username))) {
+              activeBrMatches.set(c.username, { matchId, startedAt });
+            }
             if (c.ws.readyState === 1) c.ws.send(brMsg);
           }
         });
@@ -758,33 +778,45 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const brClient = worldClients.get(username);
         if (!brClient || !brClient.br_alive) return;
         const zMsg = JSON.stringify({ type: "br_zone_shrink", radius: msg.radius, centerX: msg.centerX, centerY: msg.centerY });
-        worldClients.forEach((c) => { if (c.partyCode === brClient.partyCode && c.ws.readyState === 1) c.ws.send(zMsg); });
+        worldClients.forEach((c) => { if (inSameBrGroup(c, brClient) && c.ws.readyState === 1) c.ws.send(zMsg); });
         if (broadcastBus) broadcastBus.publish("br_zone_shrink", { partyCode: brClient.partyCode, radius: msg.radius, centerX: msg.centerX, centerY: msg.centerY });
       } else if (msg.type === "br_bandit_spawn" && username) {
         const brClient = worldClients.get(username);
         if (!brClient || !brClient.br_alive) return;
         const bMsg = JSON.stringify({ type: "br_bandit_spawn", bandit: msg.bandit });
-        worldClients.forEach((c) => { if (c.partyCode === brClient.partyCode && c.ws.readyState === 1) c.ws.send(bMsg); });
+        worldClients.forEach((c) => { if (inSameBrGroup(c, brClient) && c.ws.readyState === 1) c.ws.send(bMsg); });
         if (broadcastBus) broadcastBus.publish("br_bandit_spawn", { partyCode: brClient.partyCode, bandit: msg.bandit });
       } else if (msg.type === "br_player_eliminated" && username) {
         const brClient = worldClients.get(username);
         if (!brClient || !brClient.br_alive) return;
         const eMsg = JSON.stringify({ type: "br_player_eliminated", playerId: msg.playerId, by: msg.by });
-        worldClients.forEach((c) => { if (c.partyCode === brClient.partyCode && c.ws.readyState === 1) c.ws.send(eMsg); });
+        worldClients.forEach((c) => { if (inSameBrGroup(c, brClient) && c.ws.readyState === 1) c.ws.send(eMsg); });
         if (broadcastBus) broadcastBus.publish("br_player_eliminated", { partyCode: brClient.partyCode, playerId: msg.playerId, by: msg.by });
       } else if (msg.type === "br_match_end" && username) {
         const brClient = worldClients.get(username);
         if (!brClient || !brClient.br_alive) return;
         const endMsg = JSON.stringify({ type: "br_match_end", winner: msg.winner, kills: msg.kills });
-        worldClients.forEach((c) => { if (c.partyCode === brClient.partyCode && c.ws.readyState === 1) c.ws.send(endMsg); });
+        worldClients.forEach((c) => { if (inSameBrGroup(c, brClient) && c.ws.readyState === 1) c.ws.send(endMsg); });
         if (broadcastBus) broadcastBus.publish("br_match_end", { partyCode: brClient.partyCode, winner: msg.winner, kills: msg.kills });
       } else if (msg.type === "br_claim_reward" && username && battleRoyaleRewards) {
         // 🛡️ حد أقصى يومي سيرفري + معرف مباراة فريد matchId لمنع تكرار المكافأة
-        const brClient = worldClients.get(username);
-        // 🛡️ المعرّف من الخادم فقط: قبول msg.matchId كان يسمح بإرسال معرّف جديد
-        // كل مرة، فتسقط حماية «مباراة واحدة = مكافأة واحدة» بالكامل.
-        const matchId = brClient?._activeBrMatchId || null;
-        const result = battleRoyaleRewards.claimReward(username, msg.gems, msg.gold, matchId);
+        // 🛡️ المعرّف ووقت البدء من الخادم فقط: قبول msg.matchId كان يسمح بإرسال معرّف
+        // جديد كل مرة، فتسقط حماية «مباراة واحدة = مكافأة واحدة» بالكامل.
+        const active = activeBrMatches.get(username) || null;
+        const check = plausibleBrClaim({
+          matchStartedAt: active?.startedAt,
+          kills: msg.kills,
+          requestedGems: msg.gems,
+          requestedGold: msg.gold,
+        });
+        const result = check.ok
+          ? battleRoyaleRewards.claimReward(username, check.gems, check.gold, active.matchId)
+          : { ok: false, reason: check.reason };
+        // مكافأة واحدة لكل مباراة: بعد الصرف تُغلق، وتفتح المباراة التالية سجلًا جديدًا
+        if (result.ok || result.reason === "already_claimed") activeBrMatches.delete(username);
+        if (result.ok && (check.gems < Math.floor(Number(msg.gems) || 0) || check.gold < Math.floor(Number(msg.gold) || 0))) {
+          result.capped = true;
+        }
         // 🛡️ لا نصفّر المعرّف بعد الصرف: يُستبدل تلقائياً عند بداية المباراة التالية،
         // وبقاؤه يمنع إعادة صرف نفس المباراة عبر claimedMatches (كان التصفير
         // يسمح بمطالبة ثانية لنفس المباراة بعد تجاوز مهلة الـ5 ثوان).

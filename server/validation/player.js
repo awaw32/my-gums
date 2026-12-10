@@ -32,7 +32,8 @@ const WeaponSchema = z.object({
 });
 
 const PlayerSaveSchema = z.object({
-  cash: z.number().min(0).max(1e15).optional(),
+  // المال يُخزَّن عددًا صحيحًا: الكسور من الدخل اللحظي تبقى على جهاز اللاعب فقط
+  cash: z.number().min(0).max(1e15).transform(Math.floor).optional(),
   gems: z.number().min(0).max(1e15).optional(),
   gold: z.number().min(0).max(1e15).optional(),
   hammers: z.number().min(0).max(1e15).optional(),

@@ -141,7 +141,7 @@ export function injectBRMethods(WorldMap) {
     const requestedGold = 100 + kills * 30;
     // 🛡️ المكافأة تُطلب من الخادم (حد أقصى يومي سيرفري) بدل تطبيقها محلياً
     // مباشرة — انظر server/logic/battleRoyaleRewards.js للتفاصيل
-    this._requestBRReward(requestedGems, requestedGold);
+    this._requestBRReward(requestedGems, requestedGold, kills);
     if (this._onBRMatchEnd) {
       this._onBRMatchEnd({ winner: true, kills, reason: "extraction", bonusGems: requestedGems, bonusGold: requestedGold });
     }
@@ -156,13 +156,24 @@ export function injectBRMethods(WorldMap) {
 
   /** يرسل طلب مكافأة BR للخادم — الموارد الفعلية تُضاف فقط بعد رد
    *  br_claim_reward_response (قد تُقصّ إن تجاوز اللاعب السقف اليومي) */
-  WorldMap.prototype._requestBRReward = function (gems, gold) {
-    this._sendWS({ type: "br_claim_reward", gems, gold, matchId: this._activeBrMatchId || null });
+  WorldMap.prototype._requestBRReward = function (gems, gold, kills = 0) {
+    // الخادم يتحقق من زمن المباراة ويحدّ القتلى بها؛ matchId للعرض فقط
+    this._sendWS({ type: "br_claim_reward", gems, gold, kills, matchId: this._activeBrMatchId || null });
   };
 
   /** يُستدعى من handleNetMessage عند وصول br_claim_reward_response */
   WorldMap.prototype._handleBRRewardResponse = function (msg) {
-    if (!msg.ok || !this.economy) return;
+    if (!msg.ok) {
+      const why = {
+        match_too_short: "المباراة قصيرة جدًا لاحتساب مكافأة",
+        no_active_match: "لم تُسجَّل بداية المباراة على الخادم",
+        match_expired: "انتهت مهلة المطالبة بمكافأة هذه المباراة",
+        daily_cap_reached: "بلغت الحد الأقصى اليومي لمكافآت المعركة الملكية",
+      }[msg.reason];
+      if (why && this.store) this.store.set('notification', { text: `⚠️ ${why}`, t: Date.now() });
+      return;
+    }
+    if (!this.economy) return;
     if (msg.grantedGems) this.economy.addRaw("gems", msg.grantedGems);
     if (msg.grantedGold) this.economy.addRaw("gold", msg.grantedGold);
     if (msg.capped && this.store) {

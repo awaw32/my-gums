@@ -2,7 +2,7 @@
 /**
  * config/images.missing.js
  * ---------------------------------------------------------------------------
- * رقعة إضافية (drop-in) لمفاتيح الصور الناقصة أو المكسورة في config/images.js
+ * مفاتيح صور إضافية لم تُسجَّل في config/images.js (كل الملفات المذكورة هنا موجودة على القرص)
  *
  * لماذا ملف منفصل؟ لأن المشروع يمنع تعديل الأصول/الملفات القائمة — هذا الملف
  * يُضاف فقط، ولا يغيّر سطرًا واحدًا في config/images.js.
@@ -20,7 +20,7 @@
     desertGemIcon: 'assets/images/resources/desertgem_32_hd.png'
   };
 
-  // وحدات جيش جديدة (تنتظر الصور من assets/prompts/generation-pack.json)
+  // صور وحدات جيش جاهزة لوحدات لم تُضف للعب بعد (انظر docs/ROADMAP.md: وحدات جيش إضافية)
   const PLAYER_UNITS = {
     'spearman-guard': 'assets/images/army/spearman_guard_96.png',
     'horse-lancer': 'assets/images/army/horse_lancer_96.png',
@@ -32,7 +32,7 @@
     'shield-bearer': 'assets/images/army/shield_bearer_96.png'
   };
 
-  // أعداء بلا صورة اليوم.
+  // صور الأعداء.
   // العُرف في المشروع: المفتاح kebab-case والملف snake_case
   // (سابقة قائمة: الملف scorpion_elite_96.png ← المفتاح "scorpion-elite").
   // المفتاح = معرّف العدو في server/data/enemies.js بعد تحويل _ إلى -
@@ -52,7 +52,7 @@
     'dark-sorcerer': 'assets/images/monsters/dark_sorcerer_96.png'
   };
 
-  // الزعماء الخمسة (صورهم موجودة في scratch/ لكنها غير مربوطة بالمشروع)
+  // الزعماء الخمسة
   const BOSSES = {
     'wadi-boss': 'assets/images/bosses/wadi_boss_96.png',
     'palace-boss': 'assets/images/bosses/palace_boss_96.png',
@@ -61,7 +61,7 @@
     'final-boss': 'assets/images/bosses/final_boss_96.png'
   };
 
-  // موارد بديلة عالية الجودة (البديل الحالي SVG مسطّح)
+  // نسخ عالية الجودة من أيقونات الموارد
   const RESOURCES_HD = {
     resourceWaterHD: 'assets/images/resources/water_32_hd.png',
     resourceSaltHD: 'assets/images/resources/salt_32_hd.png',

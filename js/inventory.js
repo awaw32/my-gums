@@ -431,9 +431,8 @@ export class InventoryManager {
       case 'arena_ticket':
         // 🎫 لا رسوم دخول للأنماط، فـ«دخول مجاني» بلا معنى — بدلًا منه: الغارة
         // التالية تبدأ بزعيم أضعف 25% (alliance-manager.startRaid)
+        if (this.economy) this.economy.arenaTicketReady = true;
         if (world) {
-          world._arenaTicket = true;
-          if (this.economy) this.economy.arenaTicketReady = true;
           if (world.store) world.store.set('notification', { text: `🎫 تذكرة الساحة: الغارة التالية بزعيم أضعف 25%!`, t: Date.now() });
         }
         break;

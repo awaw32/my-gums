@@ -617,6 +617,13 @@ async function init() {
       if (typeof srv.cash === "number") economy.cash = Math.max(economy.cash, srv.cash);
       if (typeof srv.gold === "number") economy.gold = Math.max(economy.gold, srv.gold);
       if (typeof srv.food === "number") economy.resources.food = Math.max(0, srv.food);
+      const offlineMaterials = srv.offlineMaterials && typeof srv.offlineMaterials === "object" ? srv.offlineMaterials : {};
+      const materialTotals = srv.materials && typeof srv.materials === "object" ? srv.materials : {};
+      for (const [res, total] of Object.entries(materialTotals)) {
+        if (typeof total === "number" && res in economy.resources) {
+          economy.resources[res] = Math.max(economy.resources[res] || 0, total);
+        }
+      }
       if (typeof srv.saveVersion === "number") window._playerSaveVersion = srv.saveVersion;
 
       const rewardsList = document.getElementById("offline-rewards-list");
@@ -638,6 +645,13 @@ async function init() {
         }
         if (oasisGold > 0) {
           rewardsList.innerHTML += `<div class="offline-reward-item"><span class="reward-icon">🪙</span><span class="reward-label">ذهب الواحات</span><span class="reward-amount">+${oasisGold.toLocaleString()}</span></div>`;
+        }
+        const MATERIAL_LABELS = { water: ["💧", "ماء المضخة"], leather: ["🟫", "جلود"], copper: ["🟠", "نحاس المنجم"], herbs: ["🌿", "أعشاب الواحات"] };
+        for (const [res, amount] of Object.entries(offlineMaterials)) {
+          const label = MATERIAL_LABELS[res];
+          const n = Number(amount) || 0;
+          if (!label || n <= 0) continue;
+          rewardsList.innerHTML += `<div class="offline-reward-item"><span class="reward-icon">${label[0]}</span><span class="reward-label">${label[1]}</span><span class="reward-amount">+${n.toLocaleString()}</span></div>`;
         }
         if (armyFood > 0) {
           rewardsList.innerHTML += `<div class="offline-reward-item"><span class="reward-icon">🌾</span><span class="reward-label">استهلاك الجيش</span><span class="reward-amount">-${armyFood.toLocaleString()}</span></div>`;
@@ -1878,6 +1892,7 @@ async function init() {
         world._requestBRReward(
           (result.bonusGems || 0) + 100 + (result.kills || 0) * 10,
           (result.bonusGold || 0) + 50 + (result.kills || 0) * 5,
+          result.kills || 0,
         );
       }
       if (reputation) {
