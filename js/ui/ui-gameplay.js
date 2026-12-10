@@ -342,11 +342,8 @@ GameUI.prototype._onLandsBuildingClick = function(id) {
   if (!b) return;
   const st = this._landsState[id];
   if (st.state === 'locked') {
-    const village = this.village.currentVillage;
-    if (village && this.economy.level < village.levelRequired) {
-      this._landsToast(b.name + ' • مقفل' + ` (يتطلب المستوى ${village.levelRequired})`);
-      return;
-    }
+    // شرط مستوى القرية يُفحص عند الانتقال إليها (village.canMoveToNext)؛ لا نكرره هنا
+    // حتى لا يُحبس لاعب انتقل سابقًا بشرط أقدم داخل قريته.
     // فتح المبنى: يتطلب محاربة الوحش وتكلفة البناء
     this.showBuildingModal(b, this._landsBuildingCard(id));
     return;

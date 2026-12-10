@@ -652,7 +652,7 @@ export const STORY_VILLAGES = [
     name: "قلعة الجبل",
     description: "قلعة محصنة على قمة الجبل",
     icon: "⛰️",
-    levelRequired: 5,
+    levelRequired: 15, // = مستوى نهاية فصل الأطلال (15): لا يصل اللاعب قرية قبل أن يستطيع إنهاء فصل التي قبلها
     chapterId: 3,
     moveCost: { gold: 2000, gems: 15 },
     bg: VILLAGE_BACKGROUNDS.mountain,
@@ -762,7 +762,7 @@ export const STORY_VILLAGES = [
     name: "سهول الريف",
     description: "سهول خصبة تغذي الإمبراطورية",
     icon: "🌾",
-    levelRequired: 10,
+    levelRequired: 30, // = مستوى نهاية فصل الجبل (30): لا يصل اللاعب قرية قبل أن يستطيع إنهاء فصل التي قبلها
     chapterId: 4,
     moveCost: { gold: 5000, gems: 30 },
     bg: VILLAGE_BACKGROUNDS.plains,
@@ -839,7 +839,7 @@ export const STORY_VILLAGES = [
     name: "قصر الملك",
     description: "قصر العرش الملكي - الهدف النهائي",
     icon: "👑",
-    levelRequired: 15,
+    levelRequired: 50, // = مستوى نهاية فصل السهول (50): لا يصل اللاعب قرية قبل أن يستطيع إنهاء فصل التي قبلها
     chapterId: 5,
     moveCost: { gold: 10000, gems: 50 },
     bg: VILLAGE_BACKGROUNDS.throne,
