@@ -117,7 +117,9 @@ function createPveModeRewards(deps) {
     const pData = memStore.get(username) || getDefaultPlayer(username);
     const state = getDailyState(pData);
 
-    if (Date.now() - (state.lastClaimAt || 0) < MIN_CLAIM_INTERVAL_MS) {
+    // التبريد لكل نمط على حدة: مكافأة في الحشد لا تحجب مكافأة الكهف أو الاستخراج
+    if (!state.lastClaimByMode || typeof state.lastClaimByMode !== "object") state.lastClaimByMode = {};
+    if (Date.now() - (state.lastClaimByMode[mode] || 0) < MIN_CLAIM_INTERVAL_MS) {
       return { ok: false, reason: "too_frequent" };
     }
 
@@ -132,6 +134,7 @@ function createPveModeRewards(deps) {
 
     applyGrant(pData, state, mode, granted);
     state.lastClaimAt = Date.now();
+    state.lastClaimByMode[mode] = state.lastClaimAt;
     pData.pveDailyRewards = state;
     memStore.set(username, pData);
     markDirty(username);

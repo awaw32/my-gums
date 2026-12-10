@@ -25,16 +25,69 @@ export function injectModesMethods(WorldMap) {
       default: return;
     }
     if (mode) {
+      this._snapshotBeforeMode();
       mode.init();
       this._activeMode = mode;
       this.enterWorldMap();
     }
   };
 
+  /**
+   * 🧱 عزل الأنماط: كل نمط يغيّر موقع القائد ودمه وسرعته وجيشه وحجم الخريطة،
+   * وعتاده يضيف بونصات. نحفظ الحالة قبل الدخول ونعيدها كما كانت عند الخروج،
+   * فلا يتسرّب شيء من نمط إلى العالم المفتوح أو إلى نمط آخر (كان القائد يعود
+   * بجيش النمط وموقعه وسرعة ثابتة 140، وبونصات العتاد تتراكم مع كل دخول).
+   */
+  WorldMap.prototype._snapshotBeforeMode = function () {
+    if (this._preModeState) return; // تبديل نمط داخل نمط: نُبقي لقطة العالم الأصلية
+    const l = this.leader || {};
+    this._preModeState = {
+      mode: this.mode,
+      W: this.W, H: this.H,
+      x: l.x, y: l.y, hp: l.hp, speed: l.speed,
+      upgradeDmg: l.upgradeDmg, upgradeDef: l.upgradeDef,
+      armyUnits: this.armyUnits,
+      equippedWeapon: this._equippedWeapon,
+      multiplier: this.economy ? this.economy.multiplier : undefined,
+      safeZone: this.safeZone,
+      // إحصاءات الجلسة تُحسب منها عقوبة موت العالم المفتوح: ما يُكسب في نمط لا يُخصم لاحقًا خارجه
+      sessionStats: this.sessionStats ? { ...this.sessionStats } : undefined,
+    };
+    // المنطقة الآمنة تخص الواحة في العالم المفتوح. الأنماط تبدأ القائد في وسط
+    // الخريطة، فكان يقف داخلها ويرى «اخرج منها لقتال الوحوش» في الحشد والاستخراج
+    this.safeZone = { x: -1e6, y: -1e6, w: 0, h: 0 };
+  };
+
+  WorldMap.prototype._restoreAfterMode = function () {
+    const s = this._preModeState;
+    this._preModeState = null;
+    if (!s) return;
+    this.W = s.W; this.H = s.H;
+    if (s.safeZone) this.safeZone = s.safeZone;
+    if (s.sessionStats) this.sessionStats = s.sessionStats;
+    if (this.leader) {
+      if (Number.isFinite(s.x)) this.leader.x = s.x;
+      if (Number.isFinite(s.y)) this.leader.y = s.y;
+      if (Number.isFinite(s.hp)) this.leader.hp = Math.min(this.leader.maxHp || s.hp, s.hp);
+      if (Number.isFinite(s.speed)) this.leader.speed = s.speed;
+      if (s.upgradeDmg !== undefined) this.leader.upgradeDmg = s.upgradeDmg;
+      if (s.upgradeDef !== undefined) this.leader.upgradeDef = s.upgradeDef;
+      this.leader.path = null;
+    }
+    if (Array.isArray(s.armyUnits)) this.armyUnits = s.armyUnits;
+    if (s.equippedWeapon !== undefined && this._equippedWeapon !== s.equippedWeapon) {
+      this._equippedWeapon = s.equippedWeapon;
+      if (this.syncWeaponVisuals) this.syncWeaponVisuals();
+    }
+    if (this.economy && s.multiplier !== undefined) this.economy.multiplier = s.multiplier;
+    this._loadoutItems = [];
+  };
+
   WorldMap.prototype.exitCurrentMode = function () {
     if (this._activeMode) {
       if (typeof this._activeMode.exit === 'function') this._activeMode.exit();
       this._activeMode = null;
+      this._restoreAfterMode();
     }
   };
 }

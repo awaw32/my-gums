@@ -406,18 +406,19 @@ GameUI.prototype._renderResearchTree = function() {
   const effects = this.researchTree.getEffects();
 
   let html = `<div class="research-effects-bar" style="background:var(--bg-card);border:1px solid var(--border-light);border-radius:14px;padding:10px;margin-bottom:12px;text-align:center;font-size:0.75rem">
-    <div style="font-weight:800;color:var(--gold);margin-bottom:4px">✨ تأثيرات البحوث النشطة</div>
+    <div style="font-weight:800;color:#7a4a0e;margin-bottom:4px">✨ تأثيرات البحوث النشطة</div>
     <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;color:var(--text-secondary)">
       ${effects.goldProduction ? `<span>🪙 إنتاج الذهب +${effects.goldProduction}%</span>` : ''}
       ${effects.defensePercent ? `<span>🛡️ دفاع +${effects.defensePercent}%</span>` : ''}
       ${effects.moveSpeedPercent ? `<span>⚡ سرعة +${effects.moveSpeedPercent}%</span>` : ''}
       ${effects.crystalProduction ? `<span>💠 فرصة جوهرة الصحراء +${effects.crystalProduction}%</span>` : ''}
+      ${!effects.goldProduction && !effects.defensePercent && !effects.moveSpeedPercent && !effects.crystalProduction ? '<span>لا توجد بحوث مفعّلة بعد</span>' : ''}
     </div>
   </div>`;
 
   for (const cat of categories) {
     html += `<div class="research-category" style="margin-bottom:14px">
-      <div class="research-cat-header" style="font-size:0.95rem;font-weight:800;color:var(--text-primary);margin-bottom:8px;display:flex;align-items:center;gap:6px">
+      <div class="research-cat-header" style="font-size:0.95rem;font-weight:800;color:#f6deb0;text-shadow:0 1px 2px rgba(0,0,0,0.5);margin-bottom:8px;display:flex;align-items:center;gap:6px">
         <span>${cat.icon}</span><span>${cat.name}</span>
       </div>
       <div class="research-skills-grid" style="display:flex;flex-direction:column;gap:8px">`;

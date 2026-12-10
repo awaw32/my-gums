@@ -989,6 +989,9 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
     return;
   }
 
+  // كل نمط له عتاده الخاص
+  loadoutMgr.setMode?.(modeName);
+
   // تجهيز واجهة الشنطة
   const modeNames = { extraction: 'استخراج الذهب', horde: 'الحشد', cave: 'الكهف' };
   const modeIcons = { extraction: '🪙', horde: '🌊', cave: '🕯️' };
@@ -1070,7 +1073,7 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
   }).join('، ') || '—';
   
   // معلومات الترقية
-  const craftCostDesc = hasBag && !loadoutMgr.isMaxLevel 
+  const craftCostDesc = !loadoutMgr.isMaxLevel
     ? loadoutMgr.getCraftCostDescription() 
     : '';
   const canCraftOrUpgrade = loadoutMgr.canCraftBag();
@@ -1123,7 +1126,13 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
         <span class="lod-upgrade-cost">⬆️ ${craftCostDesc}</span>
         <button class="lod-craft-btn" id="loadout-craft-btn" ${canCraftOrUpgrade ? '' : 'disabled'}>ترقية</button>
       </div>`
-    : (hasBag ? `<div class="loadout-upgrade-row loadout-maxed">👑 المستوى الأقصى!</div>` : '');
+    : (hasBag
+      ? `<div class="loadout-upgrade-row loadout-maxed">👑 المستوى الأقصى!</div>`
+      // بلا شنطة لم يكن هناك أي زر لصنعها، فيبقى نظام العتاد مقفلًا للأبد
+      : `<div class="loadout-upgrade-row">
+          <span class="lod-upgrade-cost">🔨 ${craftCostDesc}</span>
+          <button class="lod-craft-btn" id="loadout-craft-btn" ${canCraftOrUpgrade ? '' : 'disabled'}>اصنع الشنطة</button>
+        </div>`);
   
   overlay.innerHTML = overlay.innerHTML
     .replace('{{BAG_INFO}}', bagInfoHtml)
@@ -1220,11 +1229,6 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
 
 /** الدخول المباشر للنمط (بعد تطبيق العتاد) */
 GameUI.prototype._enterModeDirect = function(modeName) {
-  // تطبيق العتاد على العالم قبل الدخول
-  const loadoutMgr = window._loadoutManager;
-  if (loadoutMgr && this.world) {
-    loadoutMgr.applyToWorld(this.world);
-  }
   
   // إخفاء واجهة شاشة الحرب إذا كانت مفتوحة
   const warOverlay = document.querySelector('.screen-panel');
@@ -1255,6 +1259,10 @@ GameUI.prototype._enterModeDirect = function(modeName) {
   
   if (this.world) {
     this.world.switchToMode(modeName);
+    // العتاد يُطبَّق بعد بدء النمط: init() يعيد بناء الجيش ويملأ الدم، فكان يمحو
+    // بونص الخوذة والعلاج لو طُبّقا قبله
+    const loadoutMgr = window._loadoutManager;
+    if (loadoutMgr && this.world._activeMode) loadoutMgr.applyToWorld(this.world, modeName);
   }
   
   const notif = modeNotifications[modeName];

@@ -240,12 +240,12 @@ describe("LoadoutManager - 🎒 نظام الشنطة", () => {
     loadout.bagLevel = 2; // 4 عناصر
     inventory.addItem("bandage", 5);
     inventory.addItem("heal_potion", 3);
-    inventory.addItem("xp_scroll", 2);
+    inventory.addItem("desert_shield", 2);
     inventory.addItem("power_gem", 1);
 
     expect(loadout.equipItem("bandage", "extraction")).toBe(true);
     expect(loadout.equipItem("heal_potion", "extraction")).toBe(true);
-    expect(loadout.equipItem("xp_scroll", "extraction")).toBe(true);
+    expect(loadout.equipItem("desert_shield", "extraction")).toBe(true);
     expect(loadout.equipItem("power_gem", "extraction")).toBe(true);
     // 5th item should fail
     expect(loadout.equipItem("bandage", "extraction")).toBe(false);
@@ -376,5 +376,55 @@ describe("LoadoutManager - 🎒 نظام الشنطة", () => {
     expect(LoadoutManager.BAG_CRAFT_COSTS[1]).toEqual({ gold: 50, food: 30, leather: 5 });
     expect(LoadoutManager.BAG_CRAFT_COSTS[3]).toEqual({ gold: 400, food: 120, leather: 30, copper: 15, herbs: 5 });
     expect(LoadoutManager.BAG_CRAFT_COSTS[5]).toEqual({ gold: 1500, food: 500, leather: 120, copper: 60, herbs: 30, gems: 20 });
+  });
+
+  // ════════════════════════════════════════════
+  //  عتاد مستقل لكل نمط
+  // ════════════════════════════════════════════
+
+  it("عتاد كل نمط مستقل عن الأنماط الأخرى", () => {
+    loadout.bagLevel = 3;
+    inventory.addItem("bandage", 2);
+    inventory.addItem("fire_sword", 1);
+    loadout.setMode("horde");
+    loadout.equipWeapon("w1");
+    loadout.equipItem("fire_sword", "horde");
+    loadout.setMode("extraction");
+    expect(loadout.equippedWeapons).toEqual([]);
+    expect(loadout.equippedItems).toEqual([]);
+    loadout.equipItem("bandage", "extraction");
+    loadout.setMode("horde");
+    expect(loadout.equippedWeapons).toEqual(["w1"]);
+    expect(loadout.equippedItems).toEqual(["fire_sword"]);
+  });
+
+  it("الحفظ القديم (قائمة واحدة) يُوزَّع على الأنماط ويُنقّى حسب كل نمط", () => {
+    loadout.loadState({ bagLevel: 3, equippedWeapons: ["w1"], equippedItems: ["bandage", "fire_sword", "xp_scroll"] });
+    loadout.setMode("extraction");
+    expect(loadout.equippedItems).toEqual(["bandage"]);
+    loadout.setMode("horde");
+    expect(loadout.equippedItems).toEqual(["bandage", "fire_sword"]);
+    const again = new LoadoutManager(economy, inventory, army);
+    again.loadState(loadout.getSaveData());
+    again.setMode("horde");
+    expect(again.equippedItems).toEqual(["bandage", "fire_sword"]);
+  });
+
+  it("لفافة الخبرة لم تعد عنصر شنطة (كانت تمنح خبرة مع كل دخول بلا استهلاك)", () => {
+    for (const tags of Object.values(LoadoutManager.MODE_ITEM_TAGS)) expect(tags).not.toContain("xp_scroll");
+  });
+
+  it("tick يستهلك عنصر علاج مجهّز عند انخفاض الدم تحت 35%", () => {
+    loadout.bagLevel = 1;
+    inventory.addItem("heal_potion", 2);
+    inventory.useItem = (id, world) => { inventory.items[id].count--; world.leader.hp += 50; return true; };
+    loadout.equipItem("heal_potion", "cave");
+    const world = { _activeMode: {}, leader: { hp: 20, maxHp: 100 } };
+    expect(loadout.tick(world, 0.1)).toBe(true);
+    expect(world.leader.hp).toBe(70);
+    expect(inventory.items.heal_potion.count).toBe(1);
+    world.leader.hp = 10;
+    expect(loadout.tick(world, 0.1)).toBe(false); // تبريد 3 ثوانٍ
+    expect(loadout.tick(world, 3)).toBe(true);
   });
 });

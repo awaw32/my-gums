@@ -30,7 +30,11 @@ export function injectWipeHudMethods(WorldMap) {
       const returnBtn = document.getElementById("pvp-defeat-return-btn");
       if (returnBtn && returnBtn._pvpCountdown) { clearInterval(returnBtn._pvpCountdown); returnBtn._pvpCountdown = null; }
     }
-    const lost = this.sessionStats.coinsEarned;
+    // 🧱 داخل أنماط الحرب لكل نمط عقوبة موته الخاصة (الاستخراج: الذهب المحمول،
+    // الكهف: الجوهرات النادرة، الحشد: نهاية الجولة). عقوبة العالم المفتوح (خصم
+    // النقد، وخصم الخادم 15% ذهب و50% ماء مع صندوق موت على الخريطة) لا تخصّها.
+    const inWarMode = !!this._activeMode;
+    const lost = inWarMode ? 0 : this.sessionStats.coinsEarned;
     const killed = this.sessionStats.kills;
     if (this.economy && lost > 0) {
       this.economy.addRaw("cash", -lost);
@@ -40,7 +44,7 @@ export function injectWipeHudMethods(WorldMap) {
     // 💀 خوف الخسارة — إذا مات اللاعب خارج الواحة، يُخصم -15% ذهب و-50% ماء
     // فعلياً على الخادم (سيرفر-موثوق)، وينشأ صندوق (death_crate) مكان الموت
     // يظهر للجميع 3 دقائق. لا يُطبَّق أي خصم هنا على العميل مباشرة — فقط إشعار.
-    if (!this.isInSafeZone(this.leader.x, this.leader.y)) {
+    if (!inWarMode && !this.isInSafeZone(this.leader.x, this.leader.y)) {
       this._sendWS({ type: "player_died", x: this.leader.x, y: this.leader.y });
       if (this.store) this.store.set('notification', { text: "😱 سقطت أمتعتك! عد قبل 3 دقائق!", t: Date.now() });
     }
@@ -51,7 +55,7 @@ export function injectWipeHudMethods(WorldMap) {
     this.leader.path = null;
     this.initArmyUnits(8);
     if (!modeHandledScreen) this._showWipeScreen(lost, killed);
-    if (this.store) this.store.set('notification', { text: `💀 هُزمت! خسرت ${lost} 💵`, t: Date.now() });
+    if (this.store) this.store.set("notification", { text: inWarMode ? "💀 هُزمت!" : `💀 هُزمت! خسرت ${lost} 💵`, t: Date.now() });
     if (this._onWipe) this._onWipe(lost, killed);
   };
 
