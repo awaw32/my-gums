@@ -524,6 +524,7 @@ GameUI.prototype.renderWar = function() {
 
 /** 🏆 بطاقة موسم الحرب: النقاط، مراحل الجوائز، والأيام المتبقية (البيانات من الخادم) */
 GameUI.prototype.renderWarSeason = function() {
+  this._renderWarBests();
   const el = document.getElementById("war-season-card");
   if (!el) return;
   const s = this.world?._warSeason;
@@ -559,6 +560,22 @@ GameUI.prototype.renderWarSeason = function() {
       this.world?._sendWS?.({ type: "war_season_claim", tier: Number(btn.dataset.tier) });
     });
   });
+};
+
+/** سطر صغير على بطاقة كل نمط: أفضل رقم وحالة تحدي اليوم */
+GameUI.prototype._renderWarBests = function() {
+  const prog = window._loadoutManager?.progress;
+  if (!prog) return;
+  const challenges = prog.getDailyChallenges();
+  for (const m of ["extraction", "horde", "cave"]) {
+    const el = document.getElementById(`war-best-${m}`);
+    if (!el) continue;
+    const st = prog.get(m) || {};
+    const best = m === "horde" ? `🏆 موجة ${st.bestWave || 0}` : m === "cave" ? `🏆 طابق ${st.bestDepth || 0}` : `🏆 ${formatNumber(st.bestDeposited || 0)} 🪙`;
+    const c = challenges.find(x => x.mode === m);
+    const ch = c ? (c.claimed ? "🎯 ✅" : `🎯 ${c.progress}/${c.target}`) : "";
+    el.textContent = `${best}  ·  ${ch}`;
+  }
 };
 
 GameUI.prototype._renderTribalWarSection = function() {
