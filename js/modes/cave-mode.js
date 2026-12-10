@@ -1,5 +1,8 @@
 import { calculateEnemyPower } from "../enemies.js";
 import { showModeResultScreen } from "../ui/context-menu.js";
+import { updateModeHud, showModeBanner, drawPointer } from "../ui/mode-hud.js";
+
+const MAX_DEPTH = 10;
 
 export class CaveMode {
   constructor(world) {
@@ -65,11 +68,15 @@ export class CaveMode {
     this._spawnCaveMonsters();
     this._placeCaveTreasures();
     this._createCaveExit();
-    w.worldFx.push({
-      x: w.leader.x, y: w.leader.y - 30,
-      text: "🕯️ دخلت الكهف! استكشف واجمع الكنوز!",
-      color: "#f39c12", life: 3, maxLife: 3
-    });
+    this._floorTotal = w.monsters.length;
+    this._applyDepthLight();
+    showModeBanner("🕯️ الكهف", "طهّر كل طابق لتنزل أعمق · جوهرة نادرة تفتح بوابة الخروج", "purple", 2800);
+  }
+
+  /** 🔦 كلما نزلت أعمق ضاق ضوء الشعلة واشتد الظلام */
+  _applyDepthLight() {
+    this._torchRadius = Math.max(72, 130 - (this._caveDepth - 1) * 6);
+    this._darknessAlpha = Math.min(0.88, 0.55 + this._caveDepth * 0.03);
   }
 
   _generateCaveTerrain() {
@@ -149,10 +156,10 @@ export class CaveMode {
   }
 
   /** الخادم قرر أن الصندوق يحوي جوهرة نادرة */
-  onRareChest(pos) {
+  onRareChest(_pos) {
     this._rareItemsCollected++;
     this.world._reportModeStats?.("cave", { depth: this._caveDepth, rare: this._rareItemsCollected });
-    this.world.worldFx.push({ x: pos.x, y: pos.y - 25, text: "💎 جوهرة الكهف النادرة!", color: "#9b59b6", life: 2, maxLife: 2 });
+    this._announceRare();
   }
 
   _placeCaveTreasures() {
@@ -203,8 +210,7 @@ export class CaveMode {
     if (!this._caveActive) return;
     const w = this.world;
 
-    // تحديث الظلام
-    this._darknessAlpha = Math.min(0.55, 0.3 + this._caveDepth * 0.05 + 0.2);
+    // الظلام يُضبط مع كل طابق في _applyDepthLight
 
     // نبض برك الحمم
     for (const p of this._lavaPools) {
@@ -240,9 +246,11 @@ export class CaveMode {
     }
     this._tunnelCooldown = (this._tunnelCooldown || 0) - dt;
 
-    // ضرر برك الحمم
+    // ضرر برك الحمم (والتحذير عند الاقتراب يظهر كتوهج على حواف الشاشة)
+    this._nearLava = false;
     for (const p of this._lavaPools) {
       const dist = Math.hypot(w.leader.x - p.x, w.leader.y - p.y);
+      if (dist < p.radius + 60) this._nearLava = true;
       if (dist < p.radius) {
         w.damageHero(8 * dt);
         if (Math.random() < 0.1) {
@@ -302,22 +310,14 @@ export class CaveMode {
     // 🏆 هزيمة حارس الكهف الأخير = شرط فوز حقيقي وواضح
     if (monster._caveFinalBoss) {
       this._caveVictoryAchieved = true;
-      w.worldFx.push({
-        x: monster.x, y: monster.y - 30,
-        text: "🏆 هزمت حارس الكهف الأخير! اذهب للخروج لمضاعفة مكافأتك",
-        color: "#FFD700", life: 3.5, maxLife: 3.5
-      });
+      if (w.engine) w.engine.shake(12, 0.4);
+      showModeBanner("🏆 سقط حارس الكهف!", "اخرج من البوابة 🚪 لمكافأة مضاعفة", "gold", 3000);
     }
 
     // كنز نادر من وحوش الكهف
     if (Math.random() < 0.15) {
-      const rareItem = `💎 جوهرة الكهف النادرة!`;
       this._rareItemsCollected++;
-      w.worldFx.push({
-        x: monster.x, y: monster.y - 25,
-        text: rareItem,
-        color: "#9b59b6", life: 2, maxLife: 2
-      });
+      this._announceRare();
     }
     // التقدم للعمق التالي عند قتل كل الوحوش
     // نستخدم timer بدلاً من setTimeout لضمان الدقة
@@ -325,6 +325,11 @@ export class CaveMode {
     if (aliveMonsters === 0 && this._caveActive && this._caveDepth < 10) {
       this._goDeeperTimer = 1.5; // 1.5 ثانية تأخير
     }
+  }
+
+  _announceRare() {
+    const first = this._rareItemsCollected === 1;
+    showModeBanner(`💎 جوهرة نادرة (${this._rareItemsCollected})`, first ? "بوابة الخروج 🚪 فُتحت — أو انزل أعمق لمكافأة أكبر" : "تخسرها كلها إن سقطت قبل الخروج", "purple", 2200);
   }
 
   _goDeeper() {
@@ -339,12 +344,11 @@ export class CaveMode {
     w.treasureChests = w.treasureChests.filter(c => !c.opened);
     this._placeCaveTreasures();
     w._reportModeStats?.("cave", { depth: this._caveDepth, rare: this._rareItemsCollected });
+    this._applyDepthLight();
     this._spawnCaveMonsters();
-    w.worldFx.push({
-      x: w.leader.x, y: w.leader.y - 30,
-      text: `⬇️ العمق ${this._caveDepth}! الوحوش أقوى!`,
-      color: "#ff4444", life: 2, maxLife: 2
-    });
+    this._floorTotal = w.monsters.length;
+    if (this._caveDepth >= MAX_DEPTH) showModeBanner("🐉 الطابق الأخير", "حارس الكهف ينتظرك… ويرى في الظلام", "red", 3000);
+    else showModeBanner(`⬇️ العمق ${this._caveDepth}`, "الظلام أشد… والوحوش أقوى", "purple", 2200);
   }
 
   _exitCave() {
@@ -475,74 +479,47 @@ export class CaveMode {
     ctx.fillRect(0, 0, w.W, w.H);
   }
 
-  drawUI(ctx) {
+  /** 🎮 بطاقة الكهف (DOM) + سهم نحو البوابة إن فُتحت ونحو أقرب صندوق لم يُفتح */
+  drawUI(ctx, cam) {
     const w = this.world;
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const dpr = window.devicePixelRatio || 1;
-    ctx.scale(dpr, dpr);
-    const cw = ctx.canvas.width / dpr;
-    // 🛡️ إزاحة رأسية بمقدار ارتفاع الشريط العلوي (أطول حالة: 64px) + هامش، كي لا يُخفي الشريط أعلى اللوحة
-    const oy = 62;
-
-    // لوحة الكهف (أعلى يسار)
-    ctx.fillStyle = "rgba(0,0,0,0.7)";
-    ctx.fillRect(8, 8 + oy, 200, this._caveVictoryAchieved ? 105 : 85);
-
-    ctx.fillStyle = "#f39c12";
-    ctx.font = "bold 13px Cairo, sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(`🕯️ العمق ${this._caveDepth}${this._caveDepth >= 10 ? " (أخير)" : ""}`, 14, 28 + oy);
-
-    ctx.fillStyle = "#e74c3c";
-    ctx.font = "bold 11px Cairo, sans-serif";
-    ctx.fillText(`⚔️ ${this._caveMonstersKilled} قتلى`, 14, 48 + oy);
-
-    ctx.fillStyle = "#9b59b6";
-    ctx.fillText(`💎 كنوز نادرة: ${this._rareItemsCollected}`, 14, 68 + oy);
-
-    ctx.fillStyle = "#fdcb6e";
-    ctx.fillText(`🏆 ${this._caveScore} نقطة`, 14, 88 + oy);
-
-    if (this._caveVictoryAchieved) {
-      ctx.fillStyle = "#FFD700";
-      ctx.font = "bold 11px Cairo, sans-serif";
-      ctx.fillText("🏆 انتصار! المكافأة مضاعفة عند الخروج", 14, 106 + oy);
+    const alive = w.monsters.filter(m => m.alive !== false).length;
+    const total = Math.max(1, this._floorTotal || alive || 1);
+    const canLeave = this._rareItemsCollected > 0 || this._caveVictoryAchieved;
+    const finalFloor = this._caveDepth >= MAX_DEPTH;
+    let objective;
+    if (!this._caveActive) objective = "انتهت الرحلة";
+    else if (this._caveVictoryAchieved) objective = "🏆 اخرج من البوابة 🚪 لمكافأة مضاعفة";
+    else if (this._goDeeperTimer > 0) objective = "⬇️ النزول للطابق التالي…";
+    else if (alive > 0) objective = `${finalFloor ? "🐉 اهزم الحارس" : "طهّر الطابق"}: ${alive} متبقٍ${canLeave ? " · أو اخرج 🚪" : ""}`;
+    else objective = finalFloor ? "اخرج من البوابة 🚪" : "⬇️ انزل أعمق";
+    const chips = [
+      { icon: "💎", text: this._rareItemsCollected, hot: this._rareItemsCollected > 0 },
+      { icon: "⚔️", text: this._caveMonstersKilled },
+      { icon: "🏆", text: this._caveScore },
+    ];
+    if (this._caveVictoryAchieved) chips.push({ icon: "✖️2", text: "مكافأة", hot: true });
+    const hpRatio = w.leader?.maxHp ? w.leader.hp / w.leader.maxHp : 1;
+    updateModeHud({
+      bigLabel: "العمق",
+      big: `${this._caveDepth}/${MAX_DEPTH}`,
+      objective,
+      progress: 1 - alive / total,
+      chips,
+      alert: hpRatio < 0.3 ? "danger" : this._nearLava ? "warn" : "none",
+    });
+    if (!this._caveActive || !w.leader) return;
+    if (canLeave && this._caveExit) {
+      drawPointer(ctx, cam, w.leader, this._caveExit, { icon: "🚪", color: "#2ecc71", radius: 84 });
     }
-
-    // إرشاد الخروج — مرسوم بشكل منفصل أسفل اللوحة لتفادي أي تداخل
-    if (this._caveExit && this._rareItemsCollected > 0) {
-      const dist = Math.hypot(w.leader.x - this._caveExit.x, w.leader.y - this._caveExit.y);
-      const exitY = 125 + oy;
-      if (dist > 100) {
-        ctx.fillStyle = "rgba(39, 174, 96, 0.95)";
-        ctx.font = "bold 11px Cairo, sans-serif";
-        ctx.textAlign = "left";
-        ctx.fillText("🚪 بوابة الخروج مفتوحة (أسفل الخريطة)", 14, exitY);
-      } else {
-        ctx.fillStyle = "rgba(46, 204, 113, 1)";
-        ctx.font = "bold 12px Cairo, sans-serif";
-        ctx.textAlign = "left";
-        ctx.fillText("🚪 اضغط للخروج واستلام الكنوز!", 14, exitY);
-      }
+    // 📦 أقرب صندوق مغلق — الظلام يخفيه، فالسهم دليل الاستكشاف
+    let best = null;
+    let bestD = Infinity;
+    for (const c of w.treasureChests || []) {
+      if (c.opened) continue;
+      const d = Math.hypot(c.x - w.leader.x, c.y - w.leader.y);
+      if (d < bestD) { bestD = d; best = c; }
     }
-
-    // إظهار مؤشر الخروج على الشاشة إذا كان بعيداً
-    if (this._caveExit && this._caveActive) {
-      const dist = Math.hypot(w.leader.x - this._caveExit.x, w.leader.y - this._caveExit.y);
-      if (dist > 150) {
-        const angle = Math.atan2(this._caveExit.y - w.leader.y, this._caveExit.x - w.leader.x);
-        const arrowX = cw / 2 + Math.cos(angle) * 60;
-        const arrowY = ctx.canvas.height / (dpr * 2) + Math.sin(angle) * 60;
-        ctx.fillStyle = `rgba(46, 204, 113, ${0.5 + Math.sin(Date.now() * 0.005) * 0.3})`;
-        ctx.font = "24px sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("🚪", arrowX, arrowY);
-      }
-    }
-
-    ctx.restore();
+    if (best) drawPointer(ctx, cam, w.leader, best, { icon: "📦", color: "#c39bff", radius: 58, minDist: 150 });
   }
 
   exit() {

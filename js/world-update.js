@@ -195,6 +195,6 @@ export function injectUpdateMethods(WorldMap) {
     this.drawSandstormOverlay(ctx);
     this.drawPvPMenu(ctx, cam);
     // 🛡️ واجهة BR (المؤقت/اللاعبون/القتلى) عنصر DOM واحد فقط (#br-timer/#br-players/#br-kills) — لا نسخة مكررة على الـ canvas
-    if (this._activeMode) this._activeMode.drawUI(ctx);
+    if (this._activeMode) this._activeMode.drawUI(ctx, cam);
   };
 }

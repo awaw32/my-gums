@@ -1,4 +1,15 @@
 import { showModeResultScreen } from "../ui/context-menu.js";
+import { updateModeHud, showModeBanner, formatClock, drawPointer } from "../ui/mode-hud.js";
+
+/** ⚡ الاندفاع الأخير: آخر 60 ثانية تُضاعف قيمة التسليم ×1.5 */
+const RUSH_SECONDS = 60;
+const RUSH_MULT = 1.5;
+/** 🎒 تسليم ثقيل: حقيبة ممتلئة 75%+ = +25% (الطمع يُكافأ… والوحوش تلاحظك أبعد) */
+const HEAVY_RATIO = 0.75;
+const HEAVY_MULT = 1.25;
+/** 🔗 سلسلة التسليم: +10% لكل تسليم متتالٍ بلا موت، حتى +50% */
+const STREAK_STEP = 0.1;
+const STREAK_MAX = 5;
 
 export class ExtractionMode {
   // Extraction mode constants:
@@ -45,6 +56,8 @@ export class ExtractionMode {
     this._extractionTimer = this._extractionTimeLimit;
     this._extractionActive = true;
     this._trips = 0;
+    this._streak = 0;
+    this._rushAnnounced = false;
     this._runRecorded = false;
     // 🏆 المستوى والتطويرات تبقى بين الجولات (كانت تبدأ من الصفر في كل دخول)
     const saved = this.progress?.get("extraction");
@@ -70,6 +83,17 @@ export class ExtractionMode {
     this._placeDepositZone();
 
     this.worldFx_before = w.worldFx;
+    showModeBanner("🪙 استخراج الذهب", "اجمع من الوحوش وسلّم قبل نهاية الوقت · الحقيبة الممتلئة تُكافأ أكثر", "gold", 2800);
+  }
+
+  /** مضاعف التسليم الحالي ومكوّناته (يُعرض في الواجهة قبل التسليم) */
+  _depositBonus() {
+    const weight = this._carryingGold / this._getMaxBag();
+    const heavy = weight >= HEAVY_RATIO;
+    const rush = this._extractionTimer <= RUSH_SECONDS;
+    const streak = Math.min(this._streak || 0, STREAK_MAX);
+    const mult = (heavy ? HEAVY_MULT : 1) * (rush ? RUSH_MULT : 1) * (1 + streak * STREAK_STEP);
+    return { mult, heavy, rush, streak };
   }
 
   _spawnExtractionMonsters() {
@@ -199,6 +223,11 @@ export class ExtractionMode {
     const w = this.world;
 
     this._extractionTimer -= dt;
+    if (!this._rushAnnounced && this._extractionTimer <= RUSH_SECONDS && this._extractionTimer > 0) {
+      this._rushAnnounced = true;
+      if (w.engine) w.engine.shake(6, 0.25);
+      showModeBanner("⚡ الاندفاع الأخير!", `دقيقة واحدة · كل تسليم ×${RUSH_MULT}`, "red", 2600);
+    }
     if (this._extractionTimer <= 0) {
       this._extractionActive = false;
       this._recordRun();
@@ -235,15 +264,16 @@ export class ExtractionMode {
     const speedMult = Math.max(0.4, 1 - weight * 0.6);
     w.leader.speed = this._getBaseSpeed() * speedMult;
 
-    // تحديث الوحوش المسالمة
+    // تحديث الوحوش المسالمة — 💰 كلما ثقلت الحقيبة لاحظتك الوحوش من أبعد (حتى ×2)
+    const noticeRadius = this._peacefulRadius * (1 + weight);
     for (const m of w.monsters) {
       if (!m.alive) continue;
       const dist = Math.hypot(m.x - w.leader.x, m.y - w.leader.y);
-      if (dist < this._peacefulRadius) {
+      if (dist < noticeRadius) {
         // التحذير مرة عند تحوّل الوحش لعدواني (كان يُضاف كل إطار: عشرات النصوص في الثانية)
         if (m._peaceful) w.worldFx.push({ x: m.x, y: m.y - 15, text: "⚠️", color: "#ff6b6b", life: 0.5, maxLife: 0.5 });
         m._peaceful = false;
-      } else if (dist > this._peacefulRadius * 2) {
+      } else if (dist > noticeRadius * 2) {
         m._peaceful = true;
       }
     }
@@ -260,30 +290,15 @@ export class ExtractionMode {
     // تحديث نبض نقطة التسليم
     this._depositZonePulse = (this._depositZonePulse || 0) + dt;
 
-    // سهم إرشادي لنقطة التسليم (مرسوم مباشرة)
-    if (this._depositZone && this._carryingGold > 0) {
-      const dz = this._depositZone;
-      const dist = Math.hypot(w.leader.x - dz.x, w.leader.y - dz.y);
-      if (dist > 200) {
-        const angle = Math.atan2(dz.y - w.leader.y, dz.x - w.leader.x);
-        const indicatorX = w.leader.x + Math.cos(angle) * 80;
-        const indicatorY = w.leader.y + Math.sin(angle) * 80;
-        if (Math.random() < 0.03) {
-          w.worldFx.push({
-            x: indicatorX, y: indicatorY,
-            text: "📍", color: "#4cd964",
-            life: 1.2, maxLife: 1.2
-          });
-        }
-      }
-    }
+    // سهم نقطة التسليم يُرسم في drawUI (drawPointer)
   }
 
   _depositGold() {
     if (this._carryingGold <= 0) return;
     const w = this.world;
     const rewardMult = 1 + (this._currentUpgrades.depositReward - 1) * 0.25;
-    const deposited = Math.floor(this._carryingGold * rewardMult);
+    const bonus = this._depositBonus();
+    const deposited = Math.floor(this._carryingGold * rewardMult * bonus.mult);
     this._totalDeposited += deposited;
     const xpGain = Math.floor(deposited * 0.5);
     // 🛡️ الذهب/الخبرة الحقيقيان يُطلبان من الخادم بدل تطبيقهما محلياً مباشرة —
@@ -307,7 +322,9 @@ export class ExtractionMode {
         });
       }, i * 100);
     }
-    w.worldFx.push({ x: w.leader.x, y: w.leader.y, text: `✅ سلمت ${deposited} 🪙!`, color: "#4cd964", life: 2.5, maxLife: 2.5 });
+    const tags = [bonus.heavy && "🎒 ثقيل", bonus.rush && "⚡ اندفاع", bonus.streak > 0 && `🔗 سلسلة ${bonus.streak + 1}`].filter(Boolean);
+    showModeBanner(`✅ +${deposited} 🪙`, tags.length ? `${tags.join(" · ")} · ×${bonus.mult.toFixed(2)}` : "سلّم أكثر في المرة القادمة لمضاعف أعلى", "green", 1800);
+    this._streak = (this._streak || 0) + 1;
     w.sessionStats.coinsEarned += deposited;
     this._carryingGold = 0;
     this._trips = (this._trips || 0) + 1;
@@ -367,6 +384,7 @@ export class ExtractionMode {
   }
 
   onWipe() {
+    this._streak = 0;
     if (this._carryingGold > 0) {
       const lost = this._carryingGold;
       this._carryingGold = 0;
@@ -387,61 +405,39 @@ export class ExtractionMode {
     return 140 + (this._currentUpgrades.speed - 1) * 12;
   }
 
-  drawUI(ctx) {
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const dpr = window.devicePixelRatio || 1;
-    ctx.scale(dpr, dpr);
-    // 🛡️ إزاحة رأسية بمقدار ارتفاع الشريط العلوي كي لا يُخفي الشريط أعلى اللوحة
-    const oy = 62;
-
-    // شريط الحالة أعلى اليسار (بمنأى عن لوحة اللاعبين/الخريطة المصغّرة على اليمين)
-    const isNarrow = window.innerWidth < 460;
-    const panelW = isNarrow ? 168 : 220;
-    ctx.fillStyle = "rgba(18, 12, 6, 0.72)";
-    ctx.fillRect(8, 8 + oy, panelW, 118);
-
-    ctx.fillStyle = "#FFD700";
-    ctx.font = "bold 13px Cairo, sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(`🪙 ${this._carryingGold}/${this._getMaxBag()}`, 14, 28 + oy);
-
-    ctx.fillStyle = "#4cd964";
-    ctx.font = "bold 11px Cairo, sans-serif";
-    ctx.fillText(`✅ المسلَّم: ${this._totalDeposited}`, 14, 48 + oy);
-
-    ctx.fillStyle = "#ff8585";
-    const mins = Math.floor(this._extractionTimer / 60);
-    const secs = Math.floor(this._extractionTimer % 60);
-    ctx.fillText(`⏱ ${mins}:${secs.toString().padStart(2, '0')}`, 14, 68 + oy);
-
-    ctx.fillStyle = "#e6dcff";
-    ctx.fillText(`📦 الحقيبة Lv.${this._currentUpgrades.bagSize}`, 14, 88 + oy);
-
-    ctx.fillStyle = "#ffe082";
-    ctx.fillText(`🏆 المستوى ${this._extractionLevel}`, 14, 108 + oy);
-
-    // شريط XP للاستخراج (تحت شريط الذهب)
-    const xpW = panelW - 20;
-    const xpH = 6;
-    const xpX = 18;
-    const xpY = 118 + oy;
-    const xpRatio = this._extractionXp / this._extractionXpToNext;
-    ctx.fillStyle = "rgba(0,0,0,0.5)";
-    ctx.fillRect(xpX, xpY, xpW, xpH);
-    ctx.fillStyle = "#a29bfe";
-    ctx.fillRect(xpX, xpY, xpW * Math.min(1, xpRatio), xpH);
-
-    // شريط الوزن (تأثير الوزن على السرعة)
-    const weightRatio = this._carryingGold / this._getMaxBag();
-    if (weightRatio > 0.5) {
-      ctx.fillStyle = `rgba(255, 107, 107, ${(weightRatio - 0.5) * 0.5})`;
-      ctx.font = "bold 10px Cairo, sans-serif";
-      ctx.textAlign = "left";
-      ctx.fillText(`⚖️ ${Math.floor(weightRatio * 100)}%`, 14, 138 + oy);
+  /** 🎮 بطاقة الاستخراج (DOM) + سهم نحو نقطة التسليم ما دمت تحمل ذهبًا */
+  drawUI(ctx, cam) {
+    const w = this.world;
+    const max = this._getMaxBag();
+    const weight = this._carryingGold / max;
+    const b = this._depositBonus();
+    const t = this._extractionTimer;
+    const dz = this._depositZone;
+    const dist = dz && w.leader ? Math.round(Math.hypot(w.leader.x - dz.x, w.leader.y - dz.y) / 10) : 0;
+    const objective = !this._extractionActive
+      ? "انتهت الجولة"
+      : this._carryingGold > 0
+        ? `📍 سلّم ${this._carryingGold} 🪙 · ${dist} م · المضاعف ${b.mult.toFixed(2)}`
+        : "⚔️ اصطد الوحوش واجمع الذهب";
+    const chips = [
+      { icon: "🎒", text: `${this._carryingGold}/${max}`, hot: b.heavy },
+      { icon: "✅", text: `مُسلَّم ${this._totalDeposited}` },
+    ];
+    if (b.streak > 0) chips.push({ icon: "🔗", text: `×${b.streak + 1}` });
+    if (b.rush) chips.push({ icon: "⚡", text: "اندفاع", hot: true });
+    chips.push({ icon: "⭐", text: `Lv.${this._extractionLevel}` });
+    const hpRatio = w.leader?.maxHp ? w.leader.hp / w.leader.maxHp : 1;
+    updateModeHud({
+      bigLabel: "الوقت",
+      big: formatClock(t),
+      objective,
+      progress: weight,
+      chips,
+      alert: hpRatio < 0.3 || (t <= 10 && this._extractionActive) ? "danger" : b.rush || weight >= HEAVY_RATIO ? "warn" : "none",
+    });
+    if (this._extractionActive && this._carryingGold > 0 && dz && w.leader) {
+      drawPointer(ctx, cam, w.leader, dz, { icon: "📍", color: "#4cd964" });
     }
-
-    ctx.restore();
   }
 
   exit() {

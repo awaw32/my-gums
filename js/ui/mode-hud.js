@@ -1,0 +1,158 @@
+"use strict";
+
+/**
+ * =============================================================================
+ *  🎮 واجهة أنماط الحرب داخل الخريطة (DOM بدل مربعات سوداء على الـ canvas)
+ * =============================================================================
+ *  بطاقة علوية موحدة لكل الأنماط، بلون وهوية كل نمط:
+ *    - الرقم الكبير (الوقت أو الموجة أو العمق) والهدف الحالي وشريط تقدم
+ *    - شارات صغيرة (قتلى، ذهب محمول، جواهر…)
+ *  ولافتة وسط الشاشة للأحداث المهمة (موجة جديدة، زعيم، اندفاع أخير، طابق أعمق).
+ *  الأنماط تستدعي update() من drawUI كل إطار؛ النص يُكتب فقط عند تغيّره.
+ * =============================================================================
+ */
+
+const THEMES = {
+  extraction: { icon: "🪙", name: "استخراج الذهب", cls: "mh-extraction" },
+  horde: { icon: "🌊", name: "الحشد", cls: "mh-horde" },
+  cave: { icon: "🕯️", name: "الكهف", cls: "mh-cave" },
+};
+
+let root = null;
+let last = {};
+let bannerTimer = null;
+
+function hasDom() {
+  return typeof document !== "undefined" && !!document.body;
+}
+
+function set(el, key, value, prop = "textContent") {
+  if (!el || last[key] === value) return;
+  last[key] = value;
+  if (prop === "width") el.style.width = value;
+  else el[prop] = value;
+}
+
+export function mountModeHud(modeName) {
+  if (!hasDom()) return;
+  unmountModeHud();
+  const t = THEMES[modeName] || { icon: "⚔️", name: "", cls: "" };
+  root = document.createElement("div");
+  root.id = "mode-hud";
+  root.className = `mode-hud ${t.cls}`;
+  root.innerHTML = `
+    <div class="mh-card">
+      <div class="mh-head">
+        <span class="mh-icon">${t.icon}</span>
+        <span class="mh-name">${t.name}</span>
+        <span class="mh-big-wrap"><span class="mh-big-label"></span><span class="mh-big"></span></span>
+      </div>
+      <div class="mh-bar"><div class="mh-bar-fill"></div></div>
+      <div class="mh-objective"></div>
+      <div class="mh-chips"></div>
+    </div>
+    <div class="mh-banner hidden"><div class="mh-banner-title"></div><div class="mh-banner-sub"></div></div>
+    <div class="mh-edge"></div>
+  `;
+  document.body.appendChild(root);
+  last = {};
+}
+
+export function unmountModeHud() {
+  clearTimeout(bannerTimer);
+  if (root) root.remove();
+  root = null;
+  last = {};
+  if (hasDom()) document.getElementById("mode-hud")?.remove();
+}
+
+/**
+ * @param {object} s
+ * @param {string} s.big        الرقم الكبير (مثل 4:59 أو 7/20)
+ * @param {string} [s.bigLabel] وصف صغير قبل الرقم
+ * @param {string} s.objective  الهدف الحالي بجملة قصيرة
+ * @param {number} s.progress   0..1 لشريط التقدم
+ * @param {Array<{icon:string,text:string,hot?:boolean}>} s.chips
+ * @param {"none"|"warn"|"danger"} [s.alert] توهج حواف الشاشة
+ */
+export function updateModeHud(s) {
+  if (!root) return;
+  set(root.querySelector(".mh-big"), "big", String(s.big ?? ""));
+  set(root.querySelector(".mh-big-label"), "bigLabel", s.bigLabel || "");
+  set(root.querySelector(".mh-objective"), "objective", s.objective || "");
+  const pct = `${Math.round(Math.max(0, Math.min(1, s.progress || 0)) * 100)}%`;
+  set(root.querySelector(".mh-bar-fill"), "progress", pct, "width");
+  const chipsHtml = (s.chips || [])
+    .map((c) => `<span class="mh-chip${c.hot ? " hot" : ""}">${c.icon} ${c.text}</span>`)
+    .join("");
+  set(root.querySelector(".mh-chips"), "chips", chipsHtml, "innerHTML");
+  const alertCls = `mh-edge alert-${s.alert || "none"}`;
+  set(root.querySelector(".mh-edge"), "alert", alertCls, "className");
+}
+
+/** لافتة كبيرة وسط الشاشة لثانيتين تقريبًا */
+export function showModeBanner(title, sub = "", tone = "gold", ms = 2200) {
+  if (!root) return;
+  const b = root.querySelector(".mh-banner");
+  if (!b) return;
+  b.querySelector(".mh-banner-title").textContent = title;
+  b.querySelector(".mh-banner-sub").textContent = sub;
+  b.className = `mh-banner tone-${tone}`;
+  // إعادة تشغيل الحركة
+  void b.offsetWidth;
+  b.classList.add("show");
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => b.classList.add("hidden"), ms);
+}
+
+export function formatClock(sec) {
+  const s = Math.max(0, Math.ceil(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/**
+ * سهم حول القائد يشير إلى هدف بعيد (نقطة التسليم، بوابة الكهف، صندوق).
+ * يُرسم بتحويل الـ canvas الأساسي (بعد ctx.restore في world-update)، فإحداثيات
+ * الشاشة = إحداثيات العالم − الكاميرا.
+ */
+export function drawPointer(ctx, cam, from, to, { icon = "📍", color = "#4cd964", radius = 74, minDist = 170 } = {}) {
+  if (!ctx || !cam || !from || !to) return;
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < minDist) return;
+  const a = Math.atan2(dy, dx);
+  const sx = from.x - cam.x + Math.cos(a) * radius;
+  const sy = from.y - cam.y + Math.sin(a) * radius;
+  const pulse = 0.65 + Math.sin(Date.now() * 0.006) * 0.25;
+  ctx.save();
+  ctx.globalAlpha = pulse;
+  ctx.translate(sx, sy);
+  ctx.save();
+  ctx.rotate(a);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = "rgba(0,0,0,0.6)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(22, 0);
+  ctx.lineTo(10, -8);
+  ctx.lineTo(10, 8);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.fill();
+  ctx.restore();
+  ctx.globalAlpha = 1;
+  ctx.font = "18px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(icon, 0, 0);
+  ctx.font = "bold 10px Cairo, sans-serif";
+  ctx.direction = "ltr";
+  ctx.fillStyle = "#fff";
+  ctx.strokeStyle = "rgba(0,0,0,0.75)";
+  ctx.lineWidth = 3;
+  const label = `${Math.round(dist / 10)} م`;
+  ctx.strokeText(label, 0, 16);
+  ctx.fillText(label, 0, 16);
+  ctx.restore();
+}

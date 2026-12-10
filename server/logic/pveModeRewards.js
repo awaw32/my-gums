@@ -29,9 +29,9 @@ const MIN_CLAIM_INTERVAL_MS = 3000;
 // حدود المعقولية الفيزيائية القصوى لكل وضع — أي قيمة تتجاوزها تعني بيانات
 // مستحيلة (خطأ أو غش صريح) فتُرفض الطلبة بالكامل بدل قصّها فقط
 const MODE_LIMITS = {
-  horde: { maxWave: 20, maxKills: 400 }, // maxMonsters=60، 20 موجة، احتياط معقول
+  horde: { maxWave: 20, maxKills: 700 }, // 20 موجة ≈ 470 وحشًا + 4 زعماء؛ كان 400 فيرفض مكافأة من يكمل الحشد
   cave: { maxDepth: 10, maxRareItems: 50 },
-  extraction: { maxDeposited: 50000 }, // 500 حمل أقصى × ترقيات معقولة × عدة رحلات بـ6 دقائق
+  extraction: { maxDeposited: 150000 }, // مضاعفات التسليم (ثقيل/اندفاع/سلسلة) حتى ×2.8؛ الذهب نفسه محدود بالسقف اليومي
   alliance_raid: { maxRaidLevel: 4 },
 };
 
