@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v19';
+const CACHE_VERSION = 'v20';
 const CACHE_NAME = `desert-kingdom-${CACHE_VERSION}`;
 
 const STATIC_ASSETS = [
@@ -9,7 +9,8 @@ const STATIC_ASSETS = [
   '/config/storage-guard.js',
   '/manifest.json',
   '/assets/images/icons/icon-192.png',
-  '/assets/images/icons/icon-512.png'
+  '/assets/images/icons/icon-512.png',
+  '/assets/images/bg/splash-poster.webp'
 ];
 
 self.addEventListener('install', (event) => {
