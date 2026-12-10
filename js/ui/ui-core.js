@@ -1785,6 +1785,15 @@ export class GameUI {
     return div;
   }
 
+  /** 🌴 إشعار واحد لكل واحة حين تصل قوتك 90% من المطلوب */
+  _checkNearOasis() {
+    const near = this.oasisManager?.getNearOasis?.();
+    if (!near) return;
+    const key = "dk_oasis_near_" + near.id;
+    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch { return; }
+    this.showNotification?.(`${near.icon} اقتربت من ${near.name}! ينقصك ${near.gap.toLocaleString()} 💪 فقط`);
+  }
+
   renderOases() {
     const container = document.getElementById("oases-content");
     if (!container || !this.oasisManager) {
@@ -1806,6 +1815,7 @@ export class GameUI {
             ${o.captured 
               ? '<div class="oasis-status">✅ مأسور</div>' 
               : `<div class="oasis-req">⚔️ ${(o.capturePower || 0).toLocaleString()} 💪${o.gold ? ` · ${o.gold} 🪙` : ''}${o.captureWater ? ` · ${o.captureWater} 💧` : ''}</div>
+                 ${(() => { const r = this.oasisManager.getBlockReason(o.id); return r?.code === 'power_near' ? `<div class="oasis-near">🔥 ${r.text}</div>` : ''; })()}
                  <button class="action-btn oasis-capture-btn" data-oasis="${o.id}" data-idx="${i}">⚔️ احتل</button>`
             }
           </div>
@@ -1865,6 +1875,7 @@ export class GameUI {
     if (this.els.desertGemDisplay) {
       this.els.desertGemDisplay.textContent = formatCompact(eco.desertGem || 0);
     }
+    this._checkNearOasis?.();
     // 🏜️ شريطا العطش/الحرارة — يظهران فقط أثناء وجود اللاعب على الخريطة (خارج الواحة)
     const onMap = !!(this.world && this.world.running);
     if (this.els.topThirst) {

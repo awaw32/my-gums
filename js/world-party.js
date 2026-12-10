@@ -59,6 +59,28 @@ export function injectPartyExtras(WorldMap) {
     if (name) this._sendWS({ type: "party_invite", to: name });
   };
 
+  // 🎁 هدية صديق يومية (server/logic/friendGifts.js)
+  WorldMap.prototype.requestGiftStatus = function () {
+    this._sendWS({ type: "friend_gift_status" });
+  };
+  WorldMap.prototype.sendFriendGift = function (name) {
+    if (name) this._sendWS({ type: "friend_gift_send", to: name });
+  };
+  WorldMap.prototype._onGiftState = function (msg) {
+    this._giftState = { mates: msg.mates || [], sentTo: msg.sentTo || [], sendsLeft: msg.sendsLeft ?? 0 };
+    if (this.store) this.store.set("friendGifts", { ...this._giftState, t: Date.now() });
+  };
+  WorldMap.prototype._onGiftResponse = function (msg) {
+    this._onGiftState(msg);
+    const why = { already_sent: "أهديته اليوم", send_limit: "انتهت هدايا اليوم", receiver_full: "صندوق هداياه ممتلئ اليوم", not_mate: "تهدي من لعبت معه فقط" };
+    const text = msg.ok ? `🎁 أرسلت هدية إلى ${msg.to}` : `❌ ${why[msg.reason] || "تعذّر الإهداء"}`;
+    if (this.store) this.store.set("notification", { text, t: Date.now() });
+  };
+  WorldMap.prototype._onGiftReceived = function (msg) {
+    for (const [res, amt] of Object.entries(msg.reward || {})) this.economy?.addRaw?.(res, amt);
+    if (this.store) this.store.set("notification", { text: `🎁 ${msg.from} أهداك ${msg.reward?.gold || 0} ذهب!`, t: Date.now() });
+  };
+
   WorldMap.prototype.requestPartyState = function () {
     this._sendWS({ type: "party_state_req" });
   };

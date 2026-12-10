@@ -10,6 +10,8 @@ export default defineConfig({
     minify: "esbuild",
     sourcemap: false,
     assetsInlineLimit: 4096,
+    // اللعبة حزمة واحدة عمدًا (تُخزَّن في ذاكرة التطبيق دفعة واحدة)، فلا تحذير تحت 1.5MB
+    chunkSizeWarningLimit: 1500,
     rollupOptions: {
       input: "index.html",
       output: {

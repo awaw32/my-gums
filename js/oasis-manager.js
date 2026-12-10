@@ -9,6 +9,9 @@ export const OASIS_DATA = [
   { id: 5, name: "واحة الفراعنة", icon: "👑", status: "hostile", capturePower: 150000, captureWater: 100, income: 200 },
 ];
 
+/** 🌴 «اقتربت»: من 90% من قوة الواحة المطلوبة يظهر للاعب كم بقي */
+export const NEAR_RATIO = 0.9;
+
 export class OasisManager {
   constructor(economy) {
     this.economy = economy;
@@ -64,6 +67,13 @@ export class OasisManager {
     return target ? this.capture(target.id) : false;
   }
 
+  /** أول واحة غير محتلة قوتك بين 90% و100% من المطلوب (أو null) */
+  getNearOasis() {
+    const p = Number(this.economy.power) || 0;
+    const o = this.oases.find(x => !x.captured && x.status !== "free" && p < x.capturePower && p >= x.capturePower * NEAR_RATIO);
+    return o ? { id: o.id, name: o.name, icon: o.icon, gap: Math.ceil(o.capturePower - p) } : null;
+  }
+
   /** سبب تعذّر الاحتلال — للواجهة (قوة/ذهب/ماء) */
   getBlockReason(oasisId) {
     const o = this.oases.find(o => o.id === oasisId) || this.oases[oasisId];
@@ -71,6 +81,10 @@ export class OasisManager {
     if (o.captured) return { code: "captured", text: "محتلة بالفعل" };
     if (o.status === "free") return null;
     if (this.economy.power < o.capturePower) {
+      const gap = o.capturePower - this.economy.power;
+      if (this.economy.power >= o.capturePower * NEAR_RATIO) {
+        return { code: "power_near", text: `اقتربت! ينقصك ${Math.ceil(gap).toLocaleString()} 💪 فقط` };
+      }
       return { code: "power", text: `تحتاج ${o.capturePower.toLocaleString()} 💪 (لديك ${this.economy.power.toLocaleString()})` };
     }
     const cost = o.id * 100;

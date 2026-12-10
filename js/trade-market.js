@@ -183,6 +183,18 @@ export class TradeMarket {
     return true;
   }
 
+  /** 🐪 سعر التاجر للوحدة (للعرض فقط؛ الخادم يحسبه من جديد) */
+  getMerchantPrice(itemId, level = 1) {
+    return Math.max(1, Math.floor(this.getSuggestedPrice(itemId, level) * 0.6));
+  }
+
+  /** بيع للتاجر مباشرة — التأكيد والمال من الخادم */
+  sellToMerchant(itemId, quantity) {
+    if (!this.netSync) return false;
+    this.netSync.send({ type: "market_sell_npc", itemId, quantity });
+    return true;
+  }
+
   /** يُستدعى من handleNetMessage عند وصول market_list_response */
   _handleListItemResponse(msg) {
     const pending = this._pendingListItem;
@@ -483,6 +495,15 @@ export class TradeMarket {
             listing.sold = !!msg.fullySold;
           }
         }
+        break;
+      case "market_sell_npc_response":
+        // 🐪 بعت للتاجر: الخادم خصم القطعة وأضاف المال، ونطابق ذلك هنا
+        if (msg.ok) {
+          const it = this.inventory?.items?.[msg.itemId];
+          if (it) { it.count -= msg.quantity; if (it.count <= 0) delete this.inventory.items[msg.itemId]; }
+          this.economy.addRaw("cash", msg.cash);
+        }
+        if (this._onMerchantSold) this._onMerchantSold(msg);
         break;
       case "market_sale_earned":
         // 🔔 بِعت عنصراً من عروضك — المال وصل فعلياً على الخادم بالفعل
