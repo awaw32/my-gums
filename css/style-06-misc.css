@@ -1029,9 +1029,16 @@ body.screen-shake { animation: screen-shake-kf 0.5s ease-in-out; }
 
 /* 🧪 زر العلاج اليدوي داخل أنماط الحرب */
 .mode-heal-btn {
-  position: fixed; left: 14px; bottom: calc(110px + env(safe-area-inset-bottom, 0px)); z-index: 60;
+  position: fixed; right: 14px; top: 48%; z-index: 60;
   min-width: 64px; height: 52px; padding: 0 12px; border-radius: 26px; border: 2px solid #ffd700;
   background: radial-gradient(circle at 30% 30%, #e74c3c, #8e1b10); color: #fff;
   font: 800 1rem Cairo, sans-serif; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); cursor: pointer;
 }
 .mode-heal-btn:disabled { filter: grayscale(0.7); opacity: 0.6; }
+
+/* ⚔️ أنماط الحرب: لا لاعبين آخرين ولا PvP في النمط، فلوحة «المتصلون» وزر الأهداف
+   كانا يغطيان لوحة النمط. والإشعارات تنزل تحت لوحة النمط بدل أن تغطيها. */
+body.dk-war-mode #player-panel,
+body.dk-war-mode #pvp-targets-btn,
+body.dk-war-mode #party-world-btn { display: none !important; }
+body.dk-war-mode .notification-container { top: auto !important; bottom: calc(26% + var(--safe-b, 0px)); }

@@ -29,6 +29,8 @@ export function injectModesMethods(WorldMap) {
       mode.progress = this._modeProgress();
       mode.init();
       this._activeMode = mode;
+      // واجهة مخصصة للأنماط (إخفاء «المتصلون» وأزرار PvP، ونقل الإشعارات): css/style-06-misc.css
+      if (typeof document !== "undefined") document.body?.classList.add("dk-war-mode");
       this.enterWorldMap();
     }
   };
@@ -89,6 +91,7 @@ export function injectModesMethods(WorldMap) {
       if (typeof this._activeMode.exit === 'function') this._activeMode.exit();
       this._activeMode = null;
       this._restoreAfterMode();
+      if (typeof document !== "undefined") document.body?.classList.remove("dk-war-mode");
     }
   };
 
