@@ -1158,3 +1158,21 @@ body.dk-war-mode .notification-container { top: auto !important; bottom: calc(26
   font-family: inherit; background: var(--mh-a); color: #1a0e04; animation: mh-pulse 0.9s infinite;
   min-height: 28px !important; height: auto !important; min-width: 0 !important;
 }
+
+/* 🏴 لوحة إجراء الغارة (showRaidSheet) */
+.raid-sheet {
+  position: fixed; z-index: 96; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--safe-b, 0px) + 120px); width: min(320px, 88vw); padding: 10px 12px;
+  border-radius: 16px; background: rgba(30, 16, 6, 0.94); border: 2px solid #ffd700; color: #fff;
+  font-family: Cairo, sans-serif; direction: rtl; text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.raid-sheet .rs-title { font-weight: 900; font-size: 0.95rem; }
+.raid-sheet .rs-sub { font-size: 0.72rem; color: #ffe9c2; margin: 2px 0 8px; }
+.raid-sheet .rs-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.raid-sheet .rs-btn {
+  flex: 1 1 40%; min-height: 40px; border-radius: 12px; border: 0; font: 900 0.82rem Cairo, sans-serif; cursor: pointer; color: #fff;
+}
+.raid-sheet .rs-btn.tone-red { background: linear-gradient(180deg, #ff5a4a, #b3241a); }
+.raid-sheet .rs-btn.tone-green { background: linear-gradient(180deg, #4cd964, #1e8a3a); }
+.raid-sheet .rs-btn.tone-gray { background: rgba(255, 255, 255, 0.14); flex-basis: 100%; min-height: 32px; }
+.raid-sheet .rs-btn:disabled { opacity: 0.45; }

@@ -339,6 +339,23 @@ export class LoadoutManager {
     return true;
   }
 
+  /** 🤝 قيمة علاج عنصر حسب مستواه (لإعطائه لحليف في الغارة) */
+  giftHealValue(id) {
+    const lvl = Math.max(1, this.inventory?.items?.[id]?.level || 1);
+    const stats = this._getItemDef(id)?.levelStats || [];
+    return (stats[lvl - 1] || stats[0])?.heal || 30;
+  }
+
+  /** 🤝 يُنقص عنصرًا أُعطي لحليف (بعد موافقة الخادم فقط) */
+  consumeForGift(id) {
+    const it = this.inventory?.items?.[id];
+    if (!LoadoutManager.HEAL_ITEMS.includes(id) || !it || it.count <= 0) return false;
+    it.count--;
+    if (it.count <= 0) delete this.inventory.items[id];
+    this.inventory._onItemUsed?.(id);
+    return true;
+  }
+
   /** عدد عنصر علاج مجهَّز بعينه */
   itemCount(id) {
     return this.equippedItems.includes(id) ? (this.inventory?.items?.[id]?.count || 0) : 0;

@@ -1,6 +1,15 @@
 import { showModeResultScreen } from "../ui/context-menu.js";
 import { updateModeHud, showModeBanner, formatClock, drawPointer, renderLootBar } from "../ui/mode-hud.js";
 import { RelicBag } from "./relic-loot.js";
+import {
+  onRaidPlayerTap, tickRaid, onRaidResult, onRaidGift, onRaidGiveOk, raidSurroundings, RAID_WARN_RANGE,
+} from "./raid-client.js";
+
+/** 📍 نقاط تسليم ثابتة يعرفها الجميع: اللاعبون يلتقون عندها (الغارة المشتركة) */
+export const EXTRACTION_POINTS = [
+  { x: 420, y: 420 }, { x: 1980, y: 420 }, { x: 420, y: 1980 },
+  { x: 1980, y: 1980 }, { x: 1200, y: 360 }, { x: 1200, y: 2040 },
+];
 
 /** ⚡ الاندفاع الأخير: آخر 60 ثانية تُضاعف قيمة التسليم ×1.5 */
 const RUSH_SECONDS = 60;
@@ -118,12 +127,9 @@ export class ExtractionMode {
   }
 
   _placeDepositZone() {
-    const w = this.world;
-    let x, y;
-    do {
-      x = 100 + Math.random() * (w.W - 200);
-      y = 100 + Math.random() * (w.H - 200);
-    } while (Math.hypot(x - w.W / 2, y - w.H / 2) < 400);
+    const prev = this._depositZone;
+    const options = EXTRACTION_POINTS.filter((p) => !prev || p.x !== prev.x || p.y !== prev.y);
+    const { x, y } = options[Math.floor(Math.random() * options.length)];
     this._depositZone = { x, y, radius: this._depositRadius };
     this._updateDepositZoneVisual();
   }
@@ -222,9 +228,16 @@ export class ExtractionMode {
     ctx.restore();
   }
 
+  // 🏴 الغارة المشتركة (js/modes/raid-client.js)
+  onPlayerTap(p) { onRaidPlayerTap(this, p); }
+  onRaidResult(msg) { onRaidResult(this, msg); }
+  onRaidGift(msg) { onRaidGift(this, msg); }
+  onRaidGiveOk(msg) { onRaidGiveOk(this, msg); }
+
   update(dt) {
     if (!this._extractionActive) return;
     const w = this.world;
+    tickRaid(this);
 
     this._extractionTimer -= dt;
     if (!this._rushAnnounced && this._extractionTimer <= RUSH_SECONDS && this._extractionTimer > 0) {
@@ -444,6 +457,10 @@ export class ExtractionMode {
     if (b.streak > 0) chips.push({ icon: "🔗", text: `×${b.streak + 1}` });
     if (b.rush) chips.push({ icon: "⚡", text: "اندفاع", hot: true });
     chips.push({ icon: "⭐", text: `Lv.${this._extractionLevel}` });
+    const near = raidSurroundings(w);
+    if (near.allies > 0) chips.push({ icon: "🤝", text: `${near.allies}` });
+    const strangerClose = near.nearestDist <= RAID_WARN_RANGE;
+    if (strangerClose) chips.push({ icon: "⚠️", text: "غريب قريب", hot: true });
     const hpRatio = w.leader?.maxHp ? w.leader.hp / w.leader.maxHp : 1;
     updateModeHud({
       bigLabel: "الوقت",
@@ -451,7 +468,7 @@ export class ExtractionMode {
       objective,
       progress: weight,
       chips,
-      alert: hpRatio < 0.3 || (t <= 10 && this._extractionActive) ? "danger" : b.rush || weight >= HEAVY_RATIO ? "warn" : "none",
+      alert: hpRatio < 0.3 || (t <= 10 && this._extractionActive) ? "danger" : b.rush || weight >= HEAVY_RATIO || strangerClose ? "warn" : "none",
     });
     if (this._extractionActive && this._hasCargo() && dz && w.leader) {
       drawPointer(ctx, cam, w.leader, dz, { icon: "📍", color: "#4cd964" });

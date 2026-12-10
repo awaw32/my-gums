@@ -146,6 +146,7 @@ describe('🗺️ ظهور اللاعبين عند العميل', () => {
     expect(sharesWorldWith('campaign', 'campaign')).toBe(true);
     expect(sharesWorldWith('campaign', 'battle_royale')).toBe(false);
     expect(sharesWorldWith('cave', 'cave')).toBe(false);
+    expect(sharesWorldWith('extraction', 'extraction')).toBe(true);
   });
 
   it('يعرض اللاعب حتى لو كانت ساعة الخادم مختلفة، ويخفي من في وضع آخر', () => {

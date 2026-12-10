@@ -9,6 +9,7 @@ const { sendPush } = require("../push");
 const { customAlphabet } = require("nanoid");
 const generatePartyCode = customAlphabet("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", 6);
 const { plausibleBrClaim, MAX_MATCH_AGE_MS: BR_MATCH_TTL_MS } = require("../logic/battleRoyaleRewards");
+const raid = require("../logic/raidPvp");
 
 /** مجموعة المعركة الملكية: أعضاء نفس الحفلة. من لا حفلة له (null) ينتمي للساحة
  *  العامة المشتركة، وهذا مقصود (انظر tests/matchmaking.test.js). */
@@ -138,6 +139,16 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     const msg = JSON.stringify({ type: "world_players", list });
     worldClients.forEach((c) => {
       if (!c._disconnectedAt && c.ws.readyState === 1) c.ws.send(msg);
+    });
+    // 🏴 الغارة: كل لاعب يعرف من حلفاؤه فيها (بلا كشف أكواد الفرق للآخرين)،
+    // ويُرسل فقط عند التغيّر
+    worldClients.forEach((c) => {
+      if (c._disconnectedAt || c.ws.readyState !== 1) return;
+      const allies = raid.raidAlliesOf(c, worldClients, memStore);
+      const sig = allies.join(",");
+      if (sig === (c._raidAlliesSig ?? "")) return;
+      c._raidAlliesSig = sig;
+      c.ws.send(JSON.stringify({ type: "raid_allies", allies }));
     });
   }
 
@@ -340,6 +351,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             }
             c.mode = newMode;
             c._modeChangedAt = now;
+            // 🏴 دخول الغارة: حماية قصيرة عند الظهور، والحقيبة تبدأ فارغة
+            if (newMode === raid.RAID_MODE) {
+              c.raidCarry = 0;
+              c.protectedUntil = Math.max(c.protectedUntil || 0, now + raid.RAID_SPAWN_PROTECTION_MS);
+            }
           }
           if (msg.x_position !== undefined || msg.y_position !== undefined) {
             const lastX = c.x;
@@ -426,6 +442,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
               if (typeof savedPower.allianceId === "string") c.allianceId = savedPower.allianceId;
             }
           }
+          // 🏴 قيمة الحقيبة المحمولة في الغارة (مقصوصة بسقف الخادم): هي ما يخسره
+          // اللاعب لمن يهزمه، ولا تُصرف إلا بالتسليم عبر pve_claim_reward
+          if (c.mode === raid.RAID_MODE && msg.raid_carry !== undefined) c.raidCarry = raid.clampCarry(msg.raid_carry);
           if (msg.br_hp !== undefined) c.br_hp = Math.max(0, msg.br_hp);
           if (msg.br_alive !== undefined) c.br_alive = msg.br_alive;
           broadcastWorld(ws);
@@ -668,6 +687,41 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             : `${targetName} هزم ${username}!`,
         });
         worldClients.forEach((cl) => { if (cl.ws.readyState === 1) cl.ws.send(pvpMsg); });
+      } else if (msg.type === "raid_attack" && username) {
+        // 🏴 قتال الغرباء في غارة الاستخراج — الخادم يحسم، والرهان الحقيبة المحمولة فقط
+        const c = worldClients.get(username);
+        const tc = worldClients.get(String(msg.target || ""));
+        if (!c) return;
+        const block = tc ? raid.raidAttackBlock(c, tc, now, memStore) : "الخصم غادر";
+        if (block) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "raid_attack_failed", target: esc(String(msg.target || "")), reason: block }));
+          return;
+        }
+        c._raidAttackAt = now;
+        const battle = simulatePvPFull(c, tc);
+        const winner = battle.attackerWon ? c : tc;
+        const loser = battle.attackerWon ? tc : c;
+        const taken = raid.applyRaidOutcome(winner, loser, now);
+        const send = (cl, payload) => { if (cl.ws.readyState === 1) cl.ws.send(JSON.stringify(payload)); };
+        send(winner, { type: "raid_result", opponent: esc(loser.username), won: true, loot: taken, attacker: winner === c });
+        send(loser, { type: "raid_result", opponent: esc(winner.username), won: false, loot: taken, attacker: loser === c });
+        recordEconomyEvent({ username: winner.username, action: "raid_loot", deltas: { carry: taken } });
+      } else if (msg.type === "raid_give" && username) {
+        // 🩹 إعطاء باندج/جرعة لحليف قريب في الغارة. الخادم يتحقق من الحلف والمسافة
+        // ثم يبلّغ الطرفين؛ العميل المعطي يُنقص عنصره فقط عند raid_give_ok.
+        const c = worldClients.get(username);
+        const tc = worldClients.get(String(msg.target || ""));
+        if (!c) return;
+        const item = String(msg.item || "");
+        const block = tc ? raid.raidGiveBlock(c, tc, item, now, memStore) : "حليفك غادر";
+        if (block) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "raid_give_failed", reason: block }));
+          return;
+        }
+        c._raidGiveAt = now;
+        const heal = raid.clampHeal(msg.heal);
+        if (tc.ws.readyState === 1) tc.ws.send(JSON.stringify({ type: "raid_gift", from: esc(username), item, heal }));
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "raid_give_ok", target: esc(tc.username), item }));
       } else if (msg.type === "chat" && username) {
         // 🗨️ دردشة 3 قنوات: عام (الجميع)، قبلي (أعضاء التحالف فقط)، همس (مستلم واحد)
         const channel = ["general", "alliance", "whisper"].includes(msg.channel) ? msg.channel : "general";
