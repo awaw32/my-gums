@@ -164,10 +164,12 @@ export class ExtractionMode {
     grad.addColorStop(1, "#DCBE86");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w.W, w.H);
+    const painted = w._fillGround?.(ctx, "extraction");
+    if (painted) w._drawGroundProps?.(ctx, "extraction", ["palm", "rocks", "tent", "crates", "bones"], 0.7);
 
     // خطوط وتموجات الكثبان الرملية
     ctx.save();
-    ctx.strokeStyle = "rgba(195, 160, 105, 0.22)";
+    ctx.strokeStyle = painted ? "rgba(0,0,0,0)" : "rgba(195, 160, 105, 0.22)";
     ctx.lineWidth = 18;
     for (let y = 100; y < w.H; y += 220) {
       ctx.beginPath();
@@ -177,8 +179,15 @@ export class ExtractionMode {
     }
     ctx.restore();
 
-    // رسم منطقة التسليم
+    // رسم منطقة التسليم (وعربة القافلة في وسطها)
     this.drawDepositZone(ctx);
+    const z = this._depositZone;
+    if (z) {
+      ctx.save();
+      ctx.translate(z.x, z.y);
+      w._drawMapSprite?.(ctx, "prop-cart", 96, 30);
+      ctx.restore();
+    }
   }
 
   // رسم نقطة التسليم على الخريطة

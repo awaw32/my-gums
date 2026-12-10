@@ -174,8 +174,13 @@ export function injectEntitiesMethods(WorldMap) {
     ctx.ellipse(0, m.radius * 0.5, m.radius * 0.7, 3, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // رسم الشخصية
-    if (useSprites) {
+    // رسم الشخصية: صورة الوحش المرسومة إن حُمّلت، وإلا الرسم الإجرائي
+    ctx.scale(m.facing || 1, 1);
+    const drewImg = this._drawMapSprite?.(ctx, m.imageKey, m.radius * 2.9, m.radius * 0.75);
+    ctx.scale(1 / (m.facing || 1), 1);
+    if (drewImg) {
+      // رُسم الوحش
+    } else if (useSprites) {
       const flipX = m.facing < 0;
       const spriteType =
         (m.imageKey === "monster-1" || m.imageKey === "desert-scorpion" || m.imageKey === "desert-thief" || m.imageKey === "wadi-boss" || m.imageKey === "scorpion-elite" || m.imageKey === "thief-assassin" || m.imageKey === "mountain-eagle")
@@ -327,7 +332,13 @@ export function injectEntitiesMethods(WorldMap) {
     ctx.ellipse(0, u.radius * 0.6, u.radius * 0.7, 3, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if (useSprites) {
+    // 🖼️ صورة الدور (مقاتل/قناص/درع/فارس/كشاف/حصار) إن حُمّلت
+    ctx.scale(u.facing || 1, 1);
+    const drewImg = this._drawMapSprite?.(ctx, "unit-" + (u.role || "warrior"), u.role === "cavalry" ? 46 : 40, u.radius * 0.6);
+    ctx.scale(1 / (u.facing || 1), 1);
+    if (drewImg) {
+      // رُسم الجندي
+    } else if (useSprites) {
       const dir = SpriteFactory.vectorToDirection(
         u.fighting ? (u.fighting.x - u.x) : 0,
         u.fighting ? (u.fighting.y - u.y) : 0
@@ -341,7 +352,7 @@ export function injectEntitiesMethods(WorldMap) {
     }
 
     // 🐎 شارة الدور للوحدات الخاصة (فارس/كشّاف/حصار) فوق شريط الصحة
-    if (u.img) {
+    if (u.img && !drewImg) {
       ctx.font = "11px sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(u.icon, 0, -34);
@@ -382,7 +393,12 @@ export function injectEntitiesMethods(WorldMap) {
       ctx.beginPath();
       ctx.ellipse(0, 5, 6, 2, 0, 0, Math.PI * 2);
       ctx.fill();
-      if (useSprites) {
+      ctx.scale(p.facing || 1, 1);
+      const drewTroop = this._drawMapSprite?.(ctx, "soldier-enemy", 28, 4);
+      ctx.scale(1 / (p.facing || 1), 1);
+      if (drewTroop) {
+        // رُسم الجندي
+      } else if (useSprites) {
         spriteFactory.draw(ctx, "soldier", 0, 0, "S", animState, this._spriteFrame, 0.7, p.facing < 0);
       } else {
         ctx.scale(p.facing || 1, 1);
@@ -400,7 +416,14 @@ export function injectEntitiesMethods(WorldMap) {
     ctx.ellipse(0, p.radius * 0.5, p.radius * 0.7, 3, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if (useSprites) {
+    // حليف (حزب/غارة) بعباءة زرقاء، وغيره قائد عدو
+    const isAllyLeader = (this.partyMembers || []).includes(p.username) || this._raidAllies?.has(p.username) || this._coopMates?.has?.(p.username);
+    ctx.scale(p.facing || 1, 1);
+    const drewLeader = this._drawMapSprite?.(ctx, isAllyLeader ? "leader-ally" : "leader-enemy", 50, p.radius * 0.6);
+    ctx.scale(1 / (p.facing || 1), 1);
+    if (drewLeader) {
+      // رُسم القائد
+    } else if (useSprites) {
       spriteFactory.draw(ctx, "leader", 0, 0, p.facing >= 0 ? "E" : "W", animState, this._spriteFrame, 1, p.facing < 0);
     } else {
       ctx.scale(p.facing || 1, 1);
@@ -523,6 +546,12 @@ export function injectEntitiesMethods(WorldMap) {
     // 🟤 توهج ذهبي خلف الصندوق
     ctx.shadowColor = "#ffd700";
     ctx.shadowBlur = 18 * pulse;
+
+    // 🖼️ صندوق الكنز المرسوم إن حُمّل
+    if (this._drawMapSprite?.(ctx, "prop-chest", 40, 8)) {
+      ctx.restore();
+      return;
+    }
 
     // جسم الصندوق
     ctx.fillStyle = "#8B4513";

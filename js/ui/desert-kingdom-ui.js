@@ -994,21 +994,21 @@ const WAR_MODES = [
     id: "extraction",
     title: "استخراج",
     sub: "وحوش الصحراء — اجمع الذهب وسلّمه قبل نفاد الوقت",
-    scene: SCENES.extraction,
+    scene: `url(assets/images/ui/war/extraction.webp), ${SCENES.extraction}`,
     alert: false,
   },
   {
     id: "horde",
     title: "حشد",
     sub: "موجات متصاعدة من قطّاع الطرق — اصمد حتى الموجة 20",
-    scene: SCENES.horde,
+    scene: `url(assets/images/ui/war/horde.webp), ${SCENES.horde}`,
     alert: true,
   },
   {
     id: "cave",
     title: "كهف",
     sub: "أنفاق مظلمة وكنوز نادرة — خذ ضوءك معك",
-    scene: SCENES.cave,
+    scene: `url(assets/images/ui/war/cave.webp), ${SCENES.cave}`,
     alert: false,
   },
   {
@@ -1016,7 +1016,7 @@ const WAR_MODES = [
     id: "royale",
     title: "المعركة الملكية",
     sub: "المنطقة تضيق — كن آخر من يبقى أو اهرب من نقطة الإخلاء",
-    scene: SCENES.royale,
+    scene: `url(assets/images/ui/war/royale.webp), ${SCENES.royale}`,
     alert: false,
   },
 ];

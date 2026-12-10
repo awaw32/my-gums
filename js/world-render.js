@@ -32,7 +32,16 @@ export function injectRenderMethods(WorldMap) {
       drawWeaponGlow(ctx, 0, 0, this._weaponStarLevel, l.radius, this._glowTime || 0);
     }
 
-    if (useSprites) {
+    // 🖼️ صورة القائد المرسومة إن حُمّلت، وإلا الرسم الإجرائي
+    const drewImg = (() => {
+      ctx.scale(l.facing || 1, 1);
+      const ok = this._drawMapSprite?.(ctx, "leader-player", 52, l.radius * 0.6);
+      ctx.scale(1 / (l.facing || 1), 1);
+      return ok;
+    })();
+    if (drewImg) {
+      // رُسم القائد
+    } else if (useSprites) {
       // تحديد الاتجاه من الحركة
       let dx = 0, dy = 0;
       if (l.fighting) {

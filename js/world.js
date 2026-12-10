@@ -29,6 +29,27 @@ import { injectEntitiesMethods } from "./world-entities.js";
 import { injectUpdateMethods } from "./world-update.js";
 import { injectPvPCombatMethods } from "./world-pvp-combat.js";
 
+// 🖼️ صور الخريطة: assets/images/map/{monsters,units,props}/<key>.webp
+const MAP_MONSTER_KEYS = [
+  "monster-1", "desert-scorpion", "scorpion-elite", "desert-thief", "thief-assassin", "palace-ghost",
+  "shadow-knight", "armored-knight", "iron-knight", "fleet-knight", "mountain-eagle", "mountain-warrior",
+  "sand-sorcerer", "war-sorcerer", "dark-sorcerer", "mystic-mage", "royal-rebel", "giant-sand", "sand-dragon",
+  "wadi-boss", "palace-boss", "mountain-boss", "plains-boss", "final-boss",
+];
+const MAP_UNIT_KEYS = [
+  "leader-player", "leader-enemy", "leader-ally", "soldier-enemy", "bandit-br", "unit-downed",
+  "unit-warrior", "unit-archer", "unit-shield", "unit-cavalry", "unit-scout", "unit-siege",
+];
+export const MAP_PROP_KEYS = ["rocks", "palm", "bones", "pillars", "tent", "crates", "deadtree", "lava", "crystal", "chest", "campfire", "cart"];
+const MAP_SPRITE_PATHS = Object.fromEntries([
+  ...MAP_MONSTER_KEYS.map((k) => [k, `assets/images/map/monsters/${k}.webp`]),
+  ...MAP_UNIT_KEYS.map((k) => [k, `assets/images/map/units/${k}.webp`]),
+  ...MAP_PROP_KEYS.map((k) => ["prop-" + k, `assets/images/map/props/${k}.webp`]),
+  ...["extraction", "horde", "cave", "royale", "campaign", "oasis"].map((k) => ["ground-" + k, `assets/images/map/ground/${k}.webp`]),
+]);
+// مرسومة تواجه اليسار (عكس جيشك) فتُقلب عند الرسم
+const MAP_SPRITES_FACE_LEFT = new Set(MAP_MONSTER_KEYS);
+
 export class WorldMap {
   constructor(economy, username = "بطل الصحراء", apiBase = "", army = null) {
     this.username = username;
@@ -218,6 +239,13 @@ export class WorldMap {
       "warrior-scimitar", "healer-oasis", "archer-desert", "camel-rider",
       "scorpion-elite", "sand-dragon", "giant-sand", "mystic-mage", "thief-assassin",
     ];
+    // صور الخريطة المقصوصة من لوحات صاحب المشروع (وحوش، وحدات، زينة)
+    for (const [key, path] of Object.entries(MAP_SPRITE_PATHS)) {
+      const img = new Image();
+      img.onload = () => this.images.set("map:" + key, img);
+      img.onerror = () => {};
+      img.src = path + "?v=" + v;
+    }
     for (const key of keys) {
       const img = new Image();
       img.onload = () => this.images.set(key, img);
@@ -227,7 +255,73 @@ export class WorldMap {
     }
   }
 
+  /**
+   * 🖼️ صورة خريطة مقصوصة (assets/images/map): تُرسم بنسبتها الأصلية وأقدامها
+   * عند footY، بارتفاع h. الوحوش مرسومة تواجه اليسار فتُقلب لتطابق facing.
+   * تعيد false إن لم تُحمَّل الصورة بعد (فيستمر الرسم الاحتياطي).
+   */
+  _drawMapSprite(ctx, key, h, footY = 0) {
+    const img = this.images.get("map:" + key);
+    if (!img || !img.naturalWidth) return false;
+    const ratio = img.naturalWidth / img.naturalHeight;
+    let w = h * ratio;
+    if (ratio > 1.25) { w = h * 1.25; h = w / ratio; } // المخلوقات العريضة (عقرب، ذئب) لا تتضخم
+    if (MAP_SPRITES_FACE_LEFT.has(key)) ctx.scale(-1, 1);
+    ctx.drawImage(img, -w / 2, footY - h, w, h);
+    if (MAP_SPRITES_FACE_LEFT.has(key)) ctx.scale(-1, 1);
+    return true;
+  }
+
+  /** 🟫 أرضية النمط المرسومة (بلاط متكرر). تعيد false إن لم تُحمَّل بعد */
+  _fillGround(ctx, name, scale = 1) {
+    const img = this.images.get("map:ground-" + name);
+    if (!img || !img.naturalWidth) return false;
+    this._groundPatterns = this._groundPatterns || {};
+    let pat = this._groundPatterns[name];
+    if (!pat) {
+      pat = ctx.createPattern(img, "repeat");
+      if (!pat) return false;
+      this._groundPatterns[name] = pat;
+    }
+    ctx.save();
+    if (scale !== 1) ctx.scale(scale, scale);
+    ctx.fillStyle = pat;
+    ctx.fillRect(0, 0, this.W / scale, this.H / scale);
+    ctx.restore();
+    return true;
+  }
+
+  /**
+   * 🌴 زينة ثابتة موزعة على أرض النمط (لا تصادم، للمنظر فقط): مواقع حتمية من
+   * بذرة النمط فلا تقفز بين الإطارات. keys = أسماء من MAP_PROP_KEYS.
+   */
+  _drawGroundProps(ctx, seedName, keys, density = 1) {
+    if (!keys?.length) return;
+    const cacheKey = seedName + ":" + this.W + "x" + this.H;
+    if (!this._propLayout || this._propLayout.key !== cacheKey) {
+      let seed = 0;
+      for (const ch of seedName) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+      const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      const n = Math.round((this.W * this.H) / (420 * 420) * density);
+      const items = [];
+      for (let i = 0; i < n; i++) {
+        items.push({ x: 60 + rand() * (this.W - 120), y: 60 + rand() * (this.H - 120), k: keys[Math.floor(rand() * keys.length)], s: 0.8 + rand() * 0.5, f: rand() < 0.5 ? -1 : 1 });
+      }
+      items.sort((a, b) => a.y - b.y);
+      this._propLayout = { key: cacheKey, items };
+    }
+    for (const it of this._propLayout.items) {
+      ctx.save();
+      ctx.translate(it.x, it.y);
+      ctx.globalAlpha = 0.95;
+      ctx.scale(it.f, 1);
+      this._drawMapSprite(ctx, "prop-" + it.k, 64 * it.s, 0);
+      ctx.restore();
+    }
+  }
+
   _drawSprite(ctx, key, fallbackColor, radius) {
+    if (this._drawMapSprite(ctx, key, radius * 2.9, radius * 0.75)) return;
     const img = this.images.get(key);
     if (img) {
       ctx.drawImage(img, -radius, -radius, radius * 2, radius * 2);
