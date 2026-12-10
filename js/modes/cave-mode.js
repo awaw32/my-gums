@@ -1,6 +1,7 @@
 import { calculateEnemyPower } from "../enemies.js";
 import { showModeResultScreen } from "../ui/context-menu.js";
-import { updateModeHud, showModeBanner, drawPointer } from "../ui/mode-hud.js";
+import { updateModeHud, showModeBanner, drawPointer, renderLootBar } from "../ui/mode-hud.js";
+import { RelicBag } from "./relic-loot.js";
 
 const MAX_DEPTH = 10;
 
@@ -52,6 +53,7 @@ export class CaveMode {
     this._caveVictoryAchieved = false;
     this._exploredRooms = new Set(["entrance"]);
     this._currentRoom = "entrance";
+    this._relics = new RelicBag(4);
 
     w.leader.x = w.W / 2;
     w.leader.y = w.H - 200;
@@ -227,6 +229,11 @@ export class CaveMode {
       m._aggressiveRange = dist <= visionRadius ? 260 : 1;
     }
 
+    // 🏺 التقاط الآثار بالمرور فوقها
+    const loot = this._relics?.update(w.leader);
+    if (loot?.picked) globalThis.window?._audio?.playSound?.("collect");
+    if (loot?.picked) w.worldFx.push({ x: w.leader.x, y: w.leader.y - 34, text: `${loot.picked.icon} ${loot.picked.name} +${loot.picked.value}`, color: "#c39bff", life: 1.2, maxLife: 1.2 });
+
     // فحص tunnels
     for (const link of this._tunnelLinks) {
       const dist = Math.hypot(w.leader.x - link.entrance.x, w.leader.y - link.entrance.y);
@@ -306,6 +313,8 @@ export class CaveMode {
     const w = this.world;
     this._caveMonstersKilled++;
     this._caveScore += 10 + this._caveDepth * 5;
+    // 🏺 الأعمق يُسقط آثارًا أثمن
+    this._relics?.maybeDrop(monster.x, monster.y, 0.35, 1 + (this._caveDepth - 1) * 0.25);
 
     // 🏆 هزيمة حارس الكهف الأخير = شرط فوز حقيقي وواضح
     if (monster._caveFinalBoss) {
@@ -342,6 +351,7 @@ export class CaveMode {
     w.drops = [];
     // كنوز جديدة لكل عمق (كانت صناديق العمق الأول وحدها طوال الرحلة)
     w.treasureChests = w.treasureChests.filter(c => !c.opened);
+    if (this._relics) this._relics.ground = []; // ما تُرك على الأرض يبقى في الطابق السابق
     this._placeCaveTreasures();
     w._reportModeStats?.("cave", { depth: this._caveDepth, rare: this._rareItemsCollected });
     this._applyDepthLight();
@@ -357,7 +367,8 @@ export class CaveMode {
     const prevBest = this.progress?.get("cave")?.bestDepth || 0;
     this._recordRun();
     const newRecord = this._caveDepth > prevBest && prevBest > 0;
-    let bonus = Math.floor(this._caveScore * 0.2 + this._rareItemsCollected * 50 + this._caveDepth * 30);
+    const relics = this._relics ? this._relics.cashOut() : { value: 0, count: 0 };
+    let bonus = Math.floor(this._caveScore * 0.2 + this._rareItemsCollected * 50 + this._caveDepth * 30 + relics.value);
     if (this._caveVictoryAchieved) bonus *= 2; // مضاعفة المكافأة لمن هزم حارس الكهف الأخير
     const xpGain = Math.floor(this._caveScore * 0.3);
 
@@ -386,6 +397,7 @@ export class CaveMode {
           { label: "أقصى عمق", value: this._caveDepth },
           { label: "الوحوش المقتولة", value: this._caveMonstersKilled },
           { label: "جوهرات نادرة", value: `${this._rareItemsCollected} 💎` },
+          { label: "آثار أُخرجت", value: `${relics.count} 🏺 (${relics.value} 🪙)` },
           { label: newRecord ? "🎉 رقم قياسي جديد!" : "أعمق طابق لك", value: Math.max(prevBest, this._caveDepth) },
         ],
         rewardLine: `+${bonus} 🪙`,
@@ -399,6 +411,8 @@ export class CaveMode {
   onWipe() {
     const w = this.world;
     if (!this._caveActive) return;
+    const lostRelics = this._relics?.loseAll() || 0;
+    if (lostRelics > 0) showModeBanner(`💀 ضاعت ${lostRelics} آثار`, "الآثار لا تُحسب إلا عند الخروج من البوابة", "red", 2200);
     if (this._rareItemsCollected > 0) {
       w.worldFx.push({
         x: w.leader.x, y: w.leader.y - 30,
@@ -507,6 +521,15 @@ export class CaveMode {
       chips,
       alert: hpRatio < 0.3 ? "danger" : this._nearLava ? "warn" : "none",
     });
+    if (this._relics && w.leader) {
+      const seeR = this._torchRadius * 1.8;
+      this._relics.draw(ctx, cam, (x, y) => Math.hypot(x - w.leader.x, y - w.leader.y) < seeR);
+      renderLootBar(this._relics, {
+        label: "تُحسب عند الخروج 🚪",
+        onDrop: (i) => this._relics.dropSlot(i, w.leader),
+        onSwap: () => this._relics.acceptSwap(w.leader),
+      });
+    }
     if (!this._caveActive || !w.leader) return;
     if (canLeave && this._caveExit) {
       drawPointer(ctx, cam, w.leader, this._caveExit, { icon: "🚪", color: "#2ecc71", radius: 84 });
