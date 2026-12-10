@@ -539,7 +539,7 @@ export const STORY_VILLAGES = [
         maxLevel: 10,
         power: 12,
         monsterName: "لص صحراوي",
-        monsterPower: 9000
+        monsterPower: 14000
       },
       {
         id: "b4",
@@ -571,8 +571,9 @@ export const STORY_VILLAGES = [
         upgradeCost: { cash: 300, gold: 75 },
         maxLevel: 10,
         power: 15,
+        // 💧 أول مصدر للماء: حارسه أضعف من آخر مبنى في القرية الأولى حتى لا يتعطل الماء مبكرًا
         monsterName: "عقرب سام",
-        monsterPower: 14000
+        monsterPower: 9000
       }
     ]
   },
