@@ -9,17 +9,23 @@
 export const VILLAGE_BACKGROUNDS = {
   wadi: 'assets/images/village/wadi-bg.webp',
   palace_ruins: 'assets/images/village/palace_ruins-bg.webp',
-  mountain: 'assets/images/bg/bg-mountain.svg',
-  plains: 'assets/images/bg/bg-plains.svg',
-  throne: 'assets/images/bg/bg-throne.svg'
+  mountain: 'assets/images/village/mountain-bg.webp',
+  plains: 'assets/images/village/plains-bg.webp',
+  throne: 'assets/images/village/throne-bg.webp'
 };
 
 // صور المباني حسب القرية والحالة
 // 🎨 القرى التي اكتملت لها أصول 2.5D جديدة (صور شفافة webp بدل SVG التجريبي)
-const VILLAGE_ART_25D = { wadi: true, palace_ruins: true };
+// true = كل مباني القرية، أو قائمة بالمباني التي رُسمت لها أصول 2.5D حتى الآن
+const VILLAGE_ART_25D = { wadi: true, palace_ruins: true, mountain: ['b1', 'b2', 'b3'] };
+
+function has25DArt(villageId, buildingId) {
+  const art = VILLAGE_ART_25D[villageId];
+  return art === true || (Array.isArray(art) && art.includes(buildingId));
+}
 
 export function getBuildingImages(villageId, buildingId) {
-  if (VILLAGE_ART_25D[villageId]) {
+  if (has25DArt(villageId, buildingId)) {
     const built = `assets/images/buildings/${villageId}/${buildingId}.webp`;
     // حالات «فارغ/قيد البناء» تُعالج بصريًا عبر CSS فوق نفس الأصل — لا صور مكررة
     return { empty: '', building: built, built };

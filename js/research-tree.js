@@ -137,7 +137,7 @@ export class ResearchTree {
     if (!def) return { allowed: false, reason: "مهارة غير معروفة" };
     if (!this.isCategoryUnlocked(categoryId)) {
       const required = RESEARCH_DEFS[categoryId].prestigeRequired;
-      return { allowed: false, reason: `🔒 يتطلب برستيج مستوى ${required}` };
+      return { allowed: false, reason: `🔒 يتطلب إعادة الميلاد مستوى ${required}` };
     }
     const key = `${categoryId}.${skillId}`;
     const current = this.research[key] || 0;

@@ -46,7 +46,7 @@ const COMPONENTS = Object.freeze([
   { id: "armyUnits", label: "الجيش والتدريب", icon: "⚔️" },
   { id: "weapons", label: "الأسلحة", icon: "🗡️" },
   { id: "knowledge", label: "المعرفة والابتكار", icon: "📚" },
-  { id: "prestige", label: "البرستيج", icon: "👑" },
+  { id: "prestige", label: "إعادة الميلاد", icon: "👑" },
   { id: "heroAlliance", label: "البطل والتحالف", icon: "🦸" },
 ]);
 

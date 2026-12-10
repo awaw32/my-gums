@@ -776,7 +776,7 @@ export class GameUI {
     const titleColorNames = { title_ruby: 'ياقوتي', title_emerald: 'زمرّدي', title_sapphire: 'ياقوت أزرق' };
     const stats = [
       { icon: repTitle.icon, label: `السمعة (${repTitle.name})`, value: rep ? (rep.score > 0 ? '+' : '') + rep.score : '0' },
-      ...(prestige?.hasGoldenTitle ? [{ icon: prestige.currentBonus.icon, label: `لقب البرستيج (${prestige.currentBonus.title})`, value: prestige.hasCrown ? '👑 يراه الجميع' : '🌑 يراه الجميع' }] : []),
+      ...(prestige?.hasGoldenTitle ? [{ icon: prestige.currentBonus.icon, label: `لقب إعادة الميلاد (${prestige.currentBonus.title})`, value: prestige.hasCrown ? '👑 يراه الجميع' : '🌑 يراه الجميع' }] : []),
       ...(!prestige?.hasGoldenTitle && cosmetics?.titleColor ? [{ icon: '👑', label: `لقب ملوّن (${titleColorNames[cosmetics.titleColor] || ''})`, value: '🎨 يراه الجميع' }] : []),
       { icon: '🏅', label: 'المستوى', value: eco?.level || 1 },
       { icon: '✨', label: 'الخبرة', value: `${(eco?.xp || 0).toLocaleString()} / ${(eco?.xpToNext || 100).toLocaleString()}` },

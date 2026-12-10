@@ -761,3 +761,13 @@
   opacity: 0.72 !important;
   filter: grayscale(0.6);
 }
+
+/* دليل التطور: سطر الملخص كان بنيًا باهتًا على الخلفية الداكنة */
+#pg-summary {
+  color: #f3dfb0 !important;
+  font-weight: 700;
+}
+
+/* الحالة الفارغة (المخزون وغيره) على الخلفيات الداكنة */
+#screen-content .empty-state-title { color: #ffe6a8 !important; }
+#screen-content .empty-state-desc { color: #e9d4a6 !important; }

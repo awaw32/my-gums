@@ -80,6 +80,27 @@ const VILLAGE_PLOT_GEOM = {
     b3: { x: 67.5, y: 52.5, w: 30, h: 10.5 },   // المنصة اليمنى (معبد الأجداد)
     b4: { x: 70.5, y: 65.5, w: 36, h: 14.0 },   // المنصة السفلى اليمنى (خزنة الكنوز)
   },
+  mountain: {
+    // mountain-bg.webp: صفّان من ثلاث منصّات (المنصة السابعة السفلى للزينة)
+    b1: { x: 27.5, y: 41.0, w: 24, h: 9.5 },
+    b2: { x: 51.0, y: 41.0, w: 24, h: 9.5 },
+    b3: { x: 74.5, y: 41.0, w: 24, h: 9.5 },
+    b4: { x: 26.5, y: 55.0, w: 24, h: 9.5 },
+    b5: { x: 51.0, y: 55.0, w: 24, h: 9.5 },
+    b6: { x: 76.0, y: 55.0, w: 24, h: 9.5 },
+  },
+  plains: {
+    b1: { x: 29.5, y: 38.0, w: 33, h: 13.0 },
+    b2: { x: 69.5, y: 38.0, w: 33, h: 13.0 },
+    b3: { x: 28.5, y: 56.5, w: 33, h: 13.0 },
+    b4: { x: 70.5, y: 56.5, w: 33, h: 13.0 },
+  },
+  throne: {
+    b1: { x: 31.0, y: 46.0, w: 30, h: 12.0 },
+    b2: { x: 70.5, y: 46.0, w: 30, h: 12.0 },
+    b3: { x: 29.0, y: 65.5, w: 30, h: 12.0 },
+    b4: { x: 71.0, y: 65.5, w: 30, h: 12.0 },
+  },
 };
 
 /** يضبط لوحة الخريطة على مقاس المساحة المتاحة تماماً (بلا قصّ ولا فراغ) */
@@ -1685,7 +1706,7 @@ function renderProfileHtml(ui, prefs, activeTab = "overview") {
       <div class="dk-prof-stat"><span>🏕️ القرية</span><b>${escProfileHtml(villageName)}</b></div>
       <div class="dk-prof-stat"><span>💀 القتلات</span><b>${kills}</b></div>
       <div class="dk-prof-stat"><span>👑 الباتل رويال</span><b>${brWins}</b></div>
-      <div class="dk-prof-stat"><span>✨ البرستيج</span><b>${prestigeLvl}</b></div>
+      <div class="dk-prof-stat"><span>✨ إعادة الميلاد</span><b>${prestigeLvl}</b></div>
       <div class="dk-prof-stat"><span>🏆 الإنجازات</span><b>${achCount} / ${achTotal}</b></div>
     </div>
 

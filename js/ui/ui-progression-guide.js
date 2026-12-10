@@ -60,14 +60,14 @@ function buildRows(ui) {
       group: 'المسار الأساسي',
       id: 'prestige',
       icon: '🔄',
-      name: 'البرستيج (إعادة الميلاد)',
+      name: 'إعادة الميلاد',
       where: 'شريط الأيقونات ← إعادة الميلاد',
       detail: () => `المستوى ${prestige?.level ?? 0}/5`,
       gate: () => {
         const p = prestige;
         if (!p) return null;
         if (p.canPrestige) return null;
-        if (p.level >= p.maxLevel) return 'وصلت أقصى برستيج';
+        if (p.level >= p.maxLevel) return 'وصلت أقصى مستوى لإعادة الميلاد';
         return `يتطلب المستوى ${ui.economy?.maxLevel ?? 110}`;
       },
       open: () => ui.showScreen('prestige_panel'),
@@ -281,7 +281,7 @@ export function injectProgressionGuideMethods(GameUI) {
                   : `<div style="font-size:0.6rem;color:var(--green);margin-top:4px">✅ متاح الآن</div>`}
               </div>
             </div>
-            <button class="action-btn pg-open-btn" data-pg="${r.id}" style="width:100%;margin-top:8px;font-size:0.7rem;padding:7px">افتح ${r.name.split(' ')[0]} ←</button>
+            <button class="action-btn pg-open-btn" data-pg="${r.id}" style="width:100%;margin-top:8px;font-size:0.7rem;padding:7px">افتح ${r.name} ←</button>
           </div>`;
       }
     }
