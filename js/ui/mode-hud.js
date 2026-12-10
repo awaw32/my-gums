@@ -202,3 +202,36 @@ export function renderLootBar(bag, { onDrop, onSwap, label = "تُحسب عند 
     swap.classList.add("hidden");
   }
 }
+
+/**
+ * 🏴 لوحة إجراء صغيرة عند لمس لاعب في الغارة (هجوم / إعطاء باندج).
+ * actions: [{ label, tone: "red"|"green"|"gray", onClick }]
+ */
+export function showRaidSheet({ title, sub = "", actions = [] }) {
+  if (!hasDom()) return;
+  document.getElementById("raid-sheet")?.remove();
+  const el = document.createElement("div");
+  el.id = "raid-sheet";
+  el.className = "raid-sheet";
+  el.innerHTML = `
+    <div class="rs-title"></div>
+    <div class="rs-sub"></div>
+    <div class="rs-actions">${actions.map((a, i) => `<button type="button" class="rs-btn tone-${a.tone || "gray"}" data-i="${i}" ${a.disabled ? "disabled" : ""}></button>`).join("")}
+      <button type="button" class="rs-btn tone-gray" data-close="1">إلغاء</button></div>`;
+  el.querySelector(".rs-title").textContent = title;
+  el.querySelector(".rs-sub").textContent = sub;
+  el.querySelectorAll(".rs-btn[data-i]").forEach((b) => { b.textContent = actions[Number(b.dataset.i)].label; });
+  document.body.appendChild(el);
+  const close = () => { clearTimeout(el._t); el.remove(); };
+  el.addEventListener("click", (e) => {
+    const b = e.target.closest(".rs-btn");
+    if (!b) return;
+    if (b.dataset.i !== undefined) actions[Number(b.dataset.i)]?.onClick?.();
+    close();
+  });
+  el._t = setTimeout(close, 6000);
+}
+
+export function hideRaidSheet() {
+  if (hasDom()) document.getElementById("raid-sheet")?.remove();
+}

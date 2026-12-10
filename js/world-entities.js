@@ -402,13 +402,26 @@ export function injectEntitiesMethods(WorldMap) {
 
     ctx.restore();
 
-    // الاسم
+    // الاسم — 🏴 في غارة الاستخراج: الحليف أخضر بحلقة، والغريب أحمر
     ctx.save();
     ctx.translate(p.x, p.y);
-    ctx.fillStyle = "#fff";
+    const inRaid = this.mode === "extraction";
+    const ally = inRaid && this._raidAllies?.has(p.username);
+    if (inRaid) {
+      ctx.strokeStyle = ally ? "rgba(76,217,100,0.85)" : "rgba(255,77,61,0.8)";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(0, p.radius * 0.5, p.radius * 1.1, p.radius * 0.45, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = !inRaid ? "#fff" : ally ? "#7dffa0" : "#ff8a80";
     ctx.font = "bold 11px Cairo, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(p.username, 0, -p.radius - 10);
+    ctx.strokeStyle = "rgba(0,0,0,0.7)";
+    ctx.lineWidth = 3;
+    const label = !inRaid ? p.username : `${ally ? "🤝" : "⚔️"} ${p.username}`;
+    if (inRaid) ctx.strokeText(label, 0, -p.radius - 10);
+    ctx.fillText(label, 0, -p.radius - 10);
     ctx.restore();
 
     // HP bar

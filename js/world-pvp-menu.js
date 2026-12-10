@@ -54,6 +54,11 @@ export function injectPvPMenuMethods(WorldMap) {
   };
 
   WorldMap.prototype._showPvPMenu = function (otherPlayer) {
+    // 🏴 النمط يقرر ما يحدث عند لمس لاعب (غارة الاستخراج: هجوم أو إعطاء)
+    if (typeof this._activeMode?.onPlayerTap === "function") {
+      this._activeMode.onPlayerTap(otherPlayer);
+      return;
+    }
     if (this._pvpDisabled) return;
     showPvPMenu(this, otherPlayer);
   };

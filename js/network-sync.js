@@ -1,4 +1,5 @@
 import { celebrate } from "./celebrations.js";
+import { raidCarryValue } from "./modes/raid-client.js";
 
 /** وضع العالم الحالي كما يفهمه الخادم: campaign (العالم المفتوح) أو battle_royale أو وضع فردي */
 export function currentWorldMode(w) {
@@ -9,7 +10,8 @@ export function currentWorldMode(w) {
 /** هل يرى اللاعبان بعضهما؟ نفس الوضع، والأوضاع الفردية لا يظهر فيها أحد */
 export function sharesWorldWith(myMode, theirMode) {
   if (myMode !== theirMode) return false;
-  return myMode === "campaign" || myMode === "battle_royale";
+  // 🏴 الاستخراج غارة مشتركة (js/modes/extraction-mode.js)؛ الحشد والكهف فرديان
+  return myMode === "campaign" || myMode === "battle_royale" || myMode === "extraction";
 }
 
 export class NetworkSync {
@@ -114,10 +116,11 @@ export class NetworkSync {
         this._lastSentState.hp === hp &&
         this._lastSentState.mode === currentWorldMode(w) &&
         this._lastSentState.kills === w.sessionStats.kills &&
+        this._lastSentState.carry === raidCarryValue(w._activeMode) &&
         now - this._lastSentState.ts < 1000) {
       return;
     }
-    this._lastSentState = { x: px, y: py, hp, kills: w.sessionStats.kills, ts: now, mode: currentWorldMode(w) };
+    this._lastSentState = { x: px, y: py, hp, kills: w.sessionStats.kills, ts: now, mode: currentWorldMode(w), carry: raidCarryValue(w._activeMode) };
     const update = {
       type: "update",
       mode: currentWorldMode(w),
@@ -140,6 +143,8 @@ export class NetworkSync {
       repTitle: w._reputation ? w._reputation.getTitle().name : "محايد",
       repIcon: w._reputation ? w._reputation.getTitle().icon : "😐",
     };
+    // 🏴 ما تحمله في الغارة (الخادم يقصّه ويعتبره رهان القتال فقط)
+    if (w.mode === "extraction") update.raid_carry = raidCarryValue(w._activeMode);
     if (w.mode === "battle_royale") {
       update.br_hp = w.leader.hp;
       update.br_alive = w.leader.hp > 0;
@@ -576,6 +581,22 @@ export class NetworkSync {
         w._tribeHelpMarker = { x: msg.x, y: msg.y, playerName: msg.playerName, expiresAt: Date.now() + 60000 };
         if (w.store) w.store.set('notification', { text: `🆘 ${msg.playerName} يطلب النجدة!`, t: Date.now() });
         if (w._onTribeHelp) w._onTribeHelp(msg.x, msg.y, msg.playerName);
+        break;
+      case "raid_allies":
+        w._raidAllies = new Set(Array.isArray(msg.allies) ? msg.allies : []);
+        break;
+      case "raid_result":
+        w._activeMode?.onRaidResult?.(msg);
+        break;
+      case "raid_gift":
+        w._activeMode?.onRaidGift?.(msg);
+        break;
+      case "raid_give_ok":
+        w._activeMode?.onRaidGiveOk?.(msg);
+        break;
+      case "raid_attack_failed":
+      case "raid_give_failed":
+        if (w.store) w.store.set('notification', { text: msg.reason || "تعذّر", t: Date.now() });
         break;
       case "party_created":
         if (w._onPartyCreated) w._onPartyCreated(msg.code);
