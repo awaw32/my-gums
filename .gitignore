@@ -66,3 +66,4 @@ test-results/
 query_db*.py
 /iphone-*.png
 /settings.json
+assets/prompts/INSTALL-REPORT.md

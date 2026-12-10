@@ -143,7 +143,10 @@ npm run dev
 
 ## المراجع
 
-- [`docs/ABOUT_GAME.md`](docs/ABOUT_GAME.md) — نظرة عامة موسّعة على اللعبة والتشغيل
+- [`docs/GAME_BIBLE.md`](docs/GAME_BIBLE.md) — الأرقام المرجعية للتوازن وأين تُحسب
+- [`docs/DEVELOPER_GUIDE-ECONOMY.md`](docs/DEVELOPER_GUIDE-ECONOMY.md) — شرح الاقتصاد والتقدّم وكيف تضيف محتوى
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — ما بقي من أعمال مرتّبًا بالأولوية
+- [`AGENTS.md`](AGENTS.md) — الاستضافة والنشر والقواعد الحمراء
 - [`docs/networking.md`](docs/networking.md) — مرجع بروتوكول WebSocket (أنواع كل الرسائل بين العميل والخادم)
 
 ## الترخيص

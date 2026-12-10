@@ -66,7 +66,9 @@ description: Strict architectural rules, red lines, story progression, economy (
 1. **تفعيل القرية 2 (`palace_ruins`)** بضبط `PLOT_GEOM` خاص بها وربط `palace_ruins-bg.webp` و`b1.webp`–`b4.webp`.
 2. **توليد وربط أصول 2.5D للقرى 3 و4 و5** (`mountain`, `plains`, `throne`).
 3. **إعادة تصميم الشاشات المتبقية** (السوق/المتجر، المهام، الإنجازات) بنفس مستوى بطاقات القرية وساحة الجيش.
-4. **اختبار التقدّم الطويل** (المستوى 1 ← 100) وتحديث `docs/story.md` و`README.md` ليطابقا الواقع.
+4. **اختبار التقدّم الطويل** (المستوى 1 ← 100) وتحديث `README.md` ليطابق الواقع.
+
+> القائمة الكاملة المرتبة بالأولوية في `docs/ROADMAP.md`.
 
 ---
 
