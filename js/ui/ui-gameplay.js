@@ -1324,6 +1324,38 @@ GameUI.prototype._enterModeDirect = function(modeName) {
   
   const notif = modeNotifications[modeName];
   if (notif) this.showNotification(notif.text);
+  this._showModeHealButton();
+};
+
+/** 🧪 زر علاج يدوي داخل النمط (يظهر فقط إن كان في الشنطة عنصر علاج) */
+GameUI.prototype._showModeHealButton = function() {
+  document.getElementById('mode-heal-btn')?.remove();
+  clearInterval(this._modeHealTimer);
+  const mgr = window._loadoutManager;
+  if (!mgr || !this.world?._activeMode) return;
+  const btn = document.createElement('button');
+  btn.id = 'mode-heal-btn';
+  btn.className = 'mode-heal-btn';
+  btn.type = 'button';
+  btn.setAttribute('aria-label', 'علاج');
+  document.body.appendChild(btn);
+  const refresh = () => {
+    if (!this.world?._activeMode) {
+      btn.remove();
+      clearInterval(this._modeHealTimer);
+      return;
+    }
+    const n = mgr.healCount();
+    btn.style.display = n > 0 ? '' : 'none';
+    btn.textContent = `🧪 ${n}`;
+    btn.disabled = mgr._healCooldown > 0;
+  };
+  btn.addEventListener('click', () => {
+    if (mgr.useHealNow(this.world)) this._markDirty?.();
+    refresh();
+  });
+  refresh();
+  this._modeHealTimer = setInterval(refresh, 500);
 };
 
 // ═══════════════════════════════════════════════════════════════════

@@ -1026,3 +1026,12 @@ body.screen-shake { animation: screen-shake-kf 0.5s ease-in-out; }
   background: linear-gradient(135deg, #d4a017, #b8860b); color: #fff; font-weight: 700; font-size: 0.78rem;
 }
 .lod-mode-upg-max { color: #ffd700; font-weight: 700; font-size: 0.78rem; }
+
+/* 🧪 زر العلاج اليدوي داخل أنماط الحرب */
+.mode-heal-btn {
+  position: fixed; left: 14px; bottom: calc(110px + env(safe-area-inset-bottom, 0px)); z-index: 60;
+  min-width: 64px; height: 52px; padding: 0 12px; border-radius: 26px; border: 2px solid #ffd700;
+  background: radial-gradient(circle at 30% 30%, #e74c3c, #8e1b10); color: #fff;
+  font: 800 1rem Cairo, sans-serif; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); cursor: pointer;
+}
+.mode-heal-btn:disabled { filter: grayscale(0.7); opacity: 0.6; }

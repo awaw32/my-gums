@@ -313,6 +313,30 @@ export class LoadoutManager {
    * يُستدعى كل إطار داخل النمط: إن نزل دم القائد تحت 35% يُستهلك عنصر علاج
    * مجهّز واحد من المخزون (inventory.useItem يعالج وينقص العدد).
    */
+  /** 🧪 علاج يدوي من زر داخل النمط: أول عنصر علاج مجهَّز ومتوفر */
+  useHealNow(world) {
+    if (!world?.leader || !world._activeMode || this._healCooldown > 0) return false;
+    if (world.leader.hp >= world.leader.maxHp) return false;
+    for (const id of LoadoutManager.HEAL_ITEMS) {
+      if (!this.equippedItems.includes(id)) continue;
+      if ((this.inventory?.items?.[id]?.count || 0) <= 0) continue;
+      if (this.inventory.useItem(id, world)) {
+        this._healCooldown = 3;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** عدد عناصر العلاج المجهزة المتوفرة (لزر العلاج) */
+  healCount() {
+    let n = 0;
+    for (const id of LoadoutManager.HEAL_ITEMS) {
+      if (this.equippedItems.includes(id)) n += this.inventory?.items?.[id]?.count || 0;
+    }
+    return n;
+  }
+
   tick(world, dt = 0) {
     if (!world?.leader || !world._activeMode) return false;
     this._healCooldown = Math.max(0, this._healCooldown - dt);
