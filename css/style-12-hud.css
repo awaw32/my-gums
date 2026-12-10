@@ -279,12 +279,13 @@ body #top-bar .top-res-primary .res-val { font-size: 0.78rem !important; letter-
    لوحة الخلفية فتبقى في مكانها على أي شاشة. التكبير على الصورة وحدها فيبقى زر «بناء» والاسم بحجمهما */
 body .dk-building .dk-b-art img {
   top: 50%; bottom: auto;
-  transform: translate(-50%, -50%);
+  /* -58% بدل -50%: قاعدة المبنى تجلس داخل المربع لا على حافته السفلى */
+  transform: translate(-50%, -58%);
   object-position: center center;
   scale: var(--dk-art-scale, 0.92);
   transform-origin: 50% 50%;
 }
-body .dk-building:active .dk-b-art img { transform: translate(-50%, -50%) scale(0.97); }
+body .dk-building:active .dk-b-art img { transform: translate(-50%, -58%) scale(0.97); }
 
 /* صف القرية: الاسم في الوسط وزر القائمة على يساره */
 body.dk-lands-mode .dk-village-row {
