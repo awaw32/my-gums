@@ -6,6 +6,19 @@ const HEAT_GAIN_BASE_PER_SEC = 0.5;
 const HEAT_GAIN_DEHYDRATED_PER_SEC = 1.2;
 
 export function injectUpdateMethods(WorldMap) {
+  WorldMap.prototype._followLeaderCamera = function (dt, cam) {
+    if (!cam || !this.leader || cam.isometric) return;
+    const inp = this.engine?._input;
+    const now = Date.now();
+    if ((inp?.down && inp.moved) || this.engine?._pinch?.active) this._camPanAt = now;
+    if (now - (this._camPanAt || 0) < 2000) return;
+    const tx = this.leader.x - cam.w / 2;
+    const ty = this.leader.y - cam.h / 2;
+    const k = Math.min(1, dt * 6);
+    cam.x += (tx - cam.x) * k;
+    cam.y += (ty - cam.y) * k;
+  };
+
   WorldMap.prototype.update = function (dt, ctx, cam) {
     this._glowTime = (this._glowTime || 0) + dt;
 
@@ -151,6 +164,10 @@ export function injectUpdateMethods(WorldMap) {
       if (typeof window !== "undefined") window._loadoutManager?.tick?.(this, dt);
     }
     if (this._ftue?.active) this._ftue.update(dt);
+
+    // 🎥 في الأنماط تتبع الكاميرا القائد بنعومة (كان يخرج من الشاشة حتى يُضغط 📍).
+    // سحب اللاعب للخريطة يوقف التتبع ثانيتين كي يستطيع النظر حوله.
+    if (this._activeMode) this._followLeaderCamera(dt, cam);
 
     // 🛡️ منع الكاميرا من الخروج عن حدود الخريطة الحالية إلى فراغ (تختلف الحدود حسب النمط)
     if (typeof cam.clamp === "function") cam.clamp(this.W, this.H);

@@ -151,7 +151,7 @@ export function drawPointer(ctx, cam, from, to, { icon = "📍", color = "#4cd96
   ctx.fillStyle = "#fff";
   ctx.strokeStyle = "rgba(0,0,0,0.75)";
   ctx.lineWidth = 3;
-  const label = `${Math.round(dist / 10)} م`;
+  const label = String(Math.round(dist / 10));
   ctx.strokeText(label, 0, 16);
   ctx.fillText(label, 0, 16);
   ctx.restore();
