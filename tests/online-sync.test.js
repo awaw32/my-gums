@@ -161,3 +161,29 @@ describe('🗺️ ظهور اللاعبين عند العميل', () => {
     expect(world.otherPlayers.has('in_cave')).toBe(false);
   });
 });
+
+describe('🏆 رسائل موسم الحرب تصل لمعالجها', () => {
+  it('pve_season_get يعيد حالة الموسم (لا يلتقطه معالج war_*)', async () => {
+    const { createPveModeRewards } = await import('../server/logic/pveModeRewards.js');
+    const worldClients = new Map();
+    const memStore = new Map();
+    const pveModeRewards = createPveModeRewards({ memStore, getDefaultPlayer: (u) => ({ username: u }), markDirty: () => {} });
+    const noopCost = () => ({ cash: 0, gold: 0, hammers: 0 });
+    const handle = createWorldHandler({
+      worldMonsters: [], worldDrops: [], worldClients, combatSystem: { initWorldMonsters: () => {} },
+      memStore, getDefaultPlayer: (u) => ({ username: u, army_power: 5000 }), markDirty: () => {},
+      computeArmyYardUpgradeCost: noopCost, computeArmyYardStats: () => ({ maxTroops: 8, hpBonus: 0 }),
+      computeKnowledgeUpgradeCost: noopCost, computeKnowledgeBonuses: () => ({}),
+      claimReward: () => ({ ok: false }), applyWeaponUpgrade: () => ({ ok: false }),
+      computeWeaponDamageWithUpgrades: () => ({ weaponDamage: 0, critChance: 0, critMultiplier: 1 }),
+      applyBuildingUpgrade: () => ({ ok: false }), BUILDING_DEFS: [],
+      applyResearchUpgrade: () => ({ ok: false }), warManager: { handleMessage: () => null },
+      broadcastBus: null, deathManager: { isInSafeZone: () => false, getActiveCrates: () => [] },
+      pveModeRewards,
+    });
+    const p = join(handle, 'seasoner', 300, 300);
+    p.send({ type: 'pve_season_get' });
+    const st = p.received.find(m => m.type === 'pve_season_state');
+    expect(st?.season?.tiers?.length).toBe(4);
+  });
+});

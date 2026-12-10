@@ -489,7 +489,7 @@ GameUI.prototype._landsToast = function(msg) {
 GameUI.prototype.renderWar = function() {
   // موسم الحرب يُحدَّث في كل فتح للصفحة
   this.renderWarSeason();
-  this.world?._sendWS?.({ type: "war_season_get" });
+  this.world?._sendWS?.({ type: "pve_season_get" });
   if (this._warListenersAttached) return;
   this._warListenersAttached = true;
   const modes = ['extraction', 'horde', 'cave'];
@@ -557,7 +557,7 @@ GameUI.prototype.renderWarSeason = function() {
   el.querySelectorAll(".wsn-tier-btn[data-tier]").forEach(btn => {
     btn.addEventListener("click", () => {
       btn.disabled = true;
-      this.world?._sendWS?.({ type: "war_season_claim", tier: Number(btn.dataset.tier) });
+      this.world?._sendWS?.({ type: "pve_season_claim", tier: Number(btn.dataset.tier) });
     });
   });
 };
