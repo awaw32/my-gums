@@ -41,6 +41,7 @@ GameUI.prototype.buildWarScreen = function() {
   div.className = "screen-panel";
   div.innerHTML = `
     <div class="panel-header">⚔️ ساحات الحرب</div>
+    <div id="war-season-card" class="war-season-card"></div>
     <div class="war-modes-row">
       <button class="war-mode-btn" id="extraction-enter-btn" data-mode="extraction">
         <div class="war-mode-icon">🪙</div>
@@ -130,6 +131,7 @@ GameUI.prototype.renderRanking = function() {
   tabs.innerHTML = `
     <button class="ranking-tab${mode === 'all' ? ' active' : ''}" data-mode="all">🏆 الأقوى</button>
     <button class="ranking-tab${mode === 'weekly' ? ' active' : ''}" data-mode="weekly">🔥 أبطال الأسبوع</button>
+    <button class="ranking-tab${mode === 'modes' ? ' active' : ''}" data-mode="modes">⚔️ أبطال الأنماط</button>
     <button class="ranking-tab${mode === 'honor' ? ' active' : ''}" data-mode="honor">🏅 لوحة الشرف</button>
   `;
   tabs.querySelectorAll(".ranking-tab").forEach(btn => {
@@ -141,6 +143,10 @@ GameUI.prototype.renderRanking = function() {
 
   if (mode === "honor") {
     this._renderHonorBoard(list);
+    return;
+  }
+  if (mode === "modes") {
+    this._renderModeBoards(list, apiBase);
     return;
   }
 
@@ -185,6 +191,40 @@ GameUI.prototype.renderRanking = function() {
     })
     .catch(() => {
       list.innerHTML = `<div style="text-align:center;padding:20px;color:var(--red)">❌ فشل التحميل</div>`;
+    });
+};
+
+// ⚔️ أبطال أنماط الحرب: أفضل 10 في كل نمط (الأرقام يسجلها الخادم عند استلام المكافأة)
+GameUI.prototype._renderModeBoards = function(list, apiBase) {
+  const boards = [
+    { id: "season", icon: "🏆", title: "موسم الحرب: أكثر نقاط", unit: "نقطة" },
+    { id: "horde", icon: "🌊", title: "الحشد: أعلى موجة", unit: "موجة" },
+    { id: "cave", icon: "🕯️", title: "الكهف: أعمق طابق", unit: "طابق" },
+    { id: "extraction", icon: "🪙", title: "الاستخراج: أكثر ذهب في جولة", unit: "🪙" },
+  ];
+  list.innerHTML = `<div style="text-align:center;padding:20px;color:var(--beige-dark)">⏳ جاري التحميل...</div>`;
+  const myName = this.world?.username || "";
+  Promise.all(boards.map(b => fetch(`${apiBase}/api/leaderboard?sort=${b.id}`)
+    .then(r => (r.ok ? r.json() : []))
+    .catch(() => [])))
+    .then(results => {
+      list.innerHTML = boards.map((b, bi) => {
+        const rows = (results[bi] || []).slice(0, 10);
+        const body = rows.length
+          ? rows.map((p, i) => {
+            const isMe = p.username === myName;
+            const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1);
+            return `<div class="rank-card${isMe ? " rank-card-me" : ""}">
+              <div class="rank-num">${medal}</div>
+              <div class="rank-info">
+                <div class="rank-name">${isMe ? "⭐ " : ""}${escapeHtml(p.username)}${isMe ? " (أنت)" : ""}</div>
+                <div class="rank-power">${formatNumber(p.value)} ${b.unit}</div>
+              </div>
+            </div>`;
+          }).join("")
+          : `<div class="ranking-weekly-note">لا أحد بعد. ادخل ${b.icon} وكن الأول!</div>`;
+        return `<div class="panel-header" style="margin-top:12px">${b.icon} ${b.title}</div>${body}`;
+      }).join("");
     });
 };
 
@@ -447,6 +487,9 @@ GameUI.prototype._landsToast = function(msg) {
 };
 
 GameUI.prototype.renderWar = function() {
+  // موسم الحرب يُحدَّث في كل فتح للصفحة
+  this.renderWarSeason();
+  this.world?._sendWS?.({ type: "war_season_get" });
   if (this._warListenersAttached) return;
   this._warListenersAttached = true;
   const modes = ['extraction', 'horde', 'cave'];
@@ -477,6 +520,62 @@ GameUI.prototype.renderWar = function() {
 
   // ==================== ⚜️ قسم الحرب القبلية ====================
   this._renderTribalWarSection();
+};
+
+/** 🏆 بطاقة موسم الحرب: النقاط، مراحل الجوائز، والأيام المتبقية (البيانات من الخادم) */
+GameUI.prototype.renderWarSeason = function() {
+  this._renderWarBests();
+  const el = document.getElementById("war-season-card");
+  if (!el) return;
+  const s = this.world?._warSeason;
+  if (!s || !Array.isArray(s.tiers)) {
+    el.innerHTML = `<div class="wsn-title">🏆 موسم الحرب</div><div class="wsn-sub">⏳ جاري التحميل...</div>`;
+    return;
+  }
+  const daysLeft = Math.max(0, Math.ceil((s.endsAt - Date.now()) / 86400000));
+  const max = s.tiers[s.tiers.length - 1].points;
+  const pct = Math.min(100, (s.points / max) * 100);
+  const icons = { gold: "🪙", gems: "💎", desertGem: "💠", cash: "💵" };
+  const tiersHtml = s.tiers.map((t, i) => {
+    const reached = s.points >= t.points;
+    const claimed = s.claimed.includes(i);
+    const reward = Object.entries(t.reward).map(([k, v]) => `${formatNumber(v)}${icons[k] || ""}`).join(" ");
+    return `<div class="wsn-tier${reached ? " reached" : ""}${claimed ? " claimed" : ""}" style="inset-inline-start:${(t.points / max) * 100}%">
+      <div class="wsn-tier-dot"></div>
+      <div class="wsn-tier-label">${t.name}<br><small>${formatNumber(t.points)}</small></div>
+      ${claimed ? '<div class="wsn-tier-btn done">✅</div>' : reached ? `<button class="wsn-tier-btn" data-tier="${i}">🎁 ${reward}</button>` : `<div class="wsn-tier-reward">${reward}</div>`}
+    </div>`;
+  }).join("");
+  el.innerHTML = `
+    <div class="wsn-head">
+      <div class="wsn-title">🏆 موسم الحرب</div>
+      <div class="wsn-sub">⏳ ${daysLeft} يوم متبقٍ · 🔥 ${formatNumber(s.points)} نقطة</div>
+    </div>
+    <div class="wsn-track"><div class="wsn-fill" style="width:${pct}%"></div>${tiersHtml}</div>
+    <div class="wsn-hint">اجمع النقاط من جولات الحشد والكهف والاستخراج (حتى ${formatNumber(s.dailyLeft)} نقطة متبقية اليوم)</div>
+  `;
+  el.querySelectorAll(".wsn-tier-btn[data-tier]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      btn.disabled = true;
+      this.world?._sendWS?.({ type: "war_season_claim", tier: Number(btn.dataset.tier) });
+    });
+  });
+};
+
+/** سطر صغير على بطاقة كل نمط: أفضل رقم وحالة تحدي اليوم */
+GameUI.prototype._renderWarBests = function() {
+  const prog = window._loadoutManager?.progress;
+  if (!prog) return;
+  const challenges = prog.getDailyChallenges();
+  for (const m of ["extraction", "horde", "cave"]) {
+    const el = document.getElementById(`war-best-${m}`);
+    if (!el) continue;
+    const st = prog.get(m) || {};
+    const best = m === "horde" ? `🏆 موجة ${st.bestWave || 0}` : m === "cave" ? `🏆 طابق ${st.bestDepth || 0}` : `🏆 ${formatNumber(st.bestDeposited || 0)} 🪙`;
+    const c = challenges.find(x => x.mode === m);
+    const ch = c ? (c.claimed ? "🎯 ✅" : `🎯 ${c.progress}/${c.target}`) : "";
+    el.textContent = `${best}  ·  ${ch}`;
+  }
 };
 
 GameUI.prototype._renderTribalWarSection = function() {

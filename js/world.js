@@ -181,6 +181,7 @@ export class WorldMap {
   /** يُستدعى من handleNetMessage عند وصول pve_claim_reward_response — يُطبِّق
    *  مكافأة Horde/Cave/Extraction فعلياً فقط بعد تأكيد الخادم (حد أقصى يومي) */
   _handlePveRewardResponse(msg) {
+    if (msg.season && this._handleWarSeason) this._handleWarSeason(msg.season, msg.seasonPoints || 0);
     if (!msg.ok || !this.economy) {
       if (msg.reason === "daily_cap_reached" && this.store) {
         this.store.set('notification', { text: `⚠️ بلغت الحد الأقصى اليومي لمكافآت هذا الوضع`, t: Date.now() });

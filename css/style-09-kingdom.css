@@ -3589,3 +3589,11 @@ body:has(#gameCanvas.hidden) #mini-map {
 body:not(.dk-lands-mode) #screen-content {
   padding-top: calc(var(--dk-topbar-h, 90px) + 4px) !important;
 }
+
+/* 🏆 أفضل رقم وتحدي اليوم على بطاقة النمط */
+.dk-card-best:empty { display: none; }
+.dk-card-best {
+  display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 10px;
+  font-size: 0.62rem; font-weight: 800; color: #ffd700; white-space: pre;
+  background: rgba(30, 14, 4, 0.6); border: 1px solid rgba(255, 215, 0, 0.35);
+}

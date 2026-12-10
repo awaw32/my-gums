@@ -988,6 +988,7 @@ function buildWarScreen() {
   div.className = "screen-panel dk-screen";
   div.innerHTML = `
     ${titleBar("حرب")}
+    <div id="war-season-card" class="war-season-card"></div>
     <div id="war-mode-details">
       ${WAR_MODES.map(m => `
         <div class="dk-card dk-war-card war-mode-btn" data-mode="${m.id}">
@@ -996,6 +997,7 @@ function buildWarScreen() {
             <div class="dk-card-text">
               <div class="dk-card-title">${m.title}</div>
               <div class="dk-card-sub">${m.sub}</div>
+              <div class="dk-card-best" id="war-best-${m.id}"></div>
             </div>
             <button class="dk-cta dk-card-cta" type="button" id="war-start-${m.id}">الدخول</button>
           </div>
