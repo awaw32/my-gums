@@ -3665,3 +3665,8 @@ body:has(#gameCanvas.hidden) #mini-map {
 .dk-prof-copy-btn:active {
   transform: scale(0.95);
 }
+/* خارج الأراضي: نحجز مكان الشريط العلوي العائم حتى لا يغطي عنوان الشاشة
+   (--dk-topbar-h يقيسه desert-kingdom-ui.js من ارتفاع الشريط الفعلي) */
+body:not(.dk-lands-mode) #screen-content {
+  padding-top: calc(var(--dk-topbar-h, 90px) + 4px) !important;
+}

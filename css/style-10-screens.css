@@ -694,3 +694,70 @@
   gap: 3px;
   margin-inline-end: 6px;
 }
+
+/* ─────────── الشاشات القديمة على الخلفية الداكنة: مجلس الشيوخ · إعادة الميلاد · الواحات ───────────
+   نصّها مصمَّم لورق فاتح، فكان بنيًا داكنًا على خلفية داكنة لا يُقرأ. نضعها على ورقة كباقي البطاقات. */
+#daily-content,
+#prestige-content {
+  background: linear-gradient(180deg, #fffcf2 0%, #f5e6c5 100%);
+  border: 1.5px solid #c9a24a;
+  border-radius: 14px;
+  padding: 12px 10px;
+  color: #3a230b;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+#daily-content .daily-council-intro,
+#daily-content .daily-streak-warn { color: #6b4322; }
+#daily-content .daily-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+#daily-content .daily-grid > :last-child { grid-column: span 4; }
+#prestige-content .prestige-card { margin: 0; }
+#prestige-content > :not(.prestige-card) { color: #6b4322; }
+
+#oases-content .oases-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+#oases-content .oasis-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    "icon name"
+    "icon income"
+    "req req"
+    "btn btn";
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 4px;
+  padding: 10px 12px;
+  background: linear-gradient(180deg, #fffcf2, #f5e6c5);
+  border: 1.5px solid #c9a24a;
+  border-radius: 14px;
+  color: #3a230b;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+#oases-content .oasis-card.oasis-captured { border-color: #27ae60; background: linear-gradient(180deg, #f3fbf3, #dff1dc); }
+#oases-content .oasis-icon { grid-area: icon; font-size: 1.8rem; }
+#oases-content .oasis-name { grid-area: name; font-weight: 800; font-size: 0.95rem; }
+#oases-content .oasis-income { grid-area: income; font-size: 0.78rem; color: #6b4322; }
+#oases-content .oasis-req,
+#oases-content .oasis-status { grid-area: req; font-size: 0.75rem; color: #6b4322; }
+#oases-content .oasis-status { color: #1e8449; font-weight: 700; }
+#oases-content .oasis-capture-btn { grid-area: btn; margin: 2px 0 0; }
+
+/* لوحة البطل: أرقام الصحة/الضرر/الدفاع كانت بنية داكنة على شارات بنية داكنة،
+   والقدرات المقفلة بشفافية 40% لا تُقرأ أسماؤها. */
+#hero-panel .hero-stat,
+#hero-panel .hero-stat * {
+  color: #ffe6a8 !important;
+}
+#hero-panel .hero-stat { font-weight: 800; }
+#hero-panel .hero-ability-btn:disabled,
+#hero-panel .hero-ability-btn.locked {
+  opacity: 0.72 !important;
+  filter: grayscale(0.6);
+}
