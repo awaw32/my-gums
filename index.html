@@ -7,6 +7,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="ملك الصحراء">
+  <meta name="application-name" content="ملك الصحراء">
   <link rel="manifest" href="/manifest.json">
   <title>ملك الصحراء - Desert Kingdom | لعبة استراتيجية صحراوية</title>
   <meta name="description" content="ابدأ كفلاح صحراوي وابنِ إمبراطوريتك حتى تصبح ملك الصحراء. لعبة استراتيجية متعددة اللاعبين مع قتال فوري، بناء قرى، PvP، ومعركة باتل رويال.">
@@ -23,6 +25,10 @@
 
   <!-- ===== Auto-Update ===== -->
   <script src="config/storage-guard.js?v=20260703"></script>
+  <script>
+    // 📲 يُلتقط حدث التثبيت مبكرًا لأنه قد يسبق تحميل js/pwa-install.js
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__dkInstallPrompt = e; });
+  </script>
   <script>
     // يفحص الإصدار كل 15 ثانية — يعيد تحميل الصفحة إذا تغير
     (function() {

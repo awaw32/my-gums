@@ -106,8 +106,11 @@ export function emojiIconElement(emoji, { size = 16, className = 'ui-emoji-icon'
   img.draggable = false;
   img.loading = 'lazy';
   img.decoding = 'async';
-  img.style.width = size + 'px';
-  img.style.height = size + 'px';
+  // رقم = بكسل ثابت؛ نص مثل "1.2em" = يتبع حجم خط العنصر الأب
+  // (فأيقونة عنوان كبير لا تنكمش إلى 16px)
+  const dim = typeof size === 'number' ? size + 'px' : String(size);
+  img.style.width = dim;
+  img.style.height = dim;
   img.style.verticalAlign = '-0.18em';
   img.style.display = 'inline-block';
   img.style.objectFit = 'contain';

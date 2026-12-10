@@ -140,3 +140,86 @@
   transform: translateY(3px);
   box-shadow: 0 1px 0 #a5641a;
 }
+
+/* ─────────── 📲 تثبيت اللعبة كتطبيق (js/pwa-install.js) ─────────── */
+.dk-install-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: rgba(30, 15, 5, 0.45);
+  direction: rtl;
+  animation: dk-install-fade 0.2s ease-out;
+}
+
+.dk-install-card {
+  width: min(440px, 100%);
+  background: linear-gradient(180deg, #fff6e2 0%, #f3dfb4 100%);
+  border: 2.5px solid #c99a4a;
+  border-radius: 18px;
+  box-shadow: 0 10px 30px rgba(40, 20, 5, 0.45);
+  padding: 16px;
+  text-align: center;
+  font-family: "Cairo", sans-serif;
+  color: #4a2c10;
+}
+
+.dk-install-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  box-shadow: 0 3px 8px rgba(60, 30, 5, 0.35);
+}
+
+.dk-install-title {
+  margin-top: 8px;
+  font-size: 1.05rem;
+  font-weight: 900;
+}
+
+.dk-install-text {
+  margin-top: 6px;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: #6b4a22;
+}
+
+.dk-install-steps {
+  margin: 10px 0 0;
+  padding-inline-start: 22px;
+  text-align: right;
+  font-size: 0.88rem;
+  line-height: 1.8;
+}
+
+.dk-install-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.dk-install-btn {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  font: 900 0.95rem "Cairo", sans-serif;
+  color: #fff;
+  background: linear-gradient(180deg, #2f8f8a, #1d6461);
+  box-shadow: 0 3px 0 #134442;
+  cursor: pointer;
+}
+
+.dk-install-btn.secondary {
+  color: #5a3a14;
+  background: #ead3a2;
+  box-shadow: 0 3px 0 #c9a76a;
+}
+
+@keyframes dk-install-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

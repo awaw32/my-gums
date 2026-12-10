@@ -1010,7 +1010,7 @@ function buildWarScreen() {
 }
 
 /* ══════════════════════════════════════════════════════════════════
-   3) شاشة الترقية — شبكة بطاقات + شريط الموسم + القطع الأسطورية
+   3) شاشة الترقية — شبكة بطاقات
    ══════════════════════════════════════════════════════════════════ */
 
 /**
@@ -1097,35 +1097,11 @@ function renderPromotionHub(ui) {
     hubGrid.appendChild(el);
   }
 
-  // شريط الموسم
+  // كان هنا «شريط الموسم» (مؤقّت ثابت مزيّف يفتح المعرفة) و«القطع الأسطورية»
+  // (تفتح مكتبة الأسلحة): مكرّران لبطاقتي المعرفة والأسلحة ويظهران مقطوعين
+  // على الجوال، فأُزيلا. نحذف أي نسخة قديمة بقيت في DOM.
   document.getElementById("dk-season-strip")?.remove();
   document.getElementById("dk-legendary-card")?.remove();
-
-  const season = document.createElement("div");
-  season.className = "dk-season";
-  season.id = "dk-season-strip";
-  season.innerHTML = `
-    <div class="dk-season-title">الموسم الحالي — صراع القطع الأسطورية</div>
-    <div class="dk-season-row">
-      <span class="dk-season-art">🏺</span>
-      <span class="dk-timer" id="dk-season-timer">⏳ 12d 17:00:50</span>
-      <button class="dk-cta" type="button" id="dk-season-btn">الابتكار</button>
-    </div>`;
-  season.addEventListener("click", () => {
-    ui._promoSubPage = "knowledge";
-    ui.renderPromotion();
-  });
-  hubGrid.parentElement.insertBefore(season, hubGrid.nextSibling);
-
-  // بطاقة القطع الأسطورية
-  const legend = document.createElement("div");
-  legend.className = "dk-legendary";
-  legend.id = "dk-legendary-card";
-  legend.innerHTML = `
-    <div class="dk-legendary-art">${weaponArtImg(topWeapon?.id || "w4", Math.max(3, topWeapon?.level || 3))}</div>
-    <div class="dk-legendary-label">القطع الأسطورية</div>`;
-  legend.addEventListener("click", () => ui._openWeaponsLibrary());
-  season.parentElement.insertBefore(legend, season.nextSibling);
 }
 
 /* ══════════════════════════════════════════════════════════════════

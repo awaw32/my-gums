@@ -7,6 +7,15 @@ const EVENT_TEMPLATES = [
   { id: "camel_race", title: "🐪 سباق الإبل", desc: "قوة الجيش ×2 لمدة 24 ساعة!", type: "mult_power", value: 2, duration: 86400, icon: "🐪" },
 ];
 
+/** الوقت المتبقي لحدث: «2ي 5س» أو «3س 12د» أو «4:09» (كان يُعرض بالدقائق فقط مثل 9247:38). */
+export function formatEventRemaining(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+  if (d > 0) return `${d}ي ${h}س`;
+  if (h > 0) return `${h}س ${m}د`;
+  return `${m}:${String(s % 60).padStart(2, '0')}`;
+}
+
 export class EventManager {
   constructor() {
     this.events = EVENT_TEMPLATES.map(e => ({ ...e, active: false, remaining: 0 }));

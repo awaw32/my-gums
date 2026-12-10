@@ -9,8 +9,10 @@ import { injectProgressionGuideMethods } from "./ui-progression-guide.js";
 import { injectKingdomScreens } from "./ui-kingdom-screens.js";
 import { ALLIANCE_RAIDS } from "../alliance-manager.js";
 import { isPushAvailable, enablePushNotifications } from "../push-subscribe.js";
+import { shouldOfferInstall, promptInstall } from "../pwa-install.js";
 import { ENEMY_TYPES } from "../enemies.js";
 import { STORY_REWARDS } from "../story.js";
+import { formatEventRemaining } from "../events.js";
 
 export class GameUI {
   constructor(village, army, economy, world, oasisManager, upgradeTree, researchTree, allianceManager, achievements, dailyLogin, prestige, inventory, events, tutorial, store, quests, warManager, notificationManager, reputation) {
@@ -871,6 +873,12 @@ export class GameUI {
             <span class="toggle-slider"></span>
           </label>
         </div>
+        ${shouldOfferInstall() ? `
+        <div class="setting-row">
+          <span>📲 تثبيت اللعبة كتطبيق</span>
+          <button class="action-btn" id="pwa-install-btn">تثبيت</button>
+        </div>
+        ` : ''}
         ${isPushAvailable() ? `
         <div class="setting-row">
           <span>🔔 الإشعارات</span>
@@ -942,6 +950,10 @@ export class GameUI {
     });
     container.querySelector('#reset-game-btn')?.addEventListener('click', () => {
       this.showConfirmDialog({ icon: '🗑️', title: 'حذف الحفظ', desc: 'سيتم حذف جميع التقدم! هل أنت متأكد؟', onConfirm: () => { localStorage.clear(); location.reload(); } });
+    });
+    container.querySelector('#pwa-install-btn')?.addEventListener('click', async () => {
+      const r = await promptInstall();
+      if (r === 'accepted') this.notifier?.show?.('📲 تم تثبيت اللعبة على شاشتك الرئيسية');
     });
     container.querySelector('#push-enable-btn')?.addEventListener('click', async (e) => {
       const btn = e.target;
@@ -1119,6 +1131,9 @@ export class GameUI {
     document.querySelectorAll("#bottom-bar .nav-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         const screen = btn.dataset.screen;
+        // الضغط على زر الشريط السفلي يعيد دائمًا إلى الصفحة الرئيسية للقسم
+        // (كان الضغط على «الترقية» داخل شجرة المعرفة يُبقي اللاعب فيها)
+        if (screen === "promotion") this._promoSubPage = null;
         if (screen) this.showScreen(screen);
       });
     });
@@ -1535,7 +1550,7 @@ export class GameUI {
           <div class="event-info">
             <div class="event-title">${e.title}</div>
             <div class="event-desc">${e.desc}</div>
-            ${e.active ? `<div class="event-timer">⏱️ ${Math.floor(e.remaining / 60)}:${String(Math.floor(e.remaining % 60)).padStart(2, '0')}</div>` : '<div class="event-inactive">⏳ غير نشط</div>'}
+            ${e.active ? `<div class="event-timer">⏱️ ${formatEventRemaining(e.remaining)}</div>` : '<div class="event-inactive">⏳ غير نشط</div>'}
           </div>
         </div>`).join('');
   }

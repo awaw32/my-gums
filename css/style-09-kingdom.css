@@ -1470,82 +1470,6 @@
   background: linear-gradient(180deg, #e8563c, #a8271a);
 }
 
-/* بطاقة الموسم العريضة */
-.dk-season {
-  position: relative;
-  border-radius: 14px;
-  border: 2.5px solid var(--dk-line);
-  background:
-    radial-gradient(90% 140% at 20% 0%, rgba(255, 226, 150, 0.65), transparent 60%),
-    linear-gradient(180deg, #f7e2b0 0%, #e5c98d 100%);
-  box-shadow: var(--dk-shadow-soft), var(--dk-frame-inset);
-  padding: 10px;
-  overflow: hidden;
-  cursor: pointer;
-}
-
-.dk-season-title {
-  font-size: 0.78rem;
-  font-weight: 900;
-  color: #6b4a16;
-  text-align: center;
-}
-
-.dk-season-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.dk-season-art {
-  font-size: 2.2rem;
-  filter: drop-shadow(0 4px 5px rgba(120, 80, 20, 0.4));
-}
-
-/* البطاقة الأسطورية العريضة */
-.dk-legendary {
-  position: relative;
-  border-radius: 14px;
-  border: 2.5px solid #d8a24a;
-  background:
-    radial-gradient(80% 120% at 70% 30%, rgba(255, 200, 120, 0.45), transparent 60%),
-    linear-gradient(180deg, #8c2b2b 0%, #5e1c1c 70%, #3d1212 100%);
-  box-shadow: var(--dk-shadow-soft), inset 0 0 0 1px rgba(255, 214, 130, 0.35);
-  padding: 10px;
-  overflow: hidden;
-  cursor: pointer;
-}
-
-.dk-legendary .dk-legendary-art {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-}
-
-.dk-legendary .dk-legendary-art svg {
-  width: 86%;
-  height: 86%;
-}
-
-.dk-legendary-label {
-  position: relative;
-  z-index: 2;
-  display: inline-block;
-  margin-top: 78px;
-  padding: 4px 12px;
-  border-radius: 8px;
-  background: linear-gradient(180deg, rgba(140, 43, 43, 0.85), rgba(90, 24, 24, 0.9));
-  border: 1.5px solid rgba(255, 214, 130, 0.65);
-  color: #ffeec4;
-  font-size: 0.85rem;
-  font-weight: 900;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
-}
-
 /* ─────────────────── 9) بطاقات الترقية الداخلية  ─────────────────── */
 
 .promo-hub-grid,
@@ -2706,11 +2630,6 @@ body.dk-lands-mode #screen-content {
   width: clamp(40px, 11vw, 54px) !important;
   height: clamp(40px, 11vw, 54px) !important;
   filter: drop-shadow(0 3px 6px rgba(90, 55, 10, 0.25));
-}
-
-.dk-legendary-art .dk-wa {
-  width: 108px;
-  height: 108px;
 }
 
 .dk-weapon-art .dk-wa {
