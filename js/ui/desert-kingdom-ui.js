@@ -453,10 +453,13 @@ function buildLandsScreen() {
       </div>
     </div>
 
-    <!-- 🧭 «ماذا تبقّى لك»: خطوات القرية بالترتيب، ظاهرة دائمًا على الشاشة الرئيسية -->
+    <div id="lands-village-info" class="dk-village-pill"></div>
+
+    <!-- 🧭 «ماذا تبقّى لك»: خطوات القرية بالترتيب، تحت شريط العملات -->
     <div class="dk-guide" id="dk-guide" aria-label="ماذا تبقّى لك"></div>
 
-    <div id="lands-village-info" class="dk-village-pill"></div>
+    <!-- 💬 آخر رسالة في الشات (عام، تحالف، خاص) فوق أزرار التنقل -->
+    <button type="button" class="dk-chat-strip" id="dk-chat-strip" aria-label="الشات"></button>
     <button id="lands-next-village-btn" class="dk-cta dk-hidden" style="position:relative;z-index:6;align-self:center;margin:6px 0 8px"></button>
     <div id="lands-toast" class="dk-toast hidden"></div>
   `;
@@ -1594,11 +1597,53 @@ export function injectDesertKingdomUI(GameUI) {
     if (NAV_SCREENS.has(name)) this._lastNavScreen = name;
     updatePageHead(this, name);
     if (name === "territories") {
+      renderChatStrip(this);
       requestAnimationFrame(() => layoutLandsCanvas());
       setTimeout(layoutLandsCanvas, 120);
     }
     return out;
   };
+  GameUI.prototype._onChatUpdate = function () { renderChatStrip(this); };
+}
+
+/* 💬 شريط الشات في «أراضي»: آخر ما كُتب في أي قناة، والضغط يفتح الشات كاملًا */
+const CHAT_CHANNEL_LABEL = { general: "🌍 عام", alliance: "👑 التحالف", whisper: "🤫 خاص" };
+
+function renderChatStrip(ui) {
+  const strip = document.getElementById("dk-chat-strip");
+  if (!strip) return;
+  const list = ui._chatMessageCache || [];
+  const last = list[list.length - 1];
+  const tag = document.createElement("span");
+  tag.className = "dk-chat-tag";
+  const body = document.createElement("span");
+  body.className = "dk-chat-line";
+  if (last) {
+    strip.dataset.channel = last.channel || "general";
+    tag.textContent = CHAT_CHANNEL_LABEL[last.channel] || CHAT_CHANNEL_LABEL.general;
+    const who = document.createElement("b");
+    who.textContent = `${last.username}: `;
+    body.append(who, document.createTextNode(last.msg));
+  } else {
+    strip.dataset.channel = "general";
+    tag.textContent = "💬 الشات";
+    body.textContent = "لا رسائل بعد، اضغط لتكتب أول رسالة";
+  }
+  const open = document.createElement("span");
+  open.className = "dk-chat-open";
+  open.textContent = "💬";
+  strip.replaceChildren(tag, body, open);
+  if (!strip._bound) {
+    strip._bound = true;
+    strip.addEventListener("click", () => {
+      const panel = document.getElementById("chat-panel");
+      if (!panel) return;
+      const ch = strip.dataset.channel;
+      document.querySelector(`.chat-tab[data-channel="${ch}"]`)?.click();
+      panel.classList.remove("hidden");
+      document.getElementById("chat-input")?.focus();
+    });
+  }
 }
 
 const NAV_SCREENS = new Set(["territories", "promotion", "war", "alliance", "ranking"]);
