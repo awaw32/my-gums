@@ -27,6 +27,37 @@ export const COSMETIC_VIEW = {
   aura_s_night_p: { category: "aura", icon: "⚫", color: "#5b2c6f" },
 };
 
+/** صورة اللقب أو الهالة المرسومة (assets/images/cosmetics/<id>.webp) أو null */
+export function cosmeticImgSrc(id) {
+  return COSMETIC_VIEW[id] ? `assets/images/cosmetics/${id}.webp` : null;
+}
+
+// ذاكرة صور الخريطة: تُحمّل مرة واحدة عند أول رسم (في المتصفح فقط)
+const _imgCache = new Map();
+export function cosmeticImage(id) {
+  const src = cosmeticImgSrc(id);
+  if (!src || typeof Image === "undefined") return null;
+  let img = _imgCache.get(id);
+  if (!img) {
+    img = new Image();
+    img.src = src;
+    _imgCache.set(id, img);
+  }
+  return img.complete && img.naturalWidth ? img : null;
+}
+
+/** معرّف الهالة المجهزة أو null */
+export function auraId(cosmetics) {
+  const id = cosmetics?.aura;
+  return COSMETIC_VIEW[id]?.category === "aura" ? id : null;
+}
+
+/** معرّف اللقب المجهز أو null */
+export function titleId(cosmetics) {
+  const id = cosmetics?.titleColor;
+  return COSMETIC_VIEW[id]?.category === "title" ? id : null;
+}
+
 /** لقب اللاعب للعرض: { icon, color } أو null */
 export function titleView(cosmetics) {
   const v = COSMETIC_VIEW[cosmetics?.titleColor];
@@ -39,9 +70,21 @@ export function auraColor(cosmetics) {
   return v && v.category === "aura" ? v.color : null;
 }
 
-/** يرسم هالة متوهجة نابضة تحت القائد (ctx مُزاح مسبقًا إلى مركز القائد) */
-export function drawAura(ctx, color, radius, t = 0) {
+/** يرسم هالة متوهجة نابضة تحت القائد (ctx مُزاح مسبقًا إلى مركز القائد).
+ *  إن مُرّر معرّف الهالة وصورتها محمّلة تُرسم الحلقة المرسومة، وإلا الإهليلج الملوّن. */
+export function drawAura(ctx, color, radius, t = 0, id = null) {
   if (!color) return;
+  const img = id ? cosmeticImage(id) : null;
+  if (img) {
+    const pulse = 0.8 + 0.2 * Math.sin(t / 300);
+    const w = radius * 3;
+    const h = w * (img.naturalHeight / img.naturalWidth);
+    ctx.save();
+    ctx.globalAlpha = 0.9 * pulse;
+    ctx.drawImage(img, -w / 2, radius * 0.6 - h / 2, w, h);
+    ctx.restore();
+    return;
+  }
   const pulse = 0.75 + 0.25 * Math.sin(t / 300);
   ctx.save();
   ctx.globalAlpha = 0.55 * pulse;

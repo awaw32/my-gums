@@ -11,7 +11,7 @@ import { WeaponAbilityManager } from "./combat/weapon-abilities.js";
 import { computeKnowledgeBonuses } from "./economy.js";
 import { getVisualTroopCount, getTroopFormation } from "./combat/troop-visuals.js";
 import { drawWeaponGlow, drawWeaponStarIcons } from "./combat/weapon-visuals.js";
-import { titleView, auraColor, drawAura } from "./cosmetics-catalog.js";
+import { titleView, titleId, cosmeticImage, auraColor, auraId, drawAura } from "./cosmetics-catalog.js";
 import { spriteFactory } from "./sprite-factory.js";
 import { IsometricSystem, DepthSorter } from "./isometric.js";
 import { SOLDIER_ROLES, sanitizeFormation, roleHitMultiplier, roleDodges } from "./army.js";
@@ -36,6 +36,7 @@ const MAP_MONSTER_KEYS = [
   "shadow-knight", "armored-knight", "iron-knight", "fleet-knight", "mountain-eagle", "mountain-warrior",
   "sand-sorcerer", "war-sorcerer", "dark-sorcerer", "mystic-mage", "royal-rebel", "giant-sand", "sand-dragon",
   "wadi-boss", "palace-boss", "mountain-boss", "plains-boss", "final-boss",
+  "cave-fire-wolf", "cave-lava-scorpion", "cave-dark-spirit", "cave-magma-golem", "cave-fire-drake",
 ];
 const MAP_UNIT_KEYS = [
   "leader-player", "leader-enemy", "leader-ally", "soldier-enemy", "bandit-br", "unit-downed",
@@ -857,7 +858,7 @@ export class WorldMap {
       ctx.ellipse(0, p.radius * 0.5, p.radius * 0.7, 3, 0, 0, Math.PI * 2);
       ctx.fill();
       // 🎭 هالة من خزانة الأشكال (تُفتح بالإنجازات والموسم) — بصري بحت
-      drawAura(ctx, auraColor(p.cosmetics), p.radius, performance.now());
+      drawAura(ctx, auraColor(p.cosmetics), p.radius, performance.now(), auraId(p.cosmetics));
       ctx.scale(p.facing || 1, 1);
       this._drawSprite(ctx, "leader-enemy", p.color, p.radius);
       ctx.restore();
@@ -869,11 +870,17 @@ export class WorldMap {
       // 🎨 لقب ملوّن من متجر المظاهر — بصري بحت، يظهر فقط إن لم يكن هناك لقب برستيج أقوى
       const title = !prestigeBonus ? titleView(p.cosmetics) : null;
       const titleColorHex = title ? title.color : null;
-      const nameLabel = prestigeBonus ? `${prestigeBonus.icon} ${p.username}` : (title ? `${title.icon} ${p.username}` : p.username);
+      // شارة اللقب المرسومة بجانب الاسم؛ الإيموجي احتياط حتى تُحمّل الصورة
+      const badge = title ? cosmeticImage(titleId(p.cosmetics)) : null;
+      const nameLabel = prestigeBonus ? `${prestigeBonus.icon} ${p.username}` : (title && !badge ? `${title.icon} ${p.username}` : p.username);
       ctx.fillStyle = prestigeBonus ? prestigeBonus.color : (titleColorHex || "#fff");
       ctx.font = "bold 11px Cairo, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(nameLabel, 0, -p.radius - 10);
+      if (badge) {
+        const tw = ctx.measureText(nameLabel).width;
+        ctx.drawImage(badge, tw / 2 + 2, -p.radius - 24, 18, 18);
+      }
       ctx.restore();
 
       const hp = p.hp ?? p._hp ?? 120;

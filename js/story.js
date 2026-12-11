@@ -659,8 +659,7 @@ export const STORY_VILLAGES = [
         description: "حرس القصر القديم يعود للخدمة",
         icon: "🛡️",
         x: 25, y: 66,
-        // 🎨 صورة مؤقتة (ثكنة الجبل) حتى تصل صورة هذا المبنى
-        img: getBuildingImages('mountain', 'b6'),
+        img: getBuildingImages('palace_ruins', 'b5'),
         cost: { cash: 3500, gold: 900, hammers: 25 },
         production: { hammers: 4, cash: 25 },
         upgradeCost: { cash: 1750, gold: 450, hammers: 12 },
@@ -847,8 +846,7 @@ export const STORY_VILLAGES = [
         description: "عيون المملكة على السهول",
         icon: "🗼",
         x: 25, y: 66,
-        // 🎨 صورة مؤقتة (ثكنة الجبل) حتى تصل صورة هذا المبنى
-        img: getBuildingImages('mountain', 'b6'),
+        img: getBuildingImages('plains', 'b5'),
         cost: { cash: 110000, gold: 22000, hammers: 120 },
         production: { hammers: 15, cash: 90 },
         upgradeCost: { cash: 55000, gold: 11000, hammers: 60 },
@@ -941,8 +939,7 @@ export const STORY_VILLAGES = [
         description: "حماية أسوار القصر الملكي",
         icon: "🗼",
         x: 25, y: 66,
-        // 🎨 صورة مؤقتة (ثكنة الجبل) حتى تصل صورة هذا المبنى
-        img: getBuildingImages('mountain', 'b6'),
+        img: getBuildingImages('throne', 'b5'),
         cost: { cash: 450000, gold: 90000, hammers: 250 },
         production: { hammers: 60, cash: 450 },
         upgradeCost: { cash: 225000, gold: 45000, hammers: 125 },

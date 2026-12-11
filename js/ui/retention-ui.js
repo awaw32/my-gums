@@ -6,15 +6,17 @@
 // ═══════════════════════════════════════════════════════════════════
 
 import { escapeHtml } from "../dom-utils.js";
+import { cosmeticImgSrc } from "../cosmetics-catalog.js";
+import { artImg, WORLD_BOSS_IMG, MENU_ICON_IMG, REWARD_IMG, albumEntryImg } from "./art-icons.js";
 
 const RES_ICONS = { gold: "🪙", cash: "💵", gems: "💎", food: "🌾", scrolls: "📜", hammers: "🔨", artifacts: "🏺", desertGem: "💠", water: "💧", salt: "🧂" };
 const ITEM_LABELS = { bandage: "🩹 باندج", heal_potion: "🧪 جرعة علاج" };
 const TABS = [
-  { id: "season", icon: "🎟️", label: "الموسم" },
-  { id: "boss", icon: "🐉", label: "الزعيم" },
-  { id: "tribe", icon: "⚔️", label: "القبائل" },
-  { id: "album", icon: "📖", label: "الألبوم" },
-  { id: "wardrobe", icon: "🎭", label: "الأشكال" },
+  { id: "season", icon: "🎟️", img: MENU_ICON_IMG.season_pass, label: "الموسم" },
+  { id: "boss", icon: "🐉", img: MENU_ICON_IMG.world_boss, label: "الزعيم" },
+  { id: "tribe", icon: "⚔️", img: MENU_ICON_IMG.tribe_war, label: "القبائل" },
+  { id: "album", icon: "📖", img: MENU_ICON_IMG.album, label: "الألبوم" },
+  { id: "wardrobe", icon: "🎭", img: "assets/images/cosmetics/title_s_dunes_p.webp", label: "الأشكال" },
 ];
 const REQUEST = { season: "season_pass_get", boss: "world_boss_get", tribe: "tribe_war_get", album: "album_get", wardrobe: "wardrobe_get" };
 const REASONS = {
@@ -113,7 +115,7 @@ export class RetentionUI {
           <button class="rt-close" type="button" aria-label="إغلاق">✕</button>
         </div>
         <div class="rt-tabs" role="tablist">${TABS.map(t => `
-          <button type="button" class="rt-tab" data-tab="${t.id}" role="tab"><span class="rt-tab-ic">${t.icon}</span><span>${t.label}</span><i class="rt-dot" data-dot="${t.id}"></i></button>`).join("")}
+          <button type="button" class="rt-tab" data-tab="${t.id}" role="tab"><span class="rt-tab-ic">${artImg(t.img, t.icon)}</span><span>${t.label}</span><i class="rt-dot" data-dot="${t.id}"></i></button>`).join("")}
         </div>
         <div class="rt-body" id="rt-body"><div class="rt-loading">⏳ جارٍ التحميل…</div></div>
       </div>`;
@@ -183,7 +185,7 @@ export class RetentionUI {
     };
     return `
       <div class="rt-hero rt-hero-season">
-        <div class="rt-hero-ic">${s.theme.icon}</div>
+        <div class="rt-hero-ic">${artImg(REWARD_IMG.season_ticket, s.theme.icon)}</div>
         <div class="rt-hero-main">
           <div class="rt-hero-title">${escapeHtml(s.theme.name)}</div>
           <div class="rt-hero-sub">ينتهي بعد <b data-left="${s.endsAt}">${timeLeft(s.endsAt - Date.now())}</b> · أشكال وألقاب هذا الموسم لا تعود</div>
@@ -214,12 +216,12 @@ export class RetentionUI {
     const pending = my.pending;
     return `
       ${pending ? `<div class="rt-pending">
-        <div>🎁 جائزة الأسبوع الماضي: المركز <b>${pending.rank}</b> من ${pending.total}${pending.defeated ? " (هُزم الزعيم ×1)" : " (نجا الزعيم ×½)"}</div>
+        <div>${artImg(REWARD_IMG.boss_chest, "🎁", "art-ic art-inline")} جائزة الأسبوع الماضي: المركز <b>${pending.rank}</b> من ${pending.total}${pending.defeated ? " (هُزم الزعيم ×1)" : " (نجا الزعيم ×½)"}</div>
         <div class="rt-pending-rw">${bundleText(pending.reward)}</div>
         <button type="button" class="rt-btn rt-btn-go" data-act="boss-claim">استلم الجائزة</button>
       </div>` : ""}
       <div class="rt-boss${b.defeated ? " dead" : ""}">
-        <div class="rt-boss-ic">${b.icon}</div>
+        <div class="rt-boss-ic">${artImg(WORLD_BOSS_IMG[b.bossId], b.icon, "rt-boss-img", b.name)}</div>
         <div class="rt-boss-name">${escapeHtml(b.name)}</div>
         <div class="rt-boss-desc">${escapeHtml(b.desc || "")}</div>
         <div class="rt-hp"><div class="rt-hp-fill" style="width:${pct}%"></div><span>${b.defeated ? `هُزم! الضربة القاضية: ${escapeHtml(b.killer)}` : `<bdi dir="ltr">${fmt(b.hp)} / ${fmt(b.maxHp)}</bdi>`}</span></div>
@@ -251,7 +253,7 @@ export class RetentionUI {
         <button type="button" class="rt-btn rt-btn-go" data-act="tribe-claim">استلم الجائزة</button>
       </div>` : ""}
       <div class="rt-hero">
-        <div class="rt-hero-ic">⚔️</div>
+        <div class="rt-hero-ic">${artImg(MENU_ICON_IMG.tribe_war, "⚔️")}</div>
         <div class="rt-hero-main">
           <div class="rt-hero-title">حرب القبائل الأسبوعية</div>
           <div class="rt-hero-sub">تنتهي بعد <b data-left="${d.endsAt}">${timeLeft(d.endsAt - Date.now())}</b> (الجمعة 9 مساءً)</div>
@@ -282,7 +284,7 @@ export class RetentionUI {
     const pct = d.total ? Math.round((d.found / d.total) * 100) : 0;
     return `
       <div class="rt-hero">
-        <div class="rt-hero-ic">📖</div>
+        <div class="rt-hero-ic">${artImg(MENU_ICON_IMG.album, "📖")}</div>
         <div class="rt-hero-main">
           <div class="rt-hero-title">ألبوم الصحراء</div>
           <div class="rt-hero-sub">اكتشفت ${d.found} من ${d.total} (${pct}%) — اقتل وحوش الخريطة، واجمع الأسلحة، وقاتل الزعيم العالمي</div>
@@ -293,9 +295,9 @@ export class RetentionUI {
         const done = s.have >= s.total;
         return `<div class="rt-set${done ? " done" : ""}">
           <div class="rt-set-head"><span>${s.icon} <b>${escapeHtml(s.name)}</b></span><span class="rt-set-count" dir="ltr">${s.have}/${s.total}</span></div>
-          <div class="rt-set-grid">${s.entries.map(e => `<div class="rt-entry${e.found ? " found" : ""}" title="${escapeHtml(e.found ? e.name : "؟؟؟")}"><span>${e.found ? e.icon : "❔"}</span><small>${escapeHtml(e.found ? e.name : "؟؟؟")}</small></div>`).join("")}</div>
+          <div class="rt-set-grid">${s.entries.map(e => `<div class="rt-entry${e.found ? " found" : ""}" title="${escapeHtml(e.found ? e.name : "؟؟؟")}"><span>${e.found ? artImg(albumEntryImg(s.kind, e.id), e.icon) : "❔"}</span><small>${escapeHtml(e.found ? e.name : "؟؟؟")}</small></div>`).join("")}</div>
           <div class="rt-set-foot">
-            <span>🎁 ${bundleText(s.reward)}</span>
+            <span>${artImg(REWARD_IMG.gift_box, "🎁", "art-ic art-inline")} ${bundleText(s.reward)}</span>
             ${s.claimed ? '<span class="rt-claimed">✅ استُلمت</span>' : `<button type="button" class="rt-btn rt-btn-go small" data-album="${s.id}" ${done ? "" : "disabled"}>${done ? "استلم" : "أكمل المجموعة"}</button>`}
           </div>
         </div>`;
@@ -313,7 +315,7 @@ export class RetentionUI {
           const has = owned.has(i.id);
           const on = eq === i.id;
           return `<div class="rt-cos${has ? "" : " locked"}${on ? " on" : ""}" style="--c:${i.color}">
-            <span class="rt-cos-ic">${i.icon}${has ? "" : "<i class=\"rt-cos-lock\">🔒</i>"}</span>
+            <span class="rt-cos-ic">${artImg(cosmeticImgSrc(i.id), i.icon)}${has ? "" : "<i class=\"rt-cos-lock\">🔒</i>"}</span>
             <span class="rt-cos-name">${escapeHtml(i.name)}</span>
             <small>${has ? (i.source === "season" ? "🎟️ من الموسم" : i.source === "achievement" ? "🏅 إنجاز" : "🛒 من المتجر") : escapeHtml(i.unlockDesc || "")}</small>
             ${has ? (on ? `<button type="button" class="rt-btn small" data-unequip="${cat}">خلع</button>` : `<button type="button" class="rt-btn rt-btn-go small" data-equip="${i.id}">ارتدِ</button>`) : ""}
@@ -321,7 +323,7 @@ export class RetentionUI {
         }).join("")}</div>`;
     };
     return `
-      <div class="rt-hero"><div class="rt-hero-ic">🎭</div><div class="rt-hero-main">
+      <div class="rt-hero"><div class="rt-hero-ic">${artImg("assets/images/cosmetics/title_s_dunes_p.webp", "🎭")}</div><div class="rt-hero-main">
         <div class="rt-hero-title">خزانة الأشكال</div>
         <div class="rt-hero-sub">ألقاب بجانب اسمك وهالات تحت قائدك يراها كل اللاعبين على الخريطة. بصرية فقط بلا قوة.</div>
       </div></div>
@@ -549,11 +551,11 @@ export class RetentionUI {
     el.innerHTML = `
       <div class="rt-card dp-card">
         <button class="rt-close" type="button" aria-label="إغلاق">✕</button>
-        <div class="dp-title">🏛️ مكافأة اليوم ${idx + 1}</div>
+        <div class="dp-title">${artImg(MENU_ICON_IMG.daily, "🏛️", "art-ic art-inline")} مكافأة اليوم ${idx + 1}</div>
         <div class="dp-sub">🔥 سلسلتك ${st.streak} يوم${st.streakBonusPercent ? ` · مكافآتك +${st.streakBonusPercent}%` : ""} — الجائزة الكبرى في اليوم السابع</div>
         <div class="dp-days">${st.rewards.map((r, i) => `
           <div class="dp-day${i < idx ? " done" : ""}${i === idx ? " today" : ""}${r.isLegendaryChest ? " big" : ""}">
-            <small>اليوم ${r.day}</small><span>${i < idx ? "✅" : r.icon}</span><em>${escapeHtml(r.label.replace(/\s*\(.*\)/, ""))}</em>
+            <small>اليوم ${r.day}</small><span>${i < idx ? "✅" : r.isLegendaryChest ? artImg(REWARD_IMG.chest_legendary, r.icon, "dp-chest") : r.icon}</span><em>${escapeHtml(r.label.replace(/\s*\(.*\)/, ""))}</em>
           </div>`).join("")}
         </div>
         <button type="button" class="rt-btn rt-btn-go dp-claim">📦 استلم مكافأة اليوم</button>

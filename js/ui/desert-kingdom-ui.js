@@ -21,6 +21,7 @@ import { weaponTier, weaponTierName } from "../combat/weapon-art.js";
 import { WEAPON_COMBAT_STATS } from "../combat-engine.js";
 import { computeLandsGuide } from "./lands-guide.js";
 import { computeToday, openTodayPanel } from "./today-panel.js";
+import { MENU_ICON_IMG } from "./art-icons.js";
 import { needAttr, setNeed } from "./resource-sources.js";
 import { SOLDIER_ROLES, UNIT_UNLOCKS, sanitizeFormation } from "../army.js";
 
@@ -82,16 +83,16 @@ const STANDARD_PLOTS = {
   b4: { x: 75, y: 73, w: 40, h: 13 },   // أسفل اليمين
   b5: { x: 25, y: 73, w: 40, h: 13 },   // أسفل اليسار
 };
-// خلفية الواحة الحالية رُسمت قبل توحيد الأماكن: تبقى على قياسها حتى تصل خلفيتها الجديدة
-const WADI_LEGACY_PLOTS = {
-  b1: { x: 50.0, y: 48.0, w: 42, h: 14 },
-  b2: { x: 73.5, y: 34.7, w: 42, h: 14 },
-  b3: { x: 25.5, y: 34.7, w: 42, h: 14 },
-  b4: { x: 74.0, y: 65.1, w: 42, h: 14 },
-  b5: { x: 24.5, y: 65.1, w: 42, h: 14 },
+// خلفية الواحة (لوحة صاحب المشروع 11 ديسمبر) منصّاتها أعلى قليلًا من الأماكن الموحّدة: مقيسة بالبكسل
+const WADI_PLOTS = {
+  b1: { x: 50.0, y: 57.0, w: 41, h: 12.6 }, // الوسط (بين الجسرين)
+  b2: { x: 75.2, y: 41.0, w: 41, h: 12.6 }, // أعلى اليمين
+  b3: { x: 24.5, y: 37.0, w: 41, h: 12.6 }, // أعلى اليسار
+  b4: { x: 75.4, y: 72.5, w: 41, h: 12.6 }, // أسفل اليمين
+  b5: { x: 24.6, y: 69.6, w: 41, h: 12.6 }, // أسفل اليسار
 };
 const VILLAGE_PLOT_GEOM = {
-  wadi: WADI_LEGACY_PLOTS,
+  wadi: WADI_PLOTS,
   palace_ruins: STANDARD_PLOTS,
   mountain: STANDARD_PLOTS,
   plains: STANDARD_PLOTS,
@@ -553,7 +554,7 @@ function renderQuickLinks(ui) {
     if (dot || isNew) anyDot = true;
     return `
     <button class="dk-icon-btn" type="button" data-idx="${i}">
-      <span class="dk-icon-frame">${l.icon}</span>
+      <span class="dk-icon-frame">${MENU_ICON_IMG[l.key || l.id || l.proxy] ? `<img class="dk-icon-img dk-icon-art" src="${MENU_ICON_IMG[l.key || l.id || l.proxy]}" alt="" draggable="false">` : l.icon}</span>
       ${dot ? `<span class="dk-icon-dot"></span>` : ""}
       ${isNew ? `<span class="dk-icon-new">جديد</span>` : ""}
       <span class="dk-icon-label">${l.label}</span>

@@ -394,3 +394,6 @@ body.dk-lands-mode #chat-panel .chat-tab.active { color: #2b1d0e; background: li
 body.dk-lands-mode #chat-panel .chat-msg { color: #3a2312; }
 body.dk-lands-mode #chat-panel .chat-author { color: #9a5b12 !important; }
 body.dk-lands-mode .dk-village-row .dk-village-pill > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* أيقونات القائمة المرسومة (js/ui/art-icons.js) */
+body .dk-icon-frame .dk-icon-art { width: 30px; height: 30px; object-fit: contain; }

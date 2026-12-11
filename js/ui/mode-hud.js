@@ -12,6 +12,8 @@
  * =============================================================================
  */
 
+import { relicImgSrc } from "../modes/relic-loot.js";
+
 const THEMES = {
   extraction: { icon: "🪙", name: "استخراج الذهب", cls: "mh-extraction" },
   horde: { icon: "🌊", name: "الحشد", cls: "mh-horde" },
@@ -215,7 +217,7 @@ export function renderLootBar(bag, { onDrop, onSwap, label = "تُحسب عند 
   for (let i = 0; i < bag.capacity; i++) {
     const it = bag.items[i];
     slots.push(it
-      ? `<button type="button" class="mh-slot full" data-idx="${i}" title="ارمِ ${it.name}"><span>${it.icon}</span><b>${it.value}</b></button>`
+      ? `<button type="button" class="mh-slot full" data-idx="${i}" title="ارمِ ${it.name}"><span>${relicImgSrc(it.type) ? `<img class="mh-relic-img" src="${relicImgSrc(it.type)}" alt="" draggable="false">` : it.icon}</span><b>${it.value}</b></button>`
       : `<span class="mh-slot"></span>`);
   }
   bar.querySelector(".mh-loot-slots").innerHTML = slots.join("");
