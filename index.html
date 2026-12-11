@@ -112,6 +112,7 @@
     <link rel="stylesheet" href="css/style-10-screens.css" />
     <link rel="stylesheet" href="css/style-12-hud.css" />
     <link rel="stylesheet" href="css/style-13-retention.css" />
+    <link rel="stylesheet" href="css/style-14-profile.css" />
   <link rel="icon" type="image/png" href="assets/images/icons/favicon-64.png">
   <link rel="preload" as="image" href="assets/images/bg/splash-poster.webp" type="image/webp">
   <!-- 🛡️ Safari على iOS لا يدعم SVG لـ apple-touch-icon تحديداً (بعكس favicon
@@ -384,13 +385,23 @@
     <div id="notification-container" class="notification-container"></div>
 
     <!-- Offline Rewards Popup -->
-    <div id="offline-rewards-popup" class="offline-rewards-popup hidden">
+    <div id="offline-rewards-popup" class="offline-rewards-popup hidden" role="dialog" aria-modal="true" aria-labelledby="offline-rewards-title">
       <div class="offline-rewards-card">
-        <div class="offline-rewards-icon">🌙</div>
-        <h2 class="offline-rewards-title">مرحباً بعودتك!</h2>
-        <p class="offline-rewards-sub" id="offline-time-text">لقد غبت عن القرية</p>
-        <div class="offline-rewards-list" id="offline-rewards-list"></div>
-        <button id="offline-claim-btn" class="offline-claim-btn">جمع المكافآت</button>
+        <div class="offline-rewards-sky" aria-hidden="true">
+          <span class="offline-moon"></span>
+          <span class="offline-star s1"></span><span class="offline-star s2"></span><span class="offline-star s3"></span>
+          <svg class="offline-dunes" viewBox="0 0 400 90" preserveAspectRatio="none">
+            <path d="M0 60 Q70 22 150 52 T300 44 T400 50 V90 H0Z" fill="#7a4a1e"/>
+            <path d="M0 74 Q90 46 190 70 T400 64 V90 H0Z" fill="#4e2d12"/>
+          </svg>
+        </div>
+        <div class="offline-rewards-body">
+          <h2 class="offline-rewards-title" id="offline-rewards-title">مرحباً بعودتك يا قائد!</h2>
+          <p class="offline-rewards-sub" id="offline-time-text">لقد غبت عن القرية</p>
+          <div class="offline-rewards-caption">ما جمعته مملكتك في غيابك</div>
+          <div class="offline-rewards-list" id="offline-rewards-list"></div>
+          <button id="offline-claim-btn" class="offline-claim-btn">جمع المكافآت</button>
+        </div>
       </div>
     </div>
 

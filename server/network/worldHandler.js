@@ -22,16 +22,7 @@ function inSameBrGroup(c, brClient) {
 
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c] || c); }
 
-// 🧹 فلتر كلمات عربي بسيط — يستبدل الكلمات المسيئة الشائعة بنجوم قبل البث
-const CHAT_BAD_WORDS = ["كلب", "حمار", "غبي", "خرا", "قحبة", "منيك", "زبي", "كسم"];
-function filterChatMessage(text) {
-  let out = text;
-  for (const word of CHAT_BAD_WORDS) {
-    const re = new RegExp(word, "gi");
-    out = out.replace(re, "*".repeat(word.length));
-  }
-  return out;
-}
+const { filterChatMessage } = require("../logic/textFilter");
 
 function playerColor(username) {
   let h = 0;

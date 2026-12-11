@@ -73,6 +73,16 @@ describe('🔒 حماية rate limit لتسجيل الدخول ضد تزوير X
     expect(res.statusCode).toBe(429);
   });
 
+  it('رد 429 يُعلَّم كمُعالَج (true) فلا يكمل الطلب للخادم الثابت ويكتب الترويسات مرتين', async () => {
+    delete process.env.TRUST_PROXY;
+    const handleApiRequest = makeHandler();
+    for (let i = 0; i < 5; i++) attemptLogin(handleApiRequest, null);
+    const { req, res } = makeReqRes('/api/auth/login', { remoteAddress: '203.0.113.5' });
+    const handled = await handleApiRequest(req, res);
+    expect(res.statusCode).toBe(429);
+    expect(handled).toBe(true);
+  });
+
   it('مع TRUST_PROXY=true: كل X-Forwarded-For مختلف يُعامل كـ IP منفصل (سلوك متوقع خلف بروكسي حقيقي)', () => {
     process.env.TRUST_PROXY = 'true';
     const handleApiRequest = makeHandler();
