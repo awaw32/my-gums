@@ -71,3 +71,12 @@ describe('emoji-icons', () => {
     expect(p.textContent).toBe('لاحقاً ✅');
   });
 });
+
+describe('emoji-icons: الملفات', () => {
+  it('كل صورة في الخريطة موجودة فعلًا في assets', async () => {
+    const { EMOJI_ICON } = await import('../js/ui/emoji-icons.js');
+    const fs = await import('node:fs');
+    const missing = Object.entries(EMOJI_ICON).filter(([, p]) => !fs.existsSync(p));
+    expect(missing).toEqual([]);
+  });
+});
