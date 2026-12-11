@@ -20,7 +20,7 @@ import { formatNumber, RESOURCE_TYPES } from "../economy.js";
 import { weaponTier, weaponTierName } from "../combat/weapon-art.js";
 import { WEAPON_COMBAT_STATS } from "../combat-engine.js";
 import { computeLandsGuide } from "./lands-guide.js";
-import { computeToday, openTodayPanel } from "./today-panel.js";
+import { computeToday } from "./today-panel.js";
 import { MENU_ICON_IMG } from "./art-icons.js";
 import { needAttr, setNeed } from "./resource-sources.js";
 import { SOLDIER_ROLES, UNIT_UNLOCKS, sanitizeFormation } from "../army.js";
@@ -489,6 +489,12 @@ function hasDailyReward(ui) {
   const dl = ui.dailyLogin;
   return !!dl && dl.lastClaimDate !== new Date().toDateString();
 }
+function hasQuestToClaim(ui) {
+  if (window._retentionUI?.summary?.questsClaimable) return true;
+  if (computeToday(ui).hasReady) return true;
+  if (ui.quests?.getAllianceMissions?.().some(m => m.progress >= m.target && !m.claimed) && ui.allianceManager?.allianceId) return true;
+  return !!window._storyManager?.canCompleteChapter?.();
+}
 function hasActiveEvent(ui) {
   return (ui.events?.getActiveEvents?.() || []).length > 0;
 }
@@ -496,8 +502,9 @@ function hasActiveEvent(ui) {
 // minLevel: الأيقونة تظهر حين تصبح مفيدة (فتح تدريجي) بدل 11 أيقونة من اليوم الأول.
 // عند ظهورها أول مرة تحمل شارة «جديد» حتى يفتحها اللاعب.
 const QUICK_LINKS = [
-  { action: openTodayPanel, key: "today", icon: "📅", label: "اليوم", dot: (ui) => computeToday(ui).hasReady, minLevel: 2 },
-  { id: "quests", icon: "📜", label: "المهام" },
+  // 📜 «المهام» = كل ما يُفعل اليوم وبعده: مهام اليوم (من الخادم) + جاهز للاستلام + القصة + التحالف
+  // (كانت «اليوم» أيقونة مستقلة تكرر نصف هذا — دُمجت هنا)
+  { id: "quests", icon: "📜", label: "المهام", dot: hasQuestToClaim },
   // 🎟️🐉⚔️📖 مركز الأحداث (js/ui/retention-ui.js) — النقطة من ملخص الخادم
   { action: () => window._retentionUI?.open("season"), key: "season_pass", icon: "🎟️", label: "الموسم", dot: () => !!window._retentionUI?.summary?.seasonClaimable, minLevel: 2 },
   { action: () => window._retentionUI?.open("boss"), key: "world_boss", icon: "🐉", label: "الزعيم", dot: () => { const s = window._retentionUI?.summary || {}; return !!(s.bossAttacks || s.bossPending); }, minLevel: 3 },

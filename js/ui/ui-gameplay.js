@@ -517,10 +517,10 @@ GameUI.prototype.renderWarPartyBar = function() {
 };
 
 GameUI.prototype.renderWar = function() {
-  // موسم الحرب يُحدَّث في كل فتح للصفحة
+  // بطاقة تذكرة الموسم (موسم واحد للعبة كلها) تُحدَّث في كل فتح للصفحة
   this.renderWarSeason();
   this.renderWarPartyBar();
-  this.world?._sendWS?.({ type: "pve_season_get" });
+  this.world?._sendWS?.({ type: "retention_summary" });
   if (this._warListenersAttached) return;
   this._warListenersAttached = true;
   const modes = ['extraction', 'horde', 'cave'];
@@ -553,44 +553,23 @@ GameUI.prototype.renderWar = function() {
   this._renderTribalWarSection();
 };
 
-/** 🏆 بطاقة موسم الحرب: النقاط، مراحل الجوائز، والأيام المتبقية (البيانات من الخادم) */
+/** 🎟️ بطاقة مختصرة لتذكرة الموسم: جولات الأنماط تمنح نقاطها هناك.
+ *  (كان «موسم الحرب» نظامًا ثانيًا موازيًا بنقاط ومراحل خاصة — دُمج في التذكرة) */
 GameUI.prototype.renderWarSeason = function() {
   this._renderWarBests();
   const el = document.getElementById("war-season-card");
   if (!el) return;
-  const s = this.world?._warSeason;
-  if (!s || !Array.isArray(s.tiers)) {
-    el.innerHTML = `<div class="wsn-title">🏆 موسم الحرب</div><div class="wsn-sub">⏳ جاري التحميل...</div>`;
-    return;
-  }
-  const daysLeft = Math.max(0, Math.ceil((s.endsAt - Date.now()) / 86400000));
-  const max = s.tiers[s.tiers.length - 1].points;
-  const pct = Math.min(100, (s.points / max) * 100);
-  const icons = { gold: "🪙", gems: "💎", desertGem: "💠", cash: "💵" };
-  const tiersHtml = s.tiers.map((t, i) => {
-    const reached = s.points >= t.points;
-    const claimed = s.claimed.includes(i);
-    const reward = Object.entries(t.reward).map(([k, v]) => `${formatNumber(v)}${icons[k] || ""}`).join(" ");
-    return `<div class="wsn-tier${reached ? " reached" : ""}${claimed ? " claimed" : ""}" style="inset-inline-start:${(t.points / max) * 100}%">
-      <div class="wsn-tier-dot"></div>
-      <div class="wsn-tier-label">${t.name}<br><small>${formatNumber(t.points)}</small></div>
-      ${claimed ? '<div class="wsn-tier-btn done">✅</div>' : reached ? `<button class="wsn-tier-btn" data-tier="${i}">🎁 ${reward}</button>` : `<div class="wsn-tier-reward">${reward}</div>`}
-    </div>`;
-  }).join("");
+  const s = (typeof window !== "undefined" && window._retentionUI?.summary) || {};
+  const tier = Number(s.seasonTier) || 0;
   el.innerHTML = `
     <div class="wsn-head">
-      <div class="wsn-title">🏆 موسم الحرب</div>
-      <div class="wsn-sub">⏳ ${daysLeft} يوم متبقٍ · 🔥 ${formatNumber(s.points)} نقطة</div>
+      <div class="wsn-title">🎟️ تذكرة الموسم</div>
+      <div class="wsn-sub">المستوى ${tier}/30${s.seasonClaimable ? " · 🎁 جوائز جاهزة" : ""}</div>
     </div>
-    <div class="wsn-track"><div class="wsn-fill" style="width:${pct}%"></div>${tiersHtml}</div>
-    <div class="wsn-hint">اجمع النقاط من جولات الحشد والكهف والاستخراج (حتى ${formatNumber(s.dailyLeft)} نقطة متبقية اليوم)</div>
+    <div class="wsn-track"><div class="wsn-fill" style="width:${Math.min(100, (tier / 30) * 100)}%"></div></div>
+    <div class="wsn-hint">كل جولة مكتملة في الحشد أو الكهف أو الاستخراج تمنحك نقاط موسم ⭐ <button type="button" class="wsn-tier-btn wsn-open-pass">افتح التذكرة</button></div>
   `;
-  el.querySelectorAll(".wsn-tier-btn[data-tier]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      btn.disabled = true;
-      this.world?._sendWS?.({ type: "pve_season_claim", tier: Number(btn.dataset.tier) });
-    });
-  });
+  el.querySelector(".wsn-open-pass")?.addEventListener("click", () => window._retentionUI?.open("season"));
 };
 
 /** سطر صغير على بطاقة كل نمط: أفضل رقم وحالة تحدي اليوم */

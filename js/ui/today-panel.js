@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════════════════════════
-//  📅 «اليوم» — ما ينتظرك اليوم في مكان واحد: هدية مجلس الشيوخ، تحديات
-//  أنماط الحرب الثلاثة، ونقاط موسم الحرب المتبقية. لا يمنح شيئًا بنفسه:
-//  كل سطر يفتح المكان الذي يُستلم منه (المكافآت تبقى عبر الخادم كما هي).
+//  📅 «اليوم» — ما ينتظرك اليوم: هدية مجلس الشيوخ، تحديات أنماط الحرب
+//  الثلاثة، وجوائز مركز الأحداث الجاهزة. صارت قسمًا داخل شاشة «المهام»
+//  (لا أيقونة مستقلة)، ولا تمنح شيئًا بنفسها: كل سطر يفتح مكان الاستلام.
 // ═══════════════════════════════════════════════════════════════════
 
 const MODE_ICONS = { extraction: "🪙", horde: "🌊", cave: "🕯️" };
@@ -18,13 +18,9 @@ export function computeToday(ui) {
   const challenges = lm?.progress?.getDailyChallenges?.() || [];
   for (const c of challenges) {
     items.push({
-      key: c.id, icon: MODE_ICONS[c.mode] || "🎯", text: c.text,
+      key: c.id, kind: "challenge", icon: MODE_ICONS[c.mode] || "🎯", text: c.text,
       progress: `${c.progress}/${c.target}`, done: !!c.done, go: "war",
     });
-  }
-  const s = ui?.world?._warSeason;
-  if (s && Number.isFinite(s.dailyLeft)) {
-    items.push({ key: "season", icon: "🏆", text: s.dailyLeft > 0 ? `${s.dailyLeft} نقطة موسم متبقية اليوم` : "جمعت كل نقاط الموسم اليوم", done: s.dailyLeft <= 0, go: "war" });
   }
   // 🎟️🐉⚔️ من ملخص الخادم (مركز الأحداث)
   const rs = typeof window !== "undefined" ? window._retentionUI?.summary : null;
@@ -37,36 +33,4 @@ export function computeToday(ui) {
   }
   const done = items.filter((i) => i.done).length;
   return { items, done, total: items.length, hasReady: items.some((i) => i.ready) };
-}
-
-export function openTodayPanel(ui) {
-  document.getElementById("today-overlay")?.remove();
-  const t = computeToday(ui);
-  const el = document.createElement("div");
-  el.id = "today-overlay";
-  el.className = "today-overlay";
-  el.innerHTML = `
-    <div class="today-card">
-      <button class="today-close" type="button">✕</button>
-      <div class="today-title">📅 اليوم</div>
-      <div class="today-sub">${t.done}/${t.total} منجز · يتجدد كل يوم</div>
-      <div class="today-track"><div class="today-fill" style="width:${t.total ? (t.done / t.total) * 100 : 0}%"></div></div>
-      <div class="today-list">${t.items.map((i, n) => `
-        <button type="button" class="today-item${i.done ? " done" : ""}${i.ready ? " ready" : ""}" data-n="${n}">
-          <span class="today-item-icon">${i.done ? "✅" : i.icon}</span>
-          <span class="today-item-text">${i.text}</span>
-          ${i.progress ? `<span class="today-item-prog">${i.progress}</span>` : ""}
-          ${i.ready ? '<span class="today-item-go">استلم</span>' : ""}
-        </button>`).join("")}</div>
-    </div>`;
-  document.body.appendChild(el);
-  const close = () => el.remove();
-  el.querySelector(".today-close").addEventListener("click", close);
-  el.addEventListener("click", (e) => { if (e.target === el) close(); });
-  el.querySelectorAll(".today-item").forEach((b) => b.addEventListener("click", () => {
-    const item = t.items[Number(b.dataset.n)];
-    close();
-    if (item?.open) window._retentionUI?.open(item.open);
-    else if (item?.go) ui.showScreen(item.go);
-  }));
 }

@@ -82,34 +82,33 @@ describe("أفضل رقم في الأنماط على الخادم", () => {
   });
 });
 
-const { WAR_SEASON_TIERS, WAR_SEASON_DAILY_POINTS } = require("../server/logic/pveModeRewards.js");
+const { WAR_SEASON_TIERS } = require("../server/logic/pveModeRewards.js");
 
-describe("موسم الحرب على الخادم", () => {
-  it("جولة نهائية تضيف نقاطًا، وتسليم أثناء الجولة لا يضيف", () => {
+describe("جولة مكتملة تُحتسب مرة (تغذّي تذكرة الموسم ومهام اليوم)", () => {
+  it("تسليم أثناء الجولة لا يُحتسب جولة، وطلب النهاية يُحتسب", () => {
     const { r, store } = setup();
     const a = r.claimModeReward("u", "extraction", { gold: 10, deposited: 500, final: false });
-    expect(a.seasonPoints).toBe(0);
+    expect(a.runCounted).toBe(false);
     store.get("u").pveDailyRewards.lastClaimByMode.extraction = 0;
     const b = r.claimModeReward("u", "horde", { gold: 10, wave: 5, kills: 20 });
-    expect(b.seasonPoints).toBe(70);
-    expect(r.getWarSeason("u").points).toBe(70);
+    expect(b.runCounted).toBe(true);
   });
-  it("النقاط محدودة يوميًا", () => {
+});
+
+describe("تسوية موسم الحرب القديم بعد دمجه في تذكرة الموسم", () => {
+  it("كل مرحلة بلغها اللاعب ولم يستلمها تُمنح مرة واحدة", () => {
     const { r, store } = setup();
-    for (let i = 0; i < 20; i++) {
-      store.get("u").pveDailyRewards && (store.get("u").pveDailyRewards.lastClaimByMode = {});
-      r.claimModeReward("u", "horde", { gold: 1, wave: 20, kills: 400 });
-    }
-    expect(r.getWarSeason("u").points).toBe(WAR_SEASON_DAILY_POINTS);
+    expect(r.settleWarSeason("u")).toBeNull();
+    const key = Math.floor(Date.now() / (30 * 24 * 60 * 60 * 1000));
+    store.get("u").warSeason = { key, points: WAR_SEASON_TIERS[1].points, claimed: [0] };
+    const g = r.settleWarSeason("u");
+    expect(g).toEqual(WAR_SEASON_TIERS[1].reward);
+    expect(store.get("u").warSeason.claimed).toEqual([0, 1]);
+    expect(r.settleWarSeason("u")).toBeNull();
   });
-  it("جائزة المرحلة تُستلم مرة بعد بلوغ نقاطها", () => {
+  it("موسم انتهى لا يُسوّى", () => {
     const { r, store } = setup();
-    expect(r.claimWarSeasonTier("u", 0).reason).toBe("not_enough_points");
-    store.get("u").warSeason.points = WAR_SEASON_TIERS[0].points;
-    const ok = r.claimWarSeasonTier("u", 0);
-    expect(ok.ok).toBe(true);
-    expect(store.get("u").gold).toBe(WAR_SEASON_TIERS[0].reward.gold);
-    expect(r.claimWarSeasonTier("u", 0).reason).toBe("already_claimed");
-    expect(r.claimWarSeasonTier("u", 9).reason).toBe("invalid_tier");
+    store.get("u").warSeason = { key: 1, points: 99999, claimed: [] };
+    expect(r.settleWarSeason("u")).toBeNull();
   });
 });

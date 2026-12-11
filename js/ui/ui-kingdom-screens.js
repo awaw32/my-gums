@@ -87,7 +87,7 @@ export function injectKingdomScreens(GameUI) {
   GameUI.prototype.buildAchievementsScreen = function () {
     const div = shell({
       title: '🏆 الإنجازات',
-      subtitle: 'كل إنجاز يمنح مكافأة نقدية أو ذهباً — استلمها فوراً',
+      subtitle: 'أهداف دائمة · جائزة لكل إنجاز',
       bannerKey: BANNERS.achievements,
       chipId: 's10-ach-chip',
       chipLabel: '0/0',
@@ -104,7 +104,7 @@ export function injectKingdomScreens(GameUI) {
     if (originalRenderAchievements) originalRenderAchievements.call(this);
     // كبسولة العدد + حالة فراغ أنيقة
     const all = this.achievements?.getAll?.() || [];
-    const done = all.filter(a => a.completed).length;
+    const done = all.filter(a => a.claimed).length;
     const chip = document.getElementById('s10-ach-chip');
     if (chip) chip.innerHTML = `<span dir="ltr">${done}/${all.length}</span>`;
     const list = document.getElementById('achievements-list');
@@ -118,7 +118,7 @@ export function injectKingdomScreens(GameUI) {
   GameUI.prototype.buildQuestsScreen = function () {
     const div = shell({
       title: '📜 المهام',
-      subtitle: 'القصة الرئيسية · مهام التحالف · مكافآت الفصل',
+      subtitle: 'مهام اليوم · جاهز للاستلام · القصة · التحالف',
       bannerKey: BANNERS.quests,
       chipId: 's10-quest-chip',
       chipLabel: '—',

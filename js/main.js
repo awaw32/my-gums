@@ -1014,7 +1014,8 @@ async function init() {
   oasisManager._onOasesChanged = (state) => {
     if (_oasisOrig) _oasisOrig(state);
     const captured = state.filter(o => o.captured).length;
-    achievements.updateProgress('oases', captured);
+    // عدد مطلق — updateProgress كان يجمع العدد في كل تغيير فيُنجز «4 واحات» بواحتين
+    achievements.setProgress('oases', captured);
   };
 
   // ربط army_level + مهام التدريب
@@ -1022,7 +1023,7 @@ async function init() {
   army.upgradeUnits = function () {
     const result = origArmyUpgrade();
     if (result) {
-      achievements.updateProgress('army_level', this.unitLevel);
+      achievements.setProgress('army_level', this.unitLevel); // مستوى مطلق لا مجموع مستويات
       window._firstSteps?.notify('train');
     }
     return result;
@@ -1594,10 +1595,27 @@ async function init() {
     }
   }, 60000));
   achievements._onUnlock = (a) => {
-    ui.showNotification(`🏆 إنجاز: ${a.title} — ${a.desc}`);
+    if (achievements._silentUnlock) return;
+    ui.showNotification(`🏆 إنجاز جديد: ${a.title} — استلم جائزتك من «الإنجازات»`);
     audio.playSound('levelup');
     spawnGoldBurst(window.innerWidth / 2, window.innerHeight / 2);
+    ui._refreshQuickLinkDots?.();
   };
+  // 🏆 مزامنة الإنجازات المطلقة مع حالة اللاعب الفعلية عند الدخول: كانت لا تتحرك
+  // إلا عند الحدث التالي (لاعب في المستوى 30 يرى «اصل للمستوى 10» عند 0/10)
+  achievements._silentUnlock = true;
+  try {
+    achievements.setProgress('player_level', economy.level || 1);
+    achievements.setProgress('army_level', army.unitLevel || 1);
+    achievements.setProgress('prestige', prestige.level || 0);
+    achievements.setProgress('oases', oasisManager.capturedCount || 0);
+    achievements.setProgress('weapon_max', Math.max(0, ...army.weapons.map(w => w.level || 0)));
+    achievements.setProgress('upgrade_damage', upgradeTree.getLevel('army'));
+    achievements.setProgress('upgrade_defense', upgradeTree.getLevel('defense'));
+    achievements.setProgress('upgrade_capacity', upgradeTree.getLevel('trade'));
+    achievements.setProgress('upgrade_speed', upgradeTree.getLevel('knowledge'));
+  } catch { /* مزامنة تحسينية فقط */ }
+  achievements._silentUnlock = false;
 
 
   // توصيل القصة — عرض مشاهد الفصل التالي بعد إكمال الفصل الحالي

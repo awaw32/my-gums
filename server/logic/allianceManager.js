@@ -121,6 +121,7 @@ function createAllianceManager(deps) {
         username: m.username,
         rank: m.rank,
         contribution: m.contribution || 0,
+        contributionCount: m.contributionCount || 0,
         power: worldClients.get(m.username)?.army_power || 0,
         online: !!getOnlineClient(m.username),
         joinedAt: m.joinedAt,

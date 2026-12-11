@@ -139,24 +139,4 @@ export function injectModesMethods(WorldMap) {
     if (this.store) this.store.set('notification', { text: `🎉 مكافأة التحدي: +${g.gold || 0} 🪙 +${g.gems || 0} 💎`, t: Date.now() });
   };
 
-  /** 🏆 موسم الحرب: حالة من الخادم، ونقاط جولة، وجائزة مرحلة */
-  WorldMap.prototype._handleWarSeason = function (season, gained = 0) {
-    if (!season) return;
-    this._warSeason = season;
-    if (gained > 0 && this.store) {
-      this.store.set('notification', { text: `🏆 +${gained} نقطة في موسم الحرب`, t: Date.now() });
-    }
-    this._ui?.renderWarSeason?.(); // يرسم البطاقة إن كانت صفحة الحرب مفتوحة
-  };
-
-  WorldMap.prototype._handleWarSeasonClaim = function (msg) {
-    if (msg.ok && this.economy) {
-      for (const [res, amt] of Object.entries(msg.granted || {})) {
-        if (amt > 0) this.economy.addRaw(res, amt);
-      }
-      if (this.store) this.store.set('notification', { text: "🎁 استلمت جائزة موسم الحرب!", t: Date.now() });
-      if (typeof window !== "undefined") window._markDirty?.();
-    }
-    this._handleWarSeason(msg.season);
-  };
 }

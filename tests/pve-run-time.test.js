@@ -17,14 +17,14 @@ describe('زمن جولات الأنماط', () => {
     expect(runPlausibility('horde', { wave: 3 }, null, now)).toBe('no_run');
     expect(runPlausibility('horde', { wave: 20 }, { mode: 'horde', startedAt: now, unknownStart: true }, now)).toBeNull();
   });
-  it('نقاط الموسم مرة واحدة لكل جولة', () => {
+  it('الجولة تُحتسب مرة واحدة (تذكرة الموسم ومهام اليوم)', () => {
     const memStore = new Map();
     const r = createPveModeRewards({ memStore, getDefaultPlayer: (u) => ({ username: u }), markDirty: () => {} });
     const run = { mode: 'horde', startedAt: Date.now() - 300_000 };
     const a = r.claimModeReward('p', 'horde', { wave: 10, kills: 50, gold: 100 }, run);
-    expect(a.seasonPoints).toBeGreaterThan(0);
+    expect(a.runCounted).toBe(true);
     memStore.get('p').pveDailyRewards.lastClaimByMode.horde = 0;
     const b = r.claimModeReward('p', 'horde', { wave: 10, kills: 50, gold: 100 }, run);
-    expect(b.seasonPoints || 0).toBe(0);
+    expect(b.runCounted).toBe(false);
   });
 });
