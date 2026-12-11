@@ -332,6 +332,8 @@ export function injectEntitiesMethods(WorldMap) {
     ctx.ellipse(0, u.radius * 0.6, u.radius * 0.7, 3, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    this._drawFootDust?.(ctx, u, u.radius * 0.6, u.role === "cavalry" ? 1.1 : 0.85);
+
     // 🖼️ صورة الدور (مقاتل/قناص/درع/فارس/كشاف/حصار) إن حُمّلت
     ctx.scale(u.facing || 1, 1);
     const drewImg = this._drawMapSprite?.(ctx, "unit-" + (u.role || "warrior"), u.role === "cavalry" ? 46 : 40, u.radius * 0.6);
