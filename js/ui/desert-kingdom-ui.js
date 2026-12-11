@@ -495,6 +495,11 @@ function hasActiveEvent(ui) {
 const QUICK_LINKS = [
   { action: openTodayPanel, key: "today", icon: "📅", label: "اليوم", dot: (ui) => computeToday(ui).hasReady, minLevel: 2 },
   { id: "quests", icon: "📜", label: "المهام" },
+  // 🎟️🐉⚔️📖 مركز الأحداث (js/ui/retention-ui.js) — النقطة من ملخص الخادم
+  { action: () => window._retentionUI?.open("season"), key: "season_pass", icon: "🎟️", label: "الموسم", dot: () => !!window._retentionUI?.summary?.seasonClaimable, minLevel: 2 },
+  { action: () => window._retentionUI?.open("boss"), key: "world_boss", icon: "🐉", label: "الزعيم", dot: () => { const s = window._retentionUI?.summary || {}; return !!(s.bossAttacks || s.bossPending); }, minLevel: 3 },
+  { action: () => window._retentionUI?.open("album"), key: "album", icon: "📖", label: "الألبوم", dot: () => !!window._retentionUI?.summary?.albumClaimable, minLevel: 3 },
+  { action: () => window._retentionUI?.open("tribe"), key: "tribe_war", icon: "⚔️", label: "حرب القبائل", dot: () => !!window._retentionUI?.summary?.tribePending, minLevel: 5 },
   { proxy: "hero-toggle-btn", icon: "🦸", label: "البطل" },
   { id: "inventory", icon: "📦", label: "المخزون" },
   { id: "daily", icon: "🏛️", label: "مجلس الشيوخ", dot: hasDailyReward },
@@ -751,6 +756,7 @@ function renderLandsBuildings(ui) {
   bindHudToggle();
   renderMissionChips(ui);
   renderQuickLinks(ui);
+  ui._refreshQuickLinkDots = () => renderQuickLinks(ui);
 }
 
 /** زر إخفاء/إظهار صفّ الأيقونات وشرائح المهام — يبقى محفوظاً بين الجلسات */

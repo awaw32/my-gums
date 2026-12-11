@@ -944,6 +944,26 @@ export class NetworkSync {
         break;
       case "season_pass_unlock_response":
         if (w._onSeasonPassUnlockResponse) w._onSeasonPassUnlockResponse(msg);
+        if (typeof window !== "undefined") window._retentionUI?.onMessage(msg);
+        break;
+      // ==================== 🎟️🐉⚔️📖🎭 مركز الأحداث ====================
+      case "retention_summary":
+      case "season_pass_full":
+      case "season_pass_claim_response":
+      case "season_pass_tier_up":
+      case "world_boss_state":
+      case "world_boss_attack_response":
+      case "world_boss_update":
+      case "world_boss_defeated":
+      case "world_boss_claim_response":
+      case "tribe_war_state":
+      case "tribe_war_claim_response":
+      case "album_state":
+      case "album_claim_response":
+      case "album_discovered":
+      case "wardrobe_state":
+      case "cosmetic_unlocked":
+        if (typeof window !== "undefined") window._retentionUI?.onMessage(msg);
         break;
       // ==================== 🏛️ مجلس الشيوخ (Daily Login) ====================
       case "daily_login_state_sync":

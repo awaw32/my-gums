@@ -158,6 +158,14 @@ const pveModeRewards = createPveModeRewards({ memStore, getDefaultPlayer, markDi
 const { createAchievementRewards } = require("./server/logic/achievementRewards");
 const achievementRewards = createAchievementRewards({ memStore, getDefaultPlayer, markDirty });
 
+const { createRetentionHub } = require("./server/logic/retention/hub");
+const { getGlobalStateStore } = require("./server/db/globalState");
+const retentionHub = createRetentionHub({
+  memStore, markDirty, worldClients, seasonPass: seasonPassManager, cosmeticsShop,
+  stateStore: getGlobalStateStore(), getAlliance,
+});
+if (SIM_OWNER) retentionHub.start();
+
 const { createWorldHandler } = require("./server/network/worldHandler");
 const handleWorldConnection = createWorldHandler({
   worldMonsters, worldDrops, worldClients,
@@ -168,11 +176,12 @@ const handleWorldConnection = createWorldHandler({
   applyBuildingUpgrade, BUILDING_DEFS, sanitizePlayerData,
   warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager,
   cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards,
+  retention: retentionHub,
 });
 
 // 🔔 تذكير دوري بالهدية المجانية للاعبين غير المتصلين — no-op بلا مفاتيح VAPID
 const { startReminderPush } = require("./server/reminderPush");
-startReminderPush({ memStore, worldClients });
+startReminderPush({ memStore, worldClients, retention: retentionHub, seasonPass: seasonPassManager, markDirty });
 
 // 🌐 موزّع استقبال واحد فقط لكل العملية — يُرحّل أحداث النسخ الأخرى (عبر Redis) إلى العملاء
 // المحليين المتصلين بهذه النسخة تحديداً. لا شيء هنا يعمل ما لم يُضبط REDIS_URL.

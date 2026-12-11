@@ -3,6 +3,14 @@
 const logger = require("../logger");
 const { captureException } = require("../sentry");
 const { sanitizePlayerData } = require("../validation/player");
+
+/**
+ * 🛡️ مفاتيح يملكها الخادم وحده: تُكتب فقط عبر رسائل WS موثوقة (استلام الدخول
+ * اليومي، فتح تذكرة الموسم، شراء/فتح الأشكال). العميل يرسلها في الحفظ للتوافق،
+ * لكن قبولها كان يسمح بإرجاع تاريخ آخر استلام يومي لاستلامه مرارًا، أو ادعاء
+ * فتح المسار المميز وامتلاك أشكال لم تُفتح.
+ */
+const SERVER_OWNED_SAVE_KEYS = new Set(["dailyLogin", "seasonPass", "cosmetics"]);
 const { recordEconomyEvent, getIdempotentResult, saveIdempotentResult } = require("../logic/economyAudit");
 const { computeServerOfflineRewards } = require("../logic/offlineRewards");
 const { buyInvestment, collectInvestments, upgradeTreeTrack } = require("../logic/investmentServer");
@@ -800,7 +808,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             }
             const merged = { ...existing };
             for (const [k, v] of Object.entries(data)) {
-              if (v !== undefined) merged[k] = v;
+              if (v !== undefined && !SERVER_OWNED_SAVE_KEYS.has(k)) merged[k] = v;
             }
             merged.last_active = lastActive;
             merged.lastOfflineClaimAt = Math.max(existing.lastOfflineClaimAt || 0, data.lastOfflineClaimAt || 0);
@@ -1327,4 +1335,5 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
   };
 }
 
-module.exports = { createApiRoutes };
+module.exports = {
+  SERVER_OWNED_SAVE_KEYS, createApiRoutes };
