@@ -38,9 +38,19 @@ export function playerDisplayId(username) {
   return `DK-${(h >>> 0).toString(36).toUpperCase().padStart(6, "0").slice(0, 6)}`;
 }
 
-export function initialOf(name) {
-  const ch = Array.from(String(name || "").replace(/[_\-.\d\s]/g, ""))[0];
-  return ch ? ch.toUpperCase() : "؟";
+const ART = "assets/images/ui/profile/";
+export const PROFILE_ART = {
+  avatarMale: ART + "avatar_male.webp",
+  avatarFemale: ART + "avatar_female.webp",
+  medal: ART + "medal.webp",
+  laurel: ART + "laurel.webp",
+  crescent: ART + "crescent.webp",
+  hero: ART + "profile_hero.webp",
+};
+
+/** صورة افتراضية لمن لم يرفع صورة ولم يختر رمزًا: محارب بدوي أو امرأة بحجاب */
+export function defaultAvatarSrc(gender) {
+  return gender === "female" ? PROFILE_ART.avatarFemale : PROFILE_ART.avatarMale;
 }
 
 function apiBase() {
@@ -58,9 +68,9 @@ export function avatarUrl(username, avatarV) {
  */
 export function avatarMarkup(p, { cls = "pp-av", fallback = "" } = {}) {
   const url = avatarUrl(p?.username, p?.avatarV);
-  // بلا صورة ولا رمز مختار: أول حرف من اسم اللاعب (بدل صورة عامة تبدو عشوائية)
+  // بلا صورة ولا رمز مختار: صورة بدوي/بدوية افتراضية مرسومة بطابع اللعبة
   if (!url && !p?.avatarEmoji && !fallback) {
-    return `<span class="${cls} is-initial" data-no-tr>${esc(initialOf(p?.username))}</span>`;
+    return `<span class="${cls} has-photo is-default"><img src="${defaultAvatarSrc(p?.gender)}" alt="" loading="lazy"></span>`;
   }
   const emoji = esc(p?.avatarEmoji || fallback);
   if (url) {
@@ -218,12 +228,12 @@ function renderProfile(ui, p, { isSelf, loading, powerHtml }) {
   const total = defs.length || unlocked.length;
   const pct = total ? Math.round((unlocked.length / total) * 100) : 0;
   const photo = avatarUrl(p.username, p.avatarV);
-  const emoji = p.avatarEmoji ? esc(p.avatarEmoji) : `<span class="pp-initial" data-no-tr>${esc(initialOf(p.username))}</span>`;
+  const emoji = p.avatarEmoji ? esc(p.avatarEmoji) : `<img class="pp-hero-default" src="${defaultAvatarSrc(p.gender)}" alt="">`;
 
   const badges = unlocked.length
     ? unlocked.slice(-12).reverse().map((a) => `
         <div class="pp-badge" title="${esc(a.desc || a.title)}">
-          <span class="pp-badge-ico">${a.icon || "🏆"}</span>
+          <span class="pp-badge-ico" style="background-image:url('${PROFILE_ART.medal}')">${a.icon || "🏆"}</span>
           <span class="pp-badge-txt">${esc(a.title)}</span>
         </div>`).join("")
     : `<div class="pp-empty">${isSelf ? "لا إنجازات بعد، أول نصر في الصحراء ينتظرك!" : "لم يفتح إنجازات بعد"}</div>`;
@@ -259,7 +269,7 @@ function renderProfile(ui, p, { isSelf, loading, powerHtml }) {
       <header class="pp-hero${photo ? " has-photo" : ""}">
         ${photo
           ? `<img class="pp-hero-img" src="${esc(photo)}" alt="">`
-          : `<div class="pp-hero-art"><span class="pp-hero-emoji">${emoji}</span></div>`}
+          : `<div class="pp-hero-art" style="background-image:url('${PROFILE_ART.hero}')"><span class="pp-hero-laurel" style="background-image:url('${PROFILE_ART.laurel}')"><span class="pp-hero-emoji">${emoji}</span></span></div>`}
         <div class="pp-hero-shade"></div>
         <div class="pp-topbar">
           <button type="button" class="pp-icon-btn" data-act="close" aria-label="إغلاق">✕</button>
@@ -291,7 +301,7 @@ function renderProfile(ui, p, { isSelf, loading, powerHtml }) {
 
       <section class="pp-card pp-glory">
         <div class="pp-card-head">
-          <span class="pp-card-title">المجد</span>
+          <span class="pp-card-title"><img class="pp-title-ic" src="${PROFILE_ART.crescent}" alt="">المجد</span>
           <span class="pp-card-count">${unlocked.length} / ${total} إنجاز</span>
         </div>
         <div class="pp-progress"><i style="width:${pct}%"></i></div>

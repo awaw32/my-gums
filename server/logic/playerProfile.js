@@ -225,6 +225,7 @@ function avatarFields(p) {
   return {
     avatarV: Number(p?.avatarV) || 0,
     avatarEmoji: AVATAR_EMOJIS.includes(prof.avatarEmoji) ? prof.avatarEmoji : "",
+    gender: GENDERS.has(prof.gender) ? prof.gender : "",
   };
 }
 
