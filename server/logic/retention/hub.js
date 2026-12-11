@@ -15,6 +15,7 @@
 const { createWorldBoss } = require("./worldBoss");
 const { createTribeWar } = require("./tribeWar");
 const { createCollections } = require("./collections");
+const { createDailyQuests } = require("./dailyQuests");
 const { COSMETIC_ITEMS } = require("../cosmetics-shop");
 
 const TYPES = new Set([
@@ -23,6 +24,7 @@ const TYPES = new Set([
   "tribe_war_get", "tribe_war_claim",
   "album_get", "album_claim",
   "wardrobe_get", "wardrobe_equip", "wardrobe_unequip",
+  "daily_quests_get", "daily_quests_claim",
   "retention_summary",
 ]);
 
@@ -30,10 +32,11 @@ const TYPES = new Set([
 const COSMETIC_SOURCES = new Set(["daily_login", "br_reward", "achievement", "weapon_upgrade", "album", "join"]);
 
 function createRetentionHub(deps) {
-  const { memStore, markDirty, worldClients, seasonPass, cosmeticsShop, stateStore, getAlliance } = deps;
+  const { memStore, markDirty, worldClients, seasonPass, cosmeticsShop, stateStore, getAlliance, settleLegacy } = deps;
   const worldBoss = createWorldBoss({ memStore, markDirty, stateStore, worldClients });
   const tribeWar = createTribeWar({ memStore, markDirty, stateStore, getAlliance });
   const collections = createCollections({ memStore, markDirty });
+  const dailyQuests = createDailyQuests({ memStore, markDirty });
 
   function sendTo(username, obj) {
     const c = worldClients?.get(username);
@@ -56,6 +59,8 @@ function createRetentionHub(deps) {
       const xp = seasonPass?.addXp?.(username, source, data.times || 1);
       if (xp && xp.tierUp) sendTo(username, { type: "season_pass_tier_up", tier: xp.tier });
       tribeWar.record(username, source, data);
+      const questsDone = dailyQuests.record(username, source, data.times || 1);
+      if (questsDone.length) sendTo(username, { type: "daily_quests_done", quests: questsDone, state: dailyQuests.getState(username) });
       if (source === "monster_kill" && data.enemyId) {
         const found = collections.discover(username, "monsters", data.enemyId);
         if (found) {
@@ -84,6 +89,8 @@ function createRetentionHub(deps) {
       tribePending: !!p.tribeWar?.pending,
       inTribe: !!p.allianceId,
       albumClaimable: collections.hasClaimable(p),
+      questsClaimable: dailyQuests.hasClaimable(p),
+      seasonTier: seasonPass?.getState ? (seasonPass.getState(username)?.tier || 0) : 0,
     };
   }
 
@@ -189,6 +196,15 @@ function createRetentionHub(deps) {
         send({ type: "wardrobe_state", ...wardrobe(username), ok: r.ok, reason: r.reason });
         break;
       }
+      case "daily_quests_get":
+        send({ type: "daily_quests_state", ...dailyQuests.getState(username) });
+        break;
+      case "daily_quests_claim": {
+        const r = dailyQuests.claim(username, typeof msg.id === "string" ? msg.id.slice(0, 20) : "");
+        send({ type: "daily_quests_claim_response", ...r, state: dailyQuests.getState(username) });
+        if (r.ok) onEvent(username, "daily_quest");
+        break;
+      }
       case "retention_summary":
         send({ type: "retention_summary", ...summary(username) });
         break;
@@ -197,6 +213,13 @@ function createRetentionHub(deps) {
 
   function onJoin(username, send) {
     onEvent(username, "join");
+    // 🎁 جوائز أنظمة دُمجت (موسم الحرب) بلغها اللاعب ولم يستلمها تُمنح مرة تلقائيًا
+    try {
+      const legacy = settleLegacy?.(username);
+      if (legacy) send({ type: "legacy_reward_granted", granted: legacy, text: "جوائز موسم الحرب التي بلغتها (صار الموسم واحدًا: تذكرة الموسم)" });
+    } catch (e) {
+      require("../../logger").warn({ err: e.message }, "[Retention] legacy settle failed");
+    }
     send({ type: "retention_summary", ...summary(username) });
   }
 
@@ -218,7 +241,7 @@ function createRetentionHub(deps) {
     timer.unref?.();
   }
 
-  return { handles, handle, onEvent, onJoin, start, summary, worldBoss, tribeWar, collections };
+  return { handles, handle, onEvent, onJoin, start, summary, worldBoss, tribeWar, collections, dailyQuests };
 }
 
 module.exports = { createRetentionHub, RETENTION_TYPES: TYPES };

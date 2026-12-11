@@ -14,6 +14,7 @@ import { shouldOfferInstall, promptInstall } from "../pwa-install.js";
 import { ENEMY_TYPES } from "../enemies.js";
 import { STORY_REWARDS } from "../story.js";
 import { formatEventRemaining } from "../events.js";
+import { computeToday } from "./today-panel.js";
 
 export class GameUI {
   constructor(village, army, economy, world, oasisManager, upgradeTree, researchTree, allianceManager, achievements, dailyLogin, prestige, inventory, events, tutorial, store, quests, warManager, notificationManager, reputation) {
@@ -1092,9 +1093,77 @@ export class GameUI {
     const storyChapter = storyManager ? storyManager.currentChapterData : null;
     const canCompleteStory = storyManager ? storyManager.canCompleteChapter() : false;
     const allianceMissions = this.quests.getAllianceMissions();
+    const rt = window._retentionUI;
+    // أول فتح للشاشة: نطلب مهام اليوم من الخادم (والرد يعيد الرسم)
+    if (rt && !rt.data?.quests && !this._questsRequested) {
+      this._questsRequested = true;
+      rt.requestQuests?.();
+      setTimeout(() => { this._questsRequested = false; }, 5000);
+    }
 
     let html = '';
-    
+    const RES = { gold: '🪙', cash: '💵', gems: '💎', scrolls: '📜', hammers: '🔨', food: '🌾' };
+    const rewardLine = (r) => Object.entries(r || {}).filter(([k]) => RES[k]).map(([k, v]) => `${RES[k]} ${v}`).join(' + ');
+
+    // ── 1) مهام اليوم: تتقدم من لعبك العادي، والاستلام على الخادم ──
+    const dq = rt?.data?.quests;
+    html += '<div class="quests-section-title">📅 مهام اليوم</div>';
+    if (!dq || !Array.isArray(dq.quests)) {
+      html += '<div class="quest-card"><div class="quest-desc">⏳ جاري تحميل مهام اليوم...</div></div>';
+    } else {
+      html += '<div class="quests-list">';
+      for (const q of dq.quests) {
+        const pct = Math.min(100, (q.progress / q.target) * 100);
+        const claiming = rt._questClaiming === q.id;
+        const action = q.claimed
+          ? '<div class="quest-claimed-badge">✅ تم الاستلام</div>'
+          : q.done
+            ? `<button class="action-btn quest-claim-btn dq-claim" data-dq="${q.id}" ${claiming ? 'disabled' : ''}>${claiming ? 'جاري الاستلام...' : 'استلم الجائزة 🎁'}</button>`
+            : `<button class="action-btn quest-claim-btn dq-go" data-go="${q.go}">اذهب ➜</button>`;
+        html += `
+          <div class="quest-card${q.done ? ' quest-completed' : ''}">
+            <div class="quest-header">
+              <div class="quest-title">${q.icon} ${q.text}</div>
+              <div class="quest-progress-text" dir="ltr">${q.progress}/${q.target}</div>
+            </div>
+            <div class="quest-progress-track"><div class="quest-progress-fill" style="width:${pct}%"></div></div>
+            <div class="quest-reward">🏆 <span dir="ltr">${rewardLine(q.reward)}</span></div>
+            ${action}
+          </div>`;
+      }
+      const b = dq.bonus || {};
+      const doneCount = dq.quests.filter(q => q.claimed).length;
+      html += `
+        <div class="quest-card dq-bonus${b.ready ? ' quest-completed' : ''}">
+          <div class="quest-header">
+            <div class="quest-title">🎁 صندوق إتمام مهام اليوم</div>
+            <div class="quest-progress-text" dir="ltr">${doneCount}/${dq.quests.length}</div>
+          </div>
+          <div class="quest-reward">🏆 <span dir="ltr">${rewardLine(b.reward)}</span> · تتجدد المهام كل يوم</div>
+          ${b.claimed ? '<div class="quest-claimed-badge">✅ تم الاستلام</div>' : `<button class="action-btn quest-claim-btn dq-claim" data-dq="bonus" ${b.ready ? '' : 'disabled'}>${b.ready ? 'افتح الصندوق 🎁' : 'استلم المهام الثلاث أولًا'}</button>`}
+        </div>`;
+      html += '</div>';
+    }
+
+    // ── 2) جاهز الآن وتحديات الحرب (كانت لوحة «اليوم» المنفصلة) ──
+    const today = computeToday(this);
+    const shortcuts = today.items.filter(i => i.kind !== 'challenge' && (i.ready || !i.done));
+    const challenges = today.items.filter(i => i.kind === 'challenge');
+    if (shortcuts.length || challenges.length) {
+      html += '<div class="quests-section-title">⚡ جاهز الآن · تحديات الحرب</div><div class="today-list">';
+      [...shortcuts, ...challenges].forEach((i) => {
+        const n = today.items.indexOf(i);
+        html += `
+          <button type="button" class="today-item${i.done ? ' done' : ''}${i.ready ? ' ready' : ''}" data-today="${n}">
+            <span class="today-item-icon">${i.done ? '✅' : i.icon}</span>
+            <span class="today-item-text">${i.text}</span>
+            ${i.progress ? `<span class="today-item-prog" dir="ltr">${i.progress}</span>` : ''}
+            ${i.ready ? '<span class="today-item-go">استلم</span>' : ''}
+          </button>`;
+      });
+      html += '</div>';
+    }
+
     // القصة الرئيسية
     if (storyChapter) {
       // 🛡️ completeChapter() في story-manager.js يمنح chapter.reward وأيضاً
@@ -1117,6 +1186,7 @@ export class GameUI {
       // السبب الحقيقي للتعذّر (قرية خاطئة / مباني / مستوى / زعيم) بدل رسالة المباني دائمًا
       const blockReason = storyManager.getChapterBlockReason();
       const completeBtnText = canCompleteStory ? 'أكمل الفصل ✓' : (blockReason?.text || 'ابنِ جميع المباني أولاً');
+      html += '<div class="quests-section-title">📖 القصة</div>';
       html += `
         <div class="quest-story-card">
           <div class="quest-story-header">📖 الفصل ${storyChapter.id}: ${storyChapter.title}</div>
@@ -1129,35 +1199,61 @@ export class GameUI {
       html += '<div class="quest-story-complete">✅ أكملت جميع الفصول المتاحة!</div>';
     }
     
-    // مهام التحالف
-    html += '<div class="quests-section-title">🤝 مهام التحالف</div>';
-    if (!allianceMissions || allianceMissions.length === 0) {
-      html += '<div class="empty-state" style="padding:20px"><div class="empty-state-icon">🤝</div><div class="empty-state-title">لا مهام تحالف</div><div class="empty-state-desc">انضم إلى تحالف لرؤية مهامه.</div></div>';
-    } else {
-    html += '<div class="quests-list">';
-    for (const quest of allianceMissions) {
-      const progress = Math.min(100, (quest.progress / quest.target) * 100);
-      const completed = quest.progress >= quest.target;
-      const claimed = !!quest.claimed;
-      html += `
-        <div class="quest-card${completed ? ' quest-completed' : ''}">
-          <div class="quest-header">
-            <div class="quest-title">${quest.title}</div>
-            <div class="quest-progress-text">${quest.progress}/${quest.target}</div>
+    // مهام التحالف — تظهر فقط لمن في تحالف، والتقدم من عدّاد الخادم (contributionCount)
+    const am = this.allianceManager || window._allianceManager;
+    if (am?.allianceId) {
+      const me = am.members?.find?.(m => m.username === am._myName);
+      if (me && Number.isFinite(me.contributionCount)) this.quests.updateProgress('alliance_1', me.contributionCount);
+      html += '<div class="quests-section-title">🤝 مهام التحالف</div><div class="quests-list">';
+      for (const quest of allianceMissions) {
+        const progress = Math.min(100, (quest.progress / quest.target) * 100);
+        const completed = quest.progress >= quest.target;
+        const claimed = !!quest.claimed;
+        html += `
+          <div class="quest-card${completed ? ' quest-completed' : ''}">
+            <div class="quest-header">
+              <div class="quest-title">${quest.title}</div>
+              <div class="quest-progress-text" dir="ltr">${quest.progress}/${quest.target}</div>
+            </div>
+            <div class="quest-desc">${quest.desc}</div>
+            <div class="quest-progress-track">
+              <div class="quest-progress-fill" style="width:${progress}%"></div>
+            </div>
+            <div class="quest-reward">🏆 <span dir="ltr">${rewardLine(quest.reward)}</span></div>
+            ${claimed ? '<div class="quest-claimed-badge">✅ تم الاستلام</div>' : completed
+              ? `<button class="action-btn quest-claim-btn" data-quest-id="${quest.id}">استلم المكافأة 🎁</button>`
+              : '<button class="action-btn quest-claim-btn dq-go" data-go="alliance">ساهم في الخزينة ➜</button>'}
           </div>
-          <div class="quest-desc">${quest.desc}</div>
-          <div class="quest-progress-track">
-            <div class="quest-progress-fill" style="width:${progress}%"></div>
-          </div>
-          <div class="quest-reward">🏆 <span dir="ltr">${Object.entries(quest.reward).map(([k,v]) => `${v} ${k === 'gold' ? '🪙' : k === 'alliancePoints' ? '🤝' : '💵'}`).join(' + ')}</span></div>
-          ${claimed ? '<div class="quest-claimed-badge">✅ تم الاستلام</div>' : `<button class="action-btn quest-claim-btn" data-quest-id="${quest.id}" ${completed ? '' : 'disabled'}>${completed ? 'استلم المكافأة 🎁' : 'أكمل المهمة أولاً'}</button>`}
-        </div>
-      `;
-    }
-    html += '</div>';
+        `;
+      }
+      html += '</div>';
     }
 
     container.innerHTML = html;
+
+    // مهام اليوم: استلام من الخادم، أو الذهاب لمكان المهمة
+    container.querySelectorAll('.dq-claim').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (rt?.claimQuest?.(btn.dataset.dq)) {
+          btn.disabled = true;
+          btn.textContent = 'جاري الاستلام...';
+        }
+      });
+    });
+    container.querySelectorAll('.dq-go').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const go = btn.dataset.go;
+        if (go === 'world') import('./goto.js').then(m => m.goTo(this, 'map'));
+        else this.showScreen(go);
+      });
+    });
+    container.querySelectorAll('[data-today]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = today.items[Number(btn.dataset.today)];
+        if (item?.open) rt?.open?.(item.open);
+        else if (item?.go) this.showScreen(item.go);
+      });
+    });
 
     // زر إكمال الفصل
     const advanceBtn = document.getElementById('quest-advance-btn');
@@ -1469,12 +1565,15 @@ export class GameUI {
     const list = document.getElementById("achievements-list");
     if (!list || !this.achievements) return;
     list.innerHTML = "";
-    const all = this.achievements.getAll();
+    // الجاهز للاستلام أولًا، ثم الجاري، ثم المستلم
+    const rank = (a) => (a.completed && !a.claimed ? 0 : a.claimed ? 2 : 1);
+    const all = [...this.achievements.getAll()].sort((x, y) => rank(x) - rank(y));
     for (const a of all) {
       const card = document.createElement("div");
       card.className = `achievement-card${a.completed ? (a.claimed ? ' achievement-claimed' : ' achievement-done') : ''}`;
       const pct = a.target > 0 ? Math.min(100, (a.progress / a.target) * 100) : 0;
-      const rewardStr = `<span dir="ltr">${Object.entries(a.reward).map(([k, v]) => `${v} ${k === 'gold' ? '🪙' : k === 'gems' ? '💎' : '💵'}`).join(' + ')}</span>`;
+      const rewardTxt = Object.entries(a.reward).map(([k, v]) => `${v} ${k === 'gold' ? '🪙' : k === 'gems' ? '💎' : '💵'}`).join(' + ');
+      const rewardStr = `<span dir="ltr">${rewardTxt}</span>`;
       card.innerHTML = `
         <div class="achievement-icon">${a.icon}</div>
         <div class="achievement-info">
@@ -1483,7 +1582,7 @@ export class GameUI {
           <div class="achievement-progress-track">
             <div class="achievement-progress-fill" style="width:${pct}%"></div>
           </div>
-          <div class="achievement-progress-text">${a.completed ? (a.claimed ? '✅ تم الاستلام' : `🏆 المكافأة: ${rewardStr}`) : `${a.progress}/${a.target}`}</div>
+          <div class="achievement-progress-text">${a.completed ? (a.claimed ? '✅ تم الاستلام' : `🏆 المكافأة: ${rewardStr}`) : `<span dir="ltr">${formatNumber(Math.floor(a.progress))}/${formatNumber(a.target)}</span> · ${rewardStr}`}</div>
         </div>
         ${a.completed && !a.claimed ? '<button class="achievement-claim-btn">📦 استلم</button>' : ''}
       `;
@@ -1495,15 +1594,25 @@ export class GameUI {
             // 🛡️ الاستلام الفعلي يتم على الخادم — هذا الـ callback يُستدعى فقط
             // بعد تأكيد الخادم فعلياً (وليس فوراً عند النقر)
             this.achievements._onClaimResponse = (msg) => {
+              this.renderAchievements();
+              this.updateTopBar();
+              this._refreshQuickLinkDots?.();
               if (msg.ok) {
-                this.renderAchievements();
-                this.updateTopBar();
-                this.showNotification(`🏆 حصلت على ${rewardStr}`);
-              } else if (msg.reason !== 'already_claimed') {
-                this.showNotification('❌ تعذّر استلام المكافأة');
+                const g = msg.granted || {};
+                const got = [g.gold ? `🪙 ${g.gold}` : '', g.gems ? `💎 ${g.gems}` : '', g.cash ? `💵 ${g.cash}` : ''].filter(Boolean).join(' · ');
+                import('../celebrations.js').then(m => m.celebrate('mode_win', `🏆 ${a.title}: ${got || rewardTxt}`))
+                  .catch(() => this.showNotification(`🏆 حصلت على ${got || rewardTxt}`));
+              } else if (msg.reason === 'already_claimed') {
+                this.showNotification('✅ هذه الجائزة وصلتك من قبل');
+              } else {
+                const why = { timeout: 'الخادم لم يرد — تحقق من الاتصال وحاول مجددًا', offline: 'لا يوجد اتصال بالخادم', lifetime_cap_reached: 'بلغت الحد الأقصى لجوائز الإنجازات' }[msg.reason];
+                this.showNotification(`❌ تعذّر الاستلام${why ? ': ' + why : ''}`);
               }
             };
-            this.achievements.claim(a.id);
+            if (this.achievements.claim(a.id)) {
+              btn.disabled = true;
+              btn.textContent = '⏳ جاري الاستلام...';
+            }
           });
         }
       }

@@ -30,7 +30,7 @@ const REASONS = {
   no_extra_left: "انتهت الضربات الإضافية اليوم",
   cooldown: "تمهّل قليلًا بين الضربات",
   defeated: "الزعيم هُزم هذا الأسبوع",
-  incomplete: "المجموعة لم تكتمل بعد",
+  incomplete: "لم تكتمل بعد",
   not_owned: "لا تملك هذا الشكل",
 };
 
@@ -74,6 +74,16 @@ export class RetentionUI {
   }
 
   send(obj) { this.world?._sendWS?.(obj); }
+
+  /** 📜 مهام اليوم: طلب الحالة واستلام مهمة (أو صندوق الإتمام "bonus") */
+  requestQuests() { this.send({ type: "daily_quests_get" }); }
+  claimQuest(id) {
+    if (this._questClaiming === id) return false;
+    this._questClaiming = id;
+    setTimeout(() => { if (this._questClaiming === id) this._questClaiming = null; }, 4000);
+    this.send({ type: "daily_quests_claim", id });
+    return true;
+  }
   notify(text) { this.ui?.showNotification?.(text); }
 
   // ── المنح على العميل بنفس أرقام الخادم ──
@@ -376,6 +386,39 @@ export class RetentionUI {
         this.renderDots();
         this.ui?._refreshQuickLinkDots?.();
         this.maybeShowDailyPopup();
+        if (this.ui?.currentScreen === "war") this.ui.renderWarSeason?.();
+        if (this.ui?.currentScreen === "quests") this.ui.renderQuests?.();
+        break;
+      }
+      // ── 📜 مهام اليوم (تُعرض في شاشة «المهام»، والاستلام على الخادم) ──
+      case "daily_quests_state": {
+        const { type: _t, ...rest } = msg;
+        this.data.quests = rest;
+        if (this.ui?.currentScreen === "quests") this.ui.renderQuests?.();
+        break;
+      }
+      case "daily_quests_done":
+        if (msg.state) this.data.quests = msg.state;
+        for (const q of msg.quests || []) this.notify(`📜 مهمة اليوم مكتملة: ${q.text} — استلم جائزتك من «المهام»`);
+        this.summary.questsClaimable = true;
+        this.ui?._refreshQuickLinkDots?.();
+        if (this.ui?.currentScreen === "quests") this.ui.renderQuests?.();
+        break;
+      case "daily_quests_claim_response":
+        this._questClaiming = null;
+        if (msg.state) this.data.quests = msg.state;
+        if (msg.ok) {
+          this.applyGrant(msg.granted);
+          this.celebrate(`${msg.id === "bonus" ? "🎁 صندوق إتمام مهام اليوم" : "📜 جائزة المهمة"}: ${bundleText(msg.granted)}`);
+        } else if (msg.reason !== "already_claimed") {
+          this.notify(`❌ ${this.failText(msg)}`);
+        }
+        this.send({ type: "retention_summary" });
+        if (this.ui?.currentScreen === "quests") this.ui.renderQuests?.();
+        break;
+      case "legacy_reward_granted": {
+        this.applyGrant(msg.granted);
+        this.celebrate(`🏆 ${msg.text || "جوائز سابقة"}: ${bundleText(msg.granted)}`);
         break;
       }
       case "season_pass_full":
@@ -531,7 +574,7 @@ export class RetentionUI {
     if (typeof window === "undefined") return true;
     if (window._newPlayerStoryPending || window._isNewPlayer) return true;
     if (this.ui?.tutorial?.active || this.world?._activeMode) return true;
-    const blocking = ["loadout-overlay", "market-overlay", "rt-overlay", "today-overlay", "daily-popup"];
+    const blocking = ["loadout-overlay", "market-overlay", "rt-overlay", "daily-popup"];
     if (blocking.some(id => document.getElementById(id))) return true;
     const visible = (sel) => [...document.querySelectorAll(sel)].some(n => n.offsetParent !== null);
     // تظهر على الشاشة الرئيسية «أراضي» فقط، لا وسط الخريطة أو صفحة أخرى

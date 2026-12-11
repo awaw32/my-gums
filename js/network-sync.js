@@ -963,6 +963,10 @@ export class NetworkSync {
       case "album_discovered":
       case "wardrobe_state":
       case "cosmetic_unlocked":
+      case "daily_quests_state":
+      case "daily_quests_claim_response":
+      case "daily_quests_done":
+      case "legacy_reward_granted":
         if (typeof window !== "undefined") window._retentionUI?.onMessage(msg);
         break;
       // ==================== 🏛️ مجلس الشيوخ (Daily Login) ====================
@@ -980,12 +984,6 @@ export class NetworkSync {
         if (w._handleBRRewardResponse) w._handleBRRewardResponse(msg);
         break;
       // ==================== 🛡️ مكافآت أوضاع PvE (Horde/Cave/Extraction) ====================
-      case "pve_season_state":
-        if (w._handleWarSeason) w._handleWarSeason(msg.season);
-        break;
-      case "pve_season_claim_response":
-        if (w._handleWarSeasonClaim) w._handleWarSeasonClaim(msg);
-        break;
       case "mode_challenge_claim_response":
         if (w._handleChallengeResponse) w._handleChallengeResponse(msg);
         break;
@@ -1004,6 +1002,9 @@ export class NetworkSync {
         if (window._achievements?._handleClaimResponse) {
           window._achievements._handleClaimResponse(msg);
         }
+        break;
+      case "achievements_claimed_sync":
+        if (window._achievements?.syncClaimed) window._achievements.syncClaimed(msg.ids);
         break;
       // ==================== 🏜️ العاصفة الرملية العالمية ====================
       case "sandstorm_warning":

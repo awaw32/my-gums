@@ -429,6 +429,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             ws.send(JSON.stringify({ type: "daily_login_state_sync", ...dlState }));
           }
         }
+        // 🏆 ما استلمه اللاعب من الإنجازات بحسب الخادم — يصلح زر «استلم» العالق
+        // حين يضيع حفظ العميل بعد استلام ناجح (كان الخادم يرد already_claimed بصمت)
+        if (achievementRewards && ws.readyState === 1) {
+          const claimedAch = memStore.get(username)?.claimedAchievements;
+          if (Array.isArray(claimedAch) && claimedAch.length) {
+            ws.send(JSON.stringify({ type: "achievements_claimed_sync", ids: claimedAch.slice(0, 200) }));
+          }
+        }
         if (retention && ws.readyState === 1) {
           retention.onJoin(username, (obj) => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); });
         }
@@ -1279,22 +1287,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         }
         const run = worldClients.get(username)?._modeRun;
         const result = pveModeRewards.claimModeReward(username, msg.mode, msg.payload || {}, run && run.mode === msg.mode ? run : null);
-        if (result && result.ok) {
-          recordEconomyEvent({ username, action: `pve_${msg.mode}`, deltas: result, requestId });
-          retention?.onEvent(username, "mode_run");
-        }
+        if (result && result.ok) recordEconomyEvent({ username, action: `pve_${msg.mode}`, deltas: result, requestId });
+        // 🎟️📜 جولة مكتملة (مرة لكل جولة) ← تذكرة الموسم ومهام اليوم، حتى بعد سقف الذهب اليومي
+        if (result && result.runCounted) retention?.onEvent(username, "mode_run");
         const resp = { type: "pve_claim_reward_response", mode: msg.mode, ...result };
         if (requestId) saveIdempotentResult(username, `pve:${requestId}`, resp);
         if (ws.readyState === 1) {
           ws.send(JSON.stringify(resp));
         }
-      } else if (msg.type === "pve_season_get" && username && pveModeRewards) {
-        // ⚠️ لا تبدأ أسماء رسائل الموسم بـ war_: تلك يلتقطها warManager أعلاه فلا تصل هنا
-        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "pve_season_state", season: pveModeRewards.getWarSeason(username) }));
-      } else if (msg.type === "pve_season_claim" && username && pveModeRewards) {
-        const result = pveModeRewards.claimWarSeasonTier(username, msg.tier);
-        if (result && result.ok) recordEconomyEvent({ username, action: "war_season_tier", deltas: result.granted, requestId: null });
-        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "pve_season_claim_response", ...result }));
       } else if (msg.type === "mode_challenge_claim" && username && pveModeRewards) {
         const challengeId = typeof msg.challengeId === "string" ? msg.challengeId.slice(0, 40) : "";
         const result = pveModeRewards.claimChallenge(username, challengeId);

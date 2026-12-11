@@ -6,15 +6,16 @@ import { EventManager } from "../js/events.js";
 describe("لوحة «اليوم»", () => {
   afterEach(() => { delete window._loadoutManager; });
 
-  it("تجمع الهدية والتحديات ونقاط الموسم وتعد المنجز", () => {
+  it("تجمع الهدية والتحديات وتعد المنجز", () => {
     window._loadoutManager = { progress: { getDailyChallenges: () => [
       { id: "a", mode: "horde", text: "x", progress: 5, target: 5, done: true },
       { id: "b", mode: "cave", text: "y", progress: 1, target: 3, done: false },
     ] } };
-    const ui = { dailyLogin: { lastClaimDate: "" }, world: { _warSeason: { dailyLeft: 0 } } };
+    const ui = { dailyLogin: { lastClaimDate: "" } };
     const t = computeToday(ui);
-    expect(t.total).toBe(4);
-    expect(t.done).toBe(2);
+    expect(t.total).toBe(3);
+    expect(t.done).toBe(1);
+    expect(t.items.filter(i => i.kind === "challenge")).toHaveLength(2);
     expect(t.hasReady).toBe(true);
   });
 

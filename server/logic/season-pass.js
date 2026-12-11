@@ -25,7 +25,7 @@ const DAILY_XP_CAP = 700;
 /** نقاط كل حدث موثوق (لا يوجد حدث يرسله العميل بقيمة من عنده) */
 const XP_SOURCES = {
   daily_login: 120,
-  mode_run: 40,
+  mode_run: 60, // يشمل ما كان «موسم الحرب» المنفصل قبل دمجه هنا
   br_reward: 60,
   pvp_win: 30,
   monster_kill: 3,
@@ -34,6 +34,7 @@ const XP_SOURCES = {
   world_boss_attack: 25,
   alliance_raid: 60,
   album_entry: 20,
+  daily_quest: 30,
 };
 
 const THEMES = [

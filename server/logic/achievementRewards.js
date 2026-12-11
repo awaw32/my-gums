@@ -71,18 +71,19 @@ function createAchievementRewards(deps) {
    *  المطابق لأقصى ما هو ممكن فعلياً لو أُنجزت كل الإنجازات الحقيقية */
   function claimAchievement(username, achievementId) {
     const reward = ACHIEVEMENT_REWARDS[achievementId];
-    if (!reward) return { ok: false, reason: "unknown_achievement" };
+    // achievementId في كل رد (حتى الرفض) — بدونه لا يعرف العميل أي زر يُحدِّث فيبقى عالقًا
+    if (!reward) return { ok: false, reason: "unknown_achievement", achievementId };
 
     const pData = memStore.get(username) || getDefaultPlayer(username);
     const claimed = getClaimedSet(pData);
     if (claimed.includes(achievementId)) {
-      return { ok: false, reason: "already_claimed" };
+      return { ok: false, reason: "already_claimed", achievementId };
     }
 
     const totals = getLifetimeTotals(pData);
     for (const [res, amt] of Object.entries(reward)) {
       if ((totals[res] || 0) + amt > (LIFETIME_CAPS[res] ?? Infinity)) {
-        return { ok: false, reason: "lifetime_cap_reached" };
+        return { ok: false, reason: "lifetime_cap_reached", achievementId };
       }
     }
 

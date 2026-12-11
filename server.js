@@ -163,6 +163,7 @@ const { getGlobalStateStore } = require("./server/db/globalState");
 const retentionHub = createRetentionHub({
   memStore, markDirty, worldClients, seasonPass: seasonPassManager, cosmeticsShop,
   stateStore: getGlobalStateStore(), getAlliance,
+  settleLegacy: (username) => pveModeRewards.settleWarSeason(username),
 });
 if (SIM_OWNER) retentionHub.start();
 

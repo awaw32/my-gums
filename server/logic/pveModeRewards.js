@@ -130,11 +130,9 @@ const MODE_CHALLENGES = {
 };
 const MAX_CHALLENGES_PER_DAY = 3;
 
-// ⚔️ موسم الحرب (30 يومًا مثل رحلة الشيخ): نقاط من جولات الأنماط، وجوائز مراحل
-// يستلمها اللاعب مرة في الموسم. النقاط تُحسب هنا من بيانات اجتازت فحص المعقولية،
-// وبحد يومي حتى لا يقفز غشاش للمرحلة الأخيرة في ساعة.
+// ⚔️ موسم الحرب القديم (دُمج في تذكرة الموسم season-pass.js): لم تعد نقاطه تُجمع،
+// وتبقى مراحله هنا فقط لتسوية من بلغ مرحلة ولم يستلمها (settleWarSeason).
 const WAR_SEASON_MS = 30 * 24 * 60 * 60 * 1000;
-const WAR_SEASON_DAILY_POINTS = 1500;
 const WAR_SEASON_TIERS = [
   { points: 300, reward: { gold: 1000 }, name: "برونزي" },
   { points: 1200, reward: { gems: 30 }, name: "فضي" },
@@ -143,35 +141,6 @@ const WAR_SEASON_TIERS = [
 ];
 
 function warSeasonKey(now = Date.now()) { return Math.floor(now / WAR_SEASON_MS); }
-
-function modeRunPoints(mode, payload) {
-  const n = (v) => Math.max(0, Math.floor(Number(v) || 0));
-  if (mode === "horde") return n(payload.wave) * 10 + n(payload.kills);
-  if (mode === "cave") return n(payload.depth) * 25 + n(payload.rareItems) * 20;
-  if (mode === "extraction") return Math.floor(n(payload.deposited) / 10);
-  return 0;
-}
-
-function getWarSeasonState(pData, now = Date.now()) {
-  const key = warSeasonKey(now);
-  let ws = pData.warSeason;
-  if (!ws || typeof ws !== "object" || ws.key !== key) {
-    ws = { key, points: 0, claimed: [], dayKey: 0, dayPoints: 0 };
-    pData.warSeason = ws;
-  }
-  if (!Array.isArray(ws.claimed)) ws.claimed = [];
-  return ws;
-}
-
-function addWarSeasonPoints(pData, mode, payload, now = Date.now()) {
-  const ws = getWarSeasonState(pData, now);
-  const day = Math.floor(now / DAILY_RESET_MS);
-  if (ws.dayKey !== day) { ws.dayKey = day; ws.dayPoints = 0; }
-  const add = Math.min(modeRunPoints(mode, payload), Math.max(0, WAR_SEASON_DAILY_POINTS - ws.dayPoints));
-  ws.points += add;
-  ws.dayPoints += add;
-  return add;
-}
 
 // الحقل الذي يُرتَّب به كل نمط
 const MODE_BEST_FIELD = { horde: "wave", cave: "depth", extraction: "deposited" };
@@ -182,18 +151,6 @@ function recordModeBest(pData, mode, payload) {
   const v = Math.max(0, Math.floor(Number(payload[field]) || 0));
   if (!pData.modeBests || typeof pData.modeBests !== "object") pData.modeBests = {};
   if (v > (pData.modeBests[mode] || 0)) pData.modeBests[mode] = v;
-}
-
-function publicWarSeason(pData, now = Date.now()) {
-  const ws = getWarSeasonState(pData, now);
-  return {
-    key: ws.key,
-    points: ws.points,
-    claimed: [...ws.claimed],
-    endsAt: (ws.key + 1) * WAR_SEASON_MS,
-    dailyLeft: Math.max(0, WAR_SEASON_DAILY_POINTS - (ws.dayKey === Math.floor(now / DAILY_RESET_MS) ? ws.dayPoints : 0)),
-    tiers: WAR_SEASON_TIERS,
-  };
 }
 
 // 🎁 صندوق نادر نهاية الجولة: فرصة صغيرة مرة لكل جولة مكتملة، بحد يومي.
@@ -300,10 +257,11 @@ function createPveModeRewards(deps) {
     // 🏆 أفضل رقم لكل نمط للترتيب العالمي: يُسجَّل بعد فحص المعقولية والتبريد،
     // حتى لو بلغ اللاعب سقف المكافأة اليومي
     recordModeBest(pData, mode, payload);
-    // نقاط موسم الحرب: مرة لكل جولة (طلب مكافأة نهاية الجولة يحمل wave/depth/deposited)
-    // 🛡️ ومرة واحدة فقط لكل جولة يعرفها الخادم (لا تكرار طلب النهاية لجمع النقاط)
+    // 🎟️ «جولة مكتملة» تُحتسب مرة واحدة لكل جولة يعرفها الخادم (طلب النهاية فقط،
+    // لا تسليمات الاستخراج أثناء الجولة ولا تكرار طلب النهاية). تغذّي تذكرة الموسم
+    // ومهام اليوم عبر retention.onEvent("mode_run") — حتى لو بلغ سقف الذهب اليومي.
+    // (موسم الحرب المنفصل دُمج في تذكرة الموسم؛ نقاطه لم تعد تُجمع)
     const firstFinal = payload.final !== false && !run?.finalClaimed;
-    const seasonPoints = payload.final === false || run?.finalClaimed ? 0 : addWarSeasonPoints(pData, mode, payload);
     if (run && payload.final !== false) run.finalClaimed = true;
 
     const requested = {
@@ -316,7 +274,7 @@ function createPveModeRewards(deps) {
       pData.pveDailyRewards = state;
       memStore.set(username, pData);
       markDirty(username);
-      return { ok: false, reason: "daily_cap_reached", seasonPoints, season: publicWarSeason(pData) };
+      return { ok: false, reason: "daily_cap_reached", runCounted: firstFinal };
     }
 
     applyGrant(pData, state, mode, granted);
@@ -342,7 +300,7 @@ function createPveModeRewards(deps) {
     memStore.set(username, pData);
     markDirty(username);
 
-    return { ok: true, grantedGold: granted.gold || 0, grantedXp: granted.xp || 0, capped, seasonPoints, season: publicWarSeason(pData), rareChest };
+    return { ok: true, grantedGold: granted.gold || 0, grantedXp: granted.xp || 0, capped, runCounted: firstFinal, rareChest };
   }
 
   /** استلام مكافأة غارة تحالف فردية — raidLevel يحدد جدول المكافآت الثابت
@@ -420,29 +378,30 @@ function createPveModeRewards(deps) {
     return { ok: true, challengeId, granted: { ...reward } };
   }
 
-  function getWarSeason(username) {
-    const pData = memStore.get(username) || getDefaultPlayer(username);
-    return publicWarSeason(pData);
-  }
-
-  /** استلام جائزة مرحلة في موسم الحرب: مرة لكل مرحلة في الموسم، بعد بلوغ نقاطها */
-  function claimWarSeasonTier(username, tierIndex) {
-    const idx = Math.floor(Number(tierIndex));
-    const tier = WAR_SEASON_TIERS[idx];
-    if (!tier) return { ok: false, reason: "invalid_tier" };
-    const pData = memStore.get(username) || getDefaultPlayer(username);
-    const ws = getWarSeasonState(pData);
-    if (ws.claimed.includes(idx)) return { ok: false, reason: "already_claimed", season: publicWarSeason(pData) };
-    if (ws.points < tier.points) return { ok: false, reason: "not_enough_points", season: publicWarSeason(pData) };
-    for (const [res, amt] of Object.entries(tier.reward)) pData[res] = (pData[res] || 0) + amt;
-    ws.claimed.push(idx);
+  /** 🎁 تسوية موسم الحرب القديم بعد دمجه في تذكرة الموسم: كل مرحلة بلغها اللاعب
+   *  ولم يستلمها تُمنح له مرة واحدة تلقائيًا عند دخوله. يعيد ما مُنح أو null */
+  function settleWarSeason(username) {
+    const pData = memStore.get(username);
+    const ws = pData?.warSeason;
+    if (!ws || typeof ws !== "object" || ws.key !== warSeasonKey()) return null;
+    if (!Array.isArray(ws.claimed)) ws.claimed = [];
+    const granted = {};
+    WAR_SEASON_TIERS.forEach((tier, idx) => {
+      if (ws.claimed.includes(idx) || (ws.points || 0) < tier.points) return;
+      for (const [res, amt] of Object.entries(tier.reward)) {
+        pData[res] = (pData[res] || 0) + amt;
+        granted[res] = (granted[res] || 0) + amt;
+      }
+      ws.claimed.push(idx);
+    });
+    if (!Object.keys(granted).length) return null;
     memStore.set(username, pData);
     markDirty(username);
-    return { ok: true, tier: idx, granted: { ...tier.reward }, season: publicWarSeason(pData) };
+    return granted;
   }
 
   const isTimedMode = (m) => TIMED_MODES.has(m);
-  return { isTimedMode, claimModeReward, claimAllianceRaidReward, claimChest, claimChallenge, getWarSeason, claimWarSeasonTier };
+  return { isTimedMode, claimModeReward, claimAllianceRaidReward, claimChest, claimChallenge, settleWarSeason };
 }
 
-module.exports = { createPveModeRewards, rollRareChest, RARE_CHEST_DAILY_MAX, runPlausibility, WAR_SEASON_TIERS, WAR_SEASON_DAILY_POINTS, modeRunPoints, addWarSeasonPoints, rollChestReward, recordModeBest, MODE_BEST_FIELD, MODE_CHALLENGES, MODE_LIMITS, DAILY_CAPS, ALLIANCE_RAID_REWARDS, CHEST_DAILY_LIMITS };
+module.exports = { createPveModeRewards, rollRareChest, RARE_CHEST_DAILY_MAX, runPlausibility, WAR_SEASON_TIERS, rollChestReward, recordModeBest, MODE_BEST_FIELD, MODE_CHALLENGES, MODE_LIMITS, DAILY_CAPS, ALLIANCE_RAID_REWARDS, CHEST_DAILY_LIMITS };

@@ -111,18 +111,19 @@ export class AchievementManager {
   }
 
   /** يرسل طلب استلام للخادم — الموارد لا تُطبَّق هنا إطلاقاً، فقط بعد تأكيد
-   *  الخادم عبر _handleClaimResponse. كان claim() يمنح الموارد محلياً فوراً
-   *  بمجرد ادّعاء العميل completed=true بلا أي تحقق سيرفري. */
+   *  الخادم عبر _handleClaimResponse. */
   claim(id) {
     const a = this.achievements.find(x => x.id === id);
     if (!a || !a.completed || a.claimed) return false;
     if (this._pendingClaims.has(id)) return false;
     this._pendingClaims.add(id);
 
-    // ⏱️ مؤقت أمان لإلغاء القفل بعد 4 ثوانٍ في حال تأخر رد السيرفر
+    // ⏱️ مهلة: إن لم يصل رد الخادم خلال 6 ثوانٍ نبلغ اللاعب بدل صمت تام
     setTimeout(() => {
+      if (!this._pendingClaims.has(id)) return;
       this._pendingClaims.delete(id);
-    }, 4000);
+      if (this._onClaimResponse) this._onClaimResponse({ ok: false, achievementId: id, reason: "timeout" });
+    }, 6000);
 
     if (this.netSync && this.netSync.isConnected) {
       this.netSync.send({ type: "achievement_claim_reward", achievementId: id });
@@ -143,37 +144,66 @@ export class AchievementManager {
       })
       .then(res => res.json())
       .then(data => {
-        this._handleClaimResponse(data);
+        this._handleClaimResponse({ achievementId: id, ...data });
       })
       .catch(() => {
         this._pendingClaims.delete(id);
-        if (this._onClaimResponse) this._onClaimResponse({ ok: false, reason: "network_error" });
+        if (this._onClaimResponse) this._onClaimResponse({ ok: false, achievementId: id, reason: "network_error" });
       });
       return true;
     }
 
     this._pendingClaims.delete(id);
+    if (this._onClaimResponse) this._onClaimResponse({ ok: false, achievementId: id, reason: "offline" });
     return false;
   }
 
   /** يُستدعى من handleNetMessage عند وصول achievement_claim_reward_response */
   _handleClaimResponse(msg) {
+    // ردود خادم قديم بلا achievementId: إن كان طلب واحد معلّقًا فهو المقصود
+    if (!msg.achievementId && this._pendingClaims.size === 1) msg = { ...msg, achievementId: [...this._pendingClaims][0] };
     this._pendingClaims.delete(msg.achievementId);
+    const a = this.achievements.find(x => x.id === msg.achievementId);
     if (!msg.ok) {
+      // 🛡️ الخادم يعرف أنها استُلمت سابقًا (ضاع حفظ العميل بعدها) — كان الزر يبقى
+      // «استلم» إلى الأبد ولا يحدث شيء عند الضغط. الآن تُعلَّم مستلمة فورًا.
+      if (msg.reason === "already_claimed" && a) { a.completed = true; a.claimed = true; this._save(); }
       if (this._onClaimResponse) this._onClaimResponse(msg);
       return;
     }
-    const a = this.achievements.find(x => x.id === msg.achievementId);
-    if (a) a.claimed = true;
-    const eco = this.economy;
+    if (a) { a.completed = true; a.claimed = true; }
+    // نفس أرقام الخادم حرفيًا (addRaw يضيف بونصات الذهب فيختلف العميل عن الخادم)
+    const res = this.economy?.resources;
     const granted = msg.granted || {};
-    if (granted.gold) eco.addRaw("gold", granted.gold);
-    if (granted.gems) eco.addRaw("gems", granted.gems);
-    if (granted.cash) eco.addRaw("cash", granted.cash);
-    if (this._onClaimResponse) this._onClaimResponse(msg);
-    if (typeof window !== "undefined" && window._onScreenSave) {
-      try { window._onScreenSave(true); } catch {}
+    for (const k of ["gold", "gems", "cash"]) {
+      const v = Number(granted[k]) || 0;
+      if (v > 0 && res && res[k] !== undefined) res[k] = (Number(res[k]) || 0) + v;
     }
+    if (this._onClaimResponse) this._onClaimResponse(msg);
+    this._save();
+  }
+
+  /** قائمة ما استلمه اللاعب بحسب الخادم (تصل عند الدخول) — تصلح الأزرار العالقة */
+  syncClaimed(ids) {
+    if (!Array.isArray(ids)) return 0;
+    let fixed = 0;
+    for (const id of ids) {
+      const a = this.achievements.find(x => x.id === id);
+      if (a && !a.claimed) {
+        a.completed = true;
+        a.claimed = true;
+        a.progress = Math.max(a.progress, a.target);
+        fixed++;
+      }
+    }
+    if (fixed) this._save();
+    return fixed;
+  }
+
+  _save() {
+    if (typeof window === "undefined") return;
+    window._markDirty?.();
+    try { window._onScreenSave?.(true); } catch { /* الحفظ يُعاد لاحقًا */ }
   }
 
   loadState(saved) {
