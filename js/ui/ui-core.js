@@ -1700,6 +1700,9 @@ export class GameUI {
       ? `<div class="daily-loyal-title">🏅 لقبك الحالي: <b>${state.loyalTitle}</b> — يا ${state.loyalTitle}، حافظ على سلسلتك لتبقيه!</div>`
       : '';
     const todayReward = state.rewards[state.currentDay % 7];
+    // الأيام المستلمة في الدورة الحالية: بعد استلام اليوم السابع تبقى السبعة مستلمة حتى الغد
+    const doneCount = state.canClaim ? state.currentDay % 7 : state.currentDay;
+    const todayIdx = state.canClaim ? state.currentDay % 7 : -1;
     container.innerHTML = `
       <div class="daily-council-intro">🏛️ يرحب بك مجلس الشيوخ يا بطل — احضر يومياً واكسب حكمة الصحراء ومكافآتها</div>
       <div class="daily-streak${state.streak >= 3 ? ' daily-streak-hot' : ''}">🔥 سلسلتك: <b>${state.streak}</b> يوم متتالٍ${state.streakBonusPercent > 0 ? ` — مكافآتك أقوى بـ <b>+${state.streakBonusPercent}%</b>` : ''}</div>
@@ -1709,34 +1712,16 @@ export class GameUI {
       <div class="daily-wisdom">📜 حكمة اليوم: «${todayReward.wisdom}»</div>
       <div class="daily-grid">
         ${state.rewards.map((r, i) => `
-          <div class="daily-day${i === state.currentDay % 7 && state.canClaim ? ' daily-today' : ''}${i < state.currentDay % 7 ? ' daily-done' : ''}${r.isLegendaryChest ? ' daily-legendary' : ''}">
+          <div class="daily-day${i === todayIdx ? ' daily-today' : ''}${i < doneCount ? ' daily-done' : ''}${r.isLegendaryChest ? ' daily-legendary' : ''}">
             <div class="daily-day-num">اليوم ${r.day}</div>
             <div class="daily-reward-icon">${r.icon}</div>
             <div class="daily-reward-label">${r.label}</div>
           </div>
         `).join('')}
       </div>
-      <div style="font-weight:800;color:#f5e6c8;margin:16px 0 6px;font-size:0.85rem;text-align:center">
-        🏛️ رحلة الشيخ — المسار المميز ${state.premiumUnlocked ? '(مفتوح هذا الموسم)' : `(${state.premiumUnlockCostGems} 💎)`}
-      </div>
-      <div style="font-size:0.68rem;color:#9a8a6a;text-align:center;margin-bottom:8px">مكافآت إضافية زخرفية بحتة — لا قوة قتالية إطلاقاً. يتجدد كل 30 يوماً.</div>
-      ${!state.premiumUnlocked ? `<button id="season-pass-unlock-btn" class="action-btn" style="width:100%;background:linear-gradient(135deg,#9b59b6,#6c3483)">🔓 افتح المسار المميز (${state.premiumUnlockCostGems} 💎)</button>` : `
-      <div class="daily-grid">
-        ${state.premiumRewards.map((r, i) => `
-          <div class="daily-day${i === state.currentDay % 7 && state.canClaim ? ' daily-today' : ''}${i < state.currentDay % 7 ? ' daily-done' : ''}" style="border-color:#9b59b6">
-            <div class="daily-day-num">اليوم ${r.day}</div>
-            <div class="daily-reward-icon">${r.icon}</div>
-            <div class="daily-reward-label">${r.label}</div>
-          </div>
-        `).join('')}
-      </div>`}
+      <button id="daily-open-season-btn" class="action-btn daily-season-link">🎟️ تذكرة الموسم «رحلة الشيخ» — كل استلام يومي يمنحك نقاطًا فيها</button>
     `;
-    const unlockBtn = document.getElementById('season-pass-unlock-btn');
-    if (unlockBtn) {
-      unlockBtn.addEventListener('click', () => {
-        this.world?._sendWS({ type: 'season_pass_unlock' });
-      });
-    }
+    document.getElementById('daily-open-season-btn')?.addEventListener('click', () => window._retentionUI?.open('season'));
     if (state.canClaim) {
       const btn = document.createElement("button");
       btn.className = "action-btn daily-claim-btn";

@@ -1,6 +1,7 @@
 /* ====== تأكيد الصرف (Confirmation Dialog) ====== */
 #confirm-overlay {
-  position: fixed; inset: 0; z-index: 1100;
+  /* فوق شاشة التجهيز (90000) والسوق (91000) لأن الترقية تُؤكَّد منهما */
+  position: fixed; inset: 0; z-index: 95000;
   background: rgba(0,0,0,0.6);
   display: flex; align-items: center; justify-content: center;
   padding: 16px; direction: rtl;
@@ -462,6 +463,29 @@ input[type="number"] { -moz-appearance: textfield; }
   color: #fff; font-family: inherit; font-size: 0.68rem; font-weight: 700; cursor: pointer;
 }
 .lod-locked-badge { margin-top: 3px; font-size: 0.66rem; color: #7a6a5a; }
+.loadout-weapon-card { position: relative; }
+.lod-w-upg-btn, .lod-w-max {
+  position: absolute; top: 4px; inset-inline-start: 4px;
+  width: 24px; height: 24px; border-radius: 50%; padding: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 0.72rem;
+}
+.lod-w-upg-btn {
+  border: 1px solid rgba(255, 215, 0, 0.55); background: rgba(0, 0, 0, 0.45);
+  cursor: pointer; font-family: inherit;
+}
+.lod-w-upg-btn:active { transform: scale(0.9); }
+.lod-w-max { opacity: 0.8; pointer-events: none; }
+.lod-market-link {
+  padding: 2px 10px; border-radius: 999px; border: 1px solid rgba(212, 160, 23, 0.45);
+  background: rgba(0, 0, 0, 0.25); color: #ffd700; font-family: inherit; font-size: 0.68rem;
+  font-weight: 700; cursor: pointer;
+}
+.lod-empty-items { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.lod-buy-market-btn {
+  padding: 7px 18px; border-radius: 9px; border: none;
+  background: linear-gradient(135deg, #d4a017, #b8860b);
+  color: #fff; font-family: inherit; font-size: 0.78rem; font-weight: 800; cursor: pointer;
+}
 
 .loadout-items-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .loadout-no-items {

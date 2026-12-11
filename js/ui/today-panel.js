@@ -26,6 +26,15 @@ export function computeToday(ui) {
   if (s && Number.isFinite(s.dailyLeft)) {
     items.push({ key: "season", icon: "🏆", text: s.dailyLeft > 0 ? `${s.dailyLeft} نقطة موسم متبقية اليوم` : "جمعت كل نقاط الموسم اليوم", done: s.dailyLeft <= 0, go: "war" });
   }
+  // 🎟️🐉⚔️ من ملخص الخادم (مركز الأحداث)
+  const rs = typeof window !== "undefined" ? window._retentionUI?.summary : null;
+  if (rs && Object.keys(rs).length) {
+    if (rs.bossPending) items.push({ key: "boss_prize", icon: "🎁", text: "جائزة الزعيم العالمي جاهزة", ready: true, open: "boss" });
+    items.push({ key: "boss", icon: "🐉", text: rs.bossAttacks ? `اضرب الزعيم العالمي (صحته ${rs.bossHpPct}%)` : "استخدمت ضربات الزعيم اليوم", done: !rs.bossAttacks, open: "boss" });
+    if (rs.seasonClaimable) items.push({ key: "season_pass", icon: "🎟️", text: "مكافآت تذكرة الموسم جاهزة", ready: true, open: "season" });
+    if (rs.tribePending) items.push({ key: "tribe_prize", icon: "⚔️", text: "جائزة حرب القبائل جاهزة", ready: true, open: "tribe" });
+    if (rs.albumClaimable) items.push({ key: "album", icon: "📖", text: "مجموعة مكتملة في الألبوم", ready: true, open: "album" });
+  }
   const done = items.filter((i) => i.done).length;
   return { items, done, total: items.length, hasReady: items.some((i) => i.ready) };
 }
@@ -57,6 +66,7 @@ export function openTodayPanel(ui) {
   el.querySelectorAll(".today-item").forEach((b) => b.addEventListener("click", () => {
     const item = t.items[Number(b.dataset.n)];
     close();
-    if (item?.go) ui.showScreen(item.go);
+    if (item?.open) window._retentionUI?.open(item.open);
+    else if (item?.go) ui.showScreen(item.go);
   }));
 }

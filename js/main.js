@@ -1,3 +1,4 @@
+import { RetentionUI } from "./ui/retention-ui.js";
 import { installI18n, getLang, setLang } from "./i18n.js";
 import { iconsUnlockedAt } from "./ui/desert-kingdom-ui.js";
 import { GameEconomy, getXpForLevel } from "./economy.js";
@@ -1076,21 +1077,17 @@ async function init() {
     dailyLogin.syncServerState(state);
     if (ui.currentScreen === 'daily') ui.renderDailyLogin();
   };
+  // الإشعار نفسه يعرضه مركز الأحداث (js/ui/retention-ui.js)
   world._onSeasonPassUnlockResponse = (res) => {
     if (res.ok) {
       economy.gems = res.gemsRemaining;
       dailyLogin.confirmPremiumUnlocked(res.seasonKey);
-      ui.showNotification('🏛️ فُتح المسار المميز لهذا الموسم!');
       ui.updateTopBar();
       if (ui.currentScreen === 'daily') ui.renderDailyLogin();
-    } else if (res.reason === 'insufficient_gems') {
-      ui.showNotification('❌ جواهر غير كافية');
-    } else if (res.reason === 'already_unlocked') {
-      ui.showNotification('❌ المسار المميز مفتوح بالفعل لهذا الموسم');
-    } else {
-      ui.showNotification('❌ تعذّر فتح المسار المميز');
     }
   };
+  // 🎟️🐉⚔️📖🎭 مركز الأحداث + نافذة الدخول اليومي التلقائية
+  window._retentionUI = new RetentionUI(ui, world);
 
   // 🔥 تحسين: dirty flag — نحفظ فقط عندما يكون هناك تغيير حقيقي
   let _saveDirty = false;

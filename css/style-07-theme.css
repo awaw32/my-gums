@@ -1194,7 +1194,7 @@ body:has(#gameCanvas.hidden) .first-steps-banner {
   right: auto !important;
   width: min(92vw, 330px) !important;
   align-items: center !important;
-  z-index: 93 !important;
+  z-index: 99000 !important; /* فوق الشاشات المنبثقة (التجهيز 90000 والسوق 91000) */
 }
 
 .notification-toast {

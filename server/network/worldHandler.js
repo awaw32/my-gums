@@ -67,7 +67,7 @@ const { createBrMatches } = require("../logic/brMatch");
 const { createVoiceRooms } = require("../logic/voiceSignal");
 const { startResearch, finishResearchNow, settleResearch, researchState } = require("../db/research");
 
-function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards }) {
+function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention }) {
 
   // مباريات المعركة الملكية النشطة: username → { matchId, startedAt } (من الخادم فقط)
   const activeBrMatches = new Map();
@@ -438,6 +438,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             ws.send(JSON.stringify({ type: "daily_login_state_sync", ...dlState }));
           }
         }
+        if (retention && ws.readyState === 1) {
+          retention.onJoin(username, (obj) => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); });
+        }
         broadcastWorld();
         const joinMsg = JSON.stringify({ type: "player_joined", username });
         worldClients.forEach((c) => {
@@ -652,6 +655,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
               memStore.set(username, pData);
               markDirty(username);
             }
+            retention?.onEvent(username, "monster_kill", { enemyId: mon.enemyId });
             const killMsg = JSON.stringify({
               type: "monster_killed", id: msg.id, killedBy: esc(username),
               loot: { cash: loot.cash, gold: loot.gold, gems: loot.gems || 0, scrolls: loot.scrolls || 0 },
@@ -785,6 +789,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           memStore.set(winnerName, winnerData);
           markDirty(winnerName);
           recordEconomyEvent({ username: winnerName, action: "pvp_win", deltas: { cash: winnerGain } });
+          retention?.onEvent(winnerName, "pvp_win");
         }
         if (loserData) {
           loserData.cash = Math.max(0, (loserData.cash || 0) - loserLoss);
@@ -968,6 +973,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (ws.readyState === 1) {
           ws.send(JSON.stringify({ type: "cosmetic_equip_response", ...result }));
         }
+      } else if (retention && username && retention.handles(msg.type)) {
+        // 🎟️🐉⚔️📖 الموسم، الزعيم العالمي، حرب القبائل، الألبوم، خزانة الأشكال
+        retention.handle(msg, username, (obj) => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); });
       } else if (msg.type === "season_pass_unlock" && username && seasonPassManager) {
         const result = seasonPassManager.unlockPremium(username);
         if (ws.readyState === 1) {
@@ -1039,7 +1047,10 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (cached) { if (ws.readyState === 1) ws.send(JSON.stringify(cached)); return; }
         }
         const result = dailyLoginManager.claim(username);
-        if (result && result.ok) recordEconomyEvent({ username, action: "daily_login_claim", deltas: result.reward || {}, requestId });
+        if (result && result.ok) {
+          recordEconomyEvent({ username, action: "daily_login_claim", deltas: result.reward || {}, requestId });
+          retention?.onEvent(username, "daily_login");
+        }
         const resp = { type: "daily_login_claim_response", ...result };
         if (requestId) saveIdempotentResult(username, `dl:${requestId}`, resp);
         if (ws.readyState === 1) {
@@ -1223,6 +1234,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           : { ok: false, reason: check.reason };
         // مكافأة واحدة لكل مباراة: بعد الصرف تُغلق، وتفتح المباراة التالية سجلًا جديدًا
         if (result.ok || result.reason === "already_claimed") activeBrMatches.delete(username);
+        if (result.ok) retention?.onEvent(username, "br_reward");
         if (result.ok && (check.gems < Math.floor(Number(msg.gems) || 0) || check.gold < Math.floor(Number(msg.gold) || 0))) {
           result.capped = true;
         }
@@ -1276,7 +1288,10 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         }
         const run = worldClients.get(username)?._modeRun;
         const result = pveModeRewards.claimModeReward(username, msg.mode, msg.payload || {}, run && run.mode === msg.mode ? run : null);
-        if (result && result.ok) recordEconomyEvent({ username, action: `pve_${msg.mode}`, deltas: result, requestId });
+        if (result && result.ok) {
+          recordEconomyEvent({ username, action: `pve_${msg.mode}`, deltas: result, requestId });
+          retention?.onEvent(username, "mode_run");
+        }
         const resp = { type: "pve_claim_reward_response", mode: msg.mode, ...result };
         if (requestId) saveIdempotentResult(username, `pve:${requestId}`, resp);
         if (ws.readyState === 1) {
@@ -1313,7 +1328,10 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (cached) { if (ws.readyState === 1) ws.send(JSON.stringify(cached)); return; }
         }
         const result = pveModeRewards.claimAllianceRaidReward(username, msg.raidLevel);
-        if (result && result.ok) recordEconomyEvent({ username, action: "alliance_raid", deltas: result, requestId });
+        if (result && result.ok) {
+          recordEconomyEvent({ username, action: "alliance_raid", deltas: result, requestId });
+          retention?.onEvent(username, "alliance_raid");
+        }
         const resp = { type: "alliance_raid_claim_reward_response", ...result };
         if (requestId) saveIdempotentResult(username, `raid:${requestId}`, resp);
         if (ws.readyState === 1) {
@@ -1326,7 +1344,10 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (cached) { if (ws.readyState === 1) ws.send(JSON.stringify(cached)); return; }
         }
         const result = achievementRewards.claimAchievement(username, msg.achievementId);
-        if (result && result.ok) recordEconomyEvent({ username, action: "achievement_claim", deltas: { achievementId: msg.achievementId }, requestId });
+        if (result && result.ok) {
+          recordEconomyEvent({ username, action: "achievement_claim", deltas: { achievementId: msg.achievementId }, requestId });
+          retention?.onEvent(username, "achievement");
+        }
         const resp = { type: "achievement_claim_reward_response", ...result };
         if (requestId) saveIdempotentResult(username, `ach:${requestId}`, resp);
         if (ws.readyState === 1) {
@@ -1495,6 +1516,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           markDirty(username);
           if (result.ok) {
             recordEconomyEvent({ username, action: "weapon_upgrade", deltas: { weaponId, starLevel: result.starLevel } , requestId });
+            retention?.onEvent(username, "weapon_upgrade");
             c.weaponStarLevel = result.starLevel;
             c.weaponGemLevel = result.gemLevel;
             c.weapons = pData.weapons; // مزامنة فورية — بدون هذا يبقى ضرر السلاح المُرقّى قديماً حتى إعادة الاتصال

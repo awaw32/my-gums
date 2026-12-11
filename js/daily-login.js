@@ -19,17 +19,6 @@ const STREAK_MILESTONES = [
 
 const LOYAL_TITLE = "الوفي";
 
-// 🏛️ رحلة الشيخ — مكافآت المسار المميز الموازية لكل يوم في السلسلة (30 يوماً/موسم)
-// كلها زخرفية أو موارد عادية — لا قوة قتالية إطلاقاً، فقط مضاعف زخرفي للقب الوفي
-const PREMIUM_TRACK_REWARDS = [
-  { day: 1, icon: "📦", label: "صندوق إضافي صغير", reward: { gold: 50 } },
-  { day: 2, icon: "📦", label: "صندوق إضافي", reward: { cash: 200 } },
-  { day: 3, icon: "📜", label: "حكمة نادرة", wisdom: "من ملك رحلة الشيخ، عرف أسرار الصحراء التي لا تُقال لعامة الناس." },
-  { day: 4, icon: "📦", label: "صندوق إضافي", reward: { gold: 100 } },
-  { day: 5, icon: "📦", label: "صندوق إضافي", reward: { food: 100 } },
-  { day: 6, icon: "📜", label: "حكمة نادرة", wisdom: "يا شيخ الشيوخ، رحلتك المميزة تليق بمن ثبت." },
-  { day: 7, icon: "👑", label: "صندوق مميز أسطوري + مضاعف زخرفي للقب الوفي", reward: { gold: 200 }, loyalTitleDecoration: "✨" },
-];
 const SEASON_DURATION_MS = 30 * 24 * 60 * 60 * 1000; // 30 يوماً — نفس مدة الموسم على الخادم
 const PREMIUM_UNLOCK_COST_GEMS = 100;
 
@@ -67,7 +56,6 @@ export class DailyLoginManager {
   }
 
   get loyalTitle() { return LOYAL_TITLE; }
-  get premiumRewards() { return PREMIUM_TRACK_REWARDS; }
 
   /** مفتاح الموسم الحالي (محلياً — للعرض فقط؛ الخادم هو المصدر الموثوق للفتح) */
   get currentSeasonKey() {
@@ -149,16 +137,9 @@ export class DailyLoginManager {
       this.claimedMilestones.push(msg.milestone.streak);
       if (this._onMilestone) this._onMilestone(msg.milestone);
     }
-    // 🏛️ المسار المميز يبقى زخرفياً بحتاً (لا موارد حسّاسة) — يُمنح محلياً فقط
-    // إن كان مفتوحاً فعلياً لهذا الموسم (الفتح نفسه مؤكَّد سيرفرياً مسبقاً)
-    let premiumReward = null;
-    if (this.premiumUnlocked && this.seasonKey === this.currentSeasonKey) {
-      const mult = 1 + this.streakBonusPercent / 100;
-      premiumReward = PREMIUM_TRACK_REWARDS[this.currentDay - 1];
-      if (premiumReward.reward?.gold) eco.addRaw("gold", Math.floor(premiumReward.reward.gold * mult));
-      if (premiumReward.reward?.cash) eco.addRaw("cash", Math.floor(premiumReward.reward.cash * mult));
-      if (premiumReward.reward?.food) eco.addRaw("food", Math.floor(premiumReward.reward.food * mult));
-    }
+    // 🎟️ المسار المميز صار تذكرة موسم حقيقية يمنح الخادم جوائزها (season-pass.js)،
+    // ولم يعد هنا أي منح محلي (كان يضيف موارد على العميل لا يعرفها الخادم)
+    const premiumReward = null;
     if (this._onClaim) this._onClaim(this.currentDay, reward, premiumReward);
     if (typeof window !== "undefined" && window._onScreenSave) {
       try { window._onScreenSave(true); } catch {}
@@ -191,7 +172,6 @@ export class DailyLoginManager {
       rewards: DAILY_REWARDS,
       loyalTitleEarned: this.loyalTitleEarned,
       loyalTitle: LOYAL_TITLE,
-      premiumRewards: PREMIUM_TRACK_REWARDS,
       premiumUnlocked: seasonActive,
       premiumUnlockCostGems: PREMIUM_UNLOCK_COST_GEMS,
       seasonKey: this.currentSeasonKey,
