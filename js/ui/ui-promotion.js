@@ -554,7 +554,7 @@ GameUI.prototype._openWeaponDetail = function(weaponId) {
   }
 };
 
-GameUI.prototype._upgradeWeapon = function(weaponId) {
+GameUI.prototype._upgradeWeapon = function(weaponId, opts = {}) {
   const w = this.army?.weapons?.find(x => x.id === weaponId);
   if (!w || w.level >= w.maxLevel) return;
   const houseLevel = this._houseLevel ? this._houseLevel() : (this._landsState?.['b1']?.level || 1);
@@ -579,7 +579,9 @@ GameUI.prototype._upgradeWeapon = function(weaponId) {
     netSync._onWeaponUpgraded = (msg) => {
       if (msg.weaponId !== w.id) return;
       this.showNotification(`⬆️ ${w.name} → المستوى ${w.level}/${w.maxLevel}`);
-      this._openWeaponDetail(w.id);
+      // من شاشة التجهيز نعيد رسمها هي فقط، ولا نفتح بطاقة السلاح تحتها
+      if (typeof opts.onDone === "function") opts.onDone();
+      else this._openWeaponDetail(w.id);
       this.renderPromotion();
       this.updateTopBar();
       // 💾 الرصيد يُحدَّث من ack مباشرة (balances) بلا spend، فلا يُعلَّم الحفظ

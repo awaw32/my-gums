@@ -1159,12 +1159,14 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
   for (const w of ownedWeapons) {
     const equipped = loadoutMgr.isWeaponEquipped(w.id);
     const canEquip = loadoutMgr.canEquipWeapon(w.id) && !equipped;
+    const canUpg = w.level < w.maxLevel;
     weaponsHtml += `
       <div class="loadout-weapon-card${equipped ? ' loadout-equipped' : ''}" data-wid="${w.id}">
         <div class="lod-w-icon">${weaponIcons[w.id] || '🗡️'}</div>
         <div class="lod-w-name">${w.name}</div>
         <div class="lod-w-meta"><span class="lod-w-power">👊 ${w.power.toFixed(0)}</span><span class="lod-w-stars">${'★'.repeat(w.level)}${'☆'.repeat(Math.max(0, w.maxLevel - w.level))}</span></div>
         ${equipped ? '<div class="lod-equipped-badge">✓ مجهز</div>' : (canEquip ? '<button class="lod-equip-btn" data-wid="'+w.id+'">تجهيز</button>' : '<div class="lod-locked-badge">🔒 ممتلئ</div>')}
+        ${canUpg ? `<button class="lod-w-upg-btn" data-wid="${w.id}" aria-label="ترقية ${w.name}" title="ترقية">⬆️</button>` : '<span class="lod-w-max" title="المستوى الأقصى">👑</span>'}
       </div>
     `;
   }
@@ -1174,7 +1176,10 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
   // ── العناصر المتاحة لهذا النمط ──
   let itemsHtml = '<div class="loadout-items-grid">';
   if (availableItems.length === 0) {
-    itemsHtml += '<div class="loadout-no-items">لا توجد عناصر متاحة لهذا النمط في مخزونك</div>';
+    itemsHtml += `<div class="loadout-no-items lod-empty-items">
+        <span>لا توجد عناصر متاحة لهذا النمط في مخزونك</span>
+        <button class="lod-buy-market-btn" type="button">🛒 اشترِ من السوق</button>
+      </div>`;
   } else {
     for (const item of availableItems) {
       const equipped = loadoutMgr.isItemEquipped(item.id);
@@ -1256,7 +1261,7 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
             ${weaponsHtml}
           </div>
           <div class="loadout-section">
-            <div class="loadout-section-title">📦 العناصر <span class="lod-count">${loadoutMgr.equippedItems.length}/${loadoutMgr.maxItems}</span></div>
+            <div class="loadout-section-title">📦 العناصر <span class="lod-count">${loadoutMgr.equippedItems.length}/${loadoutMgr.maxItems}</span>${availableItems.length ? '<button class="lod-market-link" type="button">🛒 السوق</button>' : ''}</div>
             ${itemsHtml}
           </div>
         </div>
@@ -1309,8 +1314,39 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
       }
     });
   });
+  // ⬆️ ترقية السلاح من شاشة التجهيز نفسها (الخادم يخصم ويؤكد، ثم نعيد رسم الشاشة)
+  overlay.querySelectorAll('.lod-w-upg-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this._upgradeWeapon?.(btn.dataset.wid, {
+        onDone: () => {
+          if (!document.getElementById('loadout-overlay')) return;
+          overlay.remove();
+          this.showLoadoutScreen(modeName);
+        },
+      });
+    });
+  });
+
+  // 🛒 السوق فوق شاشة التجهيز على فلتر العلاج، وعند إغلاقه تُحدَّث العناصر
+  overlay.querySelectorAll('.lod-buy-market-btn, .lod-market-link').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (typeof this.openMarket !== 'function') return;
+      this.openMarket({
+        category: 'healing',
+        onClose: () => {
+          if (!document.getElementById('loadout-overlay')) return;
+          overlay.remove();
+          this.showLoadoutScreen(modeName);
+        },
+      });
+    });
+  });
+
   overlay.querySelectorAll('.loadout-weapon-card.loadout-equipped').forEach(card => {
-    card.addEventListener('click', () => {
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('.lod-w-upg-btn')) return;
       const wid = card.dataset.wid;
       if (wid && loadoutMgr.unequipWeapon(wid)) {
         this._markDirty?.();

@@ -27,12 +27,15 @@ GameUI.prototype.buildMarketScreen = function() {
   return div;
 };
 
-GameUI.prototype.openMarket = function() {
+GameUI.prototype.openMarket = function(opts = {}) {
   const TradeMarket = this._tradeMarket;
   if (!TradeMarket) {
     this.showNotification("⚠️ السوق غير متاح حالياً");
     return;
   }
+  document.getElementById("market-overlay")?.remove();
+  const category = typeof opts.category === "string" ? opts.category : "all";
+  TradeMarket.setFilter?.({ category, search: "" });
 
   const overlay = document.createElement("div");
   overlay.id = "market-overlay";
@@ -116,8 +119,13 @@ GameUI.prototype.openMarket = function() {
   `;
 
   document.body.appendChild(overlay);
-  overlay.querySelector('.market-bg')?.addEventListener('click', () => overlay.remove());
-  overlay.querySelector('.market-close-btn')?.addEventListener('click', () => overlay.remove());
+  overlay.querySelectorAll('.market-filter-btn').forEach(b => b.classList.toggle('active', b.dataset.cat === category));
+  const closeMarket = () => {
+    overlay.remove();
+    if (typeof opts.onClose === "function") opts.onClose();
+  };
+  overlay.querySelector('.market-bg')?.addEventListener('click', closeMarket);
+  overlay.querySelector('.market-close-btn')?.addEventListener('click', closeMarket);
 
   // ربط الأحداث
   this._bindMarketTabs(overlay);
