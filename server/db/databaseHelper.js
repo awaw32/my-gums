@@ -99,6 +99,9 @@ const playerSchema = new mongoose.Schema({
   cosmetics: { type: Object, default: { swordSkin: "", camelSkin: "", titleColor: "", owned: [] } },
   // 🏛️ رحلة الشيخ — حالة فتح المسار المميز الموسمي (لا قوة، فقط علم فتح)
   seasonPass: { type: Object, default: { seasonKey: 0, premiumUnlocked: false } },
+  // 👤 الملف العام: صورة رمزية/جنس/نبذة + نسخة صورة البروفايل (playerProfile.js)
+  profile: { type: Object, default: {} },
+  avatarV: { type: Number, default: 0 },
 }, { collection: "players_data", timestamps: false });
 
 const Player = mongoose.model("Player", playerSchema);
@@ -454,6 +457,7 @@ module.exports = {
   WEAPON_DEFS,
   ensureMinPower,
   sqliteAvailable,
+  getSqliteDb: () => sqliteDb,
   markDirty,
   flushToSQLite,
   flushOnShutdown,
