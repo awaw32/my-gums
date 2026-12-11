@@ -639,6 +639,18 @@ export class NetworkSync {
       case "raid_give_failed":
         if (w.store) w.store.set('notification', { text: msg.reason || "تعذّر", t: Date.now() });
         break;
+      case "my_pid":
+      case "friends_state":
+      case "friend_requests_pending":
+      case "friend_result":
+      case "friend_request_received":
+      case "friend_accepted":
+      case "friend_online":
+      case "player_search_result":
+      case "player_card":
+      case "party_mode_start":
+        w._onSocial?.(msg);
+        break;
       case "party_created":
         if (w._onPartyCreated) w._onPartyCreated(msg.code);
         break;

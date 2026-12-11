@@ -1,29 +1,20 @@
 "use strict";
 
 import { celebrate } from "../celebrations.js";
+import { openPlayerCard, closePlayerCard } from "./social-ui.js";
 
+/**
+ * 🤝 لمس لاعب في الخريطة يفتح بطاقته: هجوم · أضف صديقًا · الملف · ادعُ للفريق
+ * (كانت زرين صغيرين 🗡️🔍 بلا اسم ولا معلومات) — js/ui/social-ui.js
+ */
 export function showPvPMenu(worldMap, otherPlayer) {
-  const menu = document.getElementById("pvp-context-menu");
-  const attackBtn = document.getElementById("pvp-attack-btn");
-  const inspectBtn = document.getElementById("pvp-inspect-btn");
-  if (!menu || !attackBtn || !inspectBtn) return;
-  worldMap._pvpTarget = otherPlayer;
-
-  const cam = worldMap.engine?.camera;
-  if (cam && cam.worldToScreen) {
-    const sp = cam.worldToScreen(otherPlayer.x, otherPlayer.y);
-    attackBtn.style.left = (sp.x - 60) + "px";
-    attackBtn.style.top = (sp.y - 30) + "px";
-    inspectBtn.style.left = (sp.x + 10) + "px";
-    inspectBtn.style.top = (sp.y - 30) + "px";
-  }
-  menu.classList.remove("hidden");
+  openPlayerCard(worldMap, otherPlayer);
 }
 
 export function hidePvPMenu(worldMap) {
-  const menu = document.getElementById("pvp-context-menu");
-  if (menu) menu.classList.add("hidden");
-  worldMap._pvpTarget = null;
+  document.getElementById("pvp-context-menu")?.classList.add("hidden");
+  if (document.getElementById("so-card")) closePlayerCard(worldMap);
+  else worldMap._pvpTarget = null;
 }
 
 export function showPvPDefeat(worldMap, killerName, killerPower, lootTaken, powerLoss, _enemyMaxHp, _enemyDamage) {

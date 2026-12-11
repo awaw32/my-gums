@@ -2,8 +2,8 @@
 
 /**
  * 🎁 هدية صديق يومية
- * الأصدقاء = رفاق لعبوا معًا في حزب واحد، يسجلهم الخادم نفسه عند الانضمام
- * (pData.playMates) فلا يستطيع العميل اختراع صديق. كل لاعب يرسل هدية واحدة
+ * يُهدى الصديق المقبول (pData.friends في friends.js) أو رفيق لعب معك في فريق
+ * (pData.playMates)، والقائمتان يكتبهما الخادم وحده فلا يستطيع العميل اختراع صديق. كل لاعب يرسل هدية واحدة
  * لكل صديق في اليوم، بحد يومي للإرسال وللاستلام، والهدية ثابتة من الخادم.
  */
 const GIFT_REWARD = { gold: 100 };
@@ -36,10 +36,17 @@ function recordPlayMates(memStore, getDefaultPlayer, markDirty, names) {
   }
 }
 
+/** من يمكن إهداؤه: الأصدقاء أولًا ثم رفاق اللعب */
+function giftable(pData) {
+  const f = Array.isArray(pData.friends) ? pData.friends : [];
+  const m = Array.isArray(pData.playMates) ? pData.playMates : [];
+  return [...new Set([...f, ...m])];
+}
+
 function sendGift(memStore, getDefaultPlayer, markDirty, from, to, now = Date.now()) {
   if (!to || to === from) return { ok: false, reason: "invalid_target" };
   const sender = memStore.get(from) || getDefaultPlayer(from);
-  if (!Array.isArray(sender.playMates) || !sender.playMates.includes(to)) return { ok: false, reason: "not_mate" };
+  if (!giftable(sender).includes(to)) return { ok: false, reason: "not_mate" };
   const sState = giftState(sender, now);
   if (sState.sentTo.includes(to)) return { ok: false, reason: "already_sent" };
   if (sState.sentTo.length >= MAX_SENDS_PER_DAY) return { ok: false, reason: "send_limit" };
@@ -58,7 +65,7 @@ function sendGift(memStore, getDefaultPlayer, markDirty, from, to, now = Date.no
 function giftStatus(memStore, getDefaultPlayer, username, now = Date.now()) {
   const pData = memStore.get(username) || getDefaultPlayer(username);
   const g = pData.friendGifts && pData.friendGifts.day === dayOf(now) ? pData.friendGifts : { sentTo: [] };
-  return { mates: Array.isArray(pData.playMates) ? pData.playMates : [], sentTo: g.sentTo || [], sendsLeft: MAX_SENDS_PER_DAY - (g.sentTo || []).length };
+  return { mates: giftable(pData), sentTo: g.sentTo || [], sendsLeft: MAX_SENDS_PER_DAY - (g.sentTo || []).length };
 }
 
 module.exports = { recordPlayMates, sendGift, giftStatus, GIFT_REWARD, MAX_SENDS_PER_DAY, MAX_RECEIVES_PER_DAY };

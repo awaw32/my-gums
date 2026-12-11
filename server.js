@@ -60,6 +60,17 @@ const { applyBuildingUpgrade, BUILDING_DEFS } = require("./server/db/buildings")
 const { sanitizePlayerData } = require("./server/validation/player");
 const metrics = require("./server/metrics");
 
+// 🔢 رقم هوية رقمي لكل لاعب (8 خانات) + 🤝 الأصدقاء — كلها من الخادم
+// الترحيل هنا قبل أي إخلاء من الذاكرة: كل اللاعبين محمّلون من SQLite الآن
+const { createPlayerIds } = require("./server/logic/playerIds");
+const { createFriends } = require("./server/logic/friends");
+const playerIds = createPlayerIds({ memStore, markDirty });
+{
+  const assigned = playerIds.migrate();
+  if (assigned) logger.info({ assigned, total: playerIds.size() }, "Assigned numeric player IDs");
+}
+const friends = createFriends({ memStore, markDirty, playerIds });
+
 const worldMonsters = [];
 const worldDrops = [];
 const WORLD_W2 = 2400, WORLD_H2 = 2400;
@@ -177,7 +188,7 @@ const handleWorldConnection = createWorldHandler({
   applyBuildingUpgrade, BUILDING_DEFS, sanitizePlayerData,
   warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager,
   cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards,
-  retention: retentionHub,
+  retention: retentionHub, playerIds, friends,
 });
 
 // 🔔 تذكير دوري بالهدية المجانية للاعبين غير المتصلين — no-op بلا مفاتيح VAPID
@@ -318,7 +329,7 @@ const handleApiRequest = createApiRoutes({
   databaseHelper, memStore, Player, getDefaultPlayer, markDirty,
   BUILDING_DEFS, TICK_MS, claimReward, analytics, achievementRewards,
   onSessionRevoked: revokeUserWorldSockets,
-  worldClients, allianceMemStore,
+  worldClients, allianceMemStore, playerIds,
 });
 
 server.on("request", async (req, res) => {

@@ -1,0 +1,419 @@
+/**
+ * 🤝 social-ui.js — الأصدقاء والفريق وبطاقة اللاعب على الخريطة
+ *
+ * - لوحة «الأصدقاء» (داخل شاشة التحالف، وكنافذة من زر 👥 في الخريطة):
+ *   رقمك، البحث برقم الهوية أو الاسم، فريقك ودعوة الأصدقاء و«ابدأ معًا»،
+ *   طلبات الصداقة، قائمة الأصدقاء (متصل/آخر ظهور) والهدية اليومية.
+ * - بطاقة اللاعب: عند لمس لاعب في الخريطة: هجوم · أضف صديقًا · الملف · ادعُ للفريق.
+ *
+ * كل الحالات من الخادم (js/world-social.js ← server/logic/friends.js).
+ */
+import { formatNumber, formatCompact } from "../economy.js";
+import { avatarMarkup, esc, openPlayerProfile } from "./player-profile.js";
+import { formatPid, PARTY_MODES } from "../world-social.js";
+
+const compact = (n) => formatCompact(Math.floor(Number(n) || 0));
+const FRAME_IRON = "assets/images/ui/profile/frame_iron.webp";
+const FRAME_GOLD = "assets/images/ui/profile/frame_gold.webp";
+const MODE_NAMES = { campaign: "في الخريطة", horde: "في الحشد", extraction: "في غارة الذهب", cave: "في الكهف", battle_royale: "في المعركة الملكية" };
+
+export function hexAvatar(p, { gold = false } = {}) {
+  return `<span class="rk-hex so-hex${gold ? "" : " is-iron"}">${avatarMarkup(p, { cls: "rk-av" })}<img class="rk-frame" src="${gold ? FRAME_GOLD : FRAME_IRON}" alt=""></span>`;
+}
+
+function lastSeen(ts) {
+  if (!ts) return "غير متصل";
+  const mins = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+  if (mins < 60) return `آخر ظهور قبل ${Math.max(1, mins)} د`;
+  const h = Math.floor(mins / 60);
+  if (h < 24) return `آخر ظهور قبل ${h} س`;
+  return `آخر ظهور قبل ${Math.floor(h / 24)} يوم`;
+}
+
+function statusHtml(p) {
+  if (p.online) return `<span class="so-on">● متصل${p.mode && MODE_NAMES[p.mode] ? ` · ${MODE_NAMES[p.mode]}` : ""}</span>`;
+  return `<span class="so-off">${lastSeen(p.lastActive)}</span>`;
+}
+
+function uiOf(world) { return world?._ui || null; }
+
+function copyText(text, ui, label) {
+  const done = () => ui?.showNotification?.(`📋 ${label}`);
+  try {
+    navigator.clipboard?.writeText(String(text)).then(done).catch(done);
+  } catch { done(); }
+}
+
+/* ═══════════════════════ لوحة الأصدقاء والفريق ═══════════════════════ */
+
+const STORE_KEYS = ["friends", "playerSearch", "partyCode", "partyMembers", "quickMatch", "friendGifts", "myPid"];
+
+/**
+ * يرسم لوحة الأصدقاء داخل عنصر، ويعيد رسمها مع كل تحديث من الخادم.
+ * @param {HTMLElement} el
+ * @param {object} world
+ */
+export function mountFriendsPanel(el, world) {
+  if (!el) return;
+  el._soUnsubs?.forEach((u) => typeof u === "function" && u());
+  const st = el._soState || (el._soState = { q: "", showCode: false });
+  const paint = () => {
+    if (!el.isConnected) { el._soUnsubs?.forEach((u) => typeof u === "function" && u()); el._soUnsubs = []; return; }
+    const focused = document.activeElement?.classList?.contains("so-search-input");
+    const caret = focused ? document.activeElement.selectionStart : null;
+    el.innerHTML = friendsPanelHtml(world, st);
+    if (focused) {
+      const inp = el.querySelector(".so-search-input");
+      inp?.focus();
+      if (inp && caret !== null) inp.setSelectionRange(caret, caret);
+    }
+  };
+  el._soPaint = paint;
+  el._soUnsubs = world?.store ? STORE_KEYS.map((k) => world.store.on(k, paint)) : [];
+  if (!el._soBound) {
+    el._soBound = true;
+    bindFriendsPanel(el, world, st);
+  }
+  paint();
+  world?.requestFriends?.();
+  world?.requestPartyState?.();
+  world?.requestGiftStatus?.();
+}
+
+function friendsPanelHtml(world, st) {
+  const connected = !!world?.netSync?.isConnected;
+  const data = world?._friends || { friends: [], incoming: [], outgoing: [], max: 100 };
+  const me = world?.username || "";
+  const pid = world?.myPid || 0;
+  return `
+    <div class="so-panel">
+      ${connected ? "" : `<div class="so-warn">⚠️ لا يوجد اتصال بالخادم الآن. القوائم تظهر عند عودة الاتصال.</div>`}
+      <section class="so-idcard">
+        ${hexAvatar({ username: me, ...myAvatarPrefs() }, { gold: true })}
+        <div class="so-id-who">
+          <div class="so-id-name" data-no-tr>${esc(me || "—")}</div>
+          <div class="so-id-lbl">رقمك في اللعبة</div>
+          <div class="so-id-num" dir="ltr">${pid ? formatPid(pid) : "········"}</div>
+        </div>
+        <div class="so-id-btns">
+          <button type="button" class="so-btn so-btn-gold" data-act="copy-id" ${pid ? "" : "disabled"}>📋 نسخ</button>
+          <button type="button" class="so-btn" data-act="share-id" ${pid ? "" : "disabled"}>💬 شارك</button>
+        </div>
+      </section>
+
+      ${data.incoming.length ? `
+      <section class="so-box so-box-hot">
+        <div class="so-head"><span class="so-title">📨 طلبات الصداقة</span><span class="so-count">${data.incoming.length}</span></div>
+        <div class="so-list">${data.incoming.map((p) => rowHtml(p, `
+          <button type="button" class="so-btn so-btn-gold" data-act="accept" data-name="${esc(p.username)}">✓ قبول</button>
+          <button type="button" class="so-btn so-btn-ghost" data-act="decline" data-name="${esc(p.username)}">✕</button>`)).join("")}</div>
+      </section>` : ""}
+
+      <section class="so-box">
+        <div class="so-head"><span class="so-title">🔍 ابحث عن لاعب</span></div>
+        <form class="so-search" data-act="search">
+          <input class="so-search-input" type="search" inputmode="search" maxlength="30" autocomplete="off"
+            placeholder="رقم الهوية أو الاسم" value="${esc(st.q)}">
+          <button type="submit" class="so-btn so-btn-gold" ${connected ? "" : "disabled"}>بحث</button>
+        </form>
+        ${searchResultsHtml(world, st)}
+      </section>
+
+      ${teamHtml(world, st, connected)}
+
+      <section class="so-box">
+        <div class="so-head">
+          <span class="so-title">🤝 أصدقائي</span>
+          <span class="so-count">${data.friends.length}/${data.max || 100}</span>
+        </div>
+        ${giftLine(world)}
+        <div class="so-list">${data.friends.length
+          ? data.friends.map((p) => rowHtml(p, friendActions(world, p, connected))).join("")
+          : `<div class="so-empty">لا أصدقاء بعد. ابحث برقم صديقك أو المس أي لاعب في الخريطة واضغط «أضف صديقًا».</div>`}</div>
+      </section>
+
+      ${data.outgoing.length ? `
+      <section class="so-box">
+        <div class="so-head"><span class="so-title">⏳ طلبات أرسلتها</span><span class="so-count">${data.outgoing.length}</span></div>
+        <div class="so-list">${data.outgoing.map((p) => rowHtml(p, `
+          <button type="button" class="so-btn so-btn-ghost" data-act="cancel" data-name="${esc(p.username)}">إلغاء</button>`)).join("")}</div>
+      </section>` : ""}
+    </div>`;
+}
+
+function myAvatarPrefs() {
+  try {
+    const p = JSON.parse(localStorage.getItem("dk_player_profile_v1") || "{}");
+    return { avatarV: Number(p.avatarV) || 0, avatarEmoji: p.avatar || "", gender: p.gender || "" };
+  } catch { return {}; }
+}
+
+function rowHtml(p, actions) {
+  return `
+    <div class="so-row${p.online ? " is-on" : ""}">
+      <button type="button" class="so-row-main" data-act="profile" data-name="${esc(p.username)}">
+        ${hexAvatar(p)}
+        <span class="so-who">
+          <span class="so-name" data-no-tr>${esc(p.username)}</span>
+          <span class="so-meta">${statusHtml(p)}</span>
+          <span class="so-meta"><b>Lv ${formatNumber(p.level || 1)}</b> · <span class="so-pow">⚔ ${compact(p.power)}</span>${p.pid ? ` · <span dir="ltr">#${formatPid(p.pid)}</span>` : ""}</span>
+        </span>
+      </button>
+      <span class="so-acts">${actions}</span>
+    </div>`;
+}
+
+function friendActions(world, p, connected) {
+  const inMyParty = (world?.partyMembers || []).includes(p.username);
+  const gift = world?._giftState || { sentTo: [], sendsLeft: 0 };
+  const sent = (gift.sentTo || []).includes(p.username);
+  const invite = inMyParty
+    ? `<span class="so-tag">👥 معك</span>`
+    : `<button type="button" class="so-btn so-btn-gold" data-act="invite" data-name="${esc(p.username)}" ${connected && p.online ? "" : "disabled"}>✉️ ادعُ</button>`;
+  const giftBtn = `<button type="button" class="so-btn so-btn-icon" data-act="gift" data-name="${esc(p.username)}" title="${sent ? "أُهدي اليوم" : "هدية يومية"}" ${connected && !sent && gift.sendsLeft > 0 ? "" : "disabled"}>${sent ? "✅" : "🎁"}</button>`;
+  const more = `<button type="button" class="so-btn so-btn-icon so-btn-ghost" data-act="remove" data-name="${esc(p.username)}" title="إزالة من الأصدقاء">✕</button>`;
+  return invite + giftBtn + more;
+}
+
+function giftLine(world) {
+  const gift = world?._giftState;
+  if (!gift) return "";
+  return `<div class="so-sub">🎁 أهدِ كل صديق ذهبًا مرة في اليوم · بقي لك اليوم <b>${Math.max(0, gift.sendsLeft)}</b></div>`;
+}
+
+function searchResultsHtml(world, st) {
+  const res = world?.store?.get?.("playerSearch");
+  if (!st.q || !res || res.q !== st.q.trim()) return st.q && st.searching ? `<div class="so-empty">⏳ نبحث...</div>` : "";
+  if (!res.list.length) return `<div class="so-empty">لا يوجد لاعب بهذا الرقم أو الاسم</div>`;
+  return `<div class="so-list">${res.list.map((p) => rowHtml(p, relationButton(p))).join("")}</div>`;
+}
+
+export function relationButton(p, { big = false } = {}) {
+  const n = esc(p.username);
+  const cls = big ? " so-btn-big" : "";
+  switch (p.relation) {
+    case "self": return `<span class="so-tag">أنت</span>`;
+    case "friend": return `<span class="so-tag so-tag-ok">✓ صديق</span>`;
+    case "outgoing": return `<button type="button" class="so-btn so-btn-ghost${cls}" data-act="cancel" data-name="${n}">⏳ أُرسل الطلب</button>`;
+    case "incoming": return `<button type="button" class="so-btn so-btn-gold${cls}" data-act="accept" data-name="${n}">✓ اقبل صداقته</button>`;
+    default: return `<button type="button" class="so-btn so-btn-gold${cls}" data-act="add" data-name="${n}">➕ أضف صديقًا</button>`;
+  }
+}
+
+function teamHtml(world, st, connected) {
+  const code = world?.partyCode;
+  const me = world?.username;
+  const members = world?.partyMembers || [];
+  const q = world?._quickMatch;
+  const friendsByName = new Map((world?._friends?.friends || []).map((f) => [f.username, f]));
+  let body;
+  if (q) {
+    const m = PARTY_MODES.find((x) => x.mode === q.mode);
+    body = `<div class="so-searching">⏳ نبحث لك عن فريق: ${m ? `${m.icon} ${m.label}` : ""}<small>ستدخلون معًا تلقائيًا</small></div>
+      <button type="button" class="so-btn so-btn-ghost so-wide" data-act="quick-cancel">إلغاء البحث</button>`;
+  } else if (code) {
+    const chips = members.map((n) => {
+      const f = friendsByName.get(n) || { username: n };
+      return `<span class="so-chip${n === me ? " me" : ""}">${hexAvatar(n === me ? { username: n, ...myAvatarPrefs() } : f)}<span data-no-tr>${esc(n === me ? "أنت" : n)}</span></span>`;
+    }).join("");
+    const empty = Math.max(0, 4 - members.length);
+    body = `<div class="so-chips">${chips}${'<span class="so-chip so-chip-empty"><span class="so-plus">＋</span><span>مكان فارغ</span></span>'.repeat(empty)}</div>
+      <div class="so-sub">ادعُ أصدقاءك المتصلين من القائمة بالأسفل، ثم ابدأوا معًا:</div>
+      <div class="so-modes">${PARTY_MODES.map((m) => `<button type="button" class="so-btn so-btn-gold so-mode" data-act="start" data-mode="${m.mode}" ${connected && members.length > 1 ? "" : "disabled"}><span class="so-mode-l">${m.icon} ${m.label}</span><small>ابدأوا معًا</small></button>`).join("")}</div>
+      <div class="so-team-foot">
+        <button type="button" class="so-btn so-btn-ghost" data-act="voice">🎙️ صوت الفريق</button>
+        <button type="button" class="so-btn so-btn-ghost" data-act="leave">🚪 مغادرة الفريق</button>
+      </div>`;
+  } else {
+    body = `<div class="so-sub">العب الحشد أو غارة الذهب مع أصدقائك: الحشد تعاوني والغنائم لكل واحد منكم.</div>
+      <div class="so-modes">${PARTY_MODES.map((m) => `<button type="button" class="so-btn so-mode" data-act="quick" data-mode="${m.mode}" ${connected ? "" : "disabled"}><span class="so-mode-l">${m.icon} ${m.label}</span><small>⚡ فريق سريع</small></button>`).join("")}</div>
+      <div class="so-sub">أو اضغط «ادعُ» بجانب أي صديق متصل وسيُنشأ فريقك تلقائيًا.</div>`;
+  }
+  const codeRow = st.showCode
+    ? `<form class="so-search so-code" data-act="join-code">
+        <input class="so-code-input" type="text" maxlength="6" autocomplete="off" placeholder="كود الفريق" dir="ltr">
+        <button type="submit" class="so-btn so-btn-gold" ${connected ? "" : "disabled"}>انضمام</button>
+      </form>
+      ${code ? `<div class="so-sub">كود فريقك: <b dir="ltr" class="so-code-val">${esc(code)}</b> <button type="button" class="so-link" data-act="copy-code">نسخ</button></div>` : ""}`
+    : `<button type="button" class="so-link" data-act="show-code">عندك كود فريق؟</button>`;
+  return `
+    <section class="so-box so-team">
+      <div class="so-head"><span class="so-title">👥 فريقك</span>${code ? `<span class="so-count">${members.length}/4</span>` : ""}</div>
+      ${body}
+      ${codeRow}
+    </section>`;
+}
+
+function bindFriendsPanel(el, world, st) {
+  const ui = () => uiOf(world);
+  let debounce = null;
+  const runSearch = () => {
+    st.searching = true;
+    world?.searchPlayers?.(st.q);
+  };
+  el.addEventListener("input", (e) => {
+    if (!e.target.classList?.contains("so-search-input")) return;
+    st.q = e.target.value;
+    clearTimeout(debounce);
+    if (!st.q.trim()) { st.searching = false; world?.searchPlayers?.(""); return; }
+    debounce = setTimeout(runSearch, 350);
+  });
+  el.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const form = e.target;
+    if (form.dataset.act === "search") { clearTimeout(debounce); runSearch(); }
+    if (form.dataset.act === "join-code") {
+      const code = (form.querySelector(".so-code-input")?.value || "").trim().toUpperCase();
+      if (code.length >= 4) world?.joinParty?.(code);
+    }
+  });
+  el.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-act]");
+    if (!b || b.tagName === "FORM" || b.disabled) return;
+    const name = b.dataset.name;
+    switch (b.dataset.act) {
+      case "copy-id": copyText(world?.myPid || "", ui(), `نُسخ رقمك: ${formatPid(world?.myPid)}`); break;
+      case "share-id": {
+        const text = encodeURIComponent(`🏜️ أضفني في «ملك الصحراء»! رقمي: ${world?.myPid}\n🎮 ${location.origin}`);
+        window.open(`https://wa.me/?text=${text}`, "_blank");
+        break;
+      }
+      case "profile": openPlayerProfile(ui(), name); break;
+      case "add": world?.friendAction?.("friend_request", name); b.disabled = true; break;
+      case "accept": world?.friendAction?.("friend_accept", name); b.disabled = true; break;
+      case "decline": world?.friendAction?.("friend_decline", name); b.disabled = true; break;
+      case "cancel": world?.friendAction?.("friend_cancel", name); b.disabled = true; break;
+      case "remove":
+        if (confirm(`إزالة ${name} من أصدقائك؟`)) world?.friendAction?.("friend_remove", name);
+        break;
+      case "invite": world?.inviteToParty?.(name); b.disabled = true; b.textContent = "✅ أُرسلت"; break;
+      case "gift": world?.sendFriendGift?.(name); b.disabled = true; break;
+      case "quick": world?.quickMatch?.(b.dataset.mode); el._soPaint?.(); break;
+      case "quick-cancel": world?.cancelQuickMatch?.(); el._soPaint?.(); break;
+      case "start": world?.startPartyMode?.(b.dataset.mode); b.disabled = true; break;
+      case "leave": world?.leaveParty?.(); break;
+      case "voice": document.getElementById("voice-btn")?.click(); break;
+      case "show-code": st.showCode = true; el._soPaint?.(); break;
+      case "copy-code": copyText(world?.partyCode || "", ui(), "نُسخ كود الفريق"); break;
+    }
+  });
+}
+
+/** نافذة الأصدقاء فوق الخريطة (زر 👥) — نفس لوحة صفحة التحالف */
+export function openFriendsSheet(world) {
+  closeFriendsSheet();
+  const overlay = document.createElement("div");
+  overlay.id = "party-overlay";
+  overlay.className = "so-overlay";
+  overlay.innerHTML = `
+    <div class="so-sheet" role="dialog" aria-modal="true" aria-label="الأصدقاء والفريق">
+      <div class="so-sheet-head">
+        <span class="so-sheet-title">الأصدقاء والفريق</span>
+        <button type="button" class="so-x" data-close aria-label="إغلاق">✕</button>
+      </div>
+      <div class="so-sheet-body"></div>
+    </div>`;
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay || e.target.closest("[data-close]")) closeFriendsSheet();
+  });
+  document.body.appendChild(overlay);
+  mountFriendsPanel(overlay.querySelector(".so-sheet-body"), world);
+}
+
+export function closeFriendsSheet() {
+  document.getElementById("party-overlay")?.remove();
+}
+
+/* ═══════════════════════ بطاقة اللاعب في الخريطة ═══════════════════════ */
+
+let _cardUnsub = null;
+
+export function closePlayerCard(world) {
+  document.getElementById("so-card")?.remove();
+  if (typeof _cardUnsub === "function") _cardUnsub();
+  _cardUnsub = null;
+  if (world) world._pvpTarget = null;
+}
+
+/**
+ * يفتح بطاقة لاعب لمسه اللاعب في الخريطة.
+ * @param {object} world
+ * @param {object} target لاعب من world_players (username, army_power, x, y...)
+ */
+export function openPlayerCard(world, target) {
+  if (!target?.username) return;
+  closePlayerCard(world);
+  world._pvpTarget = target;
+  world.store?.set("playerCard", null);
+  const el = document.createElement("div");
+  el.id = "so-card";
+  el.className = "so-card-wrap";
+  document.body.appendChild(el);
+
+  const paint = () => {
+    if (!el.isConnected) return;
+    const info = world.store?.get?.("playerCard");
+    const card = info && info.username === target.username ? info : null;
+    el.innerHTML = playerCardHtml(world, target, card);
+  };
+  _cardUnsub = world.store?.on?.("playerCard", paint) || null;
+  el.addEventListener("click", (e) => {
+    if (e.target === el) { closePlayerCard(world); return; }
+    const b = e.target.closest("[data-act]");
+    if (!b || b.disabled) return;
+    const name = target.username;
+    switch (b.dataset.act) {
+      case "close": closePlayerCard(world); break;
+      case "attack": {
+        const t = world._pvpTarget;
+        closePlayerCard(world);
+        world._pvpTarget = t;
+        world._onPvPAttack?.();
+        break;
+      }
+      case "profile": closePlayerCard(world); openPlayerProfile(uiOf(world), name); break;
+      case "add": world.friendAction?.("friend_request", name); b.disabled = true; break;
+      case "accept": world.friendAction?.("friend_accept", name); b.disabled = true; break;
+      case "cancel": world.friendAction?.("friend_cancel", name); b.disabled = true; break;
+      case "invite": world.inviteToParty?.(name); b.disabled = true; b.textContent = "✅ أُرسلت الدعوة"; break;
+    }
+  });
+  paint();
+  world.requestPlayerCard?.(target.username);
+}
+
+function playerCardHtml(world, target, card) {
+  const p = { ...target, ...(card || {}) };
+  const power = Number(card?.power ?? target.army_power) || 0;
+  const myPower = Number(world.economy?.power) || 0;
+  const block = world._pvpDisabled ? "الهجوم غير متاح هنا" : (world._pvpBlockReason?.(target) || "");
+  const ratio = myPower > 0 ? power / myPower : 1;
+  const threat = ratio > 1.3 ? { cls: "hi", txt: "أقوى منك" } : ratio < 0.77 ? { cls: "lo", txt: "أضعف منك" } : { cls: "eq", txt: "قوة متقاربة" };
+  const inMyParty = (world.partyMembers || []).includes(p.username);
+  const rel = card ? relationButton({ username: p.username, relation: card.relation }, { big: true }) : `<button type="button" class="so-btn so-btn-big" disabled>⏳</button>`;
+  return `
+    <div class="so-card" role="dialog" aria-label="بطاقة اللاعب">
+      <button type="button" class="so-x" data-act="close" aria-label="إغلاق">✕</button>
+      <div class="so-card-top">
+        ${hexAvatar(p, { gold: true })}
+        <div class="so-who">
+          <span class="so-card-name" data-no-tr>${esc(p.username)}</span>
+          <span class="so-meta">${card?.pid ? `<span dir="ltr">ID ${formatPid(card.pid)}</span> · ` : ""}${card?.alliance ? `🛡️ ${esc(card.alliance)}` : "بدون قبيلة"}</span>
+          <span class="so-meta">${card ? statusHtml(card) : ""}</span>
+        </div>
+      </div>
+      <div class="so-card-stats">
+        <div><b>${formatNumber(card?.level || target.level || 1)}</b><span>المستوى</span></div>
+        <div><b>${compact(power)}</b><span>القوة</span></div>
+        <div><b>${compact(card?.kills ?? target.kills ?? 0)}</b><span>القتلات</span></div>
+        <div class="so-threat ${threat.cls}"><b>${threat.txt}</b><span>مقارنة بك</span></div>
+      </div>
+      <div class="so-card-acts">
+        <button type="button" class="so-btn so-btn-red so-btn-big" data-act="attack" ${block ? "disabled" : ""}>⚔️ هجوم</button>
+        ${rel}
+        <button type="button" class="so-btn so-btn-big" data-act="profile">👤 الملف</button>
+        ${inMyParty ? `<span class="so-tag so-btn-big">👥 في فريقك</span>` : `<button type="button" class="so-btn so-btn-big" data-act="invite">✉️ ادعُ للفريق</button>`}
+      </div>
+      ${block ? `<div class="so-card-note">${esc(block)}</div>` : ""}
+    </div>`;
+}

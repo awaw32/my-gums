@@ -499,11 +499,11 @@ GameUI.prototype.renderWarPartyBar = function() {
   const q = w?._quickMatch;
   let text;
   if (q) text = `⏳ نبحث لك عن فريق...<small>ستدخلون معًا تلقائيًا</small>`;
-  else if (w?.partyCode) text = `👥 حزبك: ${others.length ? escapeHtml(others.join("، ")) : "بانتظار أصدقائك"}<small>الكود ${escapeHtml(w.partyCode)} · الحشد تعاوني والغارة حلفاء</small>`;
+  else if (w?.partyCode) text = `👥 فريقك: ${others.length ? escapeHtml(others.join("، ")) : "بانتظار أصدقائك"}<small>الحشد تعاوني والغارة حلفاء · ابدأوا معًا من «الفريق»</small>`;
   else text = `👥 العب مع فريق<small>الحشد أسهل معًا، والغنائم لكل واحد منكم</small>`;
   el.innerHTML = `<div class="wpb-text">${text}</div>
     ${q ? '<button class="wpb-alt" data-act="cancel">إلغاء</button>'
-      : `${w?.partyCode ? "" : '<button data-act="quick">⚡ فريق سريع للحشد</button>'}<button class="wpb-alt" data-act="party">${w?.partyCode ? "الحزب" : "ادعُ صديقًا"}</button>`}`;
+      : `${w?.partyCode ? "" : '<button data-act="quick">⚡ فريق سريع للحشد</button>'}<button class="wpb-alt" data-act="party">${w?.partyCode ? "الفريق" : "ادعُ صديقًا"}</button>`}`;
   el.querySelector('[data-act="quick"]')?.addEventListener("click", () => { w?.quickMatch?.("horde"); this.renderWarPartyBar(); });
   el.querySelector('[data-act="cancel"]')?.addEventListener("click", () => { w?.cancelQuickMatch?.(); this.renderWarPartyBar(); });
   el.querySelector('[data-act="party"]')?.addEventListener("click", async () => {

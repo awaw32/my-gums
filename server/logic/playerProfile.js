@@ -186,11 +186,12 @@ function equippedTitle(p) {
 }
 
 /** ما يراه الجميع — لا موارد ولا اقتصاد، فقط الإنجازات والسمعة */
-function buildPublicProfile(p, { players = [], allianceName = "", online = false } = {}) {
+function buildPublicProfile(p, { players = [], allianceName = "", online = false, pid = 0 } = {}) {
   const seasonKey = Math.floor(Date.now() / (30 * 24 * 60 * 60 * 1000));
   const prof = p.profile && typeof p.profile === "object" ? p.profile : {};
   return {
     username: p.username,
+    pid: Number(pid) || Number(p.pid) || 0,
     level: Number(p.level) || 1,
     power: Math.floor(Number(p.army_power) || 0),
     rank: powerRankOf(p, players),
@@ -292,6 +293,8 @@ function createProfileRoutes(deps) {
     avatarStore = createAvatarStore(null),
     getAllianceName = () => "",
     isOnline = () => false,
+    getPid = () => 0,
+    resolvePid = () => null,
     now = () => Date.now(),
   } = deps;
   const uploadLog = new Map(); // username -> [timestamps]
@@ -319,10 +322,13 @@ function createProfileRoutes(deps) {
 
     let m = url.match(RE_PROFILE);
     if (m && req.method === "GET") {
-      const name = safeName(m[1]);
+      let name = safeName(m[1]);
+      // 🔢 البحث برقم الهوية: /api/profile/48217730 (الاسم المطابق له الأولوية)
+      if (name && !memStore.has(name) && /^\d{8}$/.test(name)) name = resolvePid(name) || name;
       const p = name && memStore.get(name);
       if (!p) { sendJson(res, 404, { error: "not_found" }); return true; }
       const profile = buildPublicProfile(p, {
+        pid: getPid(name),
         players: Array.from(memStore.values()),
         allianceName: getAllianceName(p.allianceId),
         online: isOnline(name),
