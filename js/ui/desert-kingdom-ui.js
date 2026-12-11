@@ -751,17 +751,6 @@ function renderLandsBuildings(ui) {
   bindHudToggle();
   renderMissionChips(ui);
   renderQuickLinks(ui);
-  syncMenuOffset();
-  requestAnimationFrame(syncMenuOffset);
-}
-
-/** «ماذا تبقّى لك» ينزل تحت القائمة حين تكون مفتوحة (ارتفاعها صف أو صفان حسب المستوى) */
-function syncMenuOffset() {
-  const block = document.getElementById("dk-hud-block");
-  const lands = block?.closest(".dk-lands");
-  if (!lands) return;
-  const h = block.classList.contains("dk-collapsed") ? 0 : block.offsetHeight;
-  lands.style.setProperty("--dk-menu-h", `${h}px`);
 }
 
 /** زر إخفاء/إظهار صفّ الأيقونات وشرائح المهام — يبقى محفوظاً بين الجلسات */
@@ -774,7 +763,6 @@ function bindHudToggle() {
     block.classList.toggle("dk-collapsed", hidden);
     btn.classList.toggle("is-collapsed", hidden);
     btn.setAttribute("aria-expanded", String(!hidden));
-    syncMenuOffset();
     layoutLandsCanvas();
   };
 
