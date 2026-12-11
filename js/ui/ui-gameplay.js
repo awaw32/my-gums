@@ -1154,7 +1154,7 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
     power_gem: _imgKey('itemPowerGem', '💎'), iron_sword: _imgKey('itemIronSword', '🗡️')
   };
   
-  // بناء HTML للأسلحة المجهزة
+  // ── بطاقات الأسلحة: صغيرة، ثلاث في الصف، والمجهز مميز بإطار أخضر ──
   let weaponsHtml = '<div class="loadout-weapons-grid">';
   for (const w of ownedWeapons) {
     const equipped = loadoutMgr.isWeaponEquipped(w.id);
@@ -1163,15 +1163,15 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
       <div class="loadout-weapon-card${equipped ? ' loadout-equipped' : ''}" data-wid="${w.id}">
         <div class="lod-w-icon">${weaponIcons[w.id] || '🗡️'}</div>
         <div class="lod-w-name">${w.name}</div>
-        <div class="lod-w-power">👊 ${w.power.toFixed(0)}</div>
-        <div class="lod-w-stars">${'⭐'.repeat(w.level)}${'☆'.repeat(Math.max(0, w.maxLevel - w.level))}</div>
-        ${equipped ? '<div class="lod-equipped-badge">✅ مجهز</div>' : (canEquip ? '<button class="lod-equip-btn" data-wid="'+w.id+'">تجهيز</button>' : '<div class="lod-locked-badge">🔒 ممتلئ</div>')}
+        <div class="lod-w-meta"><span class="lod-w-power">👊 ${w.power.toFixed(0)}</span><span class="lod-w-stars">${'★'.repeat(w.level)}${'☆'.repeat(Math.max(0, w.maxLevel - w.level))}</span></div>
+        ${equipped ? '<div class="lod-equipped-badge">✓ مجهز</div>' : (canEquip ? '<button class="lod-equip-btn" data-wid="'+w.id+'">تجهيز</button>' : '<div class="lod-locked-badge">🔒 ممتلئ</div>')}
       </div>
     `;
   }
+  if (!ownedWeapons.length) weaponsHtml += '<div class="loadout-no-items">لا تملك أسلحة بعد</div>';
   weaponsHtml += '</div>';
-  
-  // بناء HTML للعناصر المتاحة حسب النمط
+
+  // ── العناصر المتاحة لهذا النمط ──
   let itemsHtml = '<div class="loadout-items-grid">';
   if (availableItems.length === 0) {
     itemsHtml += '<div class="loadout-no-items">لا توجد عناصر متاحة لهذا النمط في مخزونك</div>';
@@ -1184,97 +1184,115 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
           <div class="lod-i-icon">${itemIcons[item.id] || '📦'}</div>
           <div class="lod-i-info">
             <div class="lod-i-name">${(ITEM_DEFS[item.id]?.name) || item.id}</div>
-            <div class="lod-i-count">×${item.count} (Lv.${item.level || 1})</div>
+            <div class="lod-i-count">×${item.count} · Lv.${item.level || 1}</div>
           </div>
-          ${equipped ? '<div class="lod-equipped-badge">✅ في الشنطة</div>' : (canEquip ? '<button class="lod-equip-item-btn" data-iid="'+item.id+'">➕</button>' : '<div class="lod-locked-badge">🔒 ممتلئ</div>')}
+          ${equipped ? '<div class="lod-equipped-badge">✓</div>' : (canEquip ? '<button class="lod-equip-item-btn" data-iid="'+item.id+'">➕</button>' : '<div class="lod-locked-badge">🔒</div>')}
         </div>
       `;
     }
   }
   itemsHtml += '</div>';
-  
-  // شريط الحالة — الأسلحة والعناصر المجهزة حالياً
-  const eqWeapons = loadoutMgr.equippedWeapons.map(wid => {
-    const w = ownedWeapons.find(ww => ww.id === wid);
-    return w ? w.name : wid;
-  }).join('، ') || '—';
-  const eqItems = loadoutMgr.equippedItems.map(iid => {
-    const def = ITEM_DEFS[iid];
-    return def ? def.name : iid;
-  }).join('، ') || '—';
-  
-  // معلومات الترقية
-  const craftCostDesc = !loadoutMgr.isMaxLevel
-    ? loadoutMgr.getCraftCostDescription() 
-    : '';
-  const canCraftOrUpgrade = loadoutMgr.canCraftBag();
-  
-  overlay.innerHTML = `
-    <div class="loadout-bg"></div>
-    <div class="loadout-panel">
-      <div class="loadout-header">
-        <span class="loadout-mode-icon">${modeIcons[modeName] || '⚔️'}</span>
-        <span class="loadout-title">تجهيز العتاد — ${modeNames[modeName] || modeName}</span>
-        <button class="loadout-close-btn">✕</button>
-      </div>
-      
-      {{BAG_INFO}}
-      
-      {{BAG_UPGRADE}}
 
-      {{MODE_INFO}}
-      
-      <div class="loadout-section">
-        <div class="loadout-section-title">🗡️ الأسلحة (${loadoutMgr.equippedWeapons.length}/${loadoutMgr.maxWeapons})</div>
-        <div class="loadout-equipped-summary">المجهز: ${eqWeapons}</div>
-        ${weaponsHtml}
-      </div>
-      
-      <div class="loadout-section">
-        <div class="loadout-section-title">📦 العناصر (${loadoutMgr.equippedItems.length}/${loadoutMgr.maxItems})</div>
-        <div class="loadout-equipped-summary">المجهز: ${eqItems}</div>
-        ${itemsHtml}
-      </div>
-      
-      <div class="loadout-footer">
-        <button class="loadout-auto-btn" id="loadout-auto-btn">🎲 تجهيز تلقائي</button>
-        <button class="loadout-enter-btn" id="loadout-enter-btn">${modeIcons[modeName] || '⚔️'} ابدأ ${modeNames[modeName] || modeName}!</button>
-      </div>
-    </div>
-  `;
-  
-  // تعبئة معلومات الشنطة
-  const bagInfoHtml = hasBag 
+  // ── الشنطة: سطر واحد مختصر، وترقيتها في تبويب «التطويرات» ──
+  const craftCostDesc = !loadoutMgr.isMaxLevel ? loadoutMgr.getCraftCostDescription() : '';
+  const canCraftOrUpgrade = loadoutMgr.canCraftBag();
+  const bagHtml = hasBag
     ? `<div class="loadout-bag-info">
         <span class="lod-bag-icon">${loadoutMgr.bagIcon}</span>
-        <span class="lod-bag-name">${loadoutMgr.bagName} (Lv.${loadoutMgr.bagLevel})</span>
-        <span class="lod-bag-stats">🗡️ ${loadoutMgr.maxWeapons} أسلحة | 📦 ${loadoutMgr.maxItems} عناصر</span>
+        <span class="lod-bag-name">${loadoutMgr.bagName} <small>Lv.${loadoutMgr.bagLevel}</small></span>
+        <span class="lod-bag-stats"><span class="lod-chip">🗡️ ${loadoutMgr.equippedWeapons.length}/${loadoutMgr.maxWeapons}</span><span class="lod-chip">📦 ${loadoutMgr.equippedItems.length}/${loadoutMgr.maxItems}</span></span>
       </div>`
     : `<div class="loadout-no-bag">
         <span>👜 ليس لديك شنطة بعد! اصنع واحدة لتحمل أسلحة وعناصر</span>
       </div>`;
-  
-  const upgradeHtml = hasBag && !loadoutMgr.isMaxLevel 
-    ? `<div class="loadout-upgrade-row">
-        <span class="lod-upgrade-cost">⬆️ ${craftCostDesc}</span>
-        <button class="lod-craft-btn" id="loadout-craft-btn" ${canCraftOrUpgrade ? '' : 'disabled'}>ترقية</button>
-      </div>`
-    : (hasBag
-      ? `<div class="loadout-upgrade-row loadout-maxed">👑 المستوى الأقصى!</div>`
-      // بلا شنطة لم يكن هناك أي زر لصنعها، فيبقى نظام العتاد مقفلًا للأبد
-      : `<div class="loadout-upgrade-row">
-          <span class="lod-upgrade-cost">🔨 ${craftCostDesc}</span>
-          <button class="lod-craft-btn" id="loadout-craft-btn" ${canCraftOrUpgrade ? '' : 'disabled'}>اصنع الشنطة</button>
-        </div>`);
-  
-  overlay.innerHTML = overlay.innerHTML
-    .replace('{{BAG_INFO}}', bagInfoHtml)
-    .replace('{{BAG_UPGRADE}}', upgradeHtml)
-    .replace('{{MODE_INFO}}', this._modeInfoHtml(modeName));
-  
+  // بلا شنطة لم يكن هناك أي زر لصنعها، فيبقى نظام العتاد مقفلًا للأبد
+  const bagUpgradeHtml = hasBag && loadoutMgr.isMaxLevel
+    ? `<div class="loadout-upgrade-row loadout-maxed">👑 الشنطة في المستوى الأقصى!</div>`
+    : `<div class="loadout-upgrade-row">
+        <span class="lod-upg-label">
+          <b>${hasBag ? `${loadoutMgr.bagIcon} ترقية الشنطة` : '🔨 اصنع الشنطة'}</b>
+          <span class="lod-upgrade-cost">${craftCostDesc}</span>
+        </span>
+        <button class="lod-craft-btn" id="loadout-craft-btn" ${canCraftOrUpgrade ? '' : 'disabled'}>${hasBag ? 'ترقية' : 'اصنع'}</button>
+      </div>`;
+
+  const info = this._modeInfoParts(modeName);
+  const first = loadoutMgr.progress?.isFirstTime?.(modeName);
+  const upgCount = (canCraftOrUpgrade ? 1 : 0) + info.affordable;
+  const tabs = [
+    { id: 'gear', label: '⚔️ العتاد' },
+    { id: 'upg', label: `⬆️ التطويرات${upgCount ? ` <i class="lod-tab-dot">${upgCount}</i>` : ''}` },
+    { id: 'guide', label: '📖 الشرح' },
+  ];
+  // التبويب يبقى كما هو بعد كل تجهيز/ترقية (الشاشة تُعاد رسمها)، والمرة الأولى تفتح الشرح
+  const st = this._loadoutView && this._loadoutView.mode === modeName ? this._loadoutView : null;
+  const tab = st?.tab || (first ? 'guide' : (hasBag ? 'gear' : 'upg'));
+  const modeLabel = modeNames[modeName] || modeName;
+
+  overlay.innerHTML = `
+    <div class="loadout-bg"></div>
+    <div class="loadout-panel lod-mode-${modeName}">
+      <div class="loadout-header">
+        <span class="loadout-mode-icon">${modeIcons[modeName] || '⚔️'}</span>
+        <span class="loadout-heading">
+          <span class="loadout-kicker">تجهيز العتاد</span>
+          <span class="loadout-title">${modeLabel}</span>
+        </span>
+        <button class="loadout-close-btn" aria-label="إغلاق">✕</button>
+      </div>
+
+      ${info.best || info.challenge ? `<div class="lod-mode-strip">${info.best}${info.challenge}</div>` : ''}
+
+      <div class="lod-tabs" role="tablist">
+        ${tabs.map(t => `<button class="lod-tab${t.id === tab ? ' active' : ''}" data-tab="${t.id}" role="tab">${t.label}</button>`).join('')}
+      </div>
+
+      <div class="loadout-body">
+        <div class="lod-pane${tab === 'gear' ? ' active' : ''}" data-pane="gear">
+          ${bagHtml}
+          ${hasBag ? '' : bagUpgradeHtml}
+          <div class="loadout-section">
+            <div class="loadout-section-title">🗡️ الأسلحة <span class="lod-count">${loadoutMgr.equippedWeapons.length}/${loadoutMgr.maxWeapons}</span></div>
+            ${weaponsHtml}
+          </div>
+          <div class="loadout-section">
+            <div class="loadout-section-title">📦 العناصر <span class="lod-count">${loadoutMgr.equippedItems.length}/${loadoutMgr.maxItems}</span></div>
+            ${itemsHtml}
+          </div>
+        </div>
+        <div class="lod-pane${tab === 'upg' ? ' active' : ''}" data-pane="upg">
+          ${bagUpgradeHtml}
+          ${info.upgrades}
+        </div>
+        <div class="lod-pane${tab === 'guide' ? ' active' : ''}" data-pane="guide">
+          <ul class="lod-guide-list">${info.guide}</ul>
+        </div>
+      </div>
+
+      <div class="loadout-footer">
+        <button class="loadout-auto-btn" id="loadout-auto-btn" title="تجهيز تلقائي">🎲 تلقائي</button>
+        <button class="loadout-enter-btn" id="loadout-enter-btn">${modeIcons[modeName] || '⚔️'} ابدأ ${modeLabel}</button>
+      </div>
+    </div>
+  `;
+
   document.body.appendChild(overlay);
-  overlay.querySelector('.loadout-bg')?.addEventListener('click', () => overlay.remove());
-  overlay.querySelector('.loadout-close-btn')?.addEventListener('click', () => overlay.remove());
+  const body = overlay.querySelector('.loadout-body');
+  if (st?.scroll && body) body.scrollTop = st.scroll;
+  this._loadoutView = { mode: modeName, tab, scroll: 0 };
+  body?.addEventListener('scroll', () => { this._loadoutView.scroll = body.scrollTop; }, { passive: true });
+  overlay.querySelectorAll('.lod-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const t = btn.dataset.tab;
+      this._loadoutView = { mode: modeName, tab: t, scroll: 0 };
+      overlay.querySelectorAll('.lod-tab').forEach(b => b.classList.toggle('active', b === btn));
+      overlay.querySelectorAll('.lod-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === t));
+      if (body) body.scrollTop = 0;
+    });
+  });
+  const closeLoadout = () => { this._loadoutView = null; overlay.remove(); };
+  overlay.querySelector('.loadout-bg')?.addEventListener('click', closeLoadout);
+  overlay.querySelector('.loadout-close-btn')?.addEventListener('click', closeLoadout);
   
   // ── ربط الأحداث ──
   
@@ -1373,45 +1391,54 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
 
   // زر الدخول للنمط
   document.getElementById('loadout-enter-btn')?.addEventListener('click', () => {
+    this._loadoutView = null;
     overlay.remove();
     this._enterModeDirect(modeName);
   });
 };
 
-/** 🏆 قسم النمط في شاشة التجهيز: شرح أول مرة، أفضل رقم، تحدي اليوم، وتطويرات الاستخراج */
-GameUI.prototype._modeInfoHtml = function(modeName) {
+/**
+ * 🏆 أجزاء النمط في شاشة التجهيز: أفضل رقم وتحدي اليوم (شريط أعلى الشاشة)،
+ * والشرح (تبويب «الشرح»)، وتطويرات الاستخراج (تبويب «التطويرات»).
+ * affordable = عدد التطويرات التي يكفيها ذهبك الآن (شارة على التبويب).
+ */
+GameUI.prototype._modeInfoParts = function(modeName) {
   const prog = window._loadoutManager?.progress;
-  if (!prog) return '';
-  const st = prog.get(modeName) || {};
   const guide = (MODE_GUIDES[modeName] || []).map(t => `<li>${t}</li>`).join('');
-  const first = prog.isFirstTime(modeName);
-  const bestLine = modeName === 'extraction'
-    ? `🏆 أكثر ذهب سلّمته: <b>${st.bestDeposited || 0}</b> · مستوى الاستخراج <b>${st.level || 1}</b>`
+  if (!prog) return { best: '', challenge: '', guide, upgrades: '', affordable: 0 };
+  const st = prog.get(modeName) || {};
+  const stat = (icon, label, val) => `<span class="lod-stat">${icon} ${label} <b>${val}</b></span>`;
+  const best = '<div class="lod-mode-best">' + (modeName === 'extraction'
+    ? stat('🏆', 'أكثر ذهب سلّمته', st.bestDeposited || 0) + stat('⭐', 'مستوى الاستخراج', st.level || 1)
     : modeName === 'horde'
-      ? `🏆 أعلى موجة: <b>${st.bestWave || 0}</b> · أكثر قتلى: <b>${st.bestKills || 0}</b>`
-      : `🏆 أعمق طابق: <b>${st.bestDepth || 0}</b> · جواهر نادرة: <b>${st.rareFound || 0}</b>`;
+      ? stat('🏆', 'أعلى موجة', st.bestWave || 0) + stat('💀', 'أكثر قتلى', st.bestKills || 0)
+      : stat('🏆', 'أعمق طابق', st.bestDepth || 0) + stat('💎', 'جواهر نادرة', st.rareFound || 0)) + '</div>';
   const ch = prog.getDailyChallenges().find(c => c.mode === modeName);
-  const chLine = ch
-    ? `<div class="lod-mode-challenge${ch.claimed ? ' done' : ''}">🎯 تحدي اليوم: ${ch.text}
-        <span class="lod-mode-challenge-prog">${ch.claimed ? '✅ استلمت المكافأة' : `${ch.progress}/${ch.target}`}</span></div>`
+  const pct = ch ? Math.min(100, Math.round((ch.progress / Math.max(1, ch.target)) * 100)) : 0;
+  const challenge = ch
+    ? `<div class="lod-mode-challenge${ch.claimed ? ' done' : ''}">
+        <span class="lod-ch-text">🎯 تحدي اليوم: ${ch.text}</span>
+        <span class="lod-mode-challenge-prog">${ch.claimed ? '✅ استلمت المكافأة' : `${ch.progress}/${ch.target}`}</span>
+        ${ch.claimed ? '' : `<span class="lod-ch-bar"><i style="width:${pct}%"></i></span>`}
+      </div>`
     : '';
-  let upg = '';
+  let upgrades = '';
+  let affordable = 0;
   if (modeName === 'extraction') {
-    upg = '<div class="lod-mode-upgs">' + Object.entries(EXTRACTION_UPGRADES).map(([k, d]) => {
+    const eco = this.economy || window._economy;
+    const gold = eco ? (eco.resources?.gold ?? eco.gold ?? 0) : 0;
+    upgrades = '<div class="loadout-section-title">🪙 تطويرات الاستخراج الدائمة</div><div class="lod-mode-upgs">' + Object.entries(EXTRACTION_UPGRADES).map(([k, d]) => {
       const lvl = st.upgrades?.[k] || 1;
       const cost = prog.getUpgradeCost(k);
+      const can = cost && gold >= cost;
+      if (can) affordable++;
       return `<div class="lod-mode-upg">
-        <span>${d.icon} ${d.name} Lv.${lvl}<small>${d.desc}</small></span>
-        ${cost ? `<button class="lod-mode-upg-btn" data-upg="${k}">⬆️ ${cost} 🪙</button>` : '<span class="lod-mode-upg-max">👑 الأقصى</span>'}
+        <span class="lod-upg-label"><b>${d.icon} ${d.name} <small>Lv.${lvl}</small></b><span>${d.desc}</span></span>
+        ${cost ? `<button class="lod-mode-upg-btn${can ? '' : ' poor'}" data-upg="${k}">⬆️ ${cost} 🪙</button>` : '<span class="lod-mode-upg-max">👑 الأقصى</span>'}
       </div>`;
     }).join('') + '</div>';
   }
-  return `<div class="loadout-section lod-mode-info">
-    <details class="lod-mode-guide"${first ? ' open' : ''}><summary>📖 كيف تلعب${first ? ' (أول مرة)' : ''}</summary><ul>${guide}</ul></details>
-    <div class="lod-mode-best">${bestLine}</div>
-    ${chLine}
-    ${upg}
-  </div>`;
+  return { best, challenge, guide, upgrades, affordable };
 };
 
 /** الدخول المباشر للنمط (بعد تطبيق العتاد) */

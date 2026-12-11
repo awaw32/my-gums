@@ -402,7 +402,6 @@ export class WorldMap {
       if (m._targetX == null || m._targetY == null) continue;
       if (m.alive) {
         const dx = m._targetX - m.x;
-        if (Math.abs(dx) > 0.5) m.facing = dx >= 0 ? 1 : -1;
         m.x += dx * lerp;
         m.y += (m._targetY - m.y) * lerp;
       }
@@ -1604,6 +1603,42 @@ export class WorldMap {
     if (connected) {
       this._lerpMonsterPositions(dt);
     }
+    this._monsterAI(dt, connected);
+    this._updateMonsterFacing(connected);
+  }
+
+  /**
+   * ↔️ الوحش ينظر لمن يطارده أو يضربه (القائد أو أقرب جندي)، وإلا لجهة سيره.
+   * كان facing يُحدَّث فقط مع مواقع الخادم على الخريطة الرئيسية، فوحوش أنماط
+   * الحرب (استخراج/حشد/كهف/الحملة) تبقى على وجه واحد وتمشي أو تضرب بظهرها.
+   */
+  _updateMonsterFacing(connected) {
+    const leader = this.leader;
+    for (const m of this.monsters) {
+      if (!m.alive) continue;
+      let tgt = leader, best = leader ? Math.hypot(m.x - leader.x, m.y - leader.y) : Infinity;
+      for (const u of this.armyUnits) {
+        const d = Math.hypot(m.x - u.x, m.y - u.y);
+        if (d < best) { best = d; tgt = u; }
+      }
+      if (connected) {
+        // على الخريطة الرئيسية الخادم يحرّك الوحوش وقد يهاجم لاعبين آخرين
+        for (const [, p] of this.otherPlayers) {
+          const d = Math.hypot(m.x - p.x, m.y - p.y);
+          if (d < best) { best = d; tgt = p; }
+        }
+      }
+      const calm = !!(m._peaceful || m.behavior === "retaliatory") && !(m._aggroTimer > 0) && m.hp >= (m.maxHp || 100);
+      const engageRange = connected ? 90 : calm ? 40 : (m._aggressiveRange || 280);
+      let dx = 0, thr = 0.15;
+      if (tgt && best < engageRange) { dx = tgt.x - m.x; thr = 2; }
+      else if (m._lastFaceX !== undefined) dx = m.x - m._lastFaceX;
+      if (Math.abs(dx) > thr) m.facing = dx >= 0 ? 1 : -1;
+      m._lastFaceX = m.x;
+    }
+  }
+
+  _monsterAI(dt, connected) {
     for (const m of this.monsters) {
       if (!m.alive) {
         // في الحشد والكهف لا يعود الوحش الميت (كان يعود بعد 25ث فلا تنتهي الموجة

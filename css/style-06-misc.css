@@ -264,9 +264,11 @@ input[type="number"] { -moz-appearance: textfield; }
 }
 
 
-/* ???????????????????????????????????????????????????????????????????
-   ?? نظام الشنطة (Loadout) — واجهة تجهيز العتاد قبل الدخول للنمط
-   ??????????????????????????????????????????????????????????????????? */
+/* ═══════════════════════════════════════════════════════════════════
+   🎒 شاشة تجهيز العتاد قبل الدخول للنمط
+   رأس ثابت + شريط الرقم القياسي وتحدي اليوم + تبويبات (العتاد / التطويرات / الشرح)
+   + جسم يتمرّر وحده + زر «ابدأ» ثابت في الأسفل. على الجوال تظهر كورقة من الأسفل.
+   ═══════════════════════════════════════════════════════════════════ */
 
 .loadout-overlay {
   position: fixed;
@@ -275,203 +277,263 @@ input[type="number"] { -moz-appearance: textfield; }
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
   touch-action: auto;
-  animation: fadeIn 0.25s ease;
+  animation: fadeIn 0.2s ease;
 }
 
 .loadout-bg {
   position: absolute;
   inset: 0;
-  background: rgba(15, 10, 5, 0.75);
-  backdrop-filter: blur(6px);
+  background: rgba(10, 6, 2, 0.72);
+  backdrop-filter: blur(5px);
 }
 
 .loadout-panel {
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: 92%;
-  max-width: 520px;
-  max-height: 88vh;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  touch-action: auto;
-  background: linear-gradient(160deg, #2c1e10 0%, #1a1208 100%);
-  border: 1.5px solid rgba(212, 160, 23, 0.35);
+  max-width: 480px;
+  max-height: min(86vh, 760px);
+  overflow: hidden;
+  background: linear-gradient(170deg, #2e2012 0%, #1a1208 100%);
+  border: 1px solid rgba(212, 160, 23, 0.35);
   border-radius: 18px;
-  padding: 20px 16px 16px;
-  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 215, 0, 0.08);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 215, 0, 0.08);
   color: #f5e6c8;
   font-family: 'Cairo', sans-serif;
 }
 
+/* ── الرأس ── */
 .loadout-header {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 16px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid rgba(212, 160, 23, 0.2);
+  padding: 12px 14px 10px;
 }
-.loadout-mode-icon { font-size: 1.6rem; }
-.loadout-title { flex: 1; font-size: 1.05rem; font-weight: 700; color: #ffd700; }
+.loadout-mode-icon {
+  width: 40px; height: 40px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.7rem; border-radius: 12px;
+  background: rgba(212, 160, 23, 0.14); border: 1px solid rgba(212, 160, 23, 0.3);
+}
+.loadout-heading { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.loadout-kicker { font-size: 0.68rem; color: #c4a87a; font-weight: 600; }
+.loadout-title { font-size: 1.08rem; font-weight: 800; color: #ffd700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .loadout-close-btn {
-  width: 30px; height: 30px; border-radius: 50%;
+  width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
   border: 1px solid rgba(255, 215, 0, 0.2);
   background: rgba(255, 255, 255, 0.05);
-  color: #aaa; font-size: 1rem; cursor: pointer;
+  color: #c9b899; font-size: 0.95rem; cursor: pointer;
   display: flex; align-items: center; justify-content: center;
-  transition: all 0.2s;
+  transition: background 0.2s, color 0.2s;
 }
 .loadout-close-btn:hover { background: rgba(192, 57, 43, 0.3); color: #ff6b6b; }
 
-.loadout-bag-info {
-  display: flex; align-items: center; gap: 10px;
-  padding: 10px 14px;
-  background: rgba(212, 160, 23, 0.08);
-  border: 1px solid rgba(212, 160, 23, 0.15);
-  border-radius: 12px; margin-bottom: 14px;
+/* ── شريط الرقم القياسي وتحدي اليوم ── */
+.lod-mode-strip { display: flex; flex-direction: column; gap: 6px; padding: 0 14px 10px; }
+.lod-mode-best { display: flex; flex-wrap: wrap; gap: 6px; }
+.lod-stat {
+  font-size: 0.72rem; color: #e8d6b0; padding: 3px 9px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(212, 160, 23, 0.16);
 }
-.lod-bag-icon { font-size: 1.8rem; }
-.lod-bag-name { font-weight: 700; color: #ffd700; font-size: 0.95rem; }
-.lod-bag-stats { font-size: 0.78rem; color: #c4a87a; margin-left: auto; }
+.lod-stat b { color: #ffd700; font-weight: 800; }
+.lod-mode-challenge {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px;
+  padding: 7px 10px; border-radius: 10px; font-size: 0.74rem; color: #fff;
+  background: linear-gradient(135deg, rgba(192, 57, 43, 0.28), rgba(212, 160, 23, 0.18));
+  border: 1px solid rgba(231, 76, 60, 0.3);
+}
+.lod-mode-challenge.done { background: rgba(39, 174, 96, 0.16); border-color: rgba(39, 174, 96, 0.35); }
+.lod-ch-text { min-width: 0; }
+.lod-mode-challenge-prog { font-weight: 800; color: #ffd700; white-space: nowrap; }
+.lod-ch-bar { grid-column: 1 / -1; height: 4px; border-radius: 4px; background: rgba(0, 0, 0, 0.35); overflow: hidden; }
+.lod-ch-bar i { display: block; height: 100%; background: linear-gradient(90deg, #f5d76e, #d4a017); border-radius: 4px; }
+
+/* ── التبويبات ── */
+.lod-tabs {
+  display: flex; gap: 4px; margin: 0 14px; padding: 4px;
+  background: rgba(0, 0, 0, 0.28); border-radius: 12px;
+}
+.lod-tab {
+  flex: 1; padding: 8px 4px; border: none; border-radius: 9px; cursor: pointer;
+  background: transparent; color: #c4a87a; font-family: inherit; font-size: 0.8rem; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;
+  transition: background 0.2s, color 0.2s;
+}
+.lod-tab.active { background: linear-gradient(135deg, #d4a017, #a87a0e); color: #fff; box-shadow: 0 2px 8px rgba(212, 160, 23, 0.3); }
+.lod-tab-dot {
+  font-style: normal; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+  background: #27ae60; color: #fff; font-size: 0.62rem; line-height: 16px; text-align: center;
+}
+
+/* ── الجسم المتمرّر ── */
+.loadout-body {
+  flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+  padding: 12px 14px 14px; overscroll-behavior: contain;
+}
+.lod-pane { display: none; flex-direction: column; gap: 12px; }
+.lod-pane.active { display: flex; animation: fadeIn 0.18s ease; }
+.loadout-body::-webkit-scrollbar { width: 4px; }
+.loadout-body::-webkit-scrollbar-thumb { background: rgba(212, 160, 23, 0.25); border-radius: 3px; }
+
+.loadout-bag-info {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px;
+  background: rgba(212, 160, 23, 0.08);
+  border: 1px solid rgba(212, 160, 23, 0.18);
+  border-radius: 12px;
+}
+.lod-bag-icon { font-size: 1.4rem; }
+.lod-bag-name { font-weight: 800; color: #ffd700; font-size: 0.86rem; white-space: nowrap; }
+.lod-bag-name small { color: #c4a87a; font-weight: 600; font-size: 0.7rem; }
+.lod-bag-stats { display: flex; gap: 4px; margin-inline-start: auto; }
+.lod-chip {
+  font-size: 0.7rem; font-weight: 700; color: #f5e6c8; padding: 2px 8px; border-radius: 999px;
+  background: rgba(0, 0, 0, 0.25); white-space: nowrap;
+}
 
 .loadout-no-bag {
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  padding: 14px; background: rgba(192, 57, 43, 0.1);
-  border: 1px dashed rgba(192, 57, 43, 0.3);
-  border-radius: 12px; margin-bottom: 14px;
-  color: #e8a090; font-size: 0.88rem; text-align: center;
+  padding: 10px 12px; background: rgba(192, 57, 43, 0.1);
+  border: 1px dashed rgba(192, 57, 43, 0.35);
+  border-radius: 12px; color: #e8a090; font-size: 0.8rem; text-align: center;
 }
 
-.loadout-upgrade-row {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 8px 14px; background: rgba(39, 174, 96, 0.08);
-  border: 1px solid rgba(39, 174, 96, 0.2);
-  border-radius: 10px; margin-bottom: 14px;
+.loadout-upgrade-row, .lod-mode-upg {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 9px 12px; border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(212, 160, 23, 0.14);
 }
+.loadout-upgrade-row { background: rgba(39, 174, 96, 0.08); border-color: rgba(39, 174, 96, 0.25); }
 .loadout-upgrade-row.loadout-maxed {
-  background: rgba(212, 160, 23, 0.1);
-  border-color: rgba(212, 160, 23, 0.25);
-  color: #ffd700; justify-content: center; font-weight: 600;
+  background: rgba(212, 160, 23, 0.1); border-color: rgba(212, 160, 23, 0.25);
+  color: #ffd700; justify-content: center; font-weight: 700; font-size: 0.82rem;
 }
-.lod-upgrade-cost { font-size: 0.8rem; color: #a8d8b0; }
-.lod-craft-btn {
-  padding: 6px 16px; border-radius: 8px; border: none;
-  background: linear-gradient(135deg, #27ae60, #1e8449);
-  color: #fff; font-weight: 700; font-size: 0.82rem; cursor: pointer;
-  transition: all 0.2s;
+.lod-upg-label { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.lod-upg-label b { font-size: 0.82rem; color: #f5e6c8; }
+.lod-upg-label small { color: #c4a87a; font-size: 0.68rem; font-weight: 600; }
+.lod-upg-label > span { font-size: 0.7rem; color: #c4a87a; }
+.lod-upgrade-cost { font-size: 0.72rem !important; color: #a8d8b0 !important; }
+.lod-craft-btn, .lod-mode-upg-btn {
+  padding: 7px 14px; border-radius: 9px; border: none; flex-shrink: 0; white-space: nowrap;
+  color: #fff; font-family: inherit; font-weight: 800; font-size: 0.78rem; cursor: pointer;
+  transition: transform 0.15s, opacity 0.2s;
 }
-.lod-craft-btn:hover:not(:disabled) {   background: linear-gradient(135deg, var(--green), #27ae60); transform: scale(1.05); }
+.lod-craft-btn { background: linear-gradient(135deg, #27ae60, #1e8449); }
+.lod-mode-upg-btn { background: linear-gradient(135deg, #d4a017, #b8860b); }
+.lod-mode-upg-btn.poor { opacity: 0.5; }
+.lod-craft-btn:active:not(:disabled), .lod-mode-upg-btn:active { transform: scale(0.95); }
 .lod-craft-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.lod-mode-upgs { display: flex; flex-direction: column; gap: 8px; }
+.lod-mode-upg-max { color: #ffd700; font-weight: 700; font-size: 0.76rem; white-space: nowrap; }
 
-.loadout-section { margin-bottom: 16px; }
-.loadout-section-title { font-size: 0.9rem; font-weight: 700; color: #ffd700; margin-bottom: 6px; }
-.loadout-equipped-summary { font-size: 0.75rem; color: #9a8a6a; margin-bottom: 10px; }
-
-.loadout-weapons-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px;
+.loadout-section { display: flex; flex-direction: column; gap: 8px; }
+.loadout-section-title {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 0.84rem; font-weight: 800; color: #ffd700;
 }
+.lod-count {
+  margin-inline-start: auto; font-size: 0.7rem; color: #c4a87a; font-weight: 700;
+  padding: 1px 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.25);
+}
+
+.loadout-weapons-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .loadout-weapon-card {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
   background: rgba(255, 255, 255, 0.04);
   border: 1.5px solid rgba(212, 160, 23, 0.12);
-  border-radius: 12px; padding: 12px 10px;
-  text-align: center; cursor: pointer; transition: all 0.2s; position: relative;
-}
-.loadout-weapon-card:hover {
-  border-color: rgba(212, 160, 23, 0.35);
-  background: rgba(212, 160, 23, 0.06);
-  transform: translateY(-2px);
+  border-radius: 12px; padding: 8px 4px 7px;
+  text-align: center; cursor: pointer; transition: border-color 0.2s, background 0.2s; min-width: 0;
 }
 .loadout-weapon-card.loadout-equipped {
-  border-color: rgba(39, 174, 96, 0.6);
-  background: rgba(39, 174, 96, 0.1);
-  box-shadow: 0 0 12px rgba(39, 174, 96, 0.15);
+  border-color: rgba(46, 204, 113, 0.7);
+  background: rgba(39, 174, 96, 0.12);
+  box-shadow: 0 0 10px rgba(39, 174, 96, 0.15);
 }
-.lod-w-icon { font-size: 1.6rem; margin-bottom: 4px; }
-.lod-w-name { font-size: 0.8rem; font-weight: 600; color: #f5e6c8; margin-bottom: 2px; }
-.lod-w-power { font-size: 0.72rem; color: #c4a87a; }
-.lod-w-stars { font-size: 0.7rem; margin-top: 4px; letter-spacing: 1px; }
-.lod-equipped-badge { margin-top: 6px; font-size: 0.7rem; color: #4cd964; font-weight: 600; }
+.lod-w-icon { font-size: 1.5rem; line-height: 1.2; }
+.lod-w-icon .lod-icon-img { width: 30px; height: 30px; }
+.lod-w-name { font-size: 0.74rem; font-weight: 700; color: #f5e6c8; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lod-w-meta { display: flex; gap: 4px; align-items: center; font-size: 0.64rem; color: #c4a87a; }
+.lod-w-stars { color: #f5c542; letter-spacing: 0; }
+.lod-equipped-badge { margin-top: 3px; font-size: 0.68rem; color: #4cd964; font-weight: 800; }
 .lod-equip-btn {
-  margin-top: 6px; padding: 4px 12px; border-radius: 6px; border: none;
+  margin-top: 3px; padding: 3px 12px; border-radius: 7px; border: none;
   background: linear-gradient(135deg, #d4a017, #b8860b);
-  color: #fff; font-size: 0.72rem; font-weight: 600; cursor: pointer; transition: all 0.2s;
+  color: #fff; font-family: inherit; font-size: 0.68rem; font-weight: 700; cursor: pointer;
 }
-.lod-equip-btn:hover { background: linear-gradient(135deg, #f5d76e, #d4a017); transform: scale(1.08); }
-.lod-locked-badge { margin-top: 6px; font-size: 0.7rem; color: #7a6a5a; }
+.lod-locked-badge { margin-top: 3px; font-size: 0.66rem; color: #7a6a5a; }
 
-.loadout-items-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px;
-}
+.loadout-items-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .loadout-no-items {
-  grid-column: 1 / -1; text-align: center; padding: 16px;
-  color: #7a6a5a; font-size: 0.82rem; font-style: italic;
+  grid-column: 1 / -1; text-align: center; padding: 12px;
+  color: #8a7a5a; font-size: 0.76rem;
+  border: 1px dashed rgba(212, 160, 23, 0.15); border-radius: 10px;
 }
 .loadout-item-card {
   display: flex; align-items: center; gap: 8px;
   background: rgba(255, 255, 255, 0.04);
-  border: 1.5px solid rgba(192, 57, 43, 0.12);
-  border-radius: 10px; padding: 10px;
-  cursor: pointer; transition: all 0.2s; position: relative;
-}
-.loadout-item-card:hover {
-  border-color: rgba(192, 57, 43, 0.35);
-  background: rgba(192, 57, 43, 0.06);
-  transform: translateY(-1px);
+  border: 1.5px solid rgba(212, 160, 23, 0.1);
+  border-radius: 10px; padding: 7px 8px;
+  cursor: pointer; transition: border-color 0.2s, background 0.2s; min-width: 0;
 }
 .loadout-item-card.loadout-equipped {
-  border-color: rgba(39, 174, 96, 0.6);
-  background: rgba(39, 174, 96, 0.1);
-  box-shadow: 0 0 10px rgba(39, 174, 96, 0.12);
+  border-color: rgba(46, 204, 113, 0.7);
+  background: rgba(39, 174, 96, 0.12);
 }
-.lod-i-icon { font-size: 1.4rem; flex-shrink: 0; }
+.lod-i-icon { font-size: 1.3rem; flex-shrink: 0; }
 .lod-i-info { flex: 1; min-width: 0; }
-.lod-i-name { font-size: 0.78rem; font-weight: 600; color: #f5e6c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lod-i-count { font-size: 0.68rem; color: #9a8a6a; }
+.lod-i-name { font-size: 0.74rem; font-weight: 700; color: #f5e6c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lod-i-count { font-size: 0.64rem; color: #9a8a6a; }
 .lod-equip-item-btn {
-  padding: 4px 10px; border-radius: 6px; border: none;
+  width: 28px; height: 28px; border-radius: 8px; border: none; flex-shrink: 0;
   background: linear-gradient(135deg, #d4a017, #b8860b);
-  color: #fff; font-size: 0.75rem; font-weight: 700;
-  cursor: pointer; transition: all 0.2s; flex-shrink: 0;
+  color: #fff; font-size: 0.72rem; font-weight: 700; cursor: pointer;
 }
-.lod-equip-item-btn:hover { background: linear-gradient(135deg, #f5d76e, #d4a017); transform: scale(1.1); }
 
+.lod-guide-list {
+  margin: 0; padding: 10px 12px 10px 12px; padding-inline-start: 26px;
+  border-radius: 12px; background: rgba(212, 160, 23, 0.07); border: 1px solid rgba(212, 160, 23, 0.18);
+  color: #f5e6c8; font-size: 0.8rem; line-height: 1.8;
+}
+
+/* ── الأسفل الثابت: زر البدء دائمًا ظاهر ── */
 .loadout-footer {
-  display: flex; gap: 10px; margin-top: 16px; padding-top: 14px;
-  border-top: 1px solid rgba(212, 160, 23, 0.15);
+  display: flex; gap: 8px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(212, 160, 23, 0.18);
+  background: rgba(20, 13, 6, 0.92);
 }
 .loadout-auto-btn {
-  flex: 1; padding: 10px; border-radius: 10px;
-  border: 1.5px solid rgba(212, 160, 23, 0.25);
-  background: rgba(212, 160, 23, 0.08);
-  color: #d4a017; font-size: 0.85rem; font-weight: 600;
-  cursor: pointer; transition: all 0.2s;
+  flex: 0 0 auto; padding: 11px 14px; border-radius: 12px;
+  border: 1px solid rgba(212, 160, 23, 0.3);
+  background: rgba(212, 160, 23, 0.1);
+  color: #f0c64a; font-family: inherit; font-size: 0.82rem; font-weight: 700;
+  cursor: pointer; white-space: nowrap;
 }
-.loadout-auto-btn:hover { background: rgba(212, 160, 23, 0.15); border-color: rgba(212, 160, 23, 0.45); }
 .loadout-enter-btn {
-  flex: 1.5; padding: 10px 16px; border-radius: 10px; border: none;
-  background: linear-gradient(135deg, #c0392b, #96281b);
-  color: #fff; font-size: 0.9rem; font-weight: 700;
-  cursor: pointer; transition: all 0.2s;
-  box-shadow: 0 3px 12px rgba(192, 57, 43, 0.3);
+  flex: 1; padding: 11px 16px; border-radius: 12px; border: none;
+  background: linear-gradient(135deg, #e0452f, #a62a1c);
+  color: #fff; font-family: inherit; font-size: 0.98rem; font-weight: 800;
+  cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 4px 14px rgba(192, 57, 43, 0.4);
+  transition: transform 0.15s;
 }
-.loadout-enter-btn:hover {
-  background: linear-gradient(135deg, var(--accent-red-hover), var(--accent-red));
-  transform: translateY(-1px);
-  box-shadow: 0 5px 18px rgba(192, 57, 43, 0.4);
-}
+.loadout-enter-btn:active, .loadout-auto-btn:active { transform: scale(0.97); }
 
-.loadout-panel::-webkit-scrollbar { width: 5px; }
-.loadout-panel::-webkit-scrollbar-track { background: transparent; }
-.loadout-panel::-webkit-scrollbar-thumb { background: rgba(212, 160, 23, 0.25); border-radius: 3px; }
-
-@media (max-width: 480px) {
-  .loadout-panel { width: 96%; padding: 14px 10px 12px; }
-  .loadout-weapons-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px; }
-  .loadout-items-grid { grid-template-columns: 1fr; }
-  .loadout-footer { flex-direction: column; }
+/* 📱 الجوال: ورقة من أسفل الشاشة بعرض كامل */
+@media (max-width: 520px) {
+  .loadout-overlay { align-items: flex-end; }
+  .loadout-panel {
+    width: 100%; max-width: none; max-height: 88vh;
+    border-radius: 20px 20px 0 0; border-bottom: none;
+    animation: lodSheetUp 0.25s ease-out;
+  }
+  .loadout-panel::before {
+    content: ""; position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
+    width: 38px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.18);
+  }
+  .loadout-header { padding-top: 16px; }
 }
+@keyframes lodSheetUp { from { transform: translateY(40px); opacity: 0.4; } to { transform: none; opacity: 1; } }
 
 /* ???????????????????????????????????????????????????????????????????
    ?? سوق الصحراء — نظام التبادل التجاري
@@ -997,35 +1059,6 @@ body.screen-shake { animation: screen-shake-kf 0.5s ease-in-out; }
 }
 .pvpt-empty { text-align: center; padding: 24px 8px; color: var(--text-secondary, #7d6b5a); font-size: 0.8rem; }
 .pvpt-rep { font-size: 0.62rem; font-weight: 700; color: var(--accent-gold, #b8860b); margin-right: 4px; }
-
-/* 🏆 قسم النمط في شاشة التجهيز: الشرح والرقم القياسي وتحدي اليوم والتطويرات */
-.lod-mode-info {
-  padding: 10px 12px; border-radius: 12px;
-  background: rgba(212, 160, 23, 0.07); border: 1px solid rgba(212, 160, 23, 0.2);
-  display: flex; flex-direction: column; gap: 8px;
-}
-.lod-mode-guide summary { cursor: pointer; font-weight: 700; color: #ffd700; font-size: 0.88rem; }
-.lod-mode-guide ul { margin: 6px 0 0; padding-inline-start: 18px; color: #f5e6c8; font-size: 0.8rem; line-height: 1.7; }
-.lod-mode-best { font-size: 0.82rem; color: #f5e6c8; }
-.lod-mode-best b { color: #ffd700; }
-.lod-mode-challenge {
-  display: flex; justify-content: space-between; align-items: center; gap: 8px;
-  padding: 8px 10px; border-radius: 10px; font-size: 0.8rem; color: #fff;
-  background: linear-gradient(135deg, rgba(192, 57, 43, 0.35), rgba(212, 160, 23, 0.25));
-}
-.lod-mode-challenge.done { background: rgba(39, 174, 96, 0.2); }
-.lod-mode-challenge-prog { font-weight: 800; color: #ffd700; white-space: nowrap; }
-.lod-mode-upgs { display: flex; flex-direction: column; gap: 6px; }
-.lod-mode-upg {
-  display: flex; justify-content: space-between; align-items: center; gap: 8px;
-  font-size: 0.82rem; color: #f5e6c8;
-}
-.lod-mode-upg small { display: block; color: #c4a87a; font-size: 0.7rem; }
-.lod-mode-upg-btn {
-  padding: 6px 12px; border-radius: 8px; border: none; cursor: pointer; white-space: nowrap;
-  background: linear-gradient(135deg, #d4a017, #b8860b); color: #fff; font-weight: 700; font-size: 0.78rem;
-}
-.lod-mode-upg-max { color: #ffd700; font-weight: 700; font-size: 0.78rem; }
 
 /* 🧪 زر العلاج اليدوي داخل أنماط الحرب */
 .mode-heal-box {
