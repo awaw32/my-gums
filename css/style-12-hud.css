@@ -314,14 +314,14 @@ body.dk-lands-mode .dk-village-row .dk-hud-toggle .dk-hud-toggle-label { display
 body.dk-lands-mode .dk-village-row .dk-hud-toggle svg { width: 12px; height: 12px; }
 body.dk-lands-mode .dk-village-row .dk-hud-toggle .dk-hud-toggle-dot { position: absolute; top: -3px; right: -3px; left: auto; }
 
-/* القائمة تنسدل تحت صف القرية، و«ماذا تبقّى لك» ينزل تحتها */
+/* القائمة تنسدل تحت صف القرية، و«ماذا تبقّى لك» يختفي ما دامت مفتوحة ويعود عند إغلاقها */
 body.dk-lands-mode .dk-hud-block { top: calc(var(--safe-t, 0px) + 142px) !important; z-index: 24 !important; }
 body.dk-lands-mode .dk-icon-row { padding-left: 6px !important; }
 body.dk-lands-mode .dk-guide {
-  top: calc(var(--safe-t, 0px) + 144px + var(--dk-menu-h, 0px));
+  top: calc(var(--safe-t, 0px) + 144px);
   bottom: auto;
-  transition: top 0.2s ease;
 }
+body.dk-lands-mode .dk-hud-block:not(.dk-collapsed) ~ .dk-guide { display: none !important; }
 
 /* كل أيقونات القائمة ظاهرة: تلتف إلى صف ثانٍ بدل أن تختفي خارج الشاشة */
 body.dk-lands-mode .dk-icon-row { flex-wrap: wrap !important; overflow: visible !important; }
