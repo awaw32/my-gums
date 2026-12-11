@@ -105,7 +105,7 @@ describe("الملف العام", () => {
     expect(pub.password).toBeUndefined();
     expect(pub.cash).toBeUndefined();
     expect(pub.achievements).toEqual(["first_kill"]);
-    expect(avatarFields({ avatarV: 7, profile: { avatarEmoji: "🐪" } })).toEqual({ avatarV: 7, avatarEmoji: "🐪" });
+    expect(avatarFields({ avatarV: 7, profile: { avatarEmoji: "🐪" } })).toEqual({ avatarV: 7, avatarEmoji: "🐪", gender: "" });
   });
 });
 

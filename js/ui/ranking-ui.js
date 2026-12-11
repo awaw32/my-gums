@@ -25,13 +25,16 @@ const MODE_BOARDS = [
 
 const compact = (n) => (typeof formatCompact === "function" ? formatCompact(n) : formatNumber(n));
 
+const FRAMES = ["frame_gold", "frame_silver", "frame_bronze"];
+const frameSrc = (rank) => `assets/images/ui/profile/${FRAMES[rank - 1] || "frame_iron"}.webp`;
+
 function rowHtml(p, rank, { value, unit, myName }) {
   const isMe = p.username === myName;
   const tier = rank <= 3 ? ` rk-top rk-${rank}` : "";
   return `
     <button type="button" class="rk-row${tier}${isMe ? " rk-me" : ""}" data-user="${esc(p.username)}">
       <span class="rk-num">${rank}</span>
-      <span class="rk-hex">${avatarMarkup(p, { cls: "rk-av" })}</span>
+      <span class="rk-hex${rank <= 3 ? "" : " is-iron"}">${avatarMarkup(p, { cls: "rk-av" })}<img class="rk-frame" src="${frameSrc(rank)}" alt=""></span>
       <span class="rk-who">
         <span class="rk-name"><span data-no-tr>${esc(p.username)}</span>${isMe ? ` <em>أنت</em>` : ""}</span>
         <span class="rk-lvl">المستوى ${formatNumber(p.level || 1)}</span>
@@ -47,7 +50,7 @@ function boardHtml({ title, sub, rows, empty, pinned = "", icon = "" }) {
   return `
     <section class="rk-board">
       <div class="rk-head">
-        <div class="rk-title">${icon ? `<span class="rk-title-ic">${icon}</span>` : ""}${title}</div>
+        <div class="rk-title">${icon === "👑" ? `<img class="rk-title-img" src="assets/images/ui/profile/crown.webp" alt="">` : icon ? `<span class="rk-title-ic">${icon}</span>` : ""}${title}</div>
         ${sub ? `<div class="rk-sub">${sub}</div>` : ""}
       </div>
       <div class="rk-list">${rows || `<div class="rk-empty">${empty}</div>`}</div>
