@@ -27,6 +27,8 @@ export function injectRenderMethods(WorldMap) {
     ctx.ellipse(0, l.radius * 0.6, l.radius * 0.8, 3, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    this._drawFootDust?.(ctx, l, l.radius * 0.6, 1.2);
+
     // Glow للسلاح إذا كان 2★+
     if (this._weaponStarLevel >= 2) {
       drawWeaponGlow(ctx, 0, 0, this._weaponStarLevel, l.radius, this._glowTime || 0);

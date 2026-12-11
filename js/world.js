@@ -279,6 +279,37 @@ export class WorldMap {
     return true;
   }
 
+  /**
+   * 💨 غبار تحت الأقدام أثناء المشي: نفثات صغيرة تولد خلف الماشي وتكبر وتتلاشى،
+   * فلا تبدو الأرجل ثابتة. ctx مُزاح إلى موضع الكائن؛ النفثات بإحداثيات العالم.
+   */
+  _drawFootDust(ctx, ent, footY = 0, size = 1) {
+    const now = performance.now();
+    const px = ent._dustPX, py = ent._dustPY;
+    const moved = px === undefined ? 0 : Math.hypot(ent.x - px, ent.y - py);
+    ent._dustPX = ent.x; ent._dustPY = ent.y;
+    const puffs = ent._puffs || (ent._puffs = []);
+    if (moved > 0.4 && now - (ent._lastPuff || 0) > 85 && puffs.length < 7) {
+      ent._lastPuff = now;
+      const back = px === undefined ? 0 : Math.sign(px - ent.x) || 0;
+      puffs.push({ x: ent.x + back * 6 * size + (Math.random() - 0.5) * 6 * size, y: ent.y + footY, t: now });
+    }
+    if (!puffs.length) return;
+    ctx.save();
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const p = puffs[i];
+      const age = (now - p.t) / 520;
+      if (age >= 1) { puffs.splice(i, 1); continue; }
+      const r = (3 + age * 7) * size;
+      ctx.globalAlpha = 0.6 * (1 - age);
+      ctx.fillStyle = "#f4e7c9";
+      ctx.beginPath();
+      ctx.ellipse(p.x - ent.x, p.y - ent.y - age * 4 * size, r, r * 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   /** 🟫 أرضية النمط المرسومة (بلاط متكرر). تعيد false إن لم تُحمَّل بعد */
   _fillGround(ctx, name, scale = 1) {
     const img = this.images.get("map:ground-" + name);
@@ -1149,6 +1180,16 @@ export class WorldMap {
     // سجل مسار القائد للجيش التابع
     h._posHistory.push({ x: h.x, y: h.y });
     if (h._posHistory.length > h._maxHist) h._posHistory.shift();
+
+    // ↔️ القائد ينظر لجهة حركته (أو لهدفه أثناء القتال) — كان ثابتًا على اليمين
+    if (h.fighting && h.fighting.alive) {
+      const fdx = h.fighting.x - h.x;
+      if (Math.abs(fdx) > 2) h.facing = fdx >= 0 ? 1 : -1;
+    } else if (h._lastFaceX !== undefined) {
+      const mdx = h.x - h._lastFaceX;
+      if (Math.abs(mdx) > 0.15) h.facing = mdx >= 0 ? 1 : -1;
+    }
+    h._lastFaceX = h.x;
 
     if (h.fighting && !h.fighting.alive) {
       // 🛡️ الهدف الميت (respawn يعيد استخدام نفس الكائن) لم يكن يُصفَّر أبداً —
