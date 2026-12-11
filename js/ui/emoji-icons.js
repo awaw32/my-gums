@@ -8,12 +8,12 @@
  * `assets/images/ui/emoji/`، و `installEmojiIcons()` يستبدل الإيموجي في أي
  * جزء من الـDOM تلقائياً عبر MutationObserver — بلا تعديل 2000 موضع يدوياً.
  *
- * الحالة: الوحدة **جاهزة وغير موصولة**. لا يستوردها أي ملف بعد، وتوصيلها
- * يحتاج اختباراً (راجع HANDOFF). كل إيموجي غير موجود في الخريطة يبقى كما هو،
+ * موصولة من main.js. كل إيموجي غير موجود في الخريطة يبقى كما هو،
  * فلا يمكن أن تختفي معلومات من الواجهة.
  */
 
 const BASE = 'assets/images/ui/emoji/';
+const ICONS = 'assets/images/ui/icons/';
 
 const EMOJI_ICON = {
   // ── موارد واقتصاد ──
@@ -33,7 +33,7 @@ const EMOJI_ICON = {
   // ── قتال ──
   '⚔': BASE + 'swords.png',
   '🗡': 'assets/images/items/iron_sword.png',
-  '🛡': BASE + 'shield.png',
+  '🛡': ICONS + 'shield_ornate.webp',
   '🎯': BASE + 'target.png',
   '👊': BASE + 'fist.png',
   '🔥': BASE + 'fire.png',
@@ -80,6 +80,89 @@ const EMOJI_ICON = {
   '🔓': BASE + 'unlock.png',
   '🔬': BASE + 'microscope.png',
   '🐉': BASE + 'dragon.png',
+  // ── رسومات صاحب المشروع (6 أوراق 4×4، ديسمبر 2026) ──
+  '🗺': ICONS + 'map.webp',
+  '📍': ICONS + 'pin.webp',
+  '🧭': ICONS + 'compass.webp',
+  '🚪': ICONS + 'door.webp',
+  '📖': ICONS + 'book_open.webp',
+  '📚': ICONS + 'books.webp',
+  '📋': ICONS + 'checklist.webp',
+  '💬': ICONS + 'speech.webp',
+  '🎙': ICONS + 'mic.webp',
+  '🔊': ICONS + 'speaker.webp',
+  '🔇': ICONS + 'muted.webp',
+  '⚙': ICONS + 'gear.webp',
+  '🔍': ICONS + 'magnifier.webp',
+  '🌐': ICONS + 'globe.webp',
+  '💾': ICONS + 'save_chest.webp',
+  '📅': ICONS + 'calendar.webp',
+  '🎉': ICONS + 'fireworks.webp',
+  '🎊': ICONS + 'confetti.webp',
+  '✨': ICONS + 'sparkles.webp',
+  '🌟': ICONS + 'star_glow.webp',
+  '💫': ICONS + 'star_trail.webp',
+  '🎟': ICONS + 'ticket.webp',
+  '🎖': ICONS + 'medal_ribbon.webp',
+  '🥇': ICONS + 'medal_gold.webp',
+  '🥈': ICONS + 'medal_silver.webp',
+  '🥉': ICONS + 'medal_bronze.webp',
+  '🎒': ICONS + 'backpack.webp',
+  '👜': ICONS + 'satchel.webp',
+  '👝': ICONS + 'pouch.webp',
+  '🧳': ICONS + 'travel_chest.webp',
+  '🫙': ICONS + 'jar.webp',
+  '📿': ICONS + 'beads.webp',
+  '⚡': ICONS + 'lightning.webp',
+  '💥': ICONS + 'explosion.webp',
+  '🌪': ICONS + 'sandstorm.webp',
+  '💚': ICONS + 'heal_heart.webp',
+  '❤': ICONS + 'heart.webp',
+  '💔': ICONS + 'broken_heart.webp',
+  '☠': ICONS + 'skull_bones.webp',
+  '💢': ICONS + 'hit.webp',
+  '💨': ICONS + 'dust.webp',
+  '🩸': ICONS + 'blood.webp',
+  '🔱': ICONS + 'trident.webp',
+  '🪓': ICONS + 'axe.webp',
+  '💣': ICONS + 'bomb.webp',
+  '🏹': ICONS + 'bow.webp',
+  '🆘': ICONS + 'sos_flag.webp',
+  '🛑': ICONS + 'stop_shield.webp',
+  '👥': ICONS + 'group.webp',
+  '🧙': ICONS + 'sage.webp',
+  '🦸': ICONS + 'hero.webp',
+  '🧑': ICONS + 'bedouin.webp',
+  '👤': ICONS + 'hood.webp',
+  '🪖': ICONS + 'helmet.webp',
+  '🐎': ICONS + 'horse.webp',
+  '🏇': ICONS + 'rider.webp',
+  '🐫': ICONS + 'camel2.webp',
+  '🦅': ICONS + 'falcon.webp',
+  '👻': ICONS + 'jinn.webp',
+  '🗿': ICONS + 'golem.webp',
+  '🌑': ICONS + 'eclipse.webp',
+  '🚁': ICONS + 'carpet.webp',
+  '🎭': ICONS + 'masks.webp',
+  '🧠': ICONS + 'brain.webp',
+  '🏪': ICONS + 'market.webp',
+  '🏕': ICONS + 'tent.webp',
+  '🏗': ICONS + 'scaffold.webp',
+  '🏠': ICONS + 'house.webp',
+  '🏋': ICONS + 'training.webp',
+  '🏦': ICONS + 'treasury.webp',
+  '🧱': ICONS + 'bricks.webp',
+  '🪵': ICONS + 'logs.webp',
+  '⚒': ICONS + 'hammer_pick.webp',
+  '🌋': ICONS + 'volcano.webp',
+  '🕳': ICONS + 'cave.webp',
+  '🏝': ICONS + 'oasis.webp',
+  '⛰': ICONS + 'mountain.webp',
+  '🗼': ICONS + 'tower.webp',
+  '🏟': ICONS + 'arena.webp',
+  '🌍': ICONS + 'world.webp',
+  '🎓': ICONS + 'turban.webp',
+  '📯': ICONS + 'horn.webp',
 };
 
 /** هل لهذا الإيموجي صورة؟ */
