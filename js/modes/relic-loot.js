@@ -21,6 +21,24 @@ export const RELIC_TYPES = [
   { id: "crown", icon: "👑", name: "تاج ملكي", value: 320, weight: 5 },
 ];
 
+/** صورة الأثر المرسومة (assets/images/rewards/relic_<id>.webp) */
+export function relicImgSrc(type) {
+  return RELIC_TYPES.some(t => t.id === type) ? `assets/images/rewards/relic_${type}.webp` : null;
+}
+const _relicImgs = new Map();
+function relicImage(type) {
+  if (typeof Image === "undefined") return null;
+  let img = _relicImgs.get(type);
+  if (!img) {
+    const src = relicImgSrc(type);
+    if (!src) return null;
+    img = new Image();
+    img.src = src;
+    _relicImgs.set(type, img);
+  }
+  return img.complete && img.naturalWidth ? img : null;
+}
+
 const PICKUP_RADIUS = 42;
 const DROP_IMMUNITY_MS = 2500;
 const SWAP_PROMPT_MS = 4000;
@@ -151,8 +169,14 @@ export class RelicBag {
       ctx.arc(g.x, g.y + 6, rare ? 16 : 12, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
-      ctx.font = rare ? "22px sans-serif" : "18px sans-serif";
-      ctx.fillText(g.relic.icon, g.x, g.y - 4 + bob);
+      const img = relicImage(g.relic.type);
+      if (img) {
+        const sz = rare ? 34 : 28;
+        ctx.drawImage(img, g.x - sz / 2, g.y - 4 + bob - sz / 2, sz, sz);
+      } else {
+        ctx.font = rare ? "22px sans-serif" : "18px sans-serif";
+        ctx.fillText(g.relic.icon, g.x, g.y - 4 + bob);
+      }
     }
     ctx.restore();
   }

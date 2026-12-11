@@ -142,6 +142,12 @@ export function injectMonstersMethods(WorldMap) {
     mountain_boss: "mountain-boss",
     plains_boss: "plains-boss",
     final_boss: "final-boss",
+    // وحوش نمط الكهف (js/modes/cave-mode.js)
+    cave_fire_wolf: "cave-fire-wolf",
+    cave_lava_scorpion: "cave-lava-scorpion",
+    cave_dark_spirit: "cave-dark-spirit",
+    cave_magma_golem: "cave-magma-golem",
+    cave_fire_drake: "cave-fire-drake",
   };
 
   WorldMap.prototype._getMonsterImageKey = function (enemyId) {

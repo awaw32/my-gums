@@ -1,6 +1,6 @@
 import { drawWeaponGlow, drawWeaponStarIcons, drawWeaponOnHero } from "./combat/weapon-visuals.js";
 import { spriteFactory, SpriteFactory } from "./sprite-factory.js";
-import { auraColor, drawAura } from "./cosmetics-catalog.js";
+import { auraColor, auraId, drawAura } from "./cosmetics-catalog.js";
 
 export function injectRenderMethods(WorldMap) {
   WorldMap.prototype.syncWeaponVisuals = function () {
@@ -30,7 +30,7 @@ export function injectRenderMethods(WorldMap) {
 
     this._drawFootDust?.(ctx, l, l.radius * 0.6, 1.2);
     // 🎭 هالتي المجهزة من خزانة الأشكال
-    drawAura(ctx, auraColor(this._myCosmetics), l.radius, performance.now());
+    drawAura(ctx, auraColor(this._myCosmetics), l.radius, performance.now(), auraId(this._myCosmetics));
 
     // Glow للسلاح إذا كان 2★+
     if (this._weaponStarLevel >= 2) {
