@@ -1848,7 +1848,7 @@ async function init() {
       voiceBtn.classList.toggle('voice-on', st.active);
       voiceBtn.textContent = st.active ? '🔊' : '🎙️';
       voiceBtn.dataset.label = st.active ? `صوت ${st.peers.length + 1}` : 'صوت';
-      voiceBtn.title = st.active ? 'إنهاء الصوت' : 'تحدّث مع حزبك';
+      voiceBtn.title = st.active ? 'إنهاء الصوت' : 'تحدّث مع فريقك';
     }
     if (voiceMuteBtn) {
       voiceMuteBtn.classList.toggle('hidden', !st.active);
@@ -1860,11 +1860,11 @@ async function init() {
   window._voiceChat = voice;
   voiceBtn?.addEventListener('click', async () => {
     if (voice.active) { voice.stop(); return; }
-    if (!world.partyCode) { ui.showNotification('👥 انضم إلى حزب أولًا لتتحدث مع أصدقائك'); return; }
+    if (!world.partyCode) { ui.showNotification('👥 انضم إلى فريق أولًا لتتحدث مع أصدقائك'); return; }
     if (!voice.supported) { ui.showNotification('🎙️ جهازك لا يدعم الصوت المباشر'); return; }
     try {
       await voice.start();
-      ui.showNotification('🎙️ الصوت يعمل مع حزبك');
+      ui.showNotification('🎙️ الصوت يعمل مع فريقك');
     } catch {
       ui.showNotification('🎙️ اسمح للعبة باستخدام الميكروفون ثم حاول مجددًا');
     }

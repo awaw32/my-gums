@@ -9,7 +9,7 @@ export function injectPartyMethods(WorldMap) {
 
   WorldMap.prototype._onPartyCreated = function (code) {
     this.partyCode = code;
-    if (this.store) this.store.set('notification', { text: `🎉 تم إنشاء الحزب — الكود: ${code}`, t: Date.now() });
+    if (this.store) this.store.set('notification', { text: `👥 أُنشئ فريقك (الكود ${code})`, t: Date.now() });
     if (this.store) this.store.set('partyCode', code);
   };
 
@@ -17,12 +17,12 @@ export function injectPartyMethods(WorldMap) {
     this.partyCode = code;
     if (this.store) {
       this.store.set('partyCode', code);
-      this.store.set('notification', { text: `👥 ${username} انضم إلى الحزب!`, t: Date.now() });
+      this.store.set('notification', { text: `👥 ${username} انضم إلى فريقك!`, t: Date.now() });
     }
   };
 
   WorldMap.prototype._onPartyJoinFailed = function (reason) {
-    if (this.store) this.store.set('notification', { text: `❌ ${reason || 'تعذر الانضمام للحزب'}`, t: Date.now() });
+    if (this.store) this.store.set('notification', { text: `❌ ${reason || 'تعذّر الانضمام للفريق'}`, t: Date.now() });
   };
 }
 
@@ -72,7 +72,7 @@ export function injectPartyExtras(WorldMap) {
   };
   WorldMap.prototype._onGiftResponse = function (msg) {
     this._onGiftState(msg);
-    const why = { already_sent: "أهديته اليوم", send_limit: "انتهت هدايا اليوم", receiver_full: "صندوق هداياه ممتلئ اليوم", not_mate: "تهدي من لعبت معه فقط" };
+    const why = { already_sent: "أهديته اليوم", send_limit: "انتهت هدايا اليوم", receiver_full: "صندوق هداياه ممتلئ اليوم", not_mate: "تهدي أصدقاءك فقط" };
     const text = msg.ok ? `🎁 أرسلت هدية إلى ${msg.to}` : `❌ ${why[msg.reason] || "تعذّر الإهداء"}`;
     if (this.store) this.store.set("notification", { text, t: Date.now() });
   };
@@ -147,10 +147,10 @@ function showInviteToast(from, onJoin) {
   el.id = "party-invite-toast";
   el.className = "party-invite-toast";
   const txt = document.createElement("span");
-  txt.textContent = `👥 ${from} يدعوك لحزبه`;
+  txt.textContent = `👥 ${from} يدعوك للعب في فريقه`;
   const join = document.createElement("button");
   join.className = "party-invite-join";
-  join.textContent = "انضم";
+  join.textContent = "انضم للفريق";
   const no = document.createElement("button");
   no.className = "party-invite-no";
   no.textContent = "✕";

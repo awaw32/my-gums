@@ -17,6 +17,7 @@ import { IsometricSystem, DepthSorter } from "./isometric.js";
 import { SOLDIER_ROLES, sanitizeFormation, roleHitMultiplier, roleDodges } from "./army.js";
 import { getBossPhaseConfig, triggerBossPhase } from "./combat/epic-bosses.js";
 import { injectPartyMethods, injectPartyExtras } from "./world-party.js";
+import { injectSocialMethods } from "./world-social.js";
 import { injectModesMethods } from "./world-modes.js";
 import { injectMonstersMethods } from "./world-monsters.js";
 import { injectLootMethods } from "./world-loot.js";
@@ -1955,6 +1956,7 @@ export class WorldMap {
 
 injectPartyMethods(WorldMap);
 injectPartyExtras(WorldMap);
+injectSocialMethods(WorldMap);
 injectModesMethods(WorldMap);
 injectMonstersMethods(WorldMap);
 injectLootMethods(WorldMap);

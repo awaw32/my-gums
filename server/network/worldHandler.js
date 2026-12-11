@@ -58,7 +58,7 @@ const { createBrMatches } = require("../logic/brMatch");
 const { createVoiceRooms } = require("../logic/voiceSignal");
 const { startResearch, finishResearchNow, settleResearch, researchState } = require("../db/research");
 
-function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention }) {
+function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null }) {
 
   // مباريات المعركة الملكية النشطة: username → { matchId, startedAt } (من الخادم فقط)
   const activeBrMatches = new Map();
@@ -96,6 +96,21 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   const brMatches = createBrMatches();
   // 👥 حالة الحزب لكل أعضائه (أسماء الأعضاء + الكود)
   const partyMatch = createPartyMatch();
+  const PARTY_START_MODES = new Set(["horde", "extraction"]);
+  // 🤝 رسائل الأصدقاء (الحد: 8 رسائل كل 4 ثوانٍ لكل اتصال)
+  const FRIEND_MSG_TYPES = new Set(["friends_state_req", "player_search", "player_card_req", "friend_request", "friend_accept", "friend_decline", "friend_cancel", "friend_remove"]);
+  const friendRateOk = (ws) => {
+    const t = Date.now();
+    ws._friendTs = (ws._friendTs || []).filter((x) => t - x < 4000);
+    if (ws._friendTs.length >= 8) return false;
+    ws._friendTs.push(t);
+    return true;
+  };
+  const friendCtx = () => ({
+    isOnline: (n) => { const cl = worldClients.get(n); return !!cl && !cl._disconnectedAt; },
+    modeOf: (n) => worldClients.get(n)?.mode || "",
+    partyOf: (n) => worldClients.get(n)?.partyCode || null,
+  });
   const sendPartyState = (code) => {
     if (!code) return;
     const members = partyMembers(worldClients, code);
@@ -439,6 +454,18 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         }
         if (retention && ws.readyState === 1) {
           retention.onJoin(username, (obj) => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); });
+        }
+        // 🔢 رقم الهوية + 🤝 إخبار الأصدقاء المتصلين بدخولي
+        if (playerIds) {
+          const pid = playerIds.ensure(username);
+          if (pid && ws.readyState === 1) ws.send(JSON.stringify({ type: "my_pid", pid }));
+        }
+        if (friends) {
+          const pIn = memStore.get(username);
+          for (const f of (Array.isArray(pIn?.friends) ? pIn.friends : [])) sendTo(f, { type: "friend_online", username });
+          if (Array.isArray(pIn?.friendIn) && pIn.friendIn.length && ws.readyState === 1) {
+            ws.send(JSON.stringify({ type: "friend_requests_pending", count: friends.state(username).incoming.length }));
+          }
         }
         broadcastWorld();
         const joinMsg = JSON.stringify({ type: "player_joined", username });
@@ -1087,6 +1114,42 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
               ws.send(JSON.stringify({ type: "alliance_response", requestType: msg.type, ok: false, reason: "internal_error" }));
             }
           });
+      } else if (friends && FRIEND_MSG_TYPES.has(msg.type) && username) {
+        // 🤝 الأصدقاء والبحث وبطاقة اللاعب (server/logic/friends.js)
+        if (!friendRateOk(ws)) { sendTo(username, { type: "friend_result", ok: false, reason: "slow_down", action: msg.type }); return; }
+        const ctx = friendCtx();
+        const target = String(msg.to || msg.name || "").slice(0, 30);
+        if (msg.type === "friends_state_req") {
+          sendTo(username, { type: "friends_state", ...friends.state(username, ctx) });
+        } else if (msg.type === "player_search") {
+          sendTo(username, { type: "player_search_result", q: String(msg.q || "").slice(0, 30), list: friends.search(username, msg.q, ctx) });
+        } else if (msg.type === "player_card_req") {
+          const resolved = memStore.has(target) ? target : (playerIds?.usernameOf(target) || target);
+          if (!memStore.has(resolved)) { sendTo(username, { type: "player_card", username: target, missing: true }); return; }
+          const pData = memStore.get(resolved);
+          const tribe = pData?.allianceId ? (allianceManager?.getMyAlliance?.(resolved)?.name || "") : "";
+          sendTo(username, { type: "player_card", ...friends.summary(resolved, ctx), alliance: tribe || "", relation: friends.relation(username, resolved), kills: Math.floor(Number(pData?.kills) || 0) });
+        } else {
+          const act = { friend_request: friends.request, friend_accept: friends.accept, friend_decline: friends.decline, friend_cancel: friends.cancel, friend_remove: friends.remove }[msg.type];
+          const r = act(username, target);
+          sendTo(username, { type: "friend_result", action: msg.type, ...r });
+          if (r.ok) {
+            sendTo(username, { type: "friends_state", ...friends.state(username, ctx) });
+            const other = r.to;
+            if (msg.type === "friend_request" && r.status === "sent") sendTo(other, { type: "friend_request_received", from: username, pid: playerIds?.pidOf(username) || 0 });
+            if (r.status === "accepted") sendTo(other, { type: "friend_accepted", by: username });
+            if (worldClients.has(other)) sendTo(other, { type: "friends_state", ...friends.state(other, ctx) });
+          }
+        }
+      } else if (msg.type === "party_start_mode" && username) {
+        // 🚀 «ابدأ معًا»: عضو في الفريق يُدخل كل أعضائه نفس النمط
+        const c = worldClients.get(username);
+        const mode = String(msg.mode || "");
+        if (!c?.partyCode || !PARTY_START_MODES.has(mode)) return;
+        const t = Date.now();
+        if (c._partyStartAt && t - c._partyStartAt < 5000) return;
+        c._partyStartAt = t;
+        for (const m of partyMembers(worldClients, c.partyCode)) sendTo(m, { type: "party_mode_start", mode, by: username });
       } else if (msg.type === "party_create" && username) {
         const c = worldClients.get(username);
         if (!c) return;
@@ -1103,7 +1166,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           return;
         }
         if (c.partyCode !== code && members.length >= PARTY_JOIN_MAX) {
-          if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ type: "party_join_failed", reason: "الحزب ممتلئ" }));
+          if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ type: "party_join_failed", reason: "الفريق ممتلئ" }));
           return;
         }
         setParty(c, code);

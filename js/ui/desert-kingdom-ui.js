@@ -26,6 +26,7 @@ import { needAttr, setNeed } from "./resource-sources.js";
 import { SOLDIER_ROLES, UNIT_UNLOCKS, sanitizeFormation } from "../army.js";
 import { mountAvatarProfile, closeProfileModal } from "./player-profile.js";
 import { installRankingUI } from "./ranking-ui.js";
+import { installAllianceUI } from "./alliance-ui.js";
 
 const RES_ICON = {
   gold: "🪙",
@@ -1565,6 +1566,8 @@ export function injectDesertKingdomUI(GameUI) {
 
   // 🏆 المرتبة: لوحة بإطارات سداسية وصور اللاعبين الحقيقية، وكل سطر يفتح ملف اللاعب
   installRankingUI(GameUI, { powerHtml: renderPowerBreakdown, onBeforeOpen: closeWallet });
+  // 🛡️ التحالف: القبيلة · الأصدقاء · الغارات بنفس طابع المرتبة
+  installAllianceUI(GameUI);
 
   GameUI.prototype.buildRankingScreen = function () {
     const div = document.createElement("div");

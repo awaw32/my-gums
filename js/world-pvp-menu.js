@@ -59,7 +59,7 @@ export function injectPvPMenuMethods(WorldMap) {
       this._activeMode.onPlayerTap(otherPlayer);
       return;
     }
-    if (this._pvpDisabled) return;
+    // حتى حيث الهجوم معطّل تُفتح البطاقة (إضافة صديق/الملف) وزر الهجوم معطّل فيها
     showPvPMenu(this, otherPlayer);
   };
 

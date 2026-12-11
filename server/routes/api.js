@@ -10,7 +10,7 @@ const { sanitizePlayerData } = require("../validation/player");
  * لكن قبولها كان يسمح بإرجاع تاريخ آخر استلام يومي لاستلامه مرارًا، أو ادعاء
  * فتح المسار المميز وامتلاك أشكال لم تُفتح.
  */
-const SERVER_OWNED_SAVE_KEYS = new Set(["dailyLogin", "seasonPass", "cosmetics"]);
+const SERVER_OWNED_SAVE_KEYS = new Set(["dailyLogin", "seasonPass", "cosmetics", "pid", "friends", "friendIn", "friendOut"]);
 const { recordEconomyEvent, getIdempotentResult, saveIdempotentResult } = require("../logic/economyAudit");
 const { computeServerOfflineRewards } = require("../logic/offlineRewards");
 const { buyInvestment, collectInvestments, upgradeTreeTrack } = require("../logic/investmentServer");
@@ -97,7 +97,7 @@ setInterval(() => {
 
 const PROFILE_ROUTE_RE = /^\/api\/(?:profile|avatar)\/[^/]+$|^\/api\/players\/[^/]+\/(?:avatar|profile)$/;
 
-function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, markDirty, BUILDING_DEFS, TICK_MS, claimReward, analytics, achievementRewards, onSessionRevoked, worldClients, allianceMemStore, avatarStore }) {
+function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, markDirty, BUILDING_DEFS, TICK_MS, claimReward, analytics, achievementRewards, onSessionRevoked, worldClients, allianceMemStore, avatarStore, playerIds }) {
   // 👤 ملف اللاعب العام + صورة البروفايل (server/logic/playerProfile.js)
   const { createProfileRoutes, createAvatarStore, avatarFields } = require("../logic/playerProfile");
   const { verifyToken: _verifyToken, isTokenCurrent: _isTokenCurrent } = require("../network/auth");
@@ -107,6 +107,8 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
     avatarStore: avatarStore || createAvatarStore(databaseHelper?.getSqliteDb?.() || null),
     getAllianceName: (id) => (id && allianceMemStore?.get(id)?.name) || "",
     isOnline: (name) => !!worldClients?.has(name),
+    getPid: (name) => playerIds?.ensure(name) || 0,
+    resolvePid: (q) => playerIds?.usernameOf(q) || null,
   });
 
   return async function handleApiRequest(req, res) {

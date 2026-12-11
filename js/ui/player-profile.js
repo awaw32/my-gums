@@ -28,14 +28,10 @@ export function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c] || c));
 }
 
-export function playerDisplayId(username) {
-  const s = String(username || "guest");
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return `DK-${(h >>> 0).toString(36).toUpperCase().padStart(6, "0").slice(0, 6)}`;
+/** رقم الهوية للعرض: 8 أرقام فقط مقسومة للقراءة (4821 7730) — يعطيه الخادم */
+export function playerDisplayId(pid) {
+  const d = String(Number(pid) || "");
+  return /^\d{8}$/.test(d) ? `${d.slice(0, 4)} ${d.slice(4)}` : "";
 }
 
 const ART = "assets/images/ui/profile/";
@@ -206,6 +202,7 @@ function mergeSelf(ui, server) {
     gender: prefs.gender,
     bio: prefs.bio,
     online: true,
+    pid: server?.pid || ui?.world?.myPid || 0,
     village: ui?.village?.currentVillage?.name || "",
     xp: Math.floor(eco?.xp || 0),
     nextXp: Math.max(1, Math.floor(eco?.nextLevelXp || 100)),
@@ -219,6 +216,14 @@ function lastSeenText(ts) {
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `آخر ظهور قبل ${hours} ساعة`;
   return `آخر ظهور قبل ${Math.floor(hours / 24)} يوم`;
+}
+
+function friendBtn(p) {
+  if (p.relation === "friend") return `<span class="pp-edit-btn pp-friend is-on">✓ صديقك</span>`;
+  if (p.relation === "outgoing") return `<span class="pp-edit-btn pp-friend">⏳ أُرسل الطلب</span>`;
+  if (p.relation === "incoming") return `<button type="button" class="pp-edit-btn pp-friend" data-act="friend-accept">✓ اقبل صداقته</button>`;
+  if (p.relation === "none") return `<button type="button" class="pp-edit-btn pp-friend" data-act="friend-add">➕ أضف صديقًا</button>`;
+  return "";
 }
 
 function renderProfile(ui, p, { isSelf, loading, powerHtml }) {
@@ -274,7 +279,7 @@ function renderProfile(ui, p, { isSelf, loading, powerHtml }) {
         <div class="pp-topbar">
           <button type="button" class="pp-icon-btn" data-act="close" aria-label="إغلاق">✕</button>
           <span class="pp-brand">ملك الصحراء</span>
-          <button type="button" class="pp-icon-btn" data-act="copy" aria-label="نسخ المعرّف">📋</button>
+          <button type="button" class="pp-icon-btn" data-act="copy" aria-label="نسخ رقم الهوية">📋</button>
         </div>
         <div class="pp-hero-info">
           <div class="pp-name-row">
@@ -283,7 +288,7 @@ function renderProfile(ui, p, { isSelf, loading, powerHtml }) {
           </div>
           <div class="pp-sub">
             ${title}
-            <span class="pp-id" dir="ltr">#${playerDisplayId(p.username)}</span>
+            ${p.pid ? `<button type="button" class="pp-id" data-act="copy" dir="ltr" title="نسخ رقم الهوية">ID ${playerDisplayId(p.pid)}</button>` : ""}
             ${status}
           </div>
           ${p.bio ? `<p class="pp-bio" data-no-tr>${esc(p.bio)}</p>` : ""}
@@ -295,7 +300,7 @@ function renderProfile(ui, p, { isSelf, loading, powerHtml }) {
         <div class="pp-stat"><b>${formatCompact(p.power || 0)}</b><span>القوة</span></div>
         <div class="pp-stat"><b>${p.rank ? `#${formatNumber(p.rank)}` : "—"}</b><span>المرتبة</span></div>
         <div class="pp-stat"><b>${formatCompact(p.kills || 0)}</b><span>القتلات</span></div>
-        ${isSelf ? `<button type="button" class="pp-edit-btn" data-act="edit">✎ تعديل ملفي</button>` : ""}
+        ${isSelf ? `<button type="button" class="pp-edit-btn" data-act="edit">✎ تعديل ملفي</button>` : friendBtn(p)}
       </section>
       ${loading ? `<div class="pp-loading">⏳ جاري التحميل...</div>` : ""}
 
@@ -345,9 +350,12 @@ export function openPlayerProfile(ui, username, opts = {}) {
     const act = e.target.closest?.("[data-act]")?.dataset.act;
     if (act === "close") closeProfileModal();
     else if (act === "copy") {
-      const pid = playerDisplayId(username);
-      try { await navigator.clipboard?.writeText(username); } catch { /* تجاهل */ }
-      ui?.showNotification?.(`📋 تم نسخ معرّف اللاعب: ${username} (#${pid})`);
+      const pid = data.pid || (isSelf ? ui?.world?.myPid : 0);
+      try { await navigator.clipboard?.writeText(String(pid || username)); } catch { /* تجاهل */ }
+      ui?.showNotification?.(pid ? `📋 نُسخ رقم ${username}: ${playerDisplayId(pid)}` : `📋 نُسخ الاسم: ${username}`);
+    } else if (act === "friend-add" || act === "friend-accept") {
+      ui?.world?.friendAction?.(act === "friend-add" ? "friend_request" : "friend_accept", username);
+      e.target.closest("button").disabled = true;
     } else if (act === "edit") openEditSheet(ui, () => { data = mergeSelf(ui, myCache); paint(); });
     else if (act === "all-ach") { closeProfileModal(); ui?.showScreen?.("achievements"); }
   });
@@ -359,9 +367,21 @@ export function openPlayerProfile(ui, username, opts = {}) {
   document.body.appendChild(overlay);
   paint();
 
+  // 🤝 زر الصداقة في ملف غيري: العلاقة من الخادم (player_card)
+  const store = ui?.world?.store;
+  if (!isSelf && store?.on) {
+    const unsub = store.on("playerCard", (card) => {
+      if (!overlay.isConnected) { unsub?.(); return; }
+      if (card?.username !== username) return;
+      data = { ...data, relation: card.relation, pid: data.pid || card.pid };
+      paint();
+    });
+    ui.world.requestPlayerCard?.(username);
+  }
+
   networkManager.get(`/api/profile/${encodeURIComponent(username)}`, { timeout: 6000, retries: 1 })
     .then((prof) => {
-      if (isSelf) { myCache = prof; data = mergeSelf(ui, prof); } else data = prof;
+      if (isSelf) { myCache = prof; data = mergeSelf(ui, prof); } else data = { ...prof, relation: data.relation, pid: prof.pid || data.pid };
     })
     .catch(() => {
       if (!isSelf) data = { ...data, missing: true };
