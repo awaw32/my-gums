@@ -161,8 +161,23 @@ const EMOJI_ICON = {
   '🗼': ICONS + 'tower.webp',
   '🏟': ICONS + 'arena.webp',
   '🌍': ICONS + 'world.webp',
-  '🎓': ICONS + 'turban.webp',
   '📯': ICONS + 'horn.webp',
+  // ── ورقة «متفرقات» ──
+  '📈': ICONS + 'chart.webp',
+  '⚖': ICONS + 'scales.webp',
+  '🔮': ICONS + 'crystal_ball.webp',
+  '🔭': ICONS + 'telescope.webp',
+  '👁': ICONS + 'eye.webp',
+  '⚗': ICONS + 'alembic.webp',
+  '🎨': ICONS + 'palette.webp',
+  '🎲': ICONS + 'dice.webp',
+  '🎓': ICONS + 'turban_scholar.webp',
+  '🔔': ICONS + 'bell.webp',
+  '🎵': ICONS + 'music.webp',
+  '🔗': ICONS + 'chain.webp',
+  '✉': ICONS + 'letter.webp',
+  '🏳': ICONS + 'flag_white.webp',
+  '🏴': ICONS + 'banner_black.webp',
 };
 
 /** هل لهذا الإيموجي صورة؟ */
