@@ -151,67 +151,7 @@
   cursor: pointer; touch-action: manipulation; width: 200px; max-width: 90vw;
 }
 
-/* ====== Offline Rewards Popup ====== */
-.offline-rewards-popup {
-  position: fixed; inset: 0; z-index: 2500;
-  display: flex; align-items: center; justify-content: center;
-  background: rgba(0,0,0,0.6);
-  animation: fadeIn 0.3s ease;
-}
-.offline-rewards-card {
-  background: var(--bg-card);
-  border: 2px solid var(--gold);
-  border-radius: 20px;
-  padding: 28px 24px;
-  max-width: 380px;
-  width: 90%;
-  text-align: center;
-  box-shadow: 0 8px 32px rgba(212,160,23,0.25);
-  animation: slideUp 0.4s ease;
-}
-.offline-rewards-icon { font-size: 3rem; margin-bottom: 8px; }
-.offline-rewards-title {
-  font-family: 'Amiri', serif;
-  font-size: 1.5rem;
-  color: var(--accent-red);
-  margin-bottom: 4px;
-}
-.offline-rewards-sub {
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  margin-bottom: 16px;
-}
-.offline-rewards-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 18px;
-}
-.offline-reward-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 12px;
-  background: var(--bg-surface);
-  border-radius: 10px;
-  border: 1px solid var(--border-light);
-  font-size: 0.85rem;
-}
-.offline-reward-item .reward-icon { font-size: 1.1rem; }
-.offline-reward-item .reward-label { color: var(--text-secondary); flex: 1; margin-right: 8px; }
-.offline-reward-item .reward-amount { font-weight: 700; color: var(--gold); }
-.offline-claim-btn {
-  background: var(--gold);
-  color: #fff;
-  font-weight: 700;
-  font-size: 1rem;
-  padding: 12px 32px;
-  border-radius: 14px;
-  border: none;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-.offline-claim-btn:hover { background: var(--gold-dim); }
+/* نافذة «مرحبًا بعودتك»: css/style-14-profile.css */
 
 /* ====== Hero Panel ====== */
 .hero-panel {

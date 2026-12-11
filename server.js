@@ -317,6 +317,7 @@ const handleApiRequest = createApiRoutes({
   databaseHelper, memStore, Player, getDefaultPlayer, markDirty,
   BUILDING_DEFS, TICK_MS, claimReward, analytics, achievementRewards,
   onSessionRevoked: revokeUserWorldSockets,
+  worldClients, allianceMemStore,
 });
 
 server.on("request", async (req, res) => {

@@ -647,23 +647,23 @@ async function init() {
       }
 
       if (rewardsList) {
-        rewardsList.innerHTML = "";
-        if (villageCash > 0) {
-          rewardsList.innerHTML += `<div class="offline-reward-item"><span class="reward-icon">💵</span><span class="reward-label">دخل القرية</span><span class="reward-amount">+${villageCash.toLocaleString()}</span></div>`;
-        }
-        if (oasisGold > 0) {
-          rewardsList.innerHTML += `<div class="offline-reward-item"><span class="reward-icon">🪙</span><span class="reward-label">ذهب الواحات</span><span class="reward-amount">+${oasisGold.toLocaleString()}</span></div>`;
-        }
-        const MATERIAL_LABELS = { water: ["💧", "ماء المضخة"], leather: ["🟫", "جلود"], copper: ["🟠", "نحاس المنجم"], herbs: ["🌿", "أعشاب الواحات"] };
+        // صفوف واضحة: أيقونة المورد الحقيقية + اسم داكن مقروء + رقم كبير (أخضر للدخل، أحمر للاستهلاك)
+        const RES_IMG = "assets/images/resources/";
+        const rows = [];
+        const addRow = (img, label, n, cost = false) => {
+          rows.push(`<div class="offline-reward-item${cost ? " is-cost" : ""}" style="--i:${rows.length}"><span class="reward-icon"><img src="${img}" alt=""></span><span class="reward-label">${label}</span><span class="reward-amount">${cost ? "−" : "+"}${n.toLocaleString()}</span></div>`);
+        };
+        if (villageCash > 0) addRow(RES_IMG + "money_32.png", "دخل القرية", villageCash);
+        if (oasisGold > 0) addRow(RES_IMG + "gold_32.png", "ذهب الواحات", oasisGold);
+        const MATERIAL_LABELS = { water: ["water_32_hd.png", "ماء المضخة"], leather: ["leather_32_hd.png", "جلود"], copper: ["copper_32_hd.png", "نحاس المنجم"], herbs: ["herbs_32_hd.png", "أعشاب الواحات"] };
         for (const [res, amount] of Object.entries(offlineMaterials)) {
           const label = MATERIAL_LABELS[res];
           const n = Number(amount) || 0;
           if (!label || n <= 0) continue;
-          rewardsList.innerHTML += `<div class="offline-reward-item"><span class="reward-icon">${label[0]}</span><span class="reward-label">${label[1]}</span><span class="reward-amount">+${n.toLocaleString()}</span></div>`;
+          addRow(RES_IMG + label[0], label[1], n);
         }
-        if (armyFood > 0) {
-          rewardsList.innerHTML += `<div class="offline-reward-item"><span class="reward-icon">🌾</span><span class="reward-label">استهلاك الجيش</span><span class="reward-amount">-${armyFood.toLocaleString()}</span></div>`;
-        }
+        if (armyFood > 0) addRow(RES_IMG + "food_32.png", "طعام أكله الجيش", armyFood, true);
+        rewardsList.innerHTML = rows.join("");
       }
 
       if (offlinePopup) {

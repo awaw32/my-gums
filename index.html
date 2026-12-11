@@ -112,6 +112,7 @@
     <link rel="stylesheet" href="css/style-10-screens.css" />
     <link rel="stylesheet" href="css/style-12-hud.css" />
     <link rel="stylesheet" href="css/style-13-retention.css" />
+    <link rel="stylesheet" href="css/style-14-profile.css" />
   <link rel="icon" type="image/png" href="assets/images/icons/favicon-64.png">
   <link rel="preload" as="image" href="assets/images/bg/splash-poster.webp" type="image/webp">
   <!-- 🛡️ Safari على iOS لا يدعم SVG لـ apple-touch-icon تحديداً (بعكس favicon
@@ -384,13 +385,16 @@
     <div id="notification-container" class="notification-container"></div>
 
     <!-- Offline Rewards Popup -->
-    <div id="offline-rewards-popup" class="offline-rewards-popup hidden">
+    <div id="offline-rewards-popup" class="offline-rewards-popup hidden" role="dialog" aria-modal="true" aria-labelledby="offline-rewards-title">
       <div class="offline-rewards-card">
-        <div class="offline-rewards-icon">🌙</div>
-        <h2 class="offline-rewards-title">مرحباً بعودتك!</h2>
-        <p class="offline-rewards-sub" id="offline-time-text">لقد غبت عن القرية</p>
-        <div class="offline-rewards-list" id="offline-rewards-list"></div>
-        <button id="offline-claim-btn" class="offline-claim-btn">جمع المكافآت</button>
+        <div class="offline-rewards-sky" aria-hidden="true"></div>
+        <div class="offline-rewards-body">
+          <h2 class="offline-rewards-title" id="offline-rewards-title">مرحباً بعودتك يا قائد!</h2>
+          <p class="offline-rewards-sub" id="offline-time-text">لقد غبت عن القرية</p>
+          <div class="offline-rewards-caption"><span>ما جمعته مملكتك في غيابك</span></div>
+          <div class="offline-rewards-list" id="offline-rewards-list"></div>
+          <button id="offline-claim-btn" class="offline-claim-btn">جمع المكافآت</button>
+        </div>
       </div>
     </div>
 

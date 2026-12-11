@@ -95,7 +95,19 @@ setInterval(() => {
   }
 }, LIMITER_CLEANUP_INTERVAL_MS).unref();
 
-function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, markDirty, BUILDING_DEFS, TICK_MS, claimReward, analytics, achievementRewards, onSessionRevoked }) {
+const PROFILE_ROUTE_RE = /^\/api\/(?:profile|avatar)\/[^/]+$|^\/api\/players\/[^/]+\/(?:avatar|profile)$/;
+
+function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, markDirty, BUILDING_DEFS, TICK_MS, claimReward, analytics, achievementRewards, onSessionRevoked, worldClients, allianceMemStore, avatarStore }) {
+  // 👤 ملف اللاعب العام + صورة البروفايل (server/logic/playerProfile.js)
+  const { createProfileRoutes, createAvatarStore, avatarFields } = require("../logic/playerProfile");
+  const { verifyToken: _verifyToken, isTokenCurrent: _isTokenCurrent } = require("../network/auth");
+  const handleProfileRoutes = createProfileRoutes({
+    memStore, markDirty,
+    verifyToken: _verifyToken, isTokenCurrent: _isTokenCurrent,
+    avatarStore: avatarStore || createAvatarStore(databaseHelper?.getSqliteDb?.() || null),
+    getAllianceName: (id) => (id && allianceMemStore?.get(id)?.name) || "",
+    isOnline: (name) => !!worldClients?.has(name),
+  });
 
   return async function handleApiRequest(req, res) {
     if (req.headers.upgrade === "websocket") return false;
@@ -143,6 +155,9 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       res.writeHead(204); res.end(); return true;
     }
 
+    // فحص متزامن أولًا: بقية المسارات (مثل تسجيل الدخول) لا تنتظر أي await
+    if (PROFILE_ROUTE_RE.test(String(req.url || "").split("?")[0]) && await handleProfileRoutes(req, res)) return true;
+
     // ═══════════════════════════════════════════════════════════════
     //  🛡️ تسجيل الدخول + إنشاء حساب (مع كلمة مرور حقيقية)
     //  ═══════════════════════════════════════════════════════════════
@@ -162,7 +177,8 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       } else if (loginCount > 5) {
         res.writeHead(429, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: "محاولات كثيرة جداً. انتظر دقيقة." }));
-        return;
+        // true: كان return فارغًا فيكمل الطلب للخادم الثابت ويكتب ترويسات مرتين → انهيار العملية
+        return true;
       } else {
         loginLimiters.set(ip + "_count", loginCount);
       }
@@ -885,6 +901,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       kills: p.kills || 0,
       level: p.level || 1,
       oases: Array.isArray(p.oases) ? p.oases.length : (p.oases || 0),
+      ...avatarFields(p),
     });
 
     if (req.url.startsWith("/api/leaderboard") && req.method === "GET") {
@@ -895,11 +912,11 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       if (sortBy === "season") {
         const key = Math.floor(Date.now() / (30 * 24 * 60 * 60 * 1000));
         const source = databaseHelper.mongoConnected
-          ? await Player.find({}, { username: 1, warSeason: 1, isGuest: 1, level: 1, _id: 0 }).lean().catch(() => [])
+          ? await Player.find({}, { username: 1, warSeason: 1, isGuest: 1, level: 1, profile: 1, avatarV: 1, _id: 0 }).lean().catch(() => [])
           : Array.from(memStore.values());
         const sorted = source
           .filter(rankable)
-          .map(p => ({ username: p.username, value: p.warSeason?.key === key ? Math.floor(Number(p.warSeason.points) || 0) : 0 }))
+          .map(p => ({ username: p.username, level: p.level || 1, value: p.warSeason?.key === key ? Math.floor(Number(p.warSeason.points) || 0) : 0, ...avatarFields(p) }))
           .filter(p => p.username && p.value > 0)
           .sort((a, b) => b.value - a.value)
           .slice(0, 20);
@@ -911,11 +928,11 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       // ⚔️ أبطال أنماط الحرب: أفضل رقم يسجله الخادم (pveModeRewards → modeBests)
       if (sortBy === "horde" || sortBy === "cave" || sortBy === "extraction") {
         const source = databaseHelper.mongoConnected
-          ? await Player.find({}, { username: 1, modeBests: 1, isGuest: 1, level: 1, _id: 0 }).lean().catch(() => [])
+          ? await Player.find({}, { username: 1, modeBests: 1, isGuest: 1, level: 1, profile: 1, avatarV: 1, _id: 0 }).lean().catch(() => [])
           : Array.from(memStore.values());
         const sorted = source
           .filter(rankable)
-          .map(p => ({ username: p.username, value: Math.floor(Number(p.modeBests?.[sortBy]) || 0) }))
+          .map(p => ({ username: p.username, level: p.level || 1, value: Math.floor(Number(p.modeBests?.[sortBy]) || 0), ...avatarFields(p) }))
           .filter(p => p.username && p.value > 0)
           .sort((a, b) => b.value - a.value)
           .slice(0, 20);
@@ -929,11 +946,11 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
         const nowWeek = Math.floor(Date.now() / (7 * 24 * 3600 * 1000));
         const weeklyValue = (p) => (p.weekKey === nowWeek ? (p.weeklyKills || 0) : 0);
         const source = databaseHelper.mongoConnected
-          ? await Player.find({}, { username: 1, weeklyKills: 1, weekKey: 1, army_power: 1, isGuest: 1, level: 1, _id: 0 }).lean().catch(() => [])
+          ? await Player.find({}, { username: 1, weeklyKills: 1, weekKey: 1, army_power: 1, isGuest: 1, level: 1, profile: 1, avatarV: 1, _id: 0 }).lean().catch(() => [])
           : Array.from(memStore.values());
         const sorted = source
           .filter(rankable)
-          .map(p => ({ username: p.username, weeklyKills: weeklyValue(p), army_power: p.army_power || 0 }))
+          .map(p => ({ username: p.username, level: p.level || 1, weeklyKills: weeklyValue(p), army_power: p.army_power || 0, ...avatarFields(p) }))
           .sort((a, b) => b.weeklyKills - a.weeklyKills)
           .slice(0, 50);
         res.writeHead(200, { "Content-Type": "application/json" });
@@ -953,7 +970,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
         return true;
       }
       try {
-        const projection = { username: 1, _id: 0, army_power: 1, cash: 1, kills: 1, level: 1, oases: 1, isGuest: 1 };
+        const projection = { username: 1, _id: 0, army_power: 1, cash: 1, kills: 1, level: 1, oases: 1, isGuest: 1, profile: 1, avatarV: 1 };
         const entries = await Player.find({}, projection)
           .sort({ [sortField]: -1 })
           .limit(150)
