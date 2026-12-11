@@ -1850,7 +1850,9 @@ export class WorldMap {
       }
 
       this.sessionStats.kills++;
-      this._sendWS({ type: "monster_killed", id: monster.id });
+      // وحوش أنماط الحرب محلية: إرسالها كان يُظهر «المنطقة الآمنة — اخرج منها للقتال»
+      // (القائد في وسط خريطة النمط = واحة العالم عند الخادم)، وقد يضرب وحش العالم ذا الرقم نفسه
+      if (!this._activeMode) this._sendWS({ type: "monster_killed", id: monster.id });
 
       spawnMonsterDeathEffect(this, monster);
       if (this.engine) this.engine.shake(monster.isBoss ? 12 : 4, monster.isBoss ? 0.3 : 0.15);
