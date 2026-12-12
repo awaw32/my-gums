@@ -17,6 +17,7 @@ const COPIES = [
   ["config", `${DIST}/config`, { recursive: true }],
   ["sw.js", `${DIST}/sw.js`],
   ["assets/images", `${DIST}/assets/images`, { recursive: true }],
+  ["assets/audio", `${DIST}/assets/audio`, { recursive: true }],
   ["img", `${DIST}/img`, { recursive: true }],
   ["privacy.html", `${DIST}/privacy.html`],
   ["terms.html", `${DIST}/terms.html`],

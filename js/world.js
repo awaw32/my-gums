@@ -1,4 +1,6 @@
 import { GameEngine } from "./engine.js";
+import { pushSnap, sampleSnap, TELEPORT_DIST, SERVER_TIMED_DELAY, SERVER_TIMED_EXTRAPOLATE } from "./net-interp.js";
+import { updateRemoteTroops, updateMyUnitInPvP } from "./combat/remote-army.js";
 import {
   initCollisionGrid,
   markObstacle,
@@ -494,9 +496,13 @@ export class WorldMap {
 
   // حركة سلسة للوحوش (تُستدعى من updateMonstersAI)
   _lerpMonsterPositions(dt) {
-    const lerp = Math.min(1, dt * 10);
+    const lerp = Math.min(1, dt * 12);
+    const now = performance.now();
     for (const m of this.monsters) {
       if (m._targetX == null || m._targetY == null) continue;
+      // هدف مستوفى بين لقطات الخادم: يتحرك بسلاسة بدل القفز كل رسالة
+      const at = m._snaps && m.alive ? sampleSnap(m, now) : null;
+      if (at) { m._targetX = at.x; m._targetY = at.y; }
       if (m.alive) {
         const dx = m._targetX - m.x;
         m.x += dx * lerp;
@@ -518,7 +524,7 @@ export class WorldMap {
     return closest;
   }
 
-  resolvePvP(target, iWon) {
+  resolvePvP(target, iWon, serverResult = null) {
     const tgt = target || this._pvpAttackTarget;
     if (!tgt) return;
 
@@ -619,11 +625,18 @@ export class WorldMap {
       ts: Date.now(),
     };
 
-    this._sendWS({
-      type: "resolve_pvp",
-      target: tgt.username,
-      myPower: myEffective,
-    });
+    if (serverResult) {
+      // الخادم حسم المعركة مسبقًا (أُرسل resolve_pvp عند بدء الاشتباك): نمرر نتيجته
+      // للمعالج المعتاد فيصالح ما طُبّق محليًا دون إرسال ثانٍ يُحسب مرتين
+      const replay = { ...serverResult, _replayed: true };
+      setTimeout(() => this.netSync?._handleMessage?.(replay), 0);
+    } else {
+      this._sendWS({
+        type: "resolve_pvp",
+        target: tgt.username,
+        myPower: myEffective,
+      });
+    }
 
     const newArmyPower = this.economy ? Math.max(500, Math.floor((this.economy.power || 5000))) : 5000;
     try {
@@ -913,18 +926,26 @@ export class WorldMap {
   }
 
   updateOtherPlayers(dt) {
+    const now = performance.now();
     for (const [, p] of this.otherPlayers) {
       // 🚪 قفزة بعيدة (إحياء/تبديل وضع): ننقله مباشرة بدل أن ينزلق عبر الخريطة
-      if (Math.hypot(p.targetX - p.x, p.targetY - p.y) > 400) {
+      if (Math.hypot(p.targetX - p.x, p.targetY - p.y) > TELEPORT_DIST) {
         p.x = p.targetX;
         p.y = p.targetY;
+        if (p._snaps) p._snaps.length = 0;
+        pushSnap(p, p.x, p.y, now);
         continue;
       }
-      const lerp = Math.min(1, dt * 10);
-      const dx = p.targetX - p.x;
-      if (Math.abs(dx) > 1) p.facing = dx >= 0 ? 1 : -1;
-      p.x += dx * lerp;
-      p.y += (p.targetY - p.y) * lerp;
+      // 🎞️ استيفاء بين لقطات الخادم بسرعة ثابتة (net-interp.js) بدل الاندفاع نحو آخر موضع
+      const at = p._serverTimed
+        ? sampleSnap(p, now, SERVER_TIMED_DELAY, SERVER_TIMED_EXTRAPOLATE)
+        : sampleSnap(p, now);
+      const tx = at ? at.x : p.targetX, ty = at ? at.y : p.targetY;
+      const dx = tx - p.x;
+      if (Math.abs(dx) > 0.6) p.facing = dx >= 0 ? 1 : -1;
+      p.x = tx;
+      p.y = ty;
+      updateRemoteTroops(this, p, dt);
     }
   }
 
@@ -1637,10 +1658,19 @@ export class WorldMap {
         const atkRange = unit.attackRange || 25;
 
         if (dist > atkRange) {
+          // 🛡️ كل جندي يتجه لمكانه حول الوحش (حلقة) بدل أن يتكدس الجيش كله في نقطة واحدة
+          const fx = unit.fighting;
+          const slotA = (i / Math.max(1, this.armyUnits.length)) * Math.PI * 2 + (fx._slotSeed ?? (fx._slotSeed = Math.random() * 6.28));
+          const slotR = Math.min(atkRange * 0.85, (fx.radius || 16) + 10);
+          const sx = fx.x + Math.cos(slotA) * slotR - unit.x;
+          const sy = fx.y + Math.sin(slotA) * slotR * 0.7 - unit.y;
+          const sd = Math.hypot(sx, sy) || 1;
           unit.facing = dx >= 0 ? 1 : -1;
-          unit.x += (dx / dist) * unit.speed * dt;
-          unit.y += (dy / dist) * unit.speed * dt;
+          const step = Math.min(sd, unit.speed * dt);
+          unit.x += (sx / sd) * step;
+          unit.y += (sy / sd) * step;
         } else {
+          unit.facing = dx >= 0 ? 1 : -1;
           unit.attackCD -= dt;
           if (unit.attackCD <= 0) {
             const crit = this._rollCrit();
@@ -1654,6 +1684,9 @@ export class WorldMap {
         }
         continue;
       }
+
+      // ⚔️ في مواجهة لاعب آخر: الجنود الأحرار يندفعون نحو جيشه ويضربون (بصري؛ النتيجة من حلقة PvP)
+      if (this._isPvPEngaged && this._pvpAttackTarget && updateMyUnitInPvP(this, unit, i, dt)) continue;
 
       // ── Leader Following (سلس بلا اهتزاز) ──
       const delay = (i + 1) * 3 + 2;

@@ -1,4 +1,3 @@
-import { getVisualTroopCount, getTroopFormation } from "./combat/troop-visuals.js";
 import { drawWeaponGlow, drawWeaponStarIcons } from "./combat/weapon-visuals.js";
 import { spriteFactory, SpriteFactory } from "./sprite-factory.js";
 import { stepMotion, getPose, applyPose } from "./combat/entity-motion.js";
@@ -180,6 +179,8 @@ export function injectEntitiesMethods(WorldMap) {
     for (const [, p] of this.otherPlayers) {
       if (!this._isEntityVisible(p.x, p.y, (p.radius || 20) + 100)) continue;
       ds.add(p.x, p.y, (c) => this._drawOtherPlayerEntity(c, p));
+      // ⚔️ جنوده كيانات مستقلة بعمقها الخاص (يمشون خلفه ويندفعون للقتال)
+      for (const t of p._troops || []) ds.add(t.x, t.y, (c) => this._drawRemoteTroop(c, p, t));
     }
 
     // إضافة قطاع الطرق (BR)
@@ -451,6 +452,27 @@ export function injectEntitiesMethods(WorldMap) {
     ctx.restore();
   };
 
+  /** ⚔️ جندي من جيش لاعب آخر (js/combat/remote-army.js يحرّكه) */
+  WorldMap.prototype._drawRemoteTroop = function (ctx, p, t) {
+    const tp = this._poseFor(t, 10, "soldier-enemy");
+    ctx.save();
+    ctx.translate(t.x, t.y);
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.beginPath();
+    ctx.ellipse(0, 5, 6 * tp.shadow, 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    this._drawFootDust?.(ctx, t, 4, 0.6);
+    ctx.save();
+    applyPose(ctx, tp, 4);
+    const drew = this._drawMapSprite?.(ctx, "soldier-enemy", 28, 4, tp.flash, t);
+    ctx.restore();
+    if (!drew) {
+      ctx.scale(t.facing || 1, 1);
+      this._drawSprite(ctx, "soldier-enemy", p.color + "99", 8);
+    }
+    ctx.restore();
+  };
+
   /**
    * رسم لاعب آخر
    */
@@ -459,36 +481,6 @@ export function injectEntitiesMethods(WorldMap) {
     // 🎬 نحسب حالة الحركة مرة واحدة للاعب الآخر ونشاركها مع جنوده الشبحيين
     // (يتحركون معاً أصلاً)، لتفادي تضارب تتبّع "آخر موضع" عند استدعائها مرتين
     const animState = this._getAnimState(p, false);
-
-    // جيش اللاعب الآخر
-    const armyPower = p.army_power || 0;
-    const armyCount = getVisualTroopCount(armyPower);
-    for (let i = 0; i < armyCount; i++) {
-      const pos = getTroopFormation(i, armyCount);
-      ctx.save();
-      ctx.translate(p.x + pos.ox, p.y + pos.oy);
-      ctx.fillStyle = "rgba(0,0,0,0.25)";
-      ctx.beginPath();
-      ctx.ellipse(0, 5, 6, 2, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // الجنود يمشون بخطوة قائدهم مع إزاحة طور بسيطة لكل جندي فلا يقفزون معًا
-      const walk = p._mo ? Math.min(1, p._mo.speed / 35) : 0;
-      const bob = Math.abs(Math.sin((p._mo?.phase || 0) + i * 1.3)) * 2.2 * walk;
-      ctx.translate(0, -bob);
-      ctx.rotate(Math.sin((p._mo?.phase || 0) + i * 1.3) * 0.06 * walk);
-      ctx.scale(p._mo ? Math.sign(p._mo.face || 1) * Math.max(0.18, Math.abs(p._mo.face)) : (p.facing || 1), 1);
-      // 🎞️ إطار مشي لكل جندي بإزاحة طور عن جاره، أو وقوف
-      const troopFrame = walk > 0.3 ? (Math.floor(((p._mo?.phase || 0) + i * 1.3) / (Math.PI / 2)) % 4 + 4) % 4 : 4;
-      const drewTroop = this._drawMapSprite?.(ctx, "soldier-enemy", 28, 4, 0, { frame: troopFrame });
-      if (drewTroop) {
-        // رُسم الجندي
-      } else if (useSprites) {
-        spriteFactory.draw(ctx, "soldier", 0, 0, "S", animState, this._spriteFrame, 0.7, false);
-      } else {
-        this._drawSprite(ctx, "soldier-enemy", p.color + "99", 8);
-      }
-      ctx.restore();
-    }
 
     // حليف (حزب/غارة) بعباءة زرقاء، وغيره قائد عدو
     const isAllyLeader = (this.partyMembers || []).includes(p.username) || this._raidAllies?.has(p.username) || this._coopMates?.has?.(p.username);

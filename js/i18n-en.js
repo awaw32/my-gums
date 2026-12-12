@@ -3428,4 +3428,5 @@ export default {
 "جولات في أنماط الحرب": "war mode runs",
 "جوائز موسم الحرب التي بلغتها": "War season rewards you reached",
 "صار الموسم واحدًا": "there is now one season",
+"لا قتال بين اللاعبين هنا": "no player fights here",
 };

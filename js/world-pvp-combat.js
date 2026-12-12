@@ -1,6 +1,22 @@
-import { computePvPDamage } from "./combat-engine.js";
+import { computePvPDamage, computePlayerMaxHp, computePlayerDamage } from "./combat-engine.js";
 import { kickAttack, kickHit } from "./combat/entity-motion.js";
+import { playChargeCry } from "./combat/remote-army.js";
 import { spawnPvPParticles, updatePvPParticles, drawPvPParticles, spawnHitEffect } from "./combat/combat-effects.js";
+
+// مطابق لـ PVP_ARMY_HP_FACTOR في server/logic/combatResolver.js: الجيش يحمل الضربات
+// فتستمر المعركة المتكافئة ~5 جولات (≈4 ثوانٍ مرئية) بدل الحسم من الضربة الأولى
+export const PVP_ARMY_HP_FACTOR = 0.3;
+const PVP_HIT_FACTOR = 0.6;
+
+/** تقدير معركة الخصم بنفس معادلات الخادم ومن حقوله المبثوثة (القوة، السلاح، المستويات) */
+export function estimateEnemyBattle(target) {
+  const ap = Math.max(0, target.army_power || 5000);
+  const unitLevel = target.unitLevel || 1;
+  const maxHp = computePlayerMaxHp({ playerLevel: target.level || 1, unitLevel, trainingLevel: 1, prestigeLevel: target.prestigeLevel || 0, armyYardLevel: target.armyYardLevel || 1 });
+  const weapons = target.equippedWeapon ? [{ id: target.equippedWeapon, starLevel: target.weaponStarLevel || 1, gemLevel: target.weaponGemLevel || 1 }] : [];
+  const { totalDamage } = computePlayerDamage({ equippedWeapon: target.equippedWeapon || "", weapons, playerLevel: target.level || 1, unitLevel, prestigeLevel: target.prestigeLevel || 0, armyPower: ap });
+  return { pool: maxHp + Math.floor(ap * PVP_ARMY_HP_FACTOR), hit: Math.max(1, Math.floor(totalDamage * PVP_HIT_FACTOR)) };
+}
 
 export function injectPvPCombatMethods(WorldMap) {
   WorldMap.prototype.updatePvPCombat = function (dt) {
@@ -21,11 +37,40 @@ export function injectPvPCombatMethods(WorldMap) {
       }
     }
 
+    // 🛡️ المنطقة الآمنة: الخادم يرفض أي PvP فيها، فكان العميل يعرض «انتصرت» ويضيف المال
+    // محليًا ثم لا تصل نتيجة رسمية أبدًا. نمنع بدء المعركة هنا بالقاعدة نفسها.
+    if (this.mode !== "battle_royale" && !this._activeMode && typeof this.isInSafeZone === "function" &&
+        (this.isInSafeZone(this.leader.x, this.leader.y) || this.isInSafeZone(target.x, target.y))) {
+      if (this._isPvPEngaged) { this._onPvPEscape(target); return; }
+      if (Math.hypot(this.leader.x - target.x, this.leader.y - target.y) <= this.engagementRadius) {
+        this._pvpAttackTarget = null;
+        this._pvpPool = null;
+        if (this.store) this.store.set('notification', { text: "🚫 المنطقة الآمنة — لا قتال بين اللاعبين هنا", t: Date.now() });
+      }
+      return;
+    }
+
     const dist = Math.hypot(this.leader.x - target.x, this.leader.y - target.y);
     const inRange = dist <= this.engagementRadius;
 
     // ── Engagement check ──
     if (inRange) {
+      // 📯 أول لحظة اشتباك: صيحة الهجوم (طبول، بوق، استلال السيوف) والجيشان يندفعان،
+      // ونُبلغ الخصم (pvp_attack) فيرى جيشنا يهجم على شاشته أيضًا
+      if (!this._isPvPEngaged) {
+        playChargeCry(this, target.x, target.y);
+        this._sendWS?.({ type: "pvp_attack", target: target.username });
+        // 🛡️ الخادم يحسم الفائز من البداية، والمعركة المرئية تنتهي بنتيجته (لا «صحّح الخادم»)
+        if (this.mode !== "battle_royale" && this._sendWS) {
+          this._pvpAwait = { opponent: target.username, at: performance.now(), result: null, rejected: false };
+          this._sendWS({ type: "resolve_pvp", target: target.username, myPower: Math.floor((this.economy?.power || 5000) * Math.max(0, (this.leader.hp || 0) / (this.leader.maxHp || 120))) });
+        }
+        const me = this.computePvPStats();
+        const myPower = this.economy ? this.economy.power : 5000;
+        const hpRatio = Math.max(0.05, (this.leader.hp || 1) / (this.leader.maxHp || me.maxHp || 120));
+        const foe = estimateEnemyBattle(target);
+        this._pvpPool = { me: (me.maxHp + Math.floor(myPower * PVP_ARMY_HP_FACTOR)) * hpRatio, meMax: me.maxHp + Math.floor(myPower * PVP_ARMY_HP_FACTOR), foe: foe.pool, foeMax: foe.pool, foeHit: foe.hit };
+      }
       this._isPvPEngaged = true;
     }
 
@@ -56,12 +101,36 @@ export function injectPvPCombatMethods(WorldMap) {
       const enemyStats = this.estimateEnemyStats(target);
       const crit = this._rollCrit();
 
-      const myDmg = computePvPDamage(myStats.totalDamage, crit, myStats.weaponStats.weaponDamage);
-      const theirDmg = enemyStats.damage;
-
-      target._hp = (target._hp ?? enemyStats.maxHp) - myDmg;
-      this.damageHero(theirDmg * 0.6);
-
+      const myDmg = computePvPDamage(Math.floor(myStats.totalDamage * PVP_HIT_FACTOR), crit, myStats.weaponStats.weaponDamage);
+      // ⚖️ نفس نموذج الخادم (simulatePvPFull): صحة القائد + 30% من قوة الجيش لكل طرف،
+      // فتطول المعركة جولات مرئية ويتوقع العميل الفائز نفسه غالبًا (كان يحسمها من ضربة واحدة)
+      const pool = this._pvpPool || (this._pvpPool = { me: this.leader.hp, meMax: this.leader.maxHp || 120, foe: enemyStats.maxHp, foeMax: enemyStats.maxHp, foeHit: Math.floor(enemyStats.damage * PVP_HIT_FACTOR) });
+      pool.foe = Math.max(0, pool.foe - myDmg);
+      pool.me = Math.max(0, pool.me - pool.foeHit * (0.9 + Math.random() * 0.2));
+      // نتيجة الخادم معروفة: المعركة المرئية تتجه إليها (الخاسر يسقط، الفائز يبقى واقفًا)
+      const aw = this._pvpAwait;
+      pool.ticks = (pool.ticks || 0) + 1;
+      if (aw && aw.rejected) {
+        this._pvpAwait = null;
+        this._onPvPEscape(target);
+        return;
+      }
+      if (aw && aw.result) {
+        const won = !!aw.result.won;
+        const MIN_TICKS = 5;
+        if (pool.ticks < MIN_TICKS) {
+          if (won) { pool.me = Math.max(pool.me, pool.meMax * 0.25); pool.foe = Math.max(pool.foe, pool.foeMax * 0.08); }
+          else { pool.foe = Math.max(pool.foe, pool.foeMax * 0.25); pool.me = Math.max(pool.me, pool.meMax * 0.08); }
+        } else if (won) { pool.foe = 0; pool.me = Math.max(pool.me, pool.meMax * 0.15); }
+        else { pool.me = 0; pool.foe = Math.max(pool.foe, pool.foeMax * 0.15); }
+      } else if (aw) {
+        // ننتظر الخادم: لا يسقط أحد قبل وصول النتيجة (وإن تأخرت كثيرًا نتوقف)
+        pool.me = Math.max(pool.me, pool.meMax * 0.1);
+        pool.foe = Math.max(pool.foe, pool.foeMax * 0.1);
+        if (performance.now() - aw.at > 8000) { this._pvpAwait = null; this._onPvPEscape(target); return; }
+      }
+      target._hp = enemyStats.maxHp * (pool.foe / pool.foeMax);
+      this.leader.hp = (this.leader.maxHp || 120) * (pool.me / pool.meMax);
       if (target._hp <= 0) target._hp = 0;
       if (this.leader.hp <= 0) this.leader.hp = 0;
 
@@ -86,7 +155,13 @@ export function injectPvPCombatMethods(WorldMap) {
 
       if (this.leader.hp <= 0 || target._hp <= 0) {
         this._pvpResultSent = true;
-        this.resolvePvP(target, target._hp <= 0);
+        // سقوط الطرفين معًا: يفوز من بقي له نصيب أكبر (قاعدة الخادم نفسها)
+        const aw2 = this._pvpAwait;
+        const iWon = aw2?.result ? !!aw2.result.won
+          : pool.foe <= 0 && (pool.me > 0 || pool.me / pool.meMax > pool.foe / pool.foeMax);
+        this._pvpPool = null;
+        this._pvpAwait = null;
+        this.resolvePvP(target, iWon, aw2?.result || null);
         return;
       }
     }
@@ -109,6 +184,8 @@ export function injectPvPCombatMethods(WorldMap) {
     this._pvpAttackTarget = null;
     this._pvpFledTarget = target;
     this._pvpDamageCD = 0;
+    this._pvpPool = null;
+    this._pvpAwait = null;
 
     this.leader.path = null;
     this.leader.fighting = null;

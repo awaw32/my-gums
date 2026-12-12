@@ -14,6 +14,8 @@ function noiseBuf(ctx) {
   return _noise;
 }
 
+import { sample } from "./sample-bank.js";
+
 const EPS = 0.0001;
 
 /** نفحة ضوضاء مُرشّحة (احتكاك، صفير هواء، ارتطام) */
@@ -84,27 +86,36 @@ export const RECIPES = {
   "hit-punch": (c, o, t, s) => {
     thump(c, o, t, s, 0.6);
     noise(c, o, t, { dur: 0.05, f0: 1800, q: 0.8, vol: 0.25 });
+    sample(c, o, t, "body", { vol: 0.75, rate: 1.05 / s });
   },
+  // ⚔️ ضربة السيف: صليل معدن حقيقي + قطع النصل + ثقل الجسد (كانت نفحة ضوضاء رفيعة)
   "hit-slash": (c, o, t, s) => {
-    noise(c, o, t, { dur: 0.13, type: "highpass", f0: 2500, f1: 5500, vol: 0.32, attack: 0.004 });
-    thump(c, o, t + 0.01, s, 0.35);
-    ring(c, o, t + 0.005, 1450 / s, 0.22, 0.07);
+    const real = sample(c, o, t, "clang", { vol: 0.85, rate: 1 / s });
+    sample(c, o, t + 0.008, "slash", { vol: 0.55, rate: 1.1 / s });
+    sample(c, o, t + 0.012, "body", { vol: 0.35, rate: 1.2 / s });
+    noise(c, o, t, { dur: 0.13, type: "highpass", f0: 2500, f1: 5500, vol: real ? 0.12 : 0.32, attack: 0.004 });
+    thump(c, o, t + 0.01, s, 0.45);
+    ring(c, o, t + 0.005, 1450 / s, 0.3, real ? 0.05 : 0.09);
   },
   "hit-arrow": (c, o, t, s) => {
     noise(c, o, t, { dur: 0.04, f0: 3000, q: 2, vol: 0.3 });
     tone(c, o, t, { f0: 260 / s, f1: 90 / s, dur: 0.1, vol: 0.4, type: "triangle" });
   },
   "hit-thrust": (c, o, t, s) => {
-    noise(c, o, t, { dur: 0.07, f0: 2200, f1: 900, q: 3, vol: 0.35 });
-    thump(c, o, t + 0.015, s, 0.42);
+    sample(c, o, t, "slash", { vol: 0.6, rate: 1.25 / s });
+    sample(c, o, t + 0.01, "body", { vol: 0.55, rate: 1 / s });
+    noise(c, o, t, { dur: 0.07, f0: 2200, f1: 900, q: 3, vol: 0.3 });
+    thump(c, o, t + 0.015, s, 0.45);
     ring(c, o, t, 980 / s, 0.16, 0.06);
   },
   "hit-twin": (c, o, t, s) => {
     for (const d of [0, 0.075]) {
-      noise(c, o, t + d, { dur: 0.1, type: "highpass", f0: 3500, f1: 7000, vol: 0.28 });
+      const real = sample(c, o, t + d, "clang", { vol: 0.7, rate: (d ? 1.15 : 1) / s });
+      noise(c, o, t + d, { dur: 0.1, type: "highpass", f0: 3500, f1: 7000, vol: real ? 0.12 : 0.28 });
       ring(c, o, t + d, (d ? 2100 : 1750) / s, 0.28, 0.08);
     }
-    thump(c, o, t + 0.02, s, 0.3);
+    sample(c, o, t + 0.02, "slash", { vol: 0.45 });
+    thump(c, o, t + 0.02, s, 0.35);
   },
   "hit-firearrow": (c, o, t, s) => {
     noise(c, o, t, { dur: 0.35, type: "lowpass", f0: 2600, f1: 400, vol: 0.45, attack: 0.006 });
@@ -112,16 +123,22 @@ export const RECIPES = {
     for (let i = 0; i < 5; i++) noise(c, o, t + 0.05 + Math.random() * 0.25, { dur: 0.015, f0: 3000 + Math.random() * 3000, q: 4, vol: 0.18 });
   },
   "hit-cleave": (c, o, t, s) => {
+    sample(c, o, t, "chop", { vol: 0.9, rate: 0.8 / s });
+    sample(c, o, t + 0.01, "plate", { vol: 0.55, rate: 0.75 / s });
+    sample(c, o, t + 0.02, "body", { vol: 0.6, rate: 0.8 / s });
     tone(c, o, t, { f0: 110 / s, f1: 32 / s, dur: 0.42 * s, vol: 0.7, type: "sine" });
     noise(c, o, t, { dur: 0.3, type: "lowpass", f0: 1400 / s, f1: 200, vol: 0.55 });
     noise(c, o, t + 0.03, { dur: 0.12, f0: 700, q: 1.5, vol: 0.3 });
   },
   "hit-bash": (c, o, t, s) => {
+    sample(c, o, t, "plate", { vol: 0.8, rate: 0.9 / s });
+    sample(c, o, t + 0.01, "body", { vol: 0.55, rate: 0.9 / s });
     thump(c, o, t, s, 0.5);
     ring(c, o, t, 520 / s, 0.2, 0.1);
   },
   "hit-claw": (c, o, t, s) => {
     for (const d of [0, 0.03, 0.06]) noise(c, o, t + d, { dur: 0.06, type: "highpass", f0: 1800 / s, f1: 3800 / s, vol: 0.22 });
+    sample(c, o, t + 0.015, "body", { vol: 0.6, rate: 0.85 / s });
     thump(c, o, t + 0.02, s, 0.4);
   },
   "hit-shock": (c, o, t, s) => {
@@ -129,6 +146,7 @@ export const RECIPES = {
     noise(c, o, t, { dur: 0.25, f0: 600, f1: 2400, q: 2, vol: 0.2 });
   },
   crit: (c, o, t) => {
+    sample(c, o, t, "plate", { vol: 0.6, rate: 1.3 });
     ring(c, o, t + 0.02, 2400, 0.45, 0.12);
     tone(c, o, t, { f0: 70, f1: 35, dur: 0.3, vol: 0.45 });
   },
@@ -202,6 +220,50 @@ export const RECIPES = {
     tone(c, o, t, { f0: 70, f1: 28, dur: 1.4, vol: 0.6 });
     noise(c, o, t, { dur: 0.9, type: "lowpass", f0: 1600, f1: 120, vol: 0.4 });
     [293.66, 369.99, 440, 587.33].forEach((f, i) => tone(c, o, t + 0.35 + i * 0.09, { f0: f, dur: 1.1, vol: 0.09, type: "triangle" }));
+  },
+  // ⚔️ اشتباك جيشين: صليل عدة سيوف متداخلة مع ارتطام أجساد (يُستدعى لكل ضربة جندي)
+  clash: (c, o, t, s) => {
+    const real = sample(c, o, t, "clang", { vol: 0.75, rate: 1.05 / s, jitter: 0.15 });
+    if (Math.random() < 0.6) sample(c, o, t + 0.03 + Math.random() * 0.05, "clang", { vol: 0.45, rate: 1.2 / s, jitter: 0.15 });
+    if (Math.random() < 0.5) sample(c, o, t + 0.02, "body", { vol: 0.45, rate: 1.1 / s });
+    if (!real) ring(c, o, t, 1500 + Math.random() * 600, 0.25, 0.09);
+    thump(c, o, t + 0.01, s, 0.3);
+  },
+  // 📯 صيحة الهجوم: طبول حرب، بوق، هدير الجنود، واستلال السيوف
+  "army-charge": (c, o, t) => {
+    for (const d of [0, 0.22, 0.44]) {
+      tone(c, o, t + d, { f0: 120, f1: 46, dur: 0.42, vol: 0.75 });
+      noise(c, o, t + d, { dur: 0.12, type: "lowpass", f0: 600, vol: 0.45 });
+    }
+    // بوق: نغمتان منشاريتان متقاربتان مع فتح المرشّح تدريجيًا
+    const hornT = t + 0.5;
+    for (const [f, v] of [[146.83, 0.16], [147.6, 0.12], [220, 0.08]]) {
+      const osc = c.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(f * 0.94, hornT);
+      osc.frequency.exponentialRampToValueAtTime(f, hornT + 0.12);
+      const lfo = c.createOscillator(); lfo.frequency.value = 5.2;
+      const lg = c.createGain(); lg.gain.value = f * 0.012;
+      lfo.connect(lg).connect(osc.frequency);
+      const flt = c.createBiquadFilter(); flt.type = "lowpass";
+      flt.frequency.setValueAtTime(400, hornT);
+      flt.frequency.exponentialRampToValueAtTime(1800, hornT + 0.35);
+      const g = c.createGain();
+      g.gain.setValueAtTime(EPS, hornT);
+      g.gain.exponentialRampToValueAtTime(v, hornT + 0.1);
+      g.gain.setValueAtTime(v, hornT + 0.9);
+      g.gain.exponentialRampToValueAtTime(EPS, hornT + 1.3);
+      osc.connect(flt).connect(g).connect(o);
+      osc.start(hornT); lfo.start(hornT);
+      osc.stop(hornT + 1.35); lfo.stop(hornT + 1.35);
+    }
+    // هدير الجنود: ضوضاء على ترددات حروف «آآه» تتصاعد ثم تخبو
+    for (const [f, q, v] of [[650, 4, 0.32], [1100, 5, 0.22], [2500, 6, 0.08], [380, 3, 0.2]]) {
+      noise(c, o, t + 0.45, { dur: 1.6, f0: f * 0.9, f1: f * 1.08, q, vol: v, attack: 0.35 });
+    }
+    sample(c, o, t + 0.05, "draw", { vol: 0.7 });
+    sample(c, o, t + 0.16, "draw", { vol: 0.55, rate: 0.9 });
+    sample(c, o, t + 0.3, "draw", { vol: 0.5, rate: 1.1 });
   },
   kill: (c, o, t) => {
     tone(c, o, t, { f0: 660, dur: 0.12, vol: 0.2, type: "triangle" });
