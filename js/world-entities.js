@@ -2,16 +2,18 @@ import { getVisualTroopCount, getTroopFormation } from "./combat/troop-visuals.j
 import { drawWeaponGlow, drawWeaponStarIcons } from "./combat/weapon-visuals.js";
 import { spriteFactory, SpriteFactory } from "./sprite-factory.js";
 import { stepMotion, getPose, applyPose } from "./combat/entity-motion.js";
+import { spawnSheetFx } from "./combat/weapon-hit-fx.js";
 
 const nowMs = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 const DEATH_ANIM_MS = 650;
 
 export function injectEntitiesMethods(WorldMap) {
   /** 🎬 وضعية الحركة الإجرائية للكائن في هذا الإطار (مشي/تنفّس/اندفاعة/ارتداد) */
-  WorldMap.prototype._poseFor = function (ent, size) {
+  WorldMap.prototype._poseFor = function (ent, size, key = null) {
     const now = nowMs();
     stepMotion(ent, now);
-    return getPose(ent, now, size);
+    const animated = !!(key && this.images?.get?.("map:anim-" + key)?.naturalWidth);
+    return getPose(ent, now, size, animated);
   };
 
   /**
@@ -19,11 +21,17 @@ export function injectEntitiesMethods(WorldMap) {
    * الوحش نفسه قد يُعاد استخدامه عند الإحياء، لذا نحفظ ما نحتاجه فقط.
    */
   WorldMap.prototype._spawnDeathAnim = function (m) {
-    if (!m || !this.images?.get?.("map:" + m.imageKey)) return;
+    if (!m) return;
+    if (!this.images?.get?.("map:" + m.imageKey)) {
+      spawnSheetFx(this, "poof", m.x, m.y - (m.radius || 16) * 0.4, (m.radius || 16) * 4.2, { dur: 0.6 });
+      return;
+    }
     const list = this._deathAnims || (this._deathAnims = []);
     if (list.length > 24) list.shift();
     const face = m._mo ? Math.sign(m._mo.face || 1) : (m.facing || 1);
     list.push({ key: m.imageKey, x: m.x, y: m.y, r: m.radius || 16, face, t0: nowMs(), boss: !!m.isBoss });
+    // 🎞️ سحابة رمل الموت المرسومة (إن حُمّلت)
+    spawnSheetFx(this, "poof", m.x, m.y - (m.radius || 16) * 0.4, (m.radius || 16) * (m.isBoss ? 6 : 4.2), { dur: 0.6 });
   };
 
   WorldMap.prototype._drawDeathAnim = function (ctx, d, now) {
@@ -43,7 +51,7 @@ export function injectEntitiesMethods(WorldMap) {
     ctx.rotate(-d.face * fall * 0.45);
     ctx.scale(d.face * (1 + 0.12 * fall), 1 - 0.45 * fall);
     ctx.translate(0, -foot);
-    this._drawMapSprite?.(ctx, d.key, d.r * 2.9, foot, p < 0.25 ? 1 - p / 0.25 : 0);
+    this._drawMapSprite?.(ctx, d.key, d.r * 2.9, foot, p < 0.25 ? 1 - p / 0.25 : 0, { frame: 7 });
     ctx.restore();
   };
 
@@ -219,7 +227,7 @@ export function injectEntitiesMethods(WorldMap) {
       m._chaseTarget ? m._chaseTarget.y - m.y : (m._patrolTarget ? m._patrolTarget.y - m.y : 0)
     );
 
-    const pose = this._poseFor(m, m.radius);
+    const pose = this._poseFor(m, m.radius, m.imageKey);
     const foot = m.radius * 0.75;
 
     ctx.save();
@@ -235,7 +243,7 @@ export function injectEntitiesMethods(WorldMap) {
     // رسم الشخصية: صورة الوحش المرسومة إن حُمّلت، وإلا الرسم الإجرائي
     ctx.save();
     applyPose(ctx, pose, foot);
-    const drewImg = this._drawMapSprite?.(ctx, m.imageKey, m.radius * 2.9, foot, pose.flash);
+    const drewImg = this._drawMapSprite?.(ctx, m.imageKey, m.radius * 2.9, foot, pose.flash, m);
     ctx.restore();
     if (drewImg) {
       // رُسم الوحش

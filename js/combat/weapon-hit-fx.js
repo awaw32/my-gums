@@ -17,18 +17,18 @@
 
 export const HIT_STYLES = {
   fist: { kind: "punch", color: "#fff1c2", glow: "#ffd27a", shake: 1 },
-  w1: { kind: "slash", color: "#fff3d0", glow: "#ffcf5a", shake: 1 },
-  w2: { kind: "arrow", color: "#f1dfb6", glow: "#a8d8ea", shake: 0.7 },
-  w3: { kind: "thrust", color: "#eef2ff", glow: "#8fa8ff", shake: 1.1 },
-  w4: { kind: "twin", color: "#e4f6ff", glow: "#4fc3ff", accent: "#ffd700", shake: 1.15 },
-  w5: { kind: "firearrow", color: "#ffc070", glow: "#ff5a1f", shake: 1.25 },
-  w6: { kind: "cleave", color: "#ffe6bd", glow: "#e0a050", shake: 1.9 },
-  "unit-warrior": { kind: "slash", color: "#f4ead2", glow: "#e8c27a", shake: 0.5, small: true },
-  "unit-scout": { kind: "slash", color: "#e8fff0", glow: "#7de8a8", shake: 0.4, small: true },
-  "unit-archer": { kind: "arrow", color: "#e6d2a8", glow: "#c9e6f0", shake: 0.35, small: true },
+  w1: { sheet: "w1", kind: "slash", color: "#fff3d0", glow: "#ffcf5a", shake: 1 },
+  w2: { sheet: "w2", kind: "arrow", color: "#f1dfb6", glow: "#a8d8ea", shake: 0.7 },
+  w3: { sheet: "w3", kind: "thrust", color: "#eef2ff", glow: "#8fa8ff", shake: 1.1 },
+  w4: { sheet: "w4", kind: "twin", color: "#e4f6ff", glow: "#4fc3ff", accent: "#ffd700", shake: 1.15 },
+  w5: { sheet: "w5", kind: "firearrow", color: "#ffc070", glow: "#ff5a1f", shake: 1.25 },
+  w6: { sheet: "w6", kind: "cleave", color: "#ffe6bd", glow: "#e0a050", shake: 1.9 },
+  "unit-warrior": { sheet: "w1", kind: "slash", color: "#f4ead2", glow: "#e8c27a", shake: 0.5, small: true },
+  "unit-scout": { sheet: "w1", kind: "slash", color: "#e8fff0", glow: "#7de8a8", shake: 0.4, small: true },
+  "unit-archer": { sheet: "w2", kind: "arrow", color: "#e6d2a8", glow: "#c9e6f0", shake: 0.35, small: true },
   "unit-shield": { kind: "bash", color: "#dfe6ee", glow: "#9fb6cc", shake: 0.6, small: true },
-  "unit-cavalry": { kind: "thrust", color: "#f2ecff", glow: "#b49cff", shake: 0.6, small: true },
-  "unit-siege": { kind: "cleave", color: "#ffe0b0", glow: "#d08a40", shake: 0.9, small: true },
+  "unit-cavalry": { sheet: "w3", kind: "thrust", color: "#f2ecff", glow: "#b49cff", shake: 0.6, small: true },
+  "unit-siege": { sheet: "w6", kind: "cleave", color: "#ffe0b0", glow: "#d08a40", shake: 0.9, small: true },
   monster: { kind: "claw", color: "#ff6b5a", glow: "#ff2d2d", shake: 0.8 },
   aoe: { kind: "shock", color: "#e2c4ff", glow: "#a855f7", shake: 0.6, small: true },
 };
@@ -46,6 +46,23 @@ export function hitStyleFor(source) {
 
 const MAX_FX = 140;
 const MAX_PARTICLES = 420;
+
+/** لوحة تأثير مرسومة من صاحب المشروع (assets/images/map/fx) إن حُمّلت */
+function fxSheet(world, key) {
+  const img = key && world.images?.get?.("map:fx-" + key);
+  return img && img.naturalWidth ? img : null;
+}
+
+/**
+ * 🎞️ يشغّل لوحة تأثير (4 إطارات) عند نقطة. from/to: مدى الإطارات المستخدمة.
+ * يعيد false إن لم تُحمَّل اللوحة (فيبقى الرسم الإجرائي).
+ */
+export function spawnSheetFx(world, key, x, y, size, opts = {}) {
+  const img = fxSheet(world, key);
+  if (!img) return false;
+  pushFx(world, { type: "sheet", img, x, y, size, rot: opts.rot || 0, flip: opts.flip || 1, from: opts.from ?? 0, to: opts.to ?? 3, dur: opts.dur || 0.32, delay: opts.delay || 0, ground: !!opts.ground });
+  return true;
+}
 
 function pushFx(world, fx) {
   const list = world._hitFx || (world._hitFx = []);
@@ -87,7 +104,31 @@ function burst(world, rng, x, y, n, o) {
 function impact(world, st, x, y, ang, isCrit, sc, rng, groundY = y + 8) {
   const c = isCrit ? 1.35 : 1;
   const s = sc * c;
-  switch (st.kind) {
+  // 🎞️ لوحة السلاح المرسومة تحل محل الأشكال الإجرائية، ونُبقي الشرر والشظايا فوقها
+  const left = Math.cos(ang) < 0 ? -1 : 1;
+  let drew = false;
+  if (st.sheet) {
+    const sh = st.sheet;
+    if (sh === "w2" || sh === "w5") drew = spawnSheetFx(world, sh, x, y, (sh === "w5" ? 84 : 70) * s, { from: 1, to: 3, dur: 0.3 });
+    else if (sh === "w3") drew = spawnSheetFx(world, sh, x, y, 84 * s, { rot: ang, dur: 0.28 });
+    else if (sh === "w6") drew = spawnSheetFx(world, sh, x, groundY - 20 * s, 104 * s, { flip: left, dur: 0.42 });
+    else drew = spawnSheetFx(world, sh, x, y, (sh === "w4" ? 84 : 74) * s, { rot: sh === "w1" ? ang : 0, dur: 0.3 });
+  }
+  if (drew) {
+    switch (st.kind) {
+      case "firearrow":
+        burst(world, rng, x, y, isCrit ? 12 : 7, { speed: [40, 150], life: [0.4, 0.8], size: [1.4, 2.8], color: ["#ffd27a", "#ff8a2a", "#ff5a1f"], gravity: -70, shape: "ember", glow: true, drag: 1.6 });
+        break;
+      case "cleave":
+        burst(world, rng, x, groundY, isCrit ? 8 : 4, { angle: -Math.PI / 2, spread: 1.6, speed: [90, 190], life: [0.35, 0.55], size: [1.5, 2.6], color: ["#8a6a48", "#b48c5c"], gravity: 420, shape: "chip" });
+        break;
+      case "arrow":
+        burst(world, rng, x, y, isCrit ? 5 : 3, { angle: ang + Math.PI, spread: 1.8, speed: [60, 140], life: [0.3, 0.5], size: [1.2, 2.2], color: ["#a77b45", "#d9b47c"], gravity: 260, shape: "chip" });
+        break;
+      default:
+        burst(world, rng, x, y, isCrit ? 8 : 4, { angle: ang, spread: 1.6, speed: [90, 200], life: [0.18, 0.32], size: [1, 2], color: [st.glow, "#ffffff"], gravity: 140, shape: "spark", glow: true });
+    }
+  } else switch (st.kind) {
     case "slash": {
       pushFx(world, { type: "arc", x: x - Math.cos(ang) * 16 * s, y: y - Math.sin(ang) * 16 * s - 6 * s, ang: ang + 0.35, r: 30 * s, w: 12 * s, color: st.color, glow: st.glow, dur: 0.26, dir: rng() < 0.5 ? 1 : -1 });
       burst(world, rng, x, y, isCrit ? 10 : 5, { angle: ang, spread: 1.6, speed: [90, 200], life: [0.18, 0.32], size: [1, 2], color: [st.glow, "#ffffff"], gravity: 140, shape: "spark", glow: true });
@@ -155,7 +196,9 @@ function impact(world, st, x, y, ang, isCrit, sc, rng, groundY = y + 8) {
       burst(world, rng, x, y, isCrit ? 7 : 3, { speed: [60, 130], life: [0.15, 0.28], size: [1, 2], color: ["#ffffff", st.glow], gravity: 80, shape: "spark", glow: true });
     }
   }
-  if (isCrit) {
+  if (isCrit && spawnSheetFx(world, "crit", x, y, 96 * sc, { dur: 0.34 })) {
+    pushFx(world, { type: "flash", x, y, r: 26 * sc, color: "#ffffff", dur: 0.1 });
+  } else if (isCrit) {
     pushFx(world, { type: "flash", x, y, r: 30 * sc, color: "#ffffff", dur: 0.12 });
     pushFx(world, { type: "ring", x, y, r0: 6, r1: 38 * sc, w: 3, color: "#ffd700", dur: 0.3, squash: 0.7 });
   }
@@ -184,6 +227,7 @@ export function spawnWeaponHit(world, { x, y, fromX, fromY, style = "fist", isCr
         type: "proj", x0: sx, y0: sy, x1: x, y1: ty,
         dur: Math.max(0.12, Math.min(0.26, dist / 800)),
         fire: st.kind === "firearrow", color: st.color, glow: st.glow, sc,
+        img: fxSheet(world, st.sheet),
         onDone: () => impact(world, st, x, ty, ang, isCrit, sc, rng, y),
       });
       return st.shake;
@@ -350,6 +394,21 @@ function drawCrack(ctx, f, p) {
   ctx.restore();
 }
 
+function drawSheet(ctx, f, p) {
+  const n = f.to - f.from + 1;
+  const frame = f.from + Math.min(n - 1, Math.floor(p * n));
+  const fw = f.img.naturalWidth / 4, fh = f.img.naturalHeight;
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  if (f.rot) ctx.rotate(f.rot);
+  if (f.flip < 0) ctx.scale(-1, 1);
+  // آخر إطار يخبو بدل أن يختفي فجأة
+  const local = p * n - (n - 1);
+  ctx.globalAlpha = local > 0 ? 1 - local : 1;
+  ctx.drawImage(f.img, fw * frame, 0, fw, fh, -f.size / 2, -f.size / 2, f.size, f.size);
+  ctx.restore();
+}
+
 function drawProj(ctx, f, p) {
   const x = f.x0 + (f.x1 - f.x0) * p;
   const y = f.y0 + (f.y1 - f.y0) * p - Math.sin(Math.PI * p) * 10; // قوس خفيف
@@ -358,6 +417,17 @@ function drawProj(ctx, f, p) {
   const py = f.y0 + (f.y1 - f.y0) * prevP - Math.sin(Math.PI * prevP) * 10;
   const ang = Math.atan2(y - py, x - px);
   const L = 16 * (f.sc || 1);
+  if (f.img) {
+    // 🎞️ إطار السهم الطائر من اللوحة (يواجه اليمين) مدارًا على اتجاه الطيران
+    const fw = f.img.naturalWidth / 4, fh = f.img.naturalHeight;
+    const S = (f.fire ? 62 : 52) * (f.sc || 1);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    ctx.drawImage(f.img, 0, 0, fw, fh, -S * 0.7, -S / 2, S, S);
+    ctx.restore();
+    return;
+  }
   ctx.save();
   // أثر خلف السهم
   const tail = Math.max(0, p - 0.35);
@@ -414,6 +484,7 @@ export function drawHitFx(world, ctx, ground = false) {
       case "star": drawStar(ctx, f, p); break;
       case "crack": drawCrack(ctx, f, p); break;
       case "proj": drawProj(ctx, f, p); break;
+      case "sheet": drawSheet(ctx, f, p); break;
       default: break;
     }
   }

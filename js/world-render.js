@@ -19,7 +19,7 @@ export function injectRenderMethods(WorldMap) {
   WorldMap.prototype.drawHero = function (ctx) {
     const l = this.leader;
     const useSprites = this._isometricEnabled && spriteFactory.isReady;
-    const pose = this._poseFor ? this._poseFor(l, l.radius) : null;
+    const pose = this._poseFor ? this._poseFor(l, l.radius, "leader-player") : null;
     const foot = l.radius * 0.6;
 
     ctx.save();
@@ -46,7 +46,7 @@ export function injectRenderMethods(WorldMap) {
       ctx.save();
       if (pose) applyPose(ctx, pose, foot);
       else ctx.scale(l.facing || 1, 1);
-      const ok = this._drawMapSprite?.(ctx, "leader-player", 52, foot, pose?.flash || 0);
+      const ok = this._drawMapSprite?.(ctx, "leader-player", 52, foot, pose?.flash || 0, l);
       ctx.restore();
       return ok;
     })();

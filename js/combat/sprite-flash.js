@@ -19,7 +19,8 @@ function scratch(w, h) {
   return _ctx;
 }
 
-export function drawFlashed(ctx, img, x, y, w, h, alpha, color = "#ffffff") {
+/** src (اختياري): [sx, sy, sw, sh] لإطار من لوحة حركة */
+export function drawFlashed(ctx, img, x, y, w, h, alpha, color = "#ffffff", src = null) {
   if (!(alpha > 0.02) || !img) return;
   const cw = Math.max(1, Math.ceil(w));
   const ch = Math.max(1, Math.ceil(h));
@@ -28,7 +29,8 @@ export function drawFlashed(ctx, img, x, y, w, h, alpha, color = "#ffffff") {
   sc.save();
   sc.globalCompositeOperation = "source-over";
   sc.clearRect(0, 0, cw, ch);
-  sc.drawImage(img, 0, 0, cw, ch);
+  if (src) sc.drawImage(img, src[0], src[1], src[2], src[3], 0, 0, cw, ch);
+  else sc.drawImage(img, 0, 0, cw, ch);
   sc.globalCompositeOperation = "source-in";
   sc.fillStyle = color;
   sc.fillRect(0, 0, cw, ch);

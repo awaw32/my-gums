@@ -6,7 +6,7 @@ import {
 } from "./pathfinding.js";
 import { spawnMonsterDeathEffect, spawnComboEffect } from "./combat/combat-effects.js";
 import { spawnWeaponHit, hitStyleFor } from "./combat/weapon-hit-fx.js";
-import { kickHit, kickAttack } from "./combat/entity-motion.js";
+import { kickHit, kickAttack, animFrame } from "./combat/entity-motion.js";
 import { drawFlashed } from "./combat/sprite-flash.js";
 import { showPvPDefeat } from "./ui/context-menu.js";
 import { computeWeaponDamage, computePlayerMaxHp, computePlayerDamage, applyRageMultiplier, computePvPDamage, rollCrit } from "./combat-engine.js";
@@ -34,6 +34,15 @@ import { injectEntitiesMethods } from "./world-entities.js";
 import { injectUpdateMethods } from "./world-update.js";
 import { injectPvPCombatMethods } from "./world-pvp-combat.js";
 
+// 🎞️ لوحات حركة (8 إطارات أفقية تواجه اليمين: 0-3 مشي، 4 وقوف، 5 تحضير، 6 ضربة، 7 تألم).
+// foot = موضع القدمين من ارتفاع الإطار. إن لم تُحمَّل تُرسم الصورة الثابتة مع الحركة الإجرائية.
+export const ANIM_SHEETS = {
+  "leader-player": { frames: 8, foot: 0.975 },
+  "desert-scorpion": { frames: 8, foot: 0.94 },
+};
+// 💥 لوحات تأثيرات الضرب (4 إطارات أفقية لكل صف): الأسلحة الستة + حرجة + غبار الموت + غبار الخطوة
+export const FX_SHEET_KEYS = ["w1", "w2", "w3", "w4", "w5", "w6", "crit", "poof", "dust"];
+
 // 🖼️ صور الخريطة: assets/images/map/{monsters,units,props}/<key>.webp
 const MAP_MONSTER_KEYS = [
   "monster-1", "desert-scorpion", "scorpion-elite", "desert-thief", "thief-assassin", "palace-ghost",
@@ -52,6 +61,8 @@ const MAP_SPRITE_PATHS = Object.fromEntries([
   ...MAP_UNIT_KEYS.map((k) => [k, `assets/images/map/units/${k}.webp`]),
   ...MAP_PROP_KEYS.map((k) => ["prop-" + k, `assets/images/map/props/${k}.webp`]),
   ...["extraction", "horde", "cave", "royale", "campaign", "oasis"].map((k) => ["ground-" + k, `assets/images/map/ground/${k}.webp`]),
+  ...FX_SHEET_KEYS.map((k) => ["fx-" + k, `assets/images/map/fx/${k}.webp`]),
+  ...Object.keys(ANIM_SHEETS).map((k) => ["anim-" + k, `assets/images/map/anim/${k}.webp`]),
 ]);
 // مرسومة تواجه اليسار (عكس جيشك) فتُقلب عند الرسم
 const MAP_SPRITES_FACE_LEFT = new Set(MAP_MONSTER_KEYS);
@@ -272,7 +283,23 @@ export class WorldMap {
    * عند footY، بارتفاع h. الوحوش مرسومة تواجه اليسار فتُقلب لتطابق facing.
    * تعيد false إن لم تُحمَّل الصورة بعد (فيستمر الرسم الاحتياطي).
    */
-  _drawMapSprite(ctx, key, h, footY = 0, flash = 0) {
+  _drawMapSprite(ctx, key, h, footY = 0, flash = 0, anim = null) {
+    // 🎞️ لوحة حركة حقيقية إن وُجدت: anim = الكائن (يُختار إطاره من حالته) أو { frame }
+    if (anim) {
+      const sheet = ANIM_SHEETS[key];
+      const simg = sheet && this.images.get("map:anim-" + key);
+      if (simg && simg.naturalWidth) {
+        const frame = Math.max(0, Math.min(sheet.frames - 1, anim.frame ?? animFrame(anim)));
+        const fw = simg.naturalWidth / sheet.frames, fh = simg.naturalHeight;
+        const ratio = fw / fh;
+        let dh = h * 1.08, dw = dh * ratio;
+        if (ratio > 1.25) { dw = h * 1.25; dh = dw / ratio; }
+        const y = footY - dh * sheet.foot;
+        ctx.drawImage(simg, fw * frame, 0, fw, fh, -dw / 2, y, dw, dh);
+        if (flash > 0) drawFlashed(ctx, simg, -dw / 2, y, dw, dh, flash * 0.85, "#ffffff", [fw * frame, 0, fw, fh]);
+        return true;
+      }
+    }
     const img = this.images.get("map:" + key);
     if (!img || !img.naturalWidth) return false;
     const ratio = img.naturalWidth / img.naturalHeight;
@@ -302,11 +329,20 @@ export class WorldMap {
       puffs.push({ x: ent.x + back * 6 * size + (Math.random() - 0.5) * 6 * size, y: ent.y + footY, t: now });
     }
     if (!puffs.length) return;
+    const dust = this.images.get("map:fx-dust");
     ctx.save();
     for (let i = puffs.length - 1; i >= 0; i--) {
       const p = puffs[i];
       const age = (now - p.t) / 520;
       if (age >= 1) { puffs.splice(i, 1); continue; }
+      if (dust && dust.naturalWidth) {
+        // 🎞️ نفثة الغبار المرسومة (4 إطارات) بدل الدائرة
+        const fw = dust.naturalWidth / 4, fh = dust.naturalHeight;
+        const s = 26 * size;
+        ctx.globalAlpha = 0.9;
+        ctx.drawImage(dust, fw * Math.min(3, Math.floor(age * 4)), 0, fw, fh, p.x - ent.x - s / 2, p.y - ent.y - s * 0.6, s, s);
+        continue;
+      }
       const r = (3 + age * 7) * size;
       ctx.globalAlpha = 0.6 * (1 - age);
       ctx.fillStyle = "#f4e7c9";

@@ -176,3 +176,50 @@ describe("🗡️ أرجحة السلاح فوق القائد", () => {
     expect(weaponSwingPose(1, 1)).toEqual({ angle: 0, dx: 0, dy: 0 });
   });
 });
+
+import { animFrame } from "../js/combat/entity-motion.js";
+import { existsSync } from "node:fs";
+
+describe("🎞️ لوحات صاحب المشروع", () => {
+  it("ملفات اللوحات المقصوصة موجودة", () => {
+    for (const k of ["w1", "w2", "w3", "w4", "w5", "w6", "crit", "poof", "dust"]) {
+      expect(existsSync(`assets/images/map/fx/${k}.webp`), k).toBe(true);
+    }
+    for (const k of ["leader-player", "desert-scorpion"]) {
+      expect(existsSync(`assets/images/map/anim/${k}.webp`), k).toBe(true);
+    }
+  });
+
+  it("إطار الحركة: وقوف، مشي بأربعة إطارات، تحضير ثم ضربة، وتألم", () => {
+    const e = { id: "z", x: 0, y: 0, facing: 1, hp: 10 };
+    expect(animFrame(e)).toBe(4);
+    let t = walk(e, 2, 0);
+    expect(animFrame(e)).toBe(4);
+    const seen = new Set();
+    for (let i = 0; i < 40; i++) { t += 1000 / 60; e.x += 40 / 60; stepMotion(e, t); seen.add(animFrame(e)); }
+    for (const f of [0, 1, 2, 3]) expect(seen.has(f)).toBe(true);
+    for (let i = 0; i < 30; i++) { t += 1000 / 60; stepMotion(e, t); }
+    kickAttack(e, 50, 0);
+    expect(animFrame(e)).toBe(5);
+    for (let i = 0; i < 6; i++) { t += 1000 / 60; stepMotion(e, t); }
+    expect(animFrame(e)).toBe(6);
+    kickHit(e, -50, 0);
+    expect(animFrame(e)).toBe(7);
+  });
+
+  it("حين تُحمَّل لوحة السلاح تُستخدم بدل الشكل الإجرائي، والسهم يطير بإطارها", () => {
+    const img = { naturalWidth: 640, naturalHeight: 160 };
+    const w = { _pvpParticles: [], images: new Map([["map:fx-w1", img], ["map:fx-w2", img], ["map:fx-crit", img]]) };
+    spawnWeaponHit(w, { x: 300, y: 300, fromX: 200, fromY: 300, style: "w1", isCrit: true });
+    const types = w._hitFx.map((f) => f.type);
+    expect(types.filter((t) => t === "sheet").length).toBe(2); // ضربة السيف + الحرجة
+    expect(types).not.toContain("arc");
+    w._hitFx = [];
+    spawnWeaponHit(w, { x: 400, y: 300, fromX: 200, fromY: 300, style: "w2" });
+    expect(w._hitFx[0].type).toBe("proj");
+    expect(w._hitFx[0].img).toBe(img);
+    for (let i = 0; i < 30 && w._hitFx.some((f) => f.type === "proj"); i++) updateHitFx(w, 1 / 60);
+    const sheet = w._hitFx.find((f) => f.type === "sheet");
+    expect(sheet.from).toBe(1); // الإطار 0 هو السهم الطائر نفسه
+  });
+});

@@ -103,10 +103,11 @@ export function kickAttack(ent, toX, toY) {
  * تعيد: إزاحة (ox, oy)، دوران rot، مقياس sx/sy، اتجاه face (−1..1)، وميض flash (0..1)،
  * ومقياس الظل shadow.
  */
-export function getPose(ent, now, size = 16) {
+export function getPose(ent, now, size = 16, animated = false) {
   const m = ent._mo || state(ent, now);
   const k = Math.max(0.6, Math.min(2.2, size / 16));
-  const walk = Math.min(1, m.speed / WALK_FULL_SPEED);
+  // الكائن ذو لوحة مشي حقيقية يحرّك رجليه بنفسه، فنخفف القفز والتمايل الإجرائي
+  const walk = Math.min(1, m.speed / WALK_FULL_SPEED) * (animated ? 0.3 : 1);
   const s = Math.sin(m.phase);
   const lift = Math.abs(s);
   const contact = 1 - lift;
@@ -145,6 +146,25 @@ export function getPose(ent, now, size = 16) {
   const shadow = Math.max(0.6, 1 - (-oy) / (14 * k));
   const face = Math.sign(m.face || 1) * Math.max(0.18, Math.abs(m.face));
   return { ox, oy, rot, sx, sy, face, flash, shadow };
+}
+
+/**
+ * 🎞️ إطار لوحة الحركة (8 إطارات: 0-3 مشي، 4 وقوف، 5 تحضير، 6 ضربة، 7 تألم)
+ * من حالة الحركة نفسها: التألم أولًا، ثم الهجوم، ثم المشي، وإلا الوقوف.
+ */
+export function animFrame(ent) {
+  const m = ent?._mo;
+  if (!m) return 4;
+  if (m.hit > 0.35) return 7;
+  if (m.atk > 0) {
+    const p = 1 - m.atk;
+    return p < 0.3 ? 5 : p < 0.8 ? 6 : 4;
+  }
+  if (m.speed > 8) {
+    const f = Math.floor(m.phase / (Math.PI / 2)) % 4;
+    return f < 0 ? f + 4 : f;
+  }
+  return 4;
 }
 
 /**
