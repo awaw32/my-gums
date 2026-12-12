@@ -3,6 +3,7 @@ import { drawHitFx } from "./combat/weapon-hit-fx.js";
 import { updateCombatAudio } from "./combat/combat-audio.js";
 import { heroicTimeScale, updateHeroic } from "./combat/heroic-moments.js";
 import { updateLootFx, drawLootFly } from "./combat/loot-fx.js";
+import { updateAmbience, drawAmbienceWorld, drawAmbienceScreen } from "./world-ambience.js";
 
 // 🏜️ معدلات استنزاف العطش/الحرارة خارج الواحة — يفرغ العطش خلال ~125 ثانية تقريباً
 const THIRST_DRAIN_PER_SEC = 0.8;
@@ -63,6 +64,7 @@ export function injectUpdateMethods(WorldMap) {
     updateCombatAudio(this, dt);
     updateHeroic(this, dt);
     updateLootFx(this, dt);
+    updateAmbience(this, dt, cam);
     this._updatePoisonEffects(dt);
 
     // ── تحديث قدرات الأسلحة + تطبيق DOT على الوحوش ──
@@ -212,6 +214,7 @@ export function injectUpdateMethods(WorldMap) {
 
     this.drawPvPParticles(ctx);
     drawLootFly(this, ctx, dt);
+    drawAmbienceWorld(this, ctx, cam);
     if (this._activeMode && this._activeMode.modeName === "cave") {
       this._activeMode.drawDarkness(ctx);
     }
@@ -221,6 +224,7 @@ export function injectUpdateMethods(WorldMap) {
 
     ctx.restore();
 
+    drawAmbienceScreen(this, ctx, cam);
     this.drawArmyHUD(dt, ctx);
     this.drawDehydrationVignette(ctx);
     this.drawSandstormOverlay(ctx);
