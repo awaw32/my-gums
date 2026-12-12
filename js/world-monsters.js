@@ -1,5 +1,14 @@
 import { getEnemyForLevel, getEnemiesForVillage, getBossForVillage, calculateEnemyPower } from "./enemies.js";
-import { computePlayerDamage } from "./combat-engine.js";
+import { computePlayerDamage, computePlayerMaxHp } from "./combat-engine.js";
+
+/** أقصى ضربة لوحش عادي/زعيم في الأنماط، نسبةً من صحة القائد */
+export const MODE_MONSTER_MAX_HIT = 0.08;
+export const MODE_BOSS_MAX_HIT = 0.2;
+
+/** صحة القائد الأساسية في الأنماط: ضعف صحة التطوير ولا تقل عن 240 */
+export function modeLeaderBaseHp(opts) {
+  return Math.max(240, Math.round(computePlayerMaxHp(opts) * 2));
+}
 
 export function injectMonstersMethods(WorldMap) {
   WorldMap.prototype.spawnMonsters = function () {
@@ -58,6 +67,22 @@ export function injectMonstersMethods(WorldMap) {
     } catch { return 1; }
   };
 
+  /**
+   * ❤️ صحة القائد داخل الأنماط: من تطوير اللاعب (computePlayerMaxHp) ×2 كي لا يبقى
+   * القائد 120 ثابتًا، و+15% لكل مستوى من «الدرع» في تطويرات الاستخراج.
+   */
+  WorldMap.prototype._modeLeaderMaxHp = function (modeName, progress) {
+    const base = modeLeaderBaseHp({
+      playerLevel: this.economy?.level || 1,
+      unitLevel: this.army?.unitLevel || 1,
+      trainingLevel: this.army?.trainingLevel || 1,
+      prestigeLevel: this._prestige?.level ?? this.economy?.prestigeLevel ?? 0,
+      armyYardLevel: this.economy?.armyYardLevel || 1,
+    });
+    const armor = modeName === "extraction" ? (progress?.get?.("extraction")?.upgrades?.armor || 1) : 1;
+    return Math.round(base * (1 + (armor - 1) * 0.15));
+  };
+
   WorldMap.prototype.createMonster = function (id, spawnX, spawnY, enemyOverride = null) {
     const playerLevel = this.economy?.level || 1;
     const enemy = enemyOverride || getEnemyForLevel(playerLevel);
@@ -68,10 +93,13 @@ export function injectMonstersMethods(WorldMap) {
       const hits = enemy.isBoss ? 22 : 3 + Math.min(3, Math.floor(playerLevel / 15));
       const minHp = Math.floor(this._modeHitDamage() * hits);
       if (scaled.hp < minHp) scaled.hp = minHp;
-      // وضرباته تُحسّ: نحو 25 ضربة عادية (أو 8 من زعيم) تُسقط القائد
+      // وضرباته تُحسّ لكن لا تقتل بضربة: بين 4% و8% من صحة القائد (الزعيم 12%–20%).
+      // كان ضرر الوحش يكبر مع المستوى وصحة القائد ثابتة 120، فعملاق الرمال في
+      // المستوى 40 يضرب 168 ويقتل القائد من الضربة الأولى.
       const maxHp = this.leader?.maxHp || 120;
       const minDmg = Math.ceil(maxHp * (enemy.isBoss ? 0.12 : 0.04));
-      if (scaled.damage < minDmg) scaled.damage = minDmg;
+      const maxDmg = Math.ceil(maxHp * (enemy.isBoss ? MODE_BOSS_MAX_HIT : MODE_MONSTER_MAX_HIT));
+      scaled.damage = Math.max(minDmg, Math.min(maxDmg, scaled.damage));
     }
     return {
       id,

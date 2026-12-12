@@ -3469,4 +3469,8 @@ export default {
 "رسالة من قبيلة": "Message from tribe",
 "هاجمك وانتصر": "attacked you and won",
 "صاحب اللعبة": "Game owner",
+"متكافئ": "Even",
+"خطر": "Deadly",
+"الدرع": "Armor",
+"صحة القائد": "leader health",
 };

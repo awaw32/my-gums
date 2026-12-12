@@ -17,6 +17,7 @@ export const EXTRACTION_UPGRADES = {
   bagSize: { name: "الحقيبة", icon: "🎒", desc: "+100 ذهب محمول", base: 80 },
   speed: { name: "السرعة", icon: "👟", desc: "+12 سرعة", base: 120 },
   depositReward: { name: "مكافأة التسليم", icon: "💰", desc: "+25% عند التسليم", base: 160 },
+  armor: { name: "الدرع", icon: "🛡️", desc: "+15% صحة القائد", base: 150 },
 };
 export const EXTRACTION_UPGRADE_MAX = 10;
 
@@ -71,7 +72,7 @@ function hashStr(s) {
 
 function defaultModeState() {
   return {
-    extraction: { plays: 0, bestDeposited: 0, level: 1, xp: 0, upgrades: { bagSize: 1, speed: 1, depositReward: 1 } },
+    extraction: { plays: 0, bestDeposited: 0, level: 1, xp: 0, upgrades: { bagSize: 1, speed: 1, depositReward: 1, armor: 1 } },
     horde: { plays: 0, bestWave: 0, bestKills: 0 },
     cave: { plays: 0, bestDepth: 0, rareFound: 0 },
   };

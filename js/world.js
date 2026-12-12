@@ -2045,7 +2045,11 @@ export class WorldMap {
       typeof this.isInSafeZone === "function" &&
       this.isInSafeZone(this.leader.x, this.leader.y)
     ) return;
-    this.leader.hp = Math.max(0, this.leader.hp - dmg);
+    // 🛡️ الدفاع المكتسب (شجرة الترقية + المعرفة + القبيلة) يخفف الضربة: كان محسوبًا
+    // في leader.upgradeDef بلا أي أثر على ضرر الوحوش. تناقص متدرّج وحد أقصى 50%.
+    const def = this.mode === "battle_royale" ? 0 : Math.max(0, Number(this.leader.upgradeDef) || 0);
+    const cut = Math.min(0.5, def / (def + 100));
+    this.leader.hp = Math.max(0, this.leader.hp - dmg * (1 - cut));
   }
 
   createDrop(x, y, money, gold = 0) {

@@ -28,6 +28,11 @@ export function injectModesMethods(WorldMap) {
     if (mode) {
       this._snapshotBeforeMode();
       mode.progress = this._modeProgress();
+      // ❤️ صحة القائد في الأنماط تنمو مع التطوير (مستوى، وحدات، تدريب، ساحة، برستيج، درع الاستخراج)
+      if (this.leader && typeof this._modeLeaderMaxHp === "function") {
+        this.leader.maxHp = this._modeLeaderMaxHp(modeName, mode.progress);
+        this.leader.hp = this.leader.maxHp;
+      }
       // 🎮 واجهة النمط تُركَّب قبل init كي تظهر لافتة البداية
       mountModeHud(modeName);
       this._modeInitializing = true; // وحوش البداية تُضبط صحتها كوحوش نمط
@@ -59,7 +64,7 @@ export function injectModesMethods(WorldMap) {
     this._preModeState = {
       mode: this.mode,
       W: this.W, H: this.H,
-      x: l.x, y: l.y, hp: l.hp, speed: l.speed,
+      x: l.x, y: l.y, hp: l.hp, maxHp: l.maxHp, speed: l.speed,
       upgradeDmg: l.upgradeDmg, upgradeDef: l.upgradeDef,
       armyUnits: this.armyUnits,
       equippedWeapon: this._equippedWeapon,
@@ -83,6 +88,7 @@ export function injectModesMethods(WorldMap) {
     if (this.leader) {
       if (Number.isFinite(s.x)) this.leader.x = s.x;
       if (Number.isFinite(s.y)) this.leader.y = s.y;
+      if (Number.isFinite(s.maxHp)) this.leader.maxHp = s.maxHp;
       if (Number.isFinite(s.hp)) this.leader.hp = Math.min(this.leader.maxHp || s.hp, s.hp);
       if (Number.isFinite(s.speed)) this.leader.speed = s.speed;
       if (s.upgradeDmg !== undefined) this.leader.upgradeDmg = s.upgradeDmg;

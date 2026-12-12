@@ -1,4 +1,5 @@
 import { drawWeaponGlow, drawWeaponStarIcons } from "./combat/weapon-visuals.js";
+import { monsterThreat, drawThreatBadge } from "./combat/monster-threat.js";
 import { spriteFactory, SpriteFactory } from "./sprite-factory.js";
 import { stepMotion, getPose, applyPose } from "./combat/entity-motion.js";
 import { spawnSheetFx } from "./combat/weapon-hit-fx.js";
@@ -291,7 +292,26 @@ export function injectEntitiesMethods(WorldMap) {
     ctx.strokeText(m.name, 0, -42);
     ctx.fillText(m.name, 0, -42);
 
+    // 💀 قوة الوحش ولون خطره مقارنةً بك
+    drawThreatBadge(ctx, this._monsterThreatFor?.(m), -56);
+
     ctx.restore();
+  };
+
+  /** خطر الوحش على قائدك (أرقامك تُحسب مرة كل ثانية) */
+  WorldMap.prototype._monsterThreatFor = function (m) {
+    if (!m || !m.alive) return null;
+    const now = performance.now();
+    let c = this._threatCache;
+    if (!c || now - c.t > 1000) {
+      c = this._threatCache = {
+        t: now,
+        myHit: this._modeHitDamage?.() || 1,
+        myHp: this.leader?.maxHp || 120,
+        myPower: this.economy?.power || 1,
+      };
+    }
+    return monsterThreat({ monsterHp: m.maxHp, monsterDmg: m.damage, myHit: c.myHit, myHp: c.myHp, myPower: c.myPower });
   };
 
   /**
