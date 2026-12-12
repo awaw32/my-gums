@@ -1,5 +1,17 @@
 import { RECIPES } from "./audio/combat-synth.js";
 import { DesertMusic } from "./audio/desert-music.js";
+import { preloadSamples, sampleBuffer } from "./audio/sample-bank.js";
+
+/** صدى ساحة واسع قصير: ضوضاء تخبو أسيًا (بلا ملف) يعطي الضربات «مكانًا» بدل الجفاف */
+function makeImpulse(ctx, sec = 1.1, decay = 3.2) {
+  const len = Math.floor(ctx.sampleRate * sec);
+  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+  }
+  return buf;
+}
 
 export class AudioManager {
   constructor() {
@@ -34,6 +46,15 @@ export class AudioManager {
         this._limiter.attack.value = 0.003;
         this._limiter.release.value = 0.15;
         this.sfxGain.connect(this._limiter).connect(this.ctx.destination);
+        // 🏟️ إرسال صدى لأصوات القتال (يمر بمستوى المؤثرات نفسه)
+        try {
+          this._reverb = this.ctx.createConvolver();
+          this._reverb.buffer = makeImpulse(this.ctx);
+          this._reverbSend = this.ctx.createGain();
+          this._reverbSend.gain.value = 0.22;
+          this._reverbSend.connect(this._reverb).connect(this.sfxGain);
+        } catch { this._reverb = null; this._reverbSend = null; }
+        preloadSamples(this.ctx);
       } catch {
         if (import.meta.env?.DEV) console.warn("[Audio] Web Audio API unavailable");
         return;
@@ -97,11 +118,51 @@ export class AudioManager {
       out = p;
     }
     out.connect(this.sfxGain);
+    if (this._reverbSend) out.connect(this._reverbSend);
     // تفاوت بسيط في الحجم كي لا تتطابق الضربات المتتالية
     const s = Math.max(0.6, Math.min(2.2, scale)) * (0.94 + Math.random() * 0.12);
     try { recipe(c, g, now + 0.005, s); } catch { return false; }
     setTimeout(() => { try { out.disconnect(); g.disconnect(); } catch { /* انتهى */ } }, 2500);
     return true;
+  }
+
+  /**
+   * 🐎 حوافر الخيل: حلقة عدو تُعلى وتُخفض مع سرعة الفرسان (0 = صمت).
+   * تُستدعى كل إطار من combat-audio؛ الحلقة تبدأ مرة وتبقى تعمل بصمت حين تقف الخيل.
+   */
+  setGallop(level = 0, pan = 0, rate = 1) {
+    const c = this.ctx;
+    if (!c || c.state !== "running" || !this.sfxGain) return;
+    const target = (this.muted || this.sfxEnabled === false) ? 0 : Math.max(0, Math.min(1, level));
+    if (!this._gallop) {
+      if (target <= 0.01) return;
+      const buf = sampleBuffer("gallop");
+      if (!buf) return;
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const g = c.createGain();
+      g.gain.value = 0;
+      let out = g;
+      let panner = null;
+      if (c.createStereoPanner) { panner = c.createStereoPanner(); g.connect(panner); out = panner; }
+      out.connect(this.sfxGain);
+      if (this._reverbSend) out.connect(this._reverbSend);
+      src.connect(g);
+      src.start();
+      this._gallop = { src, g, panner };
+      // إن توقفت النبضات (خروج من الخريطة/تبويب مخفي) تصمت الحوافر وحدها
+      this._gallopWatch = setInterval(() => {
+        if (this._gallop && performance.now() - (this._gallopSeen || 0) > 400) {
+          this._gallop.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+        }
+      }, 300);
+    }
+    this._gallopSeen = performance.now();
+    const now = c.currentTime;
+    this._gallop.g.gain.setTargetAtTime(target * 0.55, now, 0.12);
+    if (this._gallop.panner) this._gallop.panner.pan.setTargetAtTime(Math.max(-0.8, Math.min(0.8, pan)), now, 0.2);
+    this._gallop.src.playbackRate.setTargetAtTime(Math.max(0.7, Math.min(1.4, rate)), now, 0.2);
   }
 
   /**

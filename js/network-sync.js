@@ -1,4 +1,6 @@
 import { celebrate } from "./celebrations.js";
+import { pushSnap, serverTimeToLocal } from "./net-interp.js";
+import { playChargeCry, _ENGAGE_MEMORY_MS } from "./combat/remote-army.js";
 import { raidCarryValue } from "./modes/raid-client.js";
 
 /** وضع العالم الحالي كما يفهمه الخادم: campaign (العالم المفتوح) أو battle_royale أو وضع فردي */
@@ -231,6 +233,7 @@ export class NetworkSync {
         if (!local._targetX) { local._targetX = local.x; local._targetY = local.y; }
         local._targetX = sm.x;
         local._targetY = sm.y;
+        pushSnap(local, sm.x, sm.y);
         local.hp = sm.hp;
         local.maxHp = sm.maxHp;
         if (local.alive && !sm.alive) {
@@ -285,6 +288,16 @@ export class NetworkSync {
         const existing = w.otherPlayers.get(name);
         existing.targetX = x;
         existing.targetY = y;
+        // لقطة جديدة فقط حين يقبل الخادم موضعًا جديدًا، بوقت قبوله لا وقت وصول البث
+        if (p.pt > 0) {
+          if (p.pt !== existing._pt) {
+            existing._pt = p.pt;
+            existing._serverTimed = true;
+            pushSnap(existing, x, y, serverTimeToLocal(w._ptClock || (w._ptClock = {}), p.pt));
+          }
+        } else {
+          pushSnap(existing, x, y);
+        }
         existing.army_power = p.army_power || 5000;
         existing.unitLevel = p.unitLevel || 1;
         existing.armyAlive = p.armyAlive ?? 8;
@@ -532,6 +545,18 @@ export class NetworkSync {
         break;
       }
       case "pvp_result": {
+        // ⚔️ أنا المهاجم والمعركة المرئية ما زالت تدور: نحفظ نتيجة الخادم، والمعركة
+        // تنتهي بها بعد جولاتها (world-pvp-combat.js) ثم تُعاد هذه الرسالة نفسها هنا
+        if (w._pvpAwait && !msg._replayed && w._pvpAwait.opponent === msg.opponent) {
+          w._pvpAwait.result = msg;
+          break;
+        }
+        // 🛡️ أنا المُدافَع عليّ: النتيجة تُعرض بعد أن تدور المعركة على شاشتي أيضًا
+        if (!msg._replayed && !w._pendingPvPRecon && w.otherPlayers?.get(msg.opponent)?._attackingMeUntil > performance.now()) {
+          const replay = { ...msg, _replayed: true };
+          setTimeout(() => this._handleMessage(replay), 3500);
+          break;
+        }
         // 🎉 احتفال النصر — يُشغَّل لأي طرف انتصر (مهاجم أو مدافع)
         if (msg.won) celebrate('pvp_win', `+${msg.cashDelta || 0} 💵`);
         // 🛡️ نتيجة الخادم (simulatePvPFull) هي الرسمية. إن كنتُ المهاجم وسبق أن طبّقت
@@ -574,9 +599,16 @@ export class NetworkSync {
         }
         break;
       }
-      case "pvp_notify":
+      case "pvp_notify": {
         if (w.store) w.store.set('notification', { text: `⚔️ ${msg.attacker} هاجمك بقوة ${msg.power}!`, t: Date.now() });
+        // جيش المهاجم يندفع نحو جيشي على شاشتي، مع صيحة الهجوم
+        const atk = w.otherPlayers?.get(msg.attacker);
+        if (atk) {
+          atk._attackingMeUntil = performance.now() + _ENGAGE_MEMORY_MS;
+          playChargeCry(w, atk.x, atk.y);
+        }
         break;
+      }
       // 👋 دخول/خروج اللاعبين: للأصدقاء فقط. كان يظهر لكل لاعب في الصحراء فيغطي
       // عناوين الصفحات بإشعارات عن غرباء (ودخول الصديق له إشعار friend_online).
       case "player_left":
@@ -746,6 +778,8 @@ export class NetworkSync {
         }
         break;
       case "error": {
+        // رفض الخادم للمعركة (منطقة آمنة/تحالف/مسافة): تتوقف المعركة المرئية بلا نتيجة
+        if (w._pvpAwait) w._pvpAwait.rejected = true;
         // 🛡️ رفض سيرفري (منطقة آمنة / تحالف / مسافة / تبريد). كان يُهمَل تماماً
         // فيبدو زر الهجوم بلا أثر. الخادم هو المرجع، فالرسالة تُعرض كما هي.
         const errText = typeof msg.message === "string" && msg.message.trim()

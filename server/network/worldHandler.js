@@ -204,7 +204,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       if (c._disconnectedAt) return;
       list.push({
         mode: c.mode || "campaign",
-        username: c.username, x_position: c.x, y_position: c.y,
+        username: c.username, x_position: c.x, y_position: c.y, pt: c._posAt || 0,
         army_power: c.army_power,
         kills: c.kills || 0,
         coinsEarned: c.coinsEarned || 0,
@@ -543,6 +543,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             c.x = result.clamped.x;
             c.y = result.clamped.y;
             c._lastMoveTs = now;
+            c._posAt = now; // 🎞️ وقت هذا الموضع: يستوفي به الآخرون الحركة بسرعة ثابتة
             // إرسال الموقع المعتمد من الخادم لتصحيح العميل
             if (Math.abs(result.clamped.x - newX) > 2 || Math.abs(result.clamped.y - newY) > 2) {
               if (c.ws.readyState === 1) {
