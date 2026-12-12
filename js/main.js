@@ -466,6 +466,17 @@ async function init() {
   new AssetManager();
   const audio = new AudioManager();
   window._audio = audio;
+  // ⚙️ استرجاع إعدادات الصوت المحفوظة (كانت تُحفظ ولا تُقرأ)
+  try {
+    const saved = JSON.parse(localStorage.getItem('desert_settings') || '{}');
+    if (saved && typeof saved === 'object') {
+      Object.assign(world.settings, saved);
+      if (typeof saved.sfxVolume === 'number') audio.setSfxVolume(saved.sfxVolume);
+      if (typeof saved.musicVolume === 'number') audio.setMusicVolume(saved.musicVolume);
+      audio.setSfxEnabled(saved.sfx !== false);
+      audio.setMusicEnabled(saved.music !== false);
+    }
+  } catch { /* إعدادات تالفة: نتجاهلها */ }
   const hero = new GameHero();
   const achievements = new AchievementManager(economy, netSync);
   window._achievements = achievements; // 🛡️ يتيح توجيه رد الخادم achievement_claim_reward_response إليها
@@ -1378,11 +1389,8 @@ async function init() {
   };
 
   world._onMonsterKilled = (_monster) => {
-    if (world._equippedWeapon) {
-      audio.playWeaponSound(world._equippedWeapon, 'attack');
-    } else {
-      audio.playSound('kill');
-    }
+    // صوت الضربة نفسها يُعزف عند الارتطام (weapon-hit-fx)؛ هنا رنّة القتل فقط
+    audio.playSound('kill');
     achievements.updateProgress('kills', 1);
     // 📈 خبرة القتل على مقياس تقدّم (computeKillXp) بدل 15/10 الثابتة
     const isBoss = !!_monster?.isBoss || String(_monster?.enemyId || '').endsWith('_boss');

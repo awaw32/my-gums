@@ -1,0 +1,46 @@
+/* 🎬 لحظات بطولية: سلسلة القتل، دخول الزعيم، سقوط الزعيم */
+.hm-streak {
+  position: fixed; top: 17%; left: 50%; z-index: 100001; pointer-events: none;
+  transform: translate(-50%, -50%); text-align: center; font-family: "Cairo", sans-serif;
+  animation: hm-pop 0.35s cubic-bezier(0.2, 1.6, 0.4, 1);
+  filter: drop-shadow(0 4px 12px rgba(0,0,0,.55));
+}
+.hm-streak-count { font-size: 1.1rem; font-weight: 900; color: #fff; letter-spacing: 1px; text-shadow: 0 2px 6px rgba(0,0,0,.8); }
+.hm-streak-title { font-size: 1.9rem; font-weight: 900; line-height: 1.1; white-space: nowrap; -webkit-text-stroke: 1px #3b1d00; text-shadow: 0 3px 0 #3b1d00, 0 0 18px currentColor; }
+.hm-tier-3 .hm-streak-title { font-size: 2.2rem; }
+.hm-tier-4 .hm-streak-title, .hm-tier-5 .hm-streak-title { font-size: 2.5rem; animation: hm-glow 0.6s ease-in-out infinite alternate; }
+
+.hm-boss {
+  position: fixed; top: 40%; left: 0; right: 0; z-index: 100001; pointer-events: none; text-align: center;
+  font-family: "Amiri", "Cairo", serif; animation: hm-slide 0.5s cubic-bezier(0.2, 1.2, 0.4, 1);
+  background: linear-gradient(90deg, transparent, rgba(40,6,0,.82) 20%, rgba(40,6,0,.82) 80%, transparent);
+  padding: 10px 0 14px; border-top: 2px solid #b8860b; border-bottom: 2px solid #b8860b;
+}
+.hm-boss-tag { font-family: "Cairo", sans-serif; font-size: .95rem; font-weight: 900; color: #ff6b5a; letter-spacing: 2px; }
+.hm-boss-name { font-size: 2.3rem; font-weight: 700; color: #ffd700; text-shadow: 0 2px 0 #5a3500, 0 0 22px rgba(255,120,0,.7); }
+
+body.hm-cinema::before, body.hm-cinema::after {
+  content: ""; position: fixed; left: 0; right: 0; height: 9vh; background: #000; z-index: 100000; pointer-events: none;
+  animation: hm-bar 0.4s ease-out;
+}
+body.hm-cinema::before { top: 0; }
+body.hm-cinema::after { bottom: 0; }
+
+.hm-flash {
+  position: fixed; inset: 0; z-index: 100000; pointer-events: none;
+  background: radial-gradient(circle, rgba(255,230,150,.75), rgba(255,180,40,.25) 45%, transparent 75%);
+  animation: hm-flash 0.9s ease-out forwards;
+}
+
+.hm-out { animation: hm-out 0.45s ease forwards !important; }
+
+@keyframes hm-pop { 0% { transform: translate(-50%,-50%) scale(.3); opacity: 0; } 100% { transform: translate(-50%,-50%) scale(1); opacity: 1; } }
+@keyframes hm-glow { from { filter: brightness(1); } to { filter: brightness(1.35); } }
+@keyframes hm-slide { 0% { transform: scaleY(0); opacity: 0; } 100% { transform: scaleY(1); opacity: 1; } }
+@keyframes hm-bar { from { height: 0; } to { height: 9vh; } }
+@keyframes hm-flash { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes hm-out { to { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-streak, .hm-boss, .hm-tier-4 .hm-streak-title, .hm-tier-5 .hm-streak-title { animation: none; }
+}

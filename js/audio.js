@@ -1,3 +1,6 @@
+import { RECIPES } from "./audio/combat-synth.js";
+import { DesertMusic } from "./audio/desert-music.js";
+
 export class AudioManager {
   constructor() {
     this.ctx = null;
@@ -20,11 +23,17 @@ export class AudioManager {
       try {
         this.ctx = new (window.AudioContext || window.webkitAudioContext)();
         this.musicGain = this.ctx.createGain();
-        this.musicGain.gain.value = 0.3;
+        this.musicGain.gain.value = this.muted ? 0 : (this._musicVolume ?? 0.3);
         this.musicGain.connect(this.ctx.destination);
         this.sfxGain = this.ctx.createGain();
-        this.sfxGain.gain.value = 0.5;
-        this.sfxGain.connect(this.ctx.destination);
+        this.sfxGain.gain.value = this.muted ? 0 : (this._sfxVolume ?? 0.5);
+        // ضاغط يمنع التشويه حين تتراكم ضربات كثيرة في لحظة واحدة
+        this._limiter = this.ctx.createDynamicsCompressor();
+        this._limiter.threshold.value = -14;
+        this._limiter.ratio.value = 6;
+        this._limiter.attack.value = 0.003;
+        this._limiter.release.value = 0.15;
+        this.sfxGain.connect(this._limiter).connect(this.ctx.destination);
       } catch {
         if (import.meta.env?.DEV) console.warn("[Audio] Web Audio API unavailable");
         return;
@@ -55,7 +64,71 @@ export class AudioManager {
 
   _ensure() { if (!this.ctx) this._init(); }
 
+  /** تفعيل/تعطيل المؤثرات والموسيقى من الإعدادات (منفصل عن زر الكتم) */
+  setSfxEnabled(on) { this.sfxEnabled = on !== false; }
+  setMusicEnabled(on) {
+    this.musicEnabled = on !== false;
+    if (!this.musicEnabled) this._music?.stop();
+  }
+
+  /**
+   * 🔊 صوت قتال مركّب (combat-synth.js) بموضع ستيريو وحجم.
+   * يحدّ من تراكم الأصوات: 9 أصوات كحد أقصى في كل 120 مللي ثانية.
+   */
+  playCombat(name, { vol = 1, pan = 0, scale = 1 } = {}) {
+    if (this.muted || this.sfxEnabled === false) return false;
+    const recipe = RECIPES[name];
+    if (!recipe) return false;
+    this._ensure();
+    const c = this.ctx;
+    if (!c || !this.sfxGain || c.state !== "running") return false;
+    const now = c.currentTime;
+    const recent = (this._voiceTimes || []).filter((t) => now - t < 0.12);
+    if (recent.length >= 9) { this._voiceTimes = recent; return false; }
+    recent.push(now);
+    this._voiceTimes = recent;
+    const g = c.createGain();
+    g.gain.value = Math.max(0, Math.min(1.2, vol));
+    let out = g;
+    if (pan && c.createStereoPanner) {
+      const p = c.createStereoPanner();
+      p.pan.value = Math.max(-1, Math.min(1, pan));
+      g.connect(p);
+      out = p;
+    }
+    out.connect(this.sfxGain);
+    // تفاوت بسيط في الحجم كي لا تتطابق الضربات المتتالية
+    const s = Math.max(0.6, Math.min(2.2, scale)) * (0.94 + Math.random() * 0.12);
+    try { recipe(c, g, now + 0.005, s); } catch { return false; }
+    setTimeout(() => { try { out.disconnect(); g.disconnect(); } catch { /* انتهى */ } }, 2500);
+    return true;
+  }
+
+  /**
+   * 🎵 نبضة الموسيقى من حلقة الخريطة: تبدأ الموسيقى إن لزم وتضبط حرارة القتال.
+   * إن توقفت النبضات (خروج من الخريطة) تتوقف الموسيقى وحدها.
+   */
+  musicTick(heat = 0) {
+    if (this.musicEnabled === false) return;
+    const c = this.ctx;
+    if (!c || c.state !== "running" || !this.musicGain) return;
+    if (!this._music) this._music = new DesertMusic(c, this.musicGain);
+    this._musicSeen = performance.now();
+    if (!this._music.running) {
+      this._music.start();
+      clearInterval(this._musicWatch);
+      this._musicWatch = setInterval(() => {
+        if (performance.now() - (this._musicSeen || 0) > 1500) {
+          this._music?.stop();
+          clearInterval(this._musicWatch);
+        }
+      }, 500);
+    }
+    this._music.setHeat(heat);
+  }
+
   _playTone(freq, duration, type, gainNode) {
+    if (gainNode === this.sfxGain && this.sfxEnabled === false) return;
     this._ensure();
     if (!this.ctx || !gainNode) return;
     const osc = this.ctx.createOscillator();
@@ -184,6 +257,7 @@ export class AudioManager {
    * Play a frequency sweep (for swoosh/shing effects)
    */
   _playSweep(startFreq, endFreq, duration, type, gainNode) {
+    if (this.sfxEnabled === false) return;
     this._ensure();
     if (!this.ctx || !gainNode) return;
     const osc = this.ctx.createOscillator();
@@ -203,6 +277,7 @@ export class AudioManager {
    * Play multiple tones simultaneously (for chord-like sounds)
    */
   _playChord(freqs, duration, type, gainNode) {
+    if (this.sfxEnabled === false) return;
     this._ensure();
     if (!this.ctx || !gainNode) return;
     for (const f of freqs) {
@@ -328,7 +403,9 @@ export class AudioManager {
 
   playSound(type) {
     switch (type) {
-      case 'kill': this.sfxSword(); break;
+      case 'kill': if (!this.playCombat('kill')) this.sfxSword(); break;
+      case 'victory': this.sfxFanfare(); break;
+      case 'defeat': this.sfxDeath(); break;
       case 'collect': this.sfxCoin(); break;
       case 'levelup': this.sfxLevelup(); break;
       case 'hit': this.sfxHit(); break;

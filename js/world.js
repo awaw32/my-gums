@@ -5,6 +5,9 @@ import {
   computePath
 } from "./pathfinding.js";
 import { spawnMonsterDeathEffect, spawnComboEffect } from "./combat/combat-effects.js";
+import { combatSound } from "./combat/combat-audio.js";
+import { onKillStreak, bossFall } from "./combat/heroic-moments.js";
+import { burstDrop, onDropCollected, chestBurst } from "./combat/loot-fx.js";
 import { spawnWeaponHit, hitStyleFor } from "./combat/weapon-hit-fx.js";
 import { kickHit, kickAttack, animFrame } from "./combat/entity-motion.js";
 import { drawFlashed } from "./combat/sprite-flash.js";
@@ -1389,6 +1392,10 @@ export class WorldMap {
 
           // 🎬 اندفاعة القائد نحو هدفه + ضربة بتوقيع سلاحه
           kickAttack(h, h.fighting.x, h.fighting.y);
+          // 🔊 صفير التلويح للأسلحة القريبة (القوسان لهما صوت إطلاق خاص)
+          if (this._equippedWeapon !== "w2" && this._equippedWeapon !== "w5") {
+            combatSound(this, "swing", { x: h.x, y: h.y, scale: this._equippedWeapon === "w6" ? 1.5 : this._equippedWeapon === "w4" ? 0.8 : 1, vol: 0.8 });
+          }
           this.damageMonster(h.fighting, totalDmg, critResult.isCrit || (passiveResult?.type === "crit_boost"), {
             style: hitStyleFor(this._equippedWeapon), fromX: h.x, fromY: h.y,
           });
@@ -1806,6 +1813,15 @@ export class WorldMap {
 
       if (minDist < CHASE_RANGE) {
         // ===== مطاردة سلسة (Chase) =====
+        // 🔊 زئير عند بدء المطاردة (مرة كل 8 ثوانٍ لكل وحش كحد أقصى)
+        if (!m._chasing) {
+          m._chasing = true;
+          const nowS = performance.now() / 1000;
+          if (!(m._roarAt > nowS - 8)) {
+            m._roarAt = nowS;
+            combatSound(this, m.isBoss ? "roar-boss" : "roar", { x: m.x, y: m.y, scale: Math.max(0.8, Math.min(1.8, (m.radius || 16) / 16)), vol: m.isBoss ? 1 : 0.7 });
+          }
+        }
         if (m._stunTimer > 0) {
           m._stunTimer -= dt;
           continue;
@@ -1868,6 +1884,7 @@ export class WorldMap {
         }
       } else {
         // ===== دورية سلسة (Patrol) =====
+        m._chasing = false;
         if (!m._patrolTarget) {
           // اختيار هدف دورية جديد
           m._patrolTarget = {
@@ -1958,6 +1975,10 @@ export class WorldMap {
 
       this._comboCount++;
       this._comboTimer = 5;
+      // 🎬 لحظات بطولية: لافتة سلسلة القتل، وتبطئة سقوط الزعيم، وتوقّف خاطف لكل قتلة
+      onKillStreak(this, this._comboCount);
+      if (monster.isBoss) bossFall(this, monster);
+      else if (this.engine && !(this.engine.freeze > 0)) this.engine.freeze = 3;
       if (this._comboCount >= this._comboThreshold) {
         const comboMult = 1 + Math.floor(this._comboCount / 3) * 0.25;
         const bonusXp = Math.floor(10 * (comboMult - 1));
@@ -1995,7 +2016,8 @@ export class WorldMap {
   }
 
   createDrop(x, y, money, gold = 0) {
-    this.drops.push({ x, y, money, gold, life: 25 });
+    // 💰 العملات تنفجر من مكان الموت وترتد (بصري؛ القيمة نفسها)
+    this.drops.push(burstDrop({ x, y, money, gold, life: 25 }));
   }
 
   updateProjectiles(dt) {
@@ -2077,6 +2099,26 @@ injectBRMethods(WorldMap);
 injectRenderMethods(WorldMap);
 injectFxMethods(WorldMap);
 injectInteractionMethods(WorldMap);
+// 💰 بعد الجمع تطير العملات إلى القائد، والصندوق ينفجر بما منحه الخادم (بصري فقط)
+{
+  const collect = WorldMap.prototype.collectDrop;
+  WorldMap.prototype.collectDrop = function (index) {
+    const d = this.drops[index];
+    const wasCollected = !!d?.collected;
+    collect.call(this, index);
+    if (d && !wasCollected && d.collected) onDropCollected(this, d);
+  };
+  const chestRes = WorldMap.prototype._handleChestResponse;
+  WorldMap.prototype._handleChestResponse = function (msg) {
+    const chest = msg?.chestId && this._pendingChests ? this._pendingChests.get(msg.chestId) : null;
+    const r = chestRes.call(this, msg);
+    if (msg?.ok) {
+      const at = chest || this.leader;
+      if (at) chestBurst(this, at.x, at.y, msg.reward || {});
+    }
+    return r;
+  };
+}
 injectPvPMenuMethods(WorldMap);
 injectWipeHudMethods(WorldMap);
 injectEntitiesMethods(WorldMap);
