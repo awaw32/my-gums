@@ -65,7 +65,9 @@ describe('🏆 مكافآت الإنجازات (server/logic/achievementRewards.
   });
 
   it('يرفض عند تجاوز السقف الكلي (محاكاة تلاعب بطلبات متكررة بأسماء مزيّفة غير موجودة أصلاً محدودة)', () => {
-    // نستنزف سقف gems (4085) عبر استلام كل الإنجازات الحقيقية ذات gems تباعاً
+    // نستنزف سقف gems عبر استلام كل الإنجازات الحقيقية ذات gems تباعاً
+    // (إنجازات الواحات تتطلب واحات محتلة محفوظة على الخادم)
+    memStore.set('p1', { username: 'p1', gems: 0, gold: 0, oases: Array.from({ length: 8 }, (_, i) => ({ id: i + 1, captured: true })) });
     let totalGems = 0;
     for (const [id, reward] of Object.entries(ACHIEVEMENT_REWARDS)) {
       if (reward.gems) {
@@ -110,5 +112,13 @@ describe('🏆 مكافآت الإنجازات (server/logic/achievementRewards.
       expect(ACHIEVEMENT_REWARDS[id], `${id} موجود في جدول الخادم`).toBeTruthy();
       expect(ACHIEVEMENT_REWARDS[id], `${id}: المكافأة متطابقة`).toEqual(clientReward);
     }
+  });
+
+  it('🌴 إنجاز الواحات يُرفض إن لم تكن الواحات محتلة على الخادم', () => {
+    memStore.set('p1', { username: 'p1', gems: 0, gold: 0, oases: [{ id: 1, captured: true }, { id: 2, captured: true }] });
+    expect(manager.claimAchievement('p1', 'oasis_2').ok).toBe(true);
+    const r = manager.claimAchievement('p1', 'oasis_8');
+    expect(r.ok).toBe(false);
+    expect(r.reason).toBe('not_completed');
   });
 });

@@ -15,6 +15,7 @@
  */
 
 const { grantBundle, dayKey } = require("./retention/common");
+const { scaleBundle } = require("./rewardScale");
 
 const SEASON_DURATION_MS = 30 * 24 * 60 * 60 * 1000; // 30 يوماً
 const PREMIUM_UNLOCK_COST_GEMS = 100;
@@ -53,8 +54,12 @@ function themeFor(seasonKey) {
   return THEMES[((seasonKey % THEMES.length) + THEMES.length) % THEMES.length];
 }
 
-/** مكافآت المستوى t (1..30) للموسم — حتمية من رقم المستوى وموضوع الموسم */
-function tierRewards(t, seasonKey) {
+/**
+ * مكافآت المستوى t (1..30) للموسم — حتمية من رقم المستوى وموضوع الموسم.
+ * ⚖️ playerLevel (اختياري): الذهب والمال والطعام تُضرب بمقياس مستوى اللاعب
+ * (server/logic/rewardScale.js) فتبقى التذكرة مجزية للقوي دون أن تغرق الضعيف.
+ */
+function tierRewards(t, seasonKey, playerLevel = 1) {
   const th = themeFor(seasonKey).id;
   const free = {};
   const premium = {};
@@ -76,7 +81,7 @@ function tierRewards(t, seasonKey) {
   }
   if (t === 15) premium.cosmetics = [`aura_s_${th}_p`];
   if (t === SEASON_TIERS) premium.cosmetics = [`title_s_${th}_p`];
-  return { free, premium };
+  return { free: scaleBundle(free, playerLevel), premium: scaleBundle(premium, playerLevel) };
 }
 
 function createSeasonPass(deps) {
@@ -155,7 +160,7 @@ function createSeasonPass(deps) {
     const list = track === "free" ? sp.claimedFree : sp.claimedPremium;
     if (list.includes(t)) return { ok: false, reason: "already_claimed" };
     list.push(t);
-    const granted = grantBundle(pData, tierRewards(t, sp.seasonKey)[track]);
+    const granted = grantBundle(pData, tierRewards(t, sp.seasonKey, pData.level)[track]);
     memStore.set(username, pData);
     markDirty(username);
     return { ok: true, tier: t, track, granted };
@@ -182,7 +187,7 @@ function createSeasonPass(deps) {
         const list = track === "free" ? sp.claimedFree : sp.claimedPremium;
         if (list.includes(t)) continue;
         list.push(t);
-        merge(grantBundle(pData, tierRewards(t, sp.seasonKey)[track]));
+        merge(grantBundle(pData, tierRewards(t, sp.seasonKey, pData.level)[track]));
         count++;
       }
     }
@@ -199,7 +204,7 @@ function createSeasonPass(deps) {
     const today = dayKey(now);
     const xpToday = sp.xpDayKey === today ? sp.xpToday : 0;
     const tiers = [];
-    for (let t = 1; t <= SEASON_TIERS; t++) tiers.push({ tier: t, ...tierRewards(t, sp.seasonKey) });
+    for (let t = 1; t <= SEASON_TIERS; t++) tiers.push({ tier: t, ...tierRewards(t, sp.seasonKey, pData.level) });
     const theme = themeFor(sp.seasonKey);
     return {
       seasonKey: sp.seasonKey,

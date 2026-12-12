@@ -31,7 +31,8 @@ const ACHIEVEMENTS = [
   { id: "gold_100k", title: "ثري", desc: "اجمع 100,000 🪙", icon: "👑", target: 100000, type: "gold_earned", reward: { gems: 50 } },
   { id: "oasis_2", title: "مستكشف", desc: "سيطر على واحتين", icon: "🌴", target: 2, type: "oases", reward: { gold: 200 } },
   { id: "oasis_4", title: "فاتح", desc: "سيطر على 4 واحات", icon: "🗺️", target: 4, type: "oases", reward: { gold: 600, gems: 30 } },
-  { id: "oasis_5", title: "سلطان الصحراء", desc: "سيطر على كل الواحات", icon: "👑", target: 5, type: "oases", reward: { gold: 2000, gems: 100 } },
+  { id: "oasis_5", title: "سلطان الصحراء", desc: "سيطر على 5 واحات", icon: "👑", target: 5, type: "oases", reward: { gold: 2000, gems: 100 } },
+  { id: "oasis_8", title: "سيد الواحات", desc: "سيطر على كل الواحات الثماني", icon: "🏆", target: 8, type: "oases", reward: { gold: 60000, gems: 150 } },
   { id: "alliance_1", title: "متحد", desc: "طوّر التحالف للمستوى 1", icon: "🤝", target: 1, type: "alliance_level", reward: { gold: 100 } },
   { id: "alliance_4", title: "إمبراطور", desc: "طوّر التحالف للمستوى 4", icon: "🏰", target: 4, type: "alliance_level", reward: { gold: 1000, gems: 50 } },
   // ⬆️ «أقصى مستوى» في شجرة الترقيات = 5 مستويات (كان الهدف 4)

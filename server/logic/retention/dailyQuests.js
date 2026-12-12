@@ -12,6 +12,7 @@
  */
 
 const { dayKey, grantBundle } = require("./common");
+const { scaleBundle } = require("../rewardScale");
 
 /** المهام الثلاث: الهدية ثابتة، والقتل والجولات تتبدل أهدافها مع اليوم */
 const QUEST_SLOTS = [
@@ -66,14 +67,15 @@ function createDailyQuests({ memStore, markDirty }) {
     const p = memStore.get(username);
     if (!p) return { quests: [], bonus: { reward: ALL_DONE_REWARD, ready: false, claimed: false } };
     const q = ensure(p, now);
+    // ⚖️ الجائزة تُعرض وتُمنح مضروبة بمقياس مستوى اللاعب (server/logic/rewardScale.js)
     const quests = questsFor(q.day).map((d) => {
       const progress = Math.min(d.target, q.progress[d.id] || 0);
-      return { ...d, progress, done: progress >= d.target, claimed: q.claimed.includes(d.id) };
+      return { ...d, reward: scaleBundle(d.reward, p.level), progress, done: progress >= d.target, claimed: q.claimed.includes(d.id) };
     });
     const allClaimed = quests.every((x) => x.claimed);
     return {
       quests,
-      bonus: { reward: ALL_DONE_REWARD, ready: allClaimed && !q.claimed.includes(BONUS_ID), claimed: q.claimed.includes(BONUS_ID) },
+      bonus: { reward: scaleBundle(ALL_DONE_REWARD, p.level), ready: allClaimed && !q.claimed.includes(BONUS_ID), claimed: q.claimed.includes(BONUS_ID) },
       resetsAt: (q.day + 1) * 24 * 60 * 60 * 1000,
     };
   }
@@ -122,7 +124,7 @@ function createDailyQuests({ memStore, markDirty }) {
       if ((q.progress[d.id] || 0) < d.target) return { ok: false, reason: "incomplete", id };
       reward = d.reward;
     }
-    const granted = grantBundle(p, reward);
+    const granted = grantBundle(p, scaleBundle(reward, p.level));
     q.claimed.push(id);
     memStore.set(username, p);
     markDirty(username);

@@ -6,13 +6,10 @@ const MIN_OFFLINE_SECONDS = 60;
 // معدلات تقريبية مطابقة لبنية القرى والواحات على الخادم
 // 🛡️ المعرّفات الحقيقية في js/oasis-manager.js أرقام (1..5)، وكانت هذه الخريطة
 // بمفاتيح "oasis_1" فلا تطابق شيئاً، فيأخذ كل واحة الحد الأدنى 5/15ث (خسارة 40×).
-const OASIS_INCOME_MAP = {
-  1: 5,
-  2: 15,
-  3: 35,
-  4: 80,
-  5: 200,
-};
+// ⚖️ من جدول الواحات الموحّد على الخادم (ذهب كل 15 ثانية)
+const OASIS_INCOME_MAP = Object.fromEntries(
+  Object.entries(require("../validation/player").OASIS_CAPTURE_DATA).map(([id, d]) => [Number(id), d.income]),
+);
 
 // مباني القرى التي تنتج موارد صناعة (مرآة لـ production في js/story.js)
 const BUILDING_CYCLE_SEC = 5;
