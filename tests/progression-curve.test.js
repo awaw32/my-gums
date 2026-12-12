@@ -119,7 +119,8 @@ describe("⚖️ مقياس المكافآت حسب المستوى", () => {
   it("تذكرة الموسم والهدية تتدرجان مع المستوى", () => {
     expect(tierRewards(1, 0, 40).free.gold).toBeGreaterThan(tierRewards(1, 0, 1).free.gold * 5);
     expect(tierRewards(5, 0, 40).free.gems).toBe(tierRewards(5, 0, 1).free.gems);
-    expect(rollReward(60).gold).toBeGreaterThan(150 * 10);
+    // أقل رمية عند 60 = 50 × levelScale(60) ≈ 1383؛ كان الحد 1500 فيفشل الاختبار عشوائيًا
+    expect(rollReward(60).gold).toBeGreaterThan(150 * 5);
     expect(rollReward(1).gold).toBeLessThanOrEqual(150);
   });
 });

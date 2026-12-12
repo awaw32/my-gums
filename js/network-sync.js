@@ -577,11 +577,14 @@ export class NetworkSync {
       case "pvp_notify":
         if (w.store) w.store.set('notification', { text: `⚔️ ${msg.attacker} هاجمك بقوة ${msg.power}!`, t: Date.now() });
         break;
-      case "player_joined":
-        if (w.store) w.store.set('notification', { text: `👋 ${msg.username} دخل إلى الصحراء`, t: Date.now() });
-        break;
+      // 👋 دخول/خروج اللاعبين: للأصدقاء فقط. كان يظهر لكل لاعب في الصحراء فيغطي
+      // عناوين الصفحات بإشعارات عن غرباء (ودخول الصديق له إشعار friend_online).
       case "player_left":
-        if (w.store) w.store.set('notification', { text: `🚪 ${msg.username} خرج من الصحراء`, t: Date.now() });
+        if (w.store && w._friends?.friends?.some((f) => f.username === msg.username)) {
+          w.store.set('notification', { text: `🚪 ${msg.username} خرج من الصحراء`, t: Date.now() });
+        }
+        break;
+      case "player_joined":
         break;
       case "chat_history":
         if (w._onChatHistory && Array.isArray(msg.list)) w._onChatHistory(msg.list);

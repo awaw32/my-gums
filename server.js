@@ -278,7 +278,6 @@ const HEARTBEAT_INTERVAL = setInterval(() => {
 
 wss.on("close", () => clearInterval(HEARTBEAT_INTERVAL));
 
-const reqCounts = new Map();
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
@@ -288,23 +287,9 @@ const SECURITY_HEADERS = {
   "Content-Security-Policy": "default-src 'self' data: blob:; connect-src 'self' ws: wss: https://d-king.online https://www.d-king.online wss://d-king.online wss://www.d-king.online https://fonts.googleapis.com https://fonts.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com https://fonts.googleapis.com; img-src 'self' data: blob: https:; script-src 'self' 'unsafe-inline'; worker-src 'self' blob:; media-src 'self' blob: mediastream:",
 };
 
-function rateLimiter(ip) {
-  const now = Date.now();
-  let entry = reqCounts.get(ip);
-  if (!entry || now - entry.windowStart > RATE_LIMIT_WINDOW) {
-    entry = { windowStart: now, count: 0 };
-    reqCounts.set(ip, entry);
-  }
-  entry.count++;
-  return entry.count <= RATE_LIMIT_MAX;
-}
-
-setInterval(() => {
-  const now = Date.now();
-  for (const [ip, e] of reqCounts) {
-    if (now - e.windowStart > RATE_LIMIT_WINDOW * 2) reqCounts.delete(ip);
-  }
-}, 300_000);
+const { makeHttpRateLimiter } = require("./server/network/rateLimiter");
+const httpLimiter = makeHttpRateLimiter({ windowMs: RATE_LIMIT_WINDOW, max: RATE_LIMIT_MAX, getIp: getClientIp });
+setInterval(() => httpLimiter.sweep(), 300_000);
 
 const { serveStatic } = require("./server/network/staticServer");
 
@@ -341,8 +326,7 @@ server.on("request", async (req, res) => {
     return;
   }
 
-  const ip = req.socket.remoteAddress || "unknown";
-  if (!rateLimiter(ip)) {
+  if (!httpLimiter.allow(req)) {
     res.writeHead(429, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ error: "Too many requests" }));
     return;
