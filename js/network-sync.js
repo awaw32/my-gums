@@ -674,6 +674,12 @@ export class NetworkSync {
       case "raid_give_failed":
         if (w.store) w.store.set('notification', { text: msg.reason || "تعذّر", t: Date.now() });
         break;
+      // 🏟️ ساحة المبارزة (js/ui/arena-ui.js)
+      case "arena_state":
+      case "arena_result":
+      case "arena_top":
+        if (typeof window !== "undefined") window._arenaUI?.onMessage(msg);
+        break;
       // 📬 صندوق البريد (js/ui/mailbox-ui.js)
       case "mail_state":
       case "mail_result":

@@ -81,9 +81,13 @@ function reportHtml(r) {
         <div class="mb-side"><b data-no-tr>${escapeHtml(r.opponent)}</b><span>⚔️ ${fmt(r.enemyPower)}</span>
           <div class="mb-bar enemy"><i style="width:${en}%"></i></div><small>بقي ${en}% من جيشه</small></div>
       </div>
-      <div class="mb-rep-line">⏱️ ${fmt(r.rounds)} جولة · 💵 <span dir="ltr">${cash >= 0 ? `+${fmt(cash)}` : `−${fmt(-cash)}`}</span></div>
+      <div class="mb-rep-line">⏱️ ${fmt(r.rounds)} جولة · ${r.arena
+        ? `🏟️ <span dir="ltr">${(r.pointsDelta || 0) >= 0 ? "+" : ""}${fmt(r.pointsDelta)}</span> نقطة في الساحة`
+        : `💵 <span dir="ltr">${cash >= 0 ? `+${fmt(cash)}` : `−${fmt(-cash)}`}</span>`}</div>
       <div class="mb-acts">
-        <button type="button" class="mb-btn ${revenge ? "red" : ""}" data-act="revenge" data-name="${escapeHtml(r.opponent)}">${revenge ? "🔥 انتقم" : "⚔️ هاجمه"}</button>
+        ${r.arena
+          ? `<button type="button" class="mb-btn ${revenge ? "red" : ""}" data-act="arena">🏟️ إلى الساحة</button>`
+          : `<button type="button" class="mb-btn ${revenge ? "red" : ""}" data-act="revenge" data-name="${escapeHtml(r.opponent)}">${revenge ? "🔥 انتقم" : "⚔️ هاجمه"}</button>`}
         <button type="button" class="mb-btn" data-act="profile" data-name="${escapeHtml(r.opponent)}">👤 الملف</button>
       </div>
     </div>`;
@@ -198,6 +202,7 @@ export class MailboxUI {
       case "delete-read": this.send({ type: "mail_delete", id: "*" }); break;
       case "compose": this._compose(); break;
       case "revenge": this._revenge(b.dataset.name); break;
+      case "arena": this.close(); window._arenaUI?.open(); break;
       case "profile": this.close(); openPlayerProfile(this.ui, b.dataset.name); break;
     }
   }

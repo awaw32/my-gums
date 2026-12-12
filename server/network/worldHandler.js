@@ -59,7 +59,7 @@ const { createBrMatches } = require("../logic/brMatch");
 const { createVoiceRooms } = require("../logic/voiceSignal");
 const { startResearch, finishResearchNow, settleResearch, researchState } = require("../db/research");
 
-function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null }) {
+function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null }) {
 
   // مباريات المعركة الملكية النشطة: username → { matchId, startedAt } (من الخادم فقط)
   const activeBrMatches = new Map();
@@ -101,6 +101,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   // 🤝 رسائل الأصدقاء (الحد: 8 رسائل كل 4 ثوانٍ لكل اتصال)
   const FRIEND_MSG_TYPES = new Set(["friends_state_req", "player_search", "player_card_req", "friend_request", "friend_accept", "friend_decline", "friend_cancel", "friend_remove"]);
   const MAIL_MSG_TYPES = new Set(["mail_list", "mail_read", "mail_claim", "mail_delete", "mail_tribe"]);
+  const ARENA_MSG_TYPES = new Set(["arena_get", "arena_refresh", "arena_attack", "arena_top"]);
   const friendRateOk = (ws) => {
     const t = Date.now();
     ws._friendTs = (ws._friendTs || []).filter((x) => t - x < 4000);
@@ -462,6 +463,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           const pid = playerIds.ensure(username);
           if (pid && ws.readyState === 1) ws.send(JSON.stringify({ type: "my_pid", pid }));
         }
+        // 🏟️ تسوية موسم الساحة المنتهي (جائزته تصل البريد قبل عدّ غير المقروء)
+        try { arena?.state(username); } catch (e) { logger.warn?.("arena settle failed", e?.message); }
         if (mailbox && ws.readyState === 1) {
           const unread = mailbox.unread(username);
           if (unread) ws.send(JSON.stringify({ type: "mail_unread", unread }));
@@ -1148,6 +1151,19 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
               ws.send(JSON.stringify({ type: "alliance_response", requestType: msg.type, ok: false, reason: "internal_error" }));
             }
           });
+      } else if (arena && ARENA_MSG_TYPES.has(msg.type) && username) {
+        // 🏟️ ساحة المبارزة (server/logic/arena.js) — الخادم يختار الخصوم ويحسم القتال
+        if (!friendRateOk(ws)) { sendTo(username, { type: "arena_result", ok: false, reason: "slow_down" }); return; }
+        if (msg.type === "arena_top") {
+          sendTo(username, { type: "arena_top", ...arena.leaderboard(username) });
+          return;
+        }
+        if (msg.type === "arena_attack") {
+          const r = arena.attack(username, String(msg.target || "").slice(0, 30));
+          sendTo(username, { type: "arena_result", ...r });
+          if (r.ok && r.won) retention?.onEvent(username, "pvp_win");
+        }
+        sendTo(username, { type: "arena_state", state: arena.state(username), opponents: arena.findOpponents(username, msg.type === "arena_refresh") });
       } else if (mailbox && MAIL_MSG_TYPES.has(msg.type) && username) {
         // 📬 صندوق البريد (server/logic/mailbox.js) — الخادم وحده يسلّم الجوائز
         if (!friendRateOk(ws)) { sendTo(username, { type: "mail_result", ok: false, reason: "slow_down", action: msg.type }); return; }

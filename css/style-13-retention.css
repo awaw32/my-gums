@@ -208,3 +208,48 @@
 .mb-compose small { opacity: 0.75; font-size: 0.72rem; }
 .mb-compose input, .mb-compose textarea { font-family: inherit; font-size: 0.86rem; border-radius: 12px; border: 1.5px solid #d8b878; background: #fffaf0; color: #3b2312; padding: 9px 10px; }
 .mb-compose textarea { min-height: 120px; resize: vertical; }
+
+/* ═══════════════ 🏟️ ساحة المبارزة (js/ui/arena-ui.js) ═══════════════ */
+.ar-card { width: min(480px, 100%); }
+.ar-tabs { grid-template-columns: repeat(3, 1fr); }
+.ar-hero { display: flex; align-items: center; gap: 10px; margin: 0 10px 8px; padding: 10px; border-radius: 16px; background: #fffaf0; border: 2px solid var(--lg, #c9a24a); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.6); }
+.ar-badge { font-size: 2.4rem; width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, #fff6df 40%, var(--lg, #c9a24a)); flex: none; }
+.ar-hero-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ar-hero-main b { font-size: 1rem; }
+.ar-hero-main small { font-size: 0.64rem; opacity: 0.8; }
+.ar-points { font-weight: 900; color: #a86a1a; font-size: 0.9rem; }
+.ar-left { display: flex; flex-direction: column; align-items: center; min-width: 58px; padding: 6px; border-radius: 12px; background: #3b2312; color: #ffd700; line-height: 1.1; }
+.ar-left b { font-size: 1.2rem; }
+.ar-left small { font-size: 0.58rem; color: #f5e6c8; text-align: center; }
+.ar-opp { display: flex; align-items: center; gap: 10px; padding: 10px; margin: 8px 0; border-radius: 14px; background: #fffaf0; border: 1.5px solid #e0c48a; }
+.ar-opp-lg { font-size: 1.8rem; flex: none; }
+.ar-opp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ar-opp-main b { font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ar-opp-main small { font-size: 0.68rem; opacity: 0.75; }
+.ar-pow { font-size: 0.74rem; font-weight: 800; }
+.ar-pow.hi { color: #c0392b; } .ar-pow.eq { color: #a86a1a; } .ar-pow.lo { color: #1f7a3d; }
+.ar-opp-acts { display: flex; gap: 6px; }
+.ar-opp-acts .mb-btn { min-width: 0; flex: none; }
+.ar-top { display: flex; flex-direction: column; gap: 4px; }
+.ar-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: #fffaf0; border: 1px solid #ecd6a6; font-size: 0.84rem; }
+.ar-row.me { border-color: #c9862a; background: #fff1d6; }
+.ar-rank { width: 34px; text-align: center; font-weight: 900; }
+.ar-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
+.ar-rw { display: flex; align-items: center; gap: 10px; padding: 10px; margin: 6px 0; border-radius: 14px; background: #fffaf0; border: 1.5px solid #e0c48a; }
+.ar-rw.cur { border: 2px solid var(--lg); box-shadow: 0 0 0 2px rgba(240, 180, 41, 0.3); }
+.ar-rw-ic { font-size: 1.8rem; }
+.ar-rw-main { flex: 1; display: flex; flex-direction: column; }
+.ar-rw-main small { font-size: 0.68rem; opacity: 0.75; }
+.ar-rw-prize { font-weight: 800; font-size: 0.78rem; }
+.ar-fight { position: fixed; inset: 0; z-index: 9600; display: grid; place-items: center; background: rgba(10, 5, 2, 0.75); direction: rtl; animation: confirm-fadein 0.2s ease; }
+.ar-fight-card { width: min(360px, 90vw); padding: 22px 16px; border-radius: 20px; text-align: center; background: linear-gradient(180deg, #fff6df, #f1d9a6); border: 3px solid #c9a24a; color: #3b2312; }
+.ar-fight-card.win { border-color: #2e9d55; } .ar-fight-card.loss { border-color: #b23b2e; }
+.ar-vs { display: flex; align-items: center; justify-content: center; gap: 14px; font-weight: 900; font-size: 1.05rem; }
+.ar-vs i { font-style: normal; font-size: 2.2rem; animation: ar-clash 0.5s ease-in-out infinite alternate; }
+@keyframes ar-clash { from { transform: scale(0.85) rotate(-12deg); } to { transform: scale(1.2) rotate(12deg); } }
+.ar-fight-msg { margin-top: 12px; font-weight: 800; }
+.ar-res-title { font-size: 1.5rem; font-weight: 900; }
+.ar-fight-card.win .ar-res-title { color: #1f7a3d; } .ar-fight-card.loss .ar-res-title { color: #b23b2e; }
+.ar-res-pts { font-size: 2rem; font-weight: 900; color: #a86a1a; margin: 4px 0 10px; }
+.ar-res-bars { display: grid; gap: 8px; text-align: start; }
+.ar-tap { display: block; margin-top: 10px; opacity: 0.6; }

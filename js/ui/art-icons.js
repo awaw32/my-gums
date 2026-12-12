@@ -26,6 +26,7 @@ export const MENU_ICON_IMG = Object.fromEntries([
 ].map(([k, f]) => [k, `${A}ui/menu/${f}.webp`]));
 // 📬 البريد: رسمة الرسالة من أيقونات صاحب اللعبة (لا أيقونة قائمة خاصة بعد)
 MENU_ICON_IMG.mail = `${A}ui/icons/letter.webp`;
+MENU_ICON_IMG.arena = `${A}ui/icons/arena.webp`;
 
 /** الغنائم والصناديق */
 export const REWARD_IMG = {

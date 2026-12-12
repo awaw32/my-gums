@@ -1,5 +1,6 @@
 import { RetentionUI } from "./ui/retention-ui.js";
 import { MailboxUI } from "./ui/mailbox-ui.js";
+import { ArenaUI } from "./ui/arena-ui.js";
 import { installI18n, getLang, setLang } from "./i18n.js";
 import { iconsUnlockedAt } from "./ui/desert-kingdom-ui.js";
 import { GameEconomy, getXpForLevel } from "./economy.js";
@@ -1103,6 +1104,8 @@ async function init() {
   window._retentionUI = new RetentionUI(ui, world);
   // 📬 صندوق البريد (تقارير المعارك، جوائز الأحداث، رسائل القبيلة)
   window._mailUI = new MailboxUI(ui, world);
+  // 🏟️ ساحة المبارزة المصنّفة (دوريات أسبوعية)
+  window._arenaUI = new ArenaUI(ui, world);
 
   // 🔥 تحسين: dirty flag — نحفظ فقط عندما يكون هناك تغيير حقيقي
   let _saveDirty = false;

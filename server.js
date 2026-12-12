@@ -187,6 +187,9 @@ const mailbox = createMailbox({
     if (cl && cl.ws && cl.ws.readyState === 1) cl.ws.send(JSON.stringify({ type: "mail_new", mail, unread: mailbox.unread(username) }));
   },
 });
+// 🏟️ ساحة المبارزة المصنّفة (دوريات أسبوعية، الجوائز عبر البريد)
+const { createArena } = require("./server/logic/arena");
+const arena = createArena({ memStore, markDirty, mailbox });
 const { createAdminMailRoutes } = require("./server/routes/adminMail");
 const handleAdminMail = createAdminMailRoutes({
   mailbox, memStore,
@@ -203,7 +206,7 @@ const handleWorldConnection = createWorldHandler({
   applyBuildingUpgrade, BUILDING_DEFS, sanitizePlayerData,
   warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager,
   cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards,
-  retention: retentionHub, playerIds, friends, mailbox,
+  retention: retentionHub, playerIds, friends, mailbox, arena,
 });
 
 // 🔔 تذكير دوري بالهدية المجانية للاعبين غير المتصلين — no-op بلا مفاتيح VAPID
