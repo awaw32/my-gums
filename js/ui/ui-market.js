@@ -5,6 +5,8 @@
  */
 
 import { escapeHtml } from "../dom-utils.js";
+import { GOLD_PACKS, GOLD_PACK_DAILY_MAX, goldPackPrice } from "../gold-exchange.js";
+import { formatNumber } from "../economy.js";
 
 export function injectMarketMethods(GameUI) {
 
@@ -97,6 +99,11 @@ GameUI.prototype.openMarket = function(opts = {}) {
           </div>
           <button class="market-convert-btn" id="convert-execute-btn">🔄 تبادل الآن</button>
           <div class="market-convert-result" id="convert-result"></div>
+        </div>
+        <div class="market-goldpack-section" id="market-goldpack">
+          <div style="font-weight:700;color:#ffd700;margin:14px 0 4px;text-align:center">🪙 مقايضة الذهب بالموارد النادرة</div>
+          <div style="font-size:0.72rem;color:#9a8a6a;text-align:center;margin-bottom:8px">السعر يرتفع مع كل حزمة اليوم ويعود غدًا</div>
+          <div id="goldpack-rows"></div>
         </div>
         <div style="padding:12px;font-size:0.75rem;color:#7a6a5a;text-align:center">
           <div style="margin-bottom:6px;font-weight:600;color:#9a8a6a">أسعار الصرف الحالية:</div>
@@ -448,6 +455,31 @@ GameUI.prototype._renderMarketMyListings = function(overlay, myListings) {
   });
 };
 
+// 🪙 مقايضة الذهب: حزم مخطوطات/مطارق بسعر متصاعد (الخادم يحدد السعر ويخصم)
+GameUI.prototype._renderGoldPacks = function(overlay) {
+  const box = overlay.querySelector('#goldpack-rows');
+  const tm = this._tradeMarket;
+  if (!box || !tm) return;
+  const st = tm.goldPacks;
+  const lvl = this.economy?.level || 1;
+  const gold = Math.floor(this.economy?.resources?.gold || 0);
+  box.innerHTML = Object.entries(GOLD_PACKS).map(([id, def]) => {
+    const info = st?.items?.[id];
+    const bought = info?.bought ?? 0;
+    const max = st?.dailyMax ?? GOLD_PACK_DAILY_MAX;
+    const price = info?.price ?? goldPackPrice(id, lvl, bought);
+    const capped = bought >= max;
+    const poor = gold < price;
+    return `<div class="market-convert-row goldpack-row" style="justify-content:space-between;gap:8px">
+      <span style="font-weight:700">${def.icon} ${def.amount} ${def.name}</span>
+      <small style="color:#9a8a6a">${bought}/${max} اليوم</small>
+      <button type="button" class="market-convert-btn" data-goldpack="${id}" style="width:auto;padding:6px 12px;margin:0" ${capped || poor || !st ? 'disabled' : ''}>
+        ${capped ? 'اكتمل اليوم' : `${formatNumber(price)} 🪙`}
+      </button>
+    </div>`;
+  }).join('');
+};
+
 GameUI.prototype._bindConvert = function(overlay) {
   const fromSelect = overlay.querySelector('#convert-from');
   const toSelect = overlay.querySelector('#convert-to');
@@ -474,6 +506,28 @@ GameUI.prototype._bindConvert = function(overlay) {
       if (previewEl) previewEl.textContent = '';
     }
   };
+
+  // 🪙 حزم مقايضة الذهب
+  if (this._tradeMarket) {
+    this._tradeMarket._onGoldPacks = () => { if (document.getElementById('market-overlay')) this._renderGoldPacks(overlay); };
+    this._tradeMarket._onGoldPackDone = (res) => {
+      const icons = { scrolls: '📜', hammers: '🔨' };
+      if (res.ok) {
+        this.showNotification(`✅ حصلت على ${res.received} ${icons[res.item] || ''} مقابل ${formatNumber(res.spentGold)} 🪙`);
+        this.updateTopBar();
+      } else {
+        const why = { insufficient_gold: 'ذهب غير كافٍ', daily_cap_reached: 'وصلت حد اليوم لهذه الحزمة' };
+        this.showNotification(`❌ ${why[res.reason] || 'تعذّرت المقايضة'}`);
+      }
+      if (document.getElementById('market-overlay')) this._renderGoldPacks(overlay);
+    };
+    this._renderGoldPacks(overlay);
+    this._tradeMarket.requestGoldPacks();
+    overlay.querySelector('#goldpack-rows')?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-goldpack]');
+      if (b && !b.disabled) { b.disabled = true; this._tradeMarket.buyGoldPack(b.dataset.goldpack); }
+    });
+  }
 
   if (fromSelect) fromSelect.addEventListener('change', updatePreview);
   if (toSelect) toSelect.addEventListener('change', updatePreview);

@@ -240,7 +240,9 @@ function validateWeaponsChange(existing, incoming) {
     // حفظ عبر حقل landsState. كان هذا الشرط يستخدم مستوى خبرة اللاعب
     // (economy.level) خطأً — قيمة لا علاقة لها بشرط العميل إطلاقاً — فيرفض
     // الخادم شراء أي سلاح requireLevel>1 بصمت رغم أن العميل يسمح بالشراء.
-    const houseLevel = Math.max(1, (existing.landsState?.b1?.level) || 1);
+    // و«بيت الزعيم» في مباني المملكة (buildings.chiefPalace) يُحتسب أيضًا، كما في
+    // ui._houseLevel() على العميل — وإلا رفض الخادم شراءً يسمح به العميل.
+    const houseLevel = Math.max(1, Number(existing.landsState?.b1?.level) || 1, Number(existing.buildings?.chiefPalace) || 0);
     if (houseLevel < def.requireLevel) return { ok: false, reason: "house level too low for this weapon" };
     const oldCash = existing.cash || 0;
     const newCash = incoming.cash !== undefined ? incoming.cash : oldCash;

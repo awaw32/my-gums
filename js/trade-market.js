@@ -393,6 +393,33 @@ export class TradeMarket {
     return true;
   }
 
+  /** 🪙 أسعار مقايضة الذهب اليوم (الخادم يرد بالحالة) */
+  requestGoldPacks() {
+    this.netSync?.send?.({ type: "market_goldpack_info" });
+  }
+
+  /** 🪙 شراء حزمة مخطوطات/مطارق بالذهب — الخادم يحدد السعر ويخصم */
+  buyGoldPack(item) {
+    if (this._pendingGoldPack) return false;
+    this._pendingGoldPack = item;
+    this.netSync?.send?.({ type: "market_goldpack_buy", item, requestId: `gp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}` });
+    return true;
+  }
+
+  _handleGoldPackResponse(msg) {
+    this._pendingGoldPack = null;
+    if (msg.ok) {
+      this.economy.spend("gold", msg.spentGold);
+      this.economy.addRaw(msg.item, msg.received);
+      const st = this.goldPacks || { items: {} };
+      st.items = st.items || {};
+      st.items[msg.item] = { ...(st.items[msg.item] || {}), bought: msg.bought, price: msg.nextPrice, amount: msg.received };
+      st.dailyMax = msg.dailyMax;
+      this.goldPacks = st;
+    }
+    this._onGoldPackDone?.(msg);
+  }
+
   /** يُستدعى من handleNetMessage عند وصول market_convert_response */
   _handleConvertResponse(msg) {
     this._pendingConvert = null;
@@ -480,6 +507,12 @@ export class TradeMarket {
         break;
       case "market_convert_response":
         this._handleConvertResponse(msg);
+        break;
+      case "market_goldpack_info_response":
+        if (msg.ok) { this.goldPacks = msg; this._onGoldPacks?.(msg); }
+        break;
+      case "market_goldpack_buy_response":
+        this._handleGoldPackResponse(msg);
         break;
       case "market_listing_new":
         if (msg.listing && msg.listing.seller !== this.username) {

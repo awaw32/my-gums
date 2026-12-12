@@ -110,6 +110,9 @@ function rollChestReward(context, level, depth, rand = Math.random) {
       cash: Math.floor((50 + rand() * 200) * scale),
       gold: Math.floor((10 + rand() * 50) * scale),
       desertGem: rand() < 0.15 ? 1 : 0,
+      // 📜🔨 الصناديق مصدر صغير ثابت للمخطوطات والمطارق (نافذة «من أين أجلبه» تعدها مصدرًا)
+      scrolls: rand() < 0.35 ? 1 + Math.floor(rand() * 2) : 0,
+      hammers: rand() < 0.45 ? 1 + Math.floor(rand() * 3) : 0,
     },
     rareItem: false,
   };

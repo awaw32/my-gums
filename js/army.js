@@ -38,13 +38,15 @@ export function roleDodges(unit, rand = Math.random) {
   return unit.role === "scout" && rand() < 0.35;
 }
 
+// 🗡️ الأسلحة القوية تأتي لاحقًا: الشرط «بيت الزعيم» (الأعلى بين مبنى b1 في القرية وبيت الزعيم
+// في مباني المملكة)، والسعر يتضاعف تقريبًا ×3-4 بين كل سلاحين. مطابق لـ WEAPON_DEFS على الخادم.
 export const WEAPON_DATA = [
   { id: "w1", name: "سيف بدوي", desc: "سيف قصير خفيف", basePower: 5, gemCost: 10, cashPrice: 100, requireLevel: 1 },
-  { id: "w2", name: "قوس طويل", desc: "قوس للرماية من مسافة", basePower: 15, gemCost: 30, cashPrice: 400, requireLevel: 2 },
-  { id: "w3", name: "رمح حديدي", desc: "رمح ثقيل للهجوم", basePower: 30, gemCost: 60, cashPrice: 1200, requireLevel: 3 },
-  { id: "w4", name: "سيف دمشقي", desc: "سيف فولاذي صلب", basePower: 50, gemCost: 120, cashPrice: 4000, requireLevel: 4 },
-  { id: "w5", name: "قوس ناري", desc: "قوس يطلق سهماً نارياً", basePower: 80, gemCost: 200, cashPrice: 12000, requireLevel: 5 },
-  { id: "w6", name: "فأس معركة", desc: "فأس ضخمة ثنائية اليد", basePower: 120, gemCost: 350, cashPrice: 25000, requireLevel: 6 },
+  { id: "w2", name: "قوس طويل", desc: "قوس للرماية من مسافة", basePower: 15, gemCost: 30, cashPrice: 500, requireLevel: 3 },
+  { id: "w3", name: "رمح حديدي", desc: "رمح ثقيل للهجوم", basePower: 30, gemCost: 60, cashPrice: 2000, requireLevel: 6 },
+  { id: "w4", name: "سيف دمشقي", desc: "سيف فولاذي صلب", basePower: 50, gemCost: 120, cashPrice: 8000, requireLevel: 10 },
+  { id: "w5", name: "قوس ناري", desc: "قوس يطلق سهماً نارياً", basePower: 80, gemCost: 200, cashPrice: 30000, requireLevel: 15 },
+  { id: "w6", name: "فأس معركة", desc: "فأس ضخمة ثنائية اليد", basePower: 120, gemCost: 350, cashPrice: 90000, requireLevel: 20 },
 ];
 
 // تكاليف الترقية لكل مستوى نجمي (0→1, 1→2, 2→3, 3→4, 4→5)

@@ -501,7 +501,8 @@ export const STORY_VILLAGES = [
         x: 48.3, y: 49.8,
         img: BUILDING_IMAGES.b1,
         cost: { cash: 200, gold: 50 },
-        production: { cash: 5 },
+        // 📜 أول قطرة مخطوطات: تكفي لأبحاث المعرفة المبكرة قبل مكتبة الأطلال
+        production: { cash: 5, scrolls: 0.04 },
         upgradeCost: { cash: 100, gold: 25 },
         maxLevel: 10,
         power: 10,
@@ -550,7 +551,8 @@ export const STORY_VILLAGES = [
         x: 22.7, y: 65.4,
         img: BUILDING_IMAGES.b4,
         cost: { cash: 800, gold: 200 },
-        production: { cash: 10, gold: 5 },
+        // 🔨 أول قطرة مطارق: لمباني المملكة والإنهاء الفوري قبل ورشة الأطلال
+        production: { cash: 10, gold: 5, hammers: 0.06 },
         upgradeCost: { cash: 400, gold: 100 },
         maxLevel: 10,
         power: 25,
@@ -596,7 +598,8 @@ export const STORY_VILLAGES = [
         icon: "📜",
         x: 72, y: 35,
         img: getBuildingImages('palace_ruins', 'b1'),
-        cost: { cash: 2000, gold: 500, scrolls: 10 },
+        // 📜 منتج المخطوطات لا يطلبها عند البناء (كان يطلب 10 فيعلق اللاعب: لا مصدر قبله)
+        cost: { cash: 2000, gold: 500 },
         production: { scrolls: 3, gold: 10 },
         upgradeCost: { cash: 1000, gold: 250, scrolls: 5 },
         maxLevel: 15,
@@ -612,7 +615,8 @@ export const STORY_VILLAGES = [
         icon: "🔨",
         x: 20, y: 55,
         img: getBuildingImages('palace_ruins', 'b2'),
-        cost: { cash: 3000, gold: 800, hammers: 20 },
+        // 🔨 منتج المطارق لا يطلبها عند البناء (نفس فخ المكتبة)
+        cost: { cash: 3000, gold: 800 },
         production: { hammers: 5, cash: 20 },
         upgradeCost: { cash: 1500, gold: 400, hammers: 10 },
         maxLevel: 15,
@@ -961,9 +965,10 @@ export const STORY_REWARDS = {
     5: { title: "ملك الصحراء", badge: "desert_king" }
   },
   village_complete: {
-    wadi: { cash: 500, gold: 50, xp: 200 },
-    palace_ruins: { cash: 1500, gold: 150, gems: 10, xp: 800 },
-    mountain: { cash: 5000, gold: 500, gems: 25, xp: 2500 },
+    // 🎒 «زاد الرحلة»: مخطوطات ومطارق تكفي أول مباني القرية التالية
+    wadi: { cash: 500, gold: 50, xp: 200, scrolls: 20, hammers: 30 },
+    palace_ruins: { cash: 1500, gold: 150, gems: 10, xp: 800, scrolls: 40, hammers: 60 },
+    mountain: { cash: 5000, gold: 500, gems: 25, xp: 2500, scrolls: 60, hammers: 100 },
     plains: { cash: 15000, gold: 1500, gems: 75, xp: 8000 },
     throne: { cash: 50000, gold: 5000, gems: 200, xp: 25000 }
   }
