@@ -1,4 +1,5 @@
 import { getBossPhaseConfig, updateBossEnrage } from "./combat/epic-bosses.js";
+import { drawHitFx } from "./combat/weapon-hit-fx.js";
 
 // 🏜️ معدلات استنزاف العطش/الحرارة خارج الواحة — يفرغ العطش خلال ~125 ثانية تقريباً
 const THIRST_DRAIN_PER_SEC = 0.8;
@@ -68,6 +69,7 @@ export function injectUpdateMethods(WorldMap) {
           this.worldFx.push({ x: m.x, y: m.y - 10, text: `-${Math.floor(dotDmg)}`, color: "#af52de", life: 0.5, maxLife: 0.5 });
           if (m.hp <= 0) {
             m.hp = 0;
+            this._spawnDeathAnim?.(m);
             m.alive = false;
             m.respawnTimer = 25;
             if (this._onMonsterKilled) this._onMonsterKilled();
@@ -193,6 +195,9 @@ export function injectUpdateMethods(WorldMap) {
     this.drawSafeZone(ctx);
     this.drawPathLine(ctx, cam);
     this.drawBRZone(ctx);
+
+    // 💥 آثار الضربات على الأرض (شقوق الفأس، موجة الغبار) تحت الكائنات
+    drawHitFx(this, ctx, true);
 
     // ── رسم الكائنات مع Depth Sorting ──
     this._drawEntitiesSorted(ctx);

@@ -1,4 +1,5 @@
 import { computePvPDamage } from "./combat-engine.js";
+import { kickAttack, kickHit } from "./combat/entity-motion.js";
 import { spawnPvPParticles, updatePvPParticles, drawPvPParticles, spawnHitEffect } from "./combat/combat-effects.js";
 
 export function injectPvPCombatMethods(WorldMap) {
@@ -67,7 +68,9 @@ export function injectPvPCombatMethods(WorldMap) {
       // تأثيرات مرئية
       const midX = (this.leader.x + target.x) / 2;
       const midY = (this.leader.y + target.y) / 2 - 20;
-      spawnHitEffect(this, midX, midY, crit.isCrit, this._equippedWeapon);
+      kickAttack(this.leader, target.x, target.y);
+      kickHit(target, this.leader.x, this.leader.y, crit.isCrit ? 1.3 : 1);
+      spawnHitEffect(this, target.x, target.y, crit.isCrit, this._equippedWeapon, this.leader.x, this.leader.y);
       if (this.engine) {
         this.engine.shake(crit.isCrit ? 8 : 3, 0.08);
       }

@@ -204,14 +204,36 @@ export function drawWeaponSpecialEffect(ctx, weaponId, x, y, starLevel, time) {
   }
 }
 
-export function drawWeaponOnHero(ctx, weaponId, x, y, radius, starLevel, time) {
+/**
+ * attack (اختياري): { swing: 0..1 تقدّم الضربة، dir: ±1 جهة الهدف } — السلاح
+ * يُرفع للخلف ثم يهوي نحو الهدف، بدل أن يبقى عائمًا ثابتًا أثناء القتال.
+ */
+export function weaponSwingPose(swing, dir) {
+  if (!(swing > 0) || swing >= 1) return { angle: 0, dx: 0, dy: 0 };
+  // رفع قصير (0→0.3) ثم هوي سريع (0.3→0.6) ثم عودة
+  let a;
+  if (swing < 0.3) a = -0.9 * (swing / 0.3);
+  else if (swing < 0.6) a = -0.9 + 2.3 * ((swing - 0.3) / 0.3);
+  else a = 1.4 * (1 - (swing - 0.6) / 0.4);
+  const reach = Math.sin(Math.PI * swing);
+  return { angle: a * dir, dx: dir * reach * 10, dy: reach * 6 };
+}
+
+export function drawWeaponOnHero(ctx, weaponId, x, y, radius, starLevel, time, attack = null) {
   const icon = WEAPON_ICONS[weaponId];
   if (!icon) return;
-  const floatY = Math.sin(time * 2) * 3;
+  const swing = attack ? weaponSwingPose(attack.swing, attack.dir || 1) : null;
+  const floatY = swing ? 0 : Math.sin(time * 2) * 3;
   const size = 14 + Math.min(starLevel, 5) * 2;
   const yOff = -radius - 4 + floatY;
   ctx.save();
   ctx.translate(x, y);
+  if (swing && (swing.angle || swing.dx)) {
+    // الدوران حول مقبض السلاح (أسفل الأيقونة) لا مركزها
+    ctx.translate(swing.dx, swing.dy + yOff + size * 0.4);
+    ctx.rotate(swing.angle);
+    ctx.translate(0, -(yOff + size * 0.4));
+  }
 
   // ظل خفيف تحت الأيقونة
   ctx.fillStyle = "rgba(0,0,0,0.3)";

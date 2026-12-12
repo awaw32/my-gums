@@ -503,7 +503,7 @@ export class NetworkSync {
       }
       case "monster_killed": {
         const mon = w.monsters.find(m => m.id === msg.id);
-        if (mon && mon.alive) { mon.alive = false; mon.hp = 0; mon.respawnTimer = 25; }
+        if (mon && mon.alive) { w._spawnDeathAnim?.(mon); mon.alive = false; mon.hp = 0; mon.respawnTimer = 25; }
         if (msg.killedBy === this.username && msg.loot && w.economy) {
           const loot = msg.loot;
           // 🏜️ برستيج "قاطع طريق" (مستوى 1+): بونص ذهب من حراس القوافل تحديداً

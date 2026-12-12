@@ -1,6 +1,7 @@
 import { drawWeaponGlow, drawWeaponStarIcons, drawWeaponOnHero } from "./combat/weapon-visuals.js";
 import { spriteFactory, SpriteFactory } from "./sprite-factory.js";
 import { auraColor, auraId, drawAura } from "./cosmetics-catalog.js";
+import { applyPose } from "./combat/entity-motion.js";
 
 export function injectRenderMethods(WorldMap) {
   WorldMap.prototype.syncWeaponVisuals = function () {
@@ -18,6 +19,8 @@ export function injectRenderMethods(WorldMap) {
   WorldMap.prototype.drawHero = function (ctx) {
     const l = this.leader;
     const useSprites = this._isometricEnabled && spriteFactory.isReady;
+    const pose = this._poseFor ? this._poseFor(l, l.radius, "leader-player") : null;
+    const foot = l.radius * 0.6;
 
     ctx.save();
     ctx.translate(l.x, l.y);
@@ -25,7 +28,7 @@ export function injectRenderMethods(WorldMap) {
     // ظل
     ctx.fillStyle = "rgba(0,0,0,0.3)";
     ctx.beginPath();
-    ctx.ellipse(0, l.radius * 0.6, l.radius * 0.8, 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, foot, l.radius * 0.8 * (pose?.shadow ?? 1), 3, 0, 0, Math.PI * 2);
     ctx.fill();
 
     this._drawFootDust?.(ctx, l, l.radius * 0.6, 1.2);
@@ -38,10 +41,13 @@ export function injectRenderMethods(WorldMap) {
     }
 
     // 🖼️ صورة القائد المرسومة إن حُمّلت، وإلا الرسم الإجرائي
+    // 🎬 الحركة الإجرائية: خطوة، تنفّس، استدارة ناعمة، اندفاعة الهجوم، ارتداد الضربة
     const drewImg = (() => {
-      ctx.scale(l.facing || 1, 1);
-      const ok = this._drawMapSprite?.(ctx, "leader-player", 52, l.radius * 0.6);
-      ctx.scale(1 / (l.facing || 1), 1);
+      ctx.save();
+      if (pose) applyPose(ctx, pose, foot);
+      else ctx.scale(l.facing || 1, 1);
+      const ok = this._drawMapSprite?.(ctx, "leader-player", 52, foot, pose?.flash || 0, l);
+      ctx.restore();
       return ok;
     })();
     if (drewImg) {
@@ -95,7 +101,10 @@ export function injectRenderMethods(WorldMap) {
 
     // 🗡️ رسم السلاح المجهز فوق القائد (مع حركة عائمة)
     if (this._equippedWeapon) {
-      drawWeaponOnHero(ctx, this._equippedWeapon, l.x, l.y, l.radius, this._weaponStarLevel || 1, this._glowTime || 0);
+      // السلاح يتبع جسد القائد ويتأرجح نحو الهدف لحظة الضربة
+      const atk = l._mo?.atk || 0;
+      drawWeaponOnHero(ctx, this._equippedWeapon, l.x + (pose?.ox || 0), l.y + (pose?.oy || 0), l.radius, this._weaponStarLevel || 1, this._glowTime || 0,
+        atk > 0 ? { swing: 1 - atk, dir: (l._mo?.ax || 0) >= 0 ? 1 : -1 } : null);
     }
 
     if (this._weaponStarLevel >= 1) {
