@@ -1,8 +1,52 @@
 import { getVisualTroopCount, getTroopFormation } from "./combat/troop-visuals.js";
 import { drawWeaponGlow, drawWeaponStarIcons } from "./combat/weapon-visuals.js";
 import { spriteFactory, SpriteFactory } from "./sprite-factory.js";
+import { stepMotion, getPose, applyPose } from "./combat/entity-motion.js";
+
+const nowMs = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+const DEATH_ANIM_MS = 650;
 
 export function injectEntitiesMethods(WorldMap) {
+  /** 🎬 وضعية الحركة الإجرائية للكائن في هذا الإطار (مشي/تنفّس/اندفاعة/ارتداد) */
+  WorldMap.prototype._poseFor = function (ent, size) {
+    const now = nowMs();
+    stepMotion(ent, now);
+    return getPose(ent, now, size);
+  };
+
+  /**
+   * 💀 سقوط الوحش عند موته بدل اختفائه فجأة: لقطة من صورته تميل وتغوص وتتلاشى.
+   * الوحش نفسه قد يُعاد استخدامه عند الإحياء، لذا نحفظ ما نحتاجه فقط.
+   */
+  WorldMap.prototype._spawnDeathAnim = function (m) {
+    if (!m || !this.images?.get?.("map:" + m.imageKey)) return;
+    const list = this._deathAnims || (this._deathAnims = []);
+    if (list.length > 24) list.shift();
+    const face = m._mo ? Math.sign(m._mo.face || 1) : (m.facing || 1);
+    list.push({ key: m.imageKey, x: m.x, y: m.y, r: m.radius || 16, face, t0: nowMs(), boss: !!m.isBoss });
+  };
+
+  WorldMap.prototype._drawDeathAnim = function (ctx, d, now) {
+    const p = Math.min(1, (now - d.t0) / DEATH_ANIM_MS);
+    const fall = 1 - Math.pow(1 - Math.min(1, p * 1.6), 3); // سقوط سريع ثم استقرار
+    const foot = d.r * 0.75;
+    ctx.save();
+    ctx.translate(d.x, d.y);
+    ctx.globalAlpha = p < 0.55 ? 1 : 1 - (p - 0.55) / 0.45;
+    // ظل يصغر مع التلاشي
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.beginPath();
+    ctx.ellipse(0, d.r * 0.5, d.r * 0.7 * (1 - p * 0.5), 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // ينهار ويميل بعيدًا عن ضاربه (للخلف) ويغوص في الرمل
+    ctx.translate(-d.face * fall * d.r * 0.3, foot + p * 3);
+    ctx.rotate(-d.face * fall * 0.45);
+    ctx.scale(d.face * (1 + 0.12 * fall), 1 - 0.45 * fall);
+    ctx.translate(0, -foot);
+    this._drawMapSprite?.(ctx, d.key, d.r * 2.9, foot, p < 0.25 ? 1 - p / 0.25 : 0);
+    ctx.restore();
+  };
+
   WorldMap.prototype._drawTelegraphs = function (ctx) {
     if (!this._telegraphs || this._telegraphs.length === 0) return;
     ctx.save();
@@ -135,6 +179,16 @@ export function injectEntitiesMethods(WorldMap) {
       }
     }
 
+    // 💀 الوحوش الساقطة (تحت الأحياء في العمق نفسه)
+    if (this._deathAnims && this._deathAnims.length) {
+      const now = nowMs();
+      this._deathAnims = this._deathAnims.filter((d) => now - d.t0 < DEATH_ANIM_MS);
+      for (const d of this._deathAnims) {
+        if (!this._isEntityVisible(d.x, d.y, d.r + 60)) continue;
+        ds.add(d.x, d.y - 1, (c) => this._drawDeathAnim(c, d, now));
+      }
+    }
+
     // إضافة القائد (دائماً في الأعلى — بلا حجب، يبقى ظاهراً دوماً)
     ds.add(this.leader.x, this.leader.y + 1000, (c) => this.drawHero(c));
 
@@ -165,19 +219,24 @@ export function injectEntitiesMethods(WorldMap) {
       m._chaseTarget ? m._chaseTarget.y - m.y : (m._patrolTarget ? m._patrolTarget.y - m.y : 0)
     );
 
+    const pose = this._poseFor(m, m.radius);
+    const foot = m.radius * 0.75;
+
     ctx.save();
     ctx.translate(m.x, m.y);
 
-    // ظل
+    // ظل (يصغر حين يرتفع الوحش في خطوته)
     ctx.fillStyle = "rgba(0,0,0,0.3)";
     ctx.beginPath();
-    ctx.ellipse(0, m.radius * 0.5, m.radius * 0.7, 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, m.radius * 0.5, m.radius * 0.7 * pose.shadow, 3, 0, 0, Math.PI * 2);
     ctx.fill();
+    this._drawFootDust?.(ctx, m, m.radius * 0.5, Math.max(0.7, Math.min(1.4, m.radius / 18)));
 
     // رسم الشخصية: صورة الوحش المرسومة إن حُمّلت، وإلا الرسم الإجرائي
-    ctx.scale(m.facing || 1, 1);
-    const drewImg = this._drawMapSprite?.(ctx, m.imageKey, m.radius * 2.9, m.radius * 0.75);
-    ctx.scale(1 / (m.facing || 1), 1);
+    ctx.save();
+    applyPose(ctx, pose, foot);
+    const drewImg = this._drawMapSprite?.(ctx, m.imageKey, m.radius * 2.9, foot, pose.flash);
+    ctx.restore();
     if (drewImg) {
       // رُسم الوحش
     } else if (useSprites) {
@@ -323,21 +382,25 @@ export function injectEntitiesMethods(WorldMap) {
   WorldMap.prototype._drawArmyEntity = function (ctx, u) {
     const useSprites = this._isometricEnabled && spriteFactory.isReady;
 
+    const pose = this._poseFor(u, u.radius);
+    const foot = u.radius * 0.6;
+
     ctx.save();
     ctx.translate(u.x, u.y);
 
     // ظل
     ctx.fillStyle = "rgba(0,0,0,0.3)";
     ctx.beginPath();
-    ctx.ellipse(0, u.radius * 0.6, u.radius * 0.7, 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, foot, u.radius * 0.7 * pose.shadow, 3, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    this._drawFootDust?.(ctx, u, u.radius * 0.6, u.role === "cavalry" ? 1.1 : 0.85);
+    this._drawFootDust?.(ctx, u, foot, u.role === "cavalry" ? 1.1 : 0.85);
 
     // 🖼️ صورة الدور (مقاتل/قناص/درع/فارس/كشاف/حصار) إن حُمّلت
-    ctx.scale(u.facing || 1, 1);
-    const drewImg = this._drawMapSprite?.(ctx, "unit-" + (u.role || "warrior"), u.role === "cavalry" ? 46 : 40, u.radius * 0.6);
-    ctx.scale(1 / (u.facing || 1), 1);
+    ctx.save();
+    applyPose(ctx, pose, foot);
+    const drewImg = this._drawMapSprite?.(ctx, "unit-" + (u.role || "warrior"), u.role === "cavalry" ? 46 : 40, foot, pose.flash);
+    ctx.restore();
     if (drewImg) {
       // رُسم الجندي
     } else if (useSprites) {
@@ -395,19 +458,25 @@ export function injectEntitiesMethods(WorldMap) {
       ctx.beginPath();
       ctx.ellipse(0, 5, 6, 2, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.scale(p.facing || 1, 1);
+      // الجنود يمشون بخطوة قائدهم مع إزاحة طور بسيطة لكل جندي فلا يقفزون معًا
+      const walk = p._mo ? Math.min(1, p._mo.speed / 35) : 0;
+      const bob = Math.abs(Math.sin((p._mo?.phase || 0) + i * 1.3)) * 2.2 * walk;
+      ctx.translate(0, -bob);
+      ctx.rotate(Math.sin((p._mo?.phase || 0) + i * 1.3) * 0.06 * walk);
+      ctx.scale(p._mo ? Math.sign(p._mo.face || 1) * Math.max(0.18, Math.abs(p._mo.face)) : (p.facing || 1), 1);
       const drewTroop = this._drawMapSprite?.(ctx, "soldier-enemy", 28, 4);
-      ctx.scale(1 / (p.facing || 1), 1);
       if (drewTroop) {
         // رُسم الجندي
       } else if (useSprites) {
-        spriteFactory.draw(ctx, "soldier", 0, 0, "S", animState, this._spriteFrame, 0.7, p.facing < 0);
+        spriteFactory.draw(ctx, "soldier", 0, 0, "S", animState, this._spriteFrame, 0.7, false);
       } else {
-        ctx.scale(p.facing || 1, 1);
         this._drawSprite(ctx, "soldier-enemy", p.color + "99", 8);
       }
       ctx.restore();
     }
+
+    const pose = this._poseFor(p, p.radius || 16);
+    const foot = (p.radius || 16) * 0.6;
 
     ctx.save();
     ctx.translate(p.x, p.y);
@@ -415,14 +484,17 @@ export function injectEntitiesMethods(WorldMap) {
     // ظل
     ctx.fillStyle = "rgba(0,0,0,0.3)";
     ctx.beginPath();
-    ctx.ellipse(0, p.radius * 0.5, p.radius * 0.7, 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, p.radius * 0.5, p.radius * 0.7 * pose.shadow, 3, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    this._drawFootDust?.(ctx, p, foot, 1);
 
     // حليف (حزب/غارة) بعباءة زرقاء، وغيره قائد عدو
     const isAllyLeader = (this.partyMembers || []).includes(p.username) || this._raidAllies?.has(p.username) || this._coopMates?.has?.(p.username);
-    ctx.scale(p.facing || 1, 1);
-    const drewLeader = this._drawMapSprite?.(ctx, isAllyLeader ? "leader-ally" : "leader-enemy", 50, p.radius * 0.6);
-    ctx.scale(1 / (p.facing || 1), 1);
+    ctx.save();
+    applyPose(ctx, pose, foot);
+    const drewLeader = this._drawMapSprite?.(ctx, isAllyLeader ? "leader-ally" : "leader-enemy", 50, foot, pose.flash);
+    ctx.restore();
     if (drewLeader) {
       // رُسم القائد
     } else if (useSprites) {

@@ -1,5 +1,7 @@
 "use strict";
 
+import { spawnWeaponHit, hitStyleFor, updateHitFx, drawHitFx } from "./weapon-hit-fx.js";
+
 export function drawPathLine(worldMap, ctx, _cam) {
   const h = worldMap.leader;
 
@@ -43,46 +45,16 @@ export function drawPathLine(worldMap, ctx, _cam) {
 
 // ==================== جزيئات الضربات ====================
 
-export function spawnHitEffect(worldMap, x, y, isCrit, _weaponId) {
+/**
+ * ضربة عامة (تُبقي التوقيع القديم): تأثير السلاح المجهز إن وُجد، وإلا لكمة.
+ * التأثيرات الخاصة بكل سلاح في weapon-hit-fx.js.
+ */
+export function spawnHitEffect(worldMap, x, y, isCrit, weaponId, fromX, fromY) {
   // 🎯 Hit-stop بصري فقط عند الضربة الحرجة — 4 إطارات (~66ms عند 60fps)
   if (isCrit && worldMap.engine) {
     worldMap.engine.freeze = 4;
   }
-  const count = isCrit ? 8 : 3;
-  const speedMul = isCrit ? 2 : 1;
-  for (let i = 0; i < count; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    const speed = (40 + Math.random() * 80) * speedMul;
-    worldMap._pvpParticles.push({
-      x, y,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed - 30,
-      life: isCrit ? 0.6 + Math.random() * 0.4 : 0.3 + Math.random() * 0.2,
-      maxLife: isCrit ? 1 : 0.5,
-      r: isCrit ? 2 + Math.random() * 3 : 1 + Math.random() * 2,
-      color: isCrit ? (Math.random() < 0.5 ? "#ffd700" : "#fff8dc") : (Math.random() < 0.3 ? "#ff4444" : "#d4a76a"),
-      gravity: isCrit ? 80 : 40,
-      spark: isCrit,
-    });
-  }
-  // sparks اضافية للـ Crit
-  if (isCrit) {
-    for (let i = 0; i < 5; i++) {
-      const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI;
-      const speed = 100 + Math.random() * 150;
-      worldMap._pvpParticles.push({
-        x, y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        life: 0.3 + Math.random() * 0.2,
-        maxLife: 0.5,
-        r: 1 + Math.random() * 1.5,
-        color: "#ffffff",
-        gravity: 200,
-        spark: true,
-      });
-    }
-  }
+  return spawnWeaponHit(worldMap, { x, y, fromX, fromY, style: hitStyleFor(weaponId), isCrit });
 }
 
 export function spawnMonsterDeathEffect(worldMap, monster) {
@@ -170,12 +142,19 @@ export function spawnPvPParticles(worldMap, x, y) {
 }
 
 export function updatePvPParticles(worldMap, dt) {
+  updateHitFx(worldMap, dt);
   const particles = worldMap._pvpParticles;
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
+    if (p.drag) {
+      const k = Math.max(0, 1 - p.drag * dt);
+      p.vx *= k;
+      p.vy *= k;
+    }
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    p.vy += (p.gravity || 50) * dt;
+    p.vy += (p.gravity ?? 50) * dt;
+    if (p.spin) p.rot = (p.rot || 0) + p.spin * dt;
     p.life -= dt;
     if (p.life <= 0) {
       particles.splice(i, 1);
@@ -185,21 +164,67 @@ export function updatePvPParticles(worldMap, dt) {
 
 export function drawPvPParticles(worldMap, ctx) {
   const particles = worldMap._pvpParticles;
-  if (!particles.length) return;
-  ctx.save();
-  for (const p of particles) {
-    const alpha = Math.max(0, p.life / p.maxLife);
-    ctx.globalAlpha = alpha;
-    if (p.spark) {
-      ctx.shadowColor = p.color;
-      ctx.shadowBlur = 6;
+  if (particles.length) {
+    ctx.save();
+    for (const p of particles) {
+      const alpha = Math.max(0, p.life / p.maxLife);
+      ctx.globalAlpha = alpha;
+      ctx.shadowBlur = 0;
+      if (p.spark) {
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 6;
+      }
+      switch (p.shape) {
+        case "spark": {
+          // شرارة ممدودة على اتجاه سرعتها
+          const sp = Math.hypot(p.vx, p.vy) || 1;
+          const len = Math.min(14, 3 + sp * 0.035) * (0.5 + alpha * 0.5);
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = p.r;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - (p.vx / sp) * len, p.y - (p.vy / sp) * len);
+          ctx.stroke();
+          break;
+        }
+        case "chip": {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot || 0);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.r, -p.r * 0.45, p.r * 2, p.r * 0.9);
+          ctx.restore();
+          break;
+        }
+        case "smoke": {
+          const grow = 1 + (1 - alpha) * 1.6;
+          ctx.globalAlpha = alpha * 0.7;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * grow, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        }
+        case "ember": {
+          ctx.globalCompositeOperation = "lighter";
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * (0.4 + alpha * 0.6), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalCompositeOperation = "source-over";
+          break;
+        }
+        default:
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * alpha, 0, Math.PI * 2);
+          ctx.fill();
+      }
     }
-    ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.r * alpha, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+    ctx.restore();
   }
-  ctx.shadowBlur = 0;
-  ctx.globalAlpha = 1;
-  ctx.restore();
+  drawHitFx(worldMap, ctx);
 }

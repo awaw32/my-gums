@@ -4,7 +4,10 @@ import {
   markObstacle,
   computePath
 } from "./pathfinding.js";
-import { spawnHitEffect, spawnMonsterDeathEffect, spawnComboEffect } from "./combat/combat-effects.js";
+import { spawnMonsterDeathEffect, spawnComboEffect } from "./combat/combat-effects.js";
+import { spawnWeaponHit, hitStyleFor } from "./combat/weapon-hit-fx.js";
+import { kickHit, kickAttack } from "./combat/entity-motion.js";
+import { drawFlashed } from "./combat/sprite-flash.js";
 import { showPvPDefeat } from "./ui/context-menu.js";
 import { computeWeaponDamage, computePlayerMaxHp, computePlayerDamage, applyRageMultiplier, computePvPDamage, rollCrit } from "./combat-engine.js";
 import { WeaponAbilityManager } from "./combat/weapon-abilities.js";
@@ -269,7 +272,7 @@ export class WorldMap {
    * عند footY، بارتفاع h. الوحوش مرسومة تواجه اليسار فتُقلب لتطابق facing.
    * تعيد false إن لم تُحمَّل الصورة بعد (فيستمر الرسم الاحتياطي).
    */
-  _drawMapSprite(ctx, key, h, footY = 0) {
+  _drawMapSprite(ctx, key, h, footY = 0, flash = 0) {
     const img = this.images.get("map:" + key);
     if (!img || !img.naturalWidth) return false;
     const ratio = img.naturalWidth / img.naturalHeight;
@@ -277,6 +280,8 @@ export class WorldMap {
     if (ratio > 1.25) { w = h * 1.25; h = w / ratio; } // المخلوقات العريضة (عقرب، ذئب) لا تتضخم
     if (MAP_SPRITES_FACE_LEFT.has(key)) ctx.scale(-1, 1);
     ctx.drawImage(img, -w / 2, footY - h, w, h);
+    // ⚪ وميض أبيض لحظة تلقي الضربة (يبدأ قويًا ويخبو)
+    if (flash > 0) drawFlashed(ctx, img, -w / 2, footY - h, w, h, flash * 0.85);
     if (MAP_SPRITES_FACE_LEFT.has(key)) ctx.scale(-1, 1);
     return true;
   }
@@ -751,7 +756,7 @@ export class WorldMap {
       const dist = Math.hypot(m.x - x, m.y - y);
       if (dist <= radius) {
         const falloff = 1 - (dist / radius) * 0.5; // ضرر يقل مع البعد
-        this.damageMonster(m, Math.floor(dmg * falloff), false);
+        this.damageMonster(m, Math.floor(dmg * falloff), false, { style: "aoe", fromX: x, fromY: y });
       }
     }
   }
@@ -1295,7 +1300,11 @@ export class WorldMap {
             }
           }
 
-          this.damageMonster(h.fighting, totalDmg, critResult.isCrit || (passiveResult?.type === "crit_boost"));
+          // 🎬 اندفاعة القائد نحو هدفه + ضربة بتوقيع سلاحه
+          kickAttack(h, h.fighting.x, h.fighting.y);
+          this.damageMonster(h.fighting, totalDmg, critResult.isCrit || (passiveResult?.type === "crit_boost"), {
+            style: hitStyleFor(this._equippedWeapon), fromX: h.x, fromY: h.y,
+          });
           if (rageResult.rageActive) {
             this.worldFx.push({ x: h.x, y: h.y - 20, text: "🔥 غضب!", color: "#ff4444", life: 0.5, maxLife: 0.5 });
           }
@@ -1544,7 +1553,8 @@ export class WorldMap {
             const roleMult = roleHitMultiplier(unit, unit.fighting);
             const totalDmg = Math.floor((unit.baseDmg + unit.dmgBonus + crit.weaponDmg * 0.3) * (unit.role === "shield" ? 0.7 : crit.multiplier) * roleMult);
             const isCrit = (crit.isCrit && unit.role !== "shield") || roleMult > 1;
-            this.damageMonster(unit.fighting, totalDmg, isCrit);
+            kickAttack(unit, unit.fighting.x, unit.fighting.y);
+            this.damageMonster(unit.fighting, totalDmg, isCrit, { style: hitStyleFor(unit), fromX: unit.x, fromY: unit.y, scale: 0.85 });
             unit.attackCD = unit.cd || (unit.role === "archer" ? 1.0 : unit.role === "shield" ? 0.8 : 0.6);
           }
         }
@@ -1737,8 +1747,10 @@ export class WorldMap {
               } else {
                 target.hp = Math.max(0, target.hp - m.damage);
               }
-              // تأثير هجوم عادي
-              spawnHitEffect(this, target.x || m.x, target.y || m.y, false);
+              // تأثير هجوم عادي: مخالب الوحش + ارتداد الهدف
+              kickAttack(m, target.x, target.y);
+              kickHit(target, m.x, m.y, 0.8);
+              spawnWeaponHit(this, { x: target.x ?? m.x, y: target.y ?? m.y, fromX: m.x, fromY: m.y, style: "monster", scale: Math.max(0.8, Math.min(1.6, (m.radius || 16) / 16)), bodyR: target.radius || 12 });
             }
             m.attackCD = m.ability?.type === "heal" ? 2.5 : m.ability?.type === "berserk" ? 0.7 : 1.0;
           }
@@ -1799,7 +1811,11 @@ export class WorldMap {
     }
   }
 
-  damageMonster(monster, dmg, isCrit = false) {
+  /**
+   * hit (اختياري، بصري فقط): { style, fromX, fromY, scale } — يحدد شكل تأثير الضربة
+   * (سلاح القائد، دور الجندي، قدرة منطقة) واتجاه ارتداد الوحش.
+   */
+  damageMonster(monster, dmg, isCrit = false, hit = null) {
     if (!monster || !monster.alive) return;
 
     // فيز (تجنب تام للهجمات)
@@ -1829,11 +1845,16 @@ export class WorldMap {
     // تحقق من مراحل الزعيم (Phases)
     this._checkBossPhase(monster);
 
-    // تأثيرات ضرب
-    spawnHitEffect(this, monster.x, monster.y, isCrit, this._equippedWeapon);
+    // تأثيرات ضرب: لكل سلاح شكله، والوحش يرتد بعيدًا عن الضارب ويومض
+    const style = hit?.style || hitStyleFor(this._equippedWeapon);
+    const fromX = hit?.fromX ?? this.leader?.x;
+    const fromY = hit?.fromY ?? this.leader?.y;
+    if (isCrit && this.engine) this.engine.freeze = 4; // hit-stop قصير للضربة الحرجة
+    const shakeMul = spawnWeaponHit(this, { x: monster.x, y: monster.y, fromX, fromY, style, isCrit, scale: hit?.scale ?? 1, bodyR: monster.radius });
+    kickHit(monster, fromX, fromY, isCrit ? 1.4 : style === "w6" ? 1.3 : 1);
     if (this.engine) {
-      const shakeIntensity = isCrit ? 8 : Math.min(4, Math.floor(dmg / 10));
-      this.engine.shake(shakeIntensity, 0.1);
+      const shakeIntensity = (isCrit ? 8 : Math.min(4, Math.floor(dmg / 10))) * shakeMul;
+      if (shakeIntensity > 0) this.engine.shake(shakeIntensity, 0.1);
     }
 
     // نص الضرر يظهر — الضربة الحرجة أكبر حجماً لإحساس "juice" أوضح
@@ -1865,6 +1886,7 @@ export class WorldMap {
       if (!this._activeMode) this._sendWS({ type: "monster_killed", id: monster.id });
 
       spawnMonsterDeathEffect(this, monster);
+      this._spawnDeathAnim?.(monster);
       if (this.engine) this.engine.shake(monster.isBoss ? 12 : 4, monster.isBoss ? 0.3 : 0.15);
 
       this.worldFx.push({ x: monster.x, y: monster.y, text: `⚔️ قتلت ${monster.name}`, color: "#FFD700", life: 1.5, maxLife: 1.5 });
