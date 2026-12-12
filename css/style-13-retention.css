@@ -253,3 +253,17 @@
 .ar-res-pts { font-size: 2rem; font-weight: 900; color: #a86a1a; margin: 4px 0 10px; }
 .ar-res-bars { display: grid; gap: 8px; text-align: start; }
 .ar-tap { display: block; margin-top: 10px; opacity: 0.6; }
+
+/* ═══════════════ 🚩 حشد القبيلة (js/ui/rally-ui.js) ═══════════════ */
+.rl-panel { margin: 10px 0; padding: 10px 12px; border-radius: 14px; background: linear-gradient(135deg, #fff1d6, #ffe0b0); border: 2px solid #c9862a; display: grid; gap: 6px; text-align: center; }
+.rl-title { font-weight: 900; font-size: 0.92rem; }
+.rl-sub { font-size: 0.72rem; opacity: 0.8; line-height: 1.5; }
+.rl-ok { font-weight: 900; color: #1f7a3d; }
+.rl-banner { position: fixed; top: calc(var(--safe-t, 0px) + 64px); left: 50%; transform: translateX(-50%); z-index: 9400; width: min(440px, 94vw); display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 16px; direction: rtl;
+  background: linear-gradient(135deg, #3b2312, #6b3a14); border: 2px solid #f0b429; color: #fff6df; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); animation: confirm-fadein 0.25s ease; }
+.rl-b-ic { font-size: 1.6rem; animation: mb-bob 1.2s ease-in-out infinite; }
+.rl-b-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rl-b-main b { font-size: 0.82rem; }
+.rl-b-main small { font-size: 0.68rem; opacity: 0.85; }
+.rl-banner .mb-btn { flex: none; min-width: 0; padding: 8px 14px; }
+.rl-x { background: transparent; border: none; color: #fff6df; font-size: 1rem; padding: 4px; cursor: pointer; }

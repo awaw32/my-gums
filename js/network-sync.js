@@ -674,6 +674,14 @@ export class NetworkSync {
       case "raid_give_failed":
         if (w.store) w.store.set('notification', { text: msg.reason || "تعذّر", t: Date.now() });
         break;
+      // 🚩 حشد القبيلة (js/ui/rally-ui.js)
+      case "rally_state":
+      case "rally_open":
+      case "rally_update":
+      case "rally_result_ack":
+      case "rally_result":
+        if (typeof window !== "undefined") window._rallyUI?.onMessage(msg);
+        break;
       // 🏟️ ساحة المبارزة (js/ui/arena-ui.js)
       case "arena_state":
       case "arena_result":
