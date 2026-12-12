@@ -22,6 +22,7 @@
  * ============================================================================
  */
 
+const crypto = require("crypto");
 const { filterChatMessage } = require("./textFilter");
 const { COSMETIC_ITEMS } = require("./cosmetics-shop");
 
@@ -31,6 +32,11 @@ const AVATAR_MAX_DIM = 512;
 const BIO_MAX = 60;
 const UPLOAD_WINDOW_MS = 10 * 60 * 1000;
 const UPLOAD_MAX_PER_WINDOW = 6;
+// 🚩 بلاغات الصور المسيئة
+const REPORTS_TO_HIDE = 3;                 // بلاغات من 3 لاعبين مختلفين ← تُخفى الصورة حتى المراجعة
+const REPORT_WINDOW_MS = 60 * 60 * 1000;
+const REPORT_MAX_PER_WINDOW = 10;          // حد بلاغات اللاعب الواحد في الساعة
+const AVATAR_BAN_MS = 3 * 24 * 60 * 60 * 1000; // بعد حذف صورة مسيئة: لا رفع صور 3 أيام
 
 // 🧑‍🎤 الصور الرمزية المسموحة — مطابقة لـ js/ui/player-profile.js (اختبار تطابق)
 const AVATAR_EMOJIS = [
@@ -118,7 +124,13 @@ function decodeImagePayload(image) {
 
 /* ───────────────────────── تخزين الصور ───────────────────────── */
 
-/** مخزن صور: SQLite إن توفر، وإلا ذاكرة (للتطوير والاختبارات) */
+/**
+ * مخزن صور: SQLite إن توفر، وإلا ذاكرة (للتطوير والاختبارات).
+ * يحفظ أيضًا بلاغات الصور المسيئة (جدول avatar_reports) وحالة الصورة:
+ *   hidden   = مخفية حتى يراجعها صاحب اللعبة (بعد عدد كافٍ من البلاغات)
+ *   reviewed = نسخة الصورة (updated_at) التي أبقاها صاحب اللعبة بعد مراجعتها،
+ *              فلا تُخفى تلقائيًا مرة أخرى ببلاغات جديدة على نفس الصورة
+ */
 function createAvatarStore(db) {
   if (db) {
     db.exec(`
@@ -129,23 +141,81 @@ function createAvatarStore(db) {
         updated_at INTEGER NOT NULL
       )
     `);
-    const getStmt = db.prepare("SELECT mime, data, updated_at FROM avatars WHERE username = ?");
-    const putStmt = db.prepare("INSERT OR REPLACE INTO avatars (username, mime, data, updated_at) VALUES (?, ?, ?, ?)");
+    const cols = new Set(db.prepare("PRAGMA table_info(avatars)").all().map((c) => c.name));
+    if (!cols.has("hidden")) db.exec("ALTER TABLE avatars ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0");
+    if (!cols.has("reviewed")) db.exec("ALTER TABLE avatars ADD COLUMN reviewed INTEGER NOT NULL DEFAULT 0");
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS avatar_reports (
+        username TEXT NOT NULL,
+        reporter TEXT NOT NULL,
+        avatar_at INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (username, reporter, avatar_at)
+      )
+    `);
+    const getStmt = db.prepare("SELECT mime, data, updated_at, hidden, reviewed FROM avatars WHERE username = ?");
+    const putStmt = db.prepare("INSERT OR REPLACE INTO avatars (username, mime, data, updated_at, hidden, reviewed) VALUES (?, ?, ?, ?, 0, 0)");
     const delStmt = db.prepare("DELETE FROM avatars WHERE username = ?");
+    const hideStmt = db.prepare("UPDATE avatars SET hidden = ? WHERE username = ?");
+    const reviewStmt = db.prepare("UPDATE avatars SET hidden = 0, reviewed = updated_at WHERE username = ?");
+    const repStmt = db.prepare("INSERT OR IGNORE INTO avatar_reports (username, reporter, avatar_at, created_at) VALUES (?, ?, ?, ?)");
+    const countStmt = db.prepare("SELECT COUNT(*) AS n FROM avatar_reports WHERE username = ? AND avatar_at = ?");
+    const clearStmt = db.prepare("DELETE FROM avatar_reports WHERE username = ?");
+    const listStmt = db.prepare(`
+      SELECT r.username AS username, COUNT(*) AS reports, MIN(r.created_at) AS firstAt, MAX(r.created_at) AS lastAt,
+             a.hidden AS hidden, a.updated_at AS avatarAt
+      FROM avatar_reports r JOIN avatars a ON a.username = r.username AND a.updated_at = r.avatar_at
+      WHERE a.reviewed <> a.updated_at
+      GROUP BY r.username ORDER BY a.hidden DESC, reports DESC, lastAt DESC LIMIT 200
+    `);
     return {
       get: (u) => {
         const row = getStmt.get(u);
-        return row ? { mime: row.mime, data: row.data, updatedAt: row.updated_at } : null;
+        return row ? { mime: row.mime, data: row.data, updatedAt: row.updated_at, hidden: !!row.hidden, reviewed: row.reviewed || 0 } : null;
       },
-      put: (u, mime, data, at) => { putStmt.run(u, mime, data, at); },
-      remove: (u) => { delStmt.run(u); },
+      put: (u, mime, data, at) => { putStmt.run(u, mime, data, at); clearStmt.run(u); },
+      remove: (u) => { delStmt.run(u); clearStmt.run(u); },
+      setHidden: (u, hidden) => { hideStmt.run(hidden ? 1 : 0, u); },
+      markReviewed: (u) => { reviewStmt.run(u); clearStmt.run(u); },
+      /** يُرجع { added, count }: added=false إن سبق أن أبلغ نفس اللاعب عن نفس الصورة */
+      report: (u, reporter, avatarAt, at) => {
+        const added = repStmt.run(u, reporter, avatarAt, at).changes > 0;
+        return { added, count: countStmt.get(u, avatarAt).n };
+      },
+      listReported: () => listStmt.all().map((r) => ({ ...r, hidden: !!r.hidden })),
     };
   }
   const map = new Map();
+  const reports = new Map(); // username -> Map(reporter|at -> {reporter, avatarAt, at})
+  const countFor = (u, avatarAt) => Array.from(reports.get(u)?.values() || []).filter((r) => r.avatarAt === avatarAt).length;
   return {
     get: (u) => map.get(u) || null,
-    put: (u, mime, data, at) => { map.set(u, { mime, data, updatedAt: at }); },
-    remove: (u) => { map.delete(u); },
+    put: (u, mime, data, at) => { map.set(u, { mime, data, updatedAt: at, hidden: false, reviewed: 0 }); reports.delete(u); },
+    remove: (u) => { map.delete(u); reports.delete(u); },
+    setHidden: (u, hidden) => { const img = map.get(u); if (img) img.hidden = !!hidden; },
+    markReviewed: (u) => { const img = map.get(u); if (img) { img.hidden = false; img.reviewed = img.updatedAt; } reports.delete(u); },
+    report: (u, reporter, avatarAt, at) => {
+      if (!reports.has(u)) reports.set(u, new Map());
+      const key = `${reporter}|${avatarAt}`;
+      const list = reports.get(u);
+      const added = !list.has(key);
+      if (added) list.set(key, { reporter, avatarAt, at });
+      return { added, count: countFor(u, avatarAt) };
+    },
+    listReported: () => {
+      const out = [];
+      for (const [u, list] of reports) {
+        const img = map.get(u);
+        if (!img || img.reviewed === img.updatedAt) continue;
+        const cur = Array.from(list.values()).filter((r) => r.avatarAt === img.updatedAt);
+        if (!cur.length) continue;
+        out.push({
+          username: u, reports: cur.length, hidden: !!img.hidden, avatarAt: img.updatedAt,
+          firstAt: Math.min(...cur.map((r) => r.at)), lastAt: Math.max(...cur.map((r) => r.at)),
+        });
+      }
+      return out.sort((a, b) => (b.hidden - a.hidden) || (b.reports - a.reports) || (b.lastAt - a.lastAt));
+    },
   };
 }
 
@@ -258,6 +328,11 @@ const RE_PROFILE = new RegExp(`^/api/profile/${NAME_RE}$`);
 const RE_AVATAR = new RegExp(`^/api/avatar/${NAME_RE}$`);
 const RE_UPLOAD = new RegExp(`^/api/players/${NAME_RE}/avatar$`);
 const RE_EDIT = new RegExp(`^/api/players/${NAME_RE}/profile$`);
+const RE_REPORT = new RegExp(`^/api/avatar/${NAME_RE}/report$`);
+const RE_ADMIN_LIST = /^\/api\/admin\/avatar-reports$/;
+const RE_ADMIN_IMG = new RegExp(`^/api/admin/avatar/${NAME_RE}$`);
+const RE_ADMIN_ACT = new RegExp(`^/api/admin/avatar-reports/${NAME_RE}$`);
+const ADMIN_PAGE_PATH = "/admin/photos";
 
 function safeName(raw) {
   let name;
@@ -296,8 +371,30 @@ function createProfileRoutes(deps) {
     getPid = () => 0,
     resolvePid = () => null,
     now = () => Date.now(),
+    adminKey = () => process.env.ADMIN_KEY || "",
   } = deps;
   const uploadLog = new Map(); // username -> [timestamps]
+  const reportLog = new Map(); // reporter -> [timestamps]
+
+  /** مفتاح صاحب اللعبة (ADMIN_KEY) — بلا مفتاح مضبوط تُغلق المراجعة تمامًا */
+  function adminAuth(req) {
+    const key = String(adminKey() || "");
+    if (!key) return 404;
+    const h = String(req.headers["authorization"] || "");
+    const given = Buffer.from(h.startsWith("Bearer ") ? h.slice(7) : "");
+    const want = Buffer.from(key);
+    if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return 401;
+    return 0;
+  }
+
+  function allowReport(reporter) {
+    const t = now();
+    const list = (reportLog.get(reporter) || []).filter((x) => t - x < REPORT_WINDOW_MS);
+    if (list.length >= REPORT_MAX_PER_WINDOW) { reportLog.set(reporter, list); return false; }
+    list.push(t);
+    reportLog.set(reporter, list);
+    return true;
+  }
 
   function authorize(req, username) {
     const h = req.headers["authorization"];
@@ -342,7 +439,8 @@ function createProfileRoutes(deps) {
     if (m && req.method === "GET") {
       const name = safeName(m[1]);
       const img = name && avatarStore.get(name);
-      if (!img) { res.writeHead(404, { "Cache-Control": "public, max-age=60" }); res.end(); return true; }
+      // صورة مخفية بسبب البلاغات لا تُخدم لأحد حتى يراجعها صاحب اللعبة
+      if (!img || img.hidden) { res.writeHead(404, { "Cache-Control": "no-store" }); res.end(); return true; }
       const etag = `"av-${img.updatedAt}"`;
       if (req.headers["if-none-match"] === etag) { res.writeHead(304, { ETag: etag }); res.end(); return true; }
       res.writeHead(200, {
@@ -378,6 +476,8 @@ function createProfileRoutes(deps) {
         sendJson(res, 200, { ok: true, avatarV: 0 });
         return true;
       }
+      const banUntil = Number(p.avatarBanUntil) || 0;
+      if (banUntil > now()) { sendJson(res, 403, { error: "avatar_banned", until: banUntil }); return true; }
       if (!allowUpload(name)) { sendJson(res, 429, { error: "rate_limited" }); return true; }
       const buf = decodeImagePayload(body?.image);
       if (!buf) { sendJson(res, 400, { error: "bad_image" }); return true; }
@@ -411,9 +511,185 @@ function createProfileRoutes(deps) {
       return true;
     }
 
+    m = url.match(RE_REPORT);
+    if (m && req.method === "POST") {
+      // 🚩 بلاغ عن صورة مسيئة: أي لاعب مسجّل، مرة واحدة لكل صورة
+      const name = safeName(m[1]);
+      if (!name) { sendJson(res, 400, { error: "invalid_username" }); return true; }
+      const h = req.headers["authorization"];
+      if (!h || !h.startsWith("Bearer ")) { sendJson(res, 401, { error: "auth_required" }); return true; }
+      const auth = verifyToken(h.slice(7));
+      const reporter = auth?.valid ? auth.username : "";
+      if (!reporter || !memStore.get(reporter) || (isTokenCurrent && !isTokenCurrent(auth, memStore.get(reporter)))) {
+        sendJson(res, 401, { error: "auth_required" }); return true;
+      }
+      if (reporter === name) { sendJson(res, 400, { error: "self_report" }); return true; }
+      const p = memStore.get(name);
+      const img = avatarStore.get(name);
+      if (!p || !img || img.hidden || !p.avatarV) { sendJson(res, 404, { error: "no_photo" }); return true; }
+      if (!allowReport(reporter)) { sendJson(res, 429, { error: "rate_limited" }); return true; }
+      const r = avatarStore.report(name, reporter, img.updatedAt, now());
+      let hidden = false;
+      if (r.added && r.count >= REPORTS_TO_HIDE && img.reviewed !== img.updatedAt) {
+        avatarStore.setHidden(name, true);
+        p.avatarV = 0; // الملفات والترتيب تعرض الصورة الافتراضية حتى المراجعة
+        markDirty(name);
+        hidden = true;
+      }
+      sendJson(res, 200, { ok: true, already: !r.added, hidden });
+      return true;
+    }
+
+    if (url === ADMIN_PAGE_PATH && req.method === "GET") {
+      res.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+        "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      });
+      res.end(ADMIN_PAGE_HTML);
+      return true;
+    }
+
+    if (RE_ADMIN_LIST.test(url) && req.method === "GET") {
+      const code = adminAuth(req);
+      if (code) { sendJson(res, code, { error: code === 404 ? "admin_disabled" : "admin_key_required" }); return true; }
+      res.setHeader("Cache-Control", "no-store");
+      sendJson(res, 200, { list: avatarStore.listReported(), hideAt: REPORTS_TO_HIDE });
+      return true;
+    }
+
+    m = url.match(RE_ADMIN_IMG);
+    if (m && req.method === "GET") {
+      const code = adminAuth(req);
+      if (code) { sendJson(res, code, { error: code === 404 ? "admin_disabled" : "admin_key_required" }); return true; }
+      const name = safeName(m[1]);
+      const img = name && avatarStore.get(name);
+      if (!img) { res.writeHead(404, { "Cache-Control": "no-store" }); res.end(); return true; }
+      res.writeHead(200, {
+        "Content-Type": img.mime, "Content-Length": img.data.length, "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox",
+      });
+      res.end(img.data);
+      return true;
+    }
+
+    m = url.match(RE_ADMIN_ACT);
+    if (m && req.method === "POST") {
+      const code = adminAuth(req);
+      if (code) { sendJson(res, code, { error: code === 404 ? "admin_disabled" : "admin_key_required" }); return true; }
+      const name = safeName(m[1]);
+      const raw = await readBody(req, 1024);
+      let body = null;
+      try { body = JSON.parse(raw || ""); } catch { /* أدناه */ }
+      const action = body?.action;
+      if (!name || (action !== "remove" && action !== "keep")) { sendJson(res, 400, { error: "bad_request" }); return true; }
+      const img = avatarStore.get(name);
+      if (!img) { sendJson(res, 404, { error: "no_photo" }); return true; }
+      const p = memStore.get(name);
+      if (action === "remove") {
+        avatarStore.remove(name);
+        if (p) { p.avatarV = 0; p.avatarBanUntil = now() + AVATAR_BAN_MS; markDirty(name); }
+      } else {
+        avatarStore.markReviewed(name);
+        if (p) { p.avatarV = img.updatedAt; markDirty(name); }
+      }
+      sendJson(res, 200, { ok: true, action });
+      return true;
+    }
+
     return false;
   };
 }
+
+/* ───────────────────────── صفحة مراجعة الصور (لصاحب اللعبة) ───────────────────────── */
+
+/**
+ * صفحة مستقلة بلا أي ملف خارجي: تطلب ADMIN_KEY مرة (يُحفظ في الجلسة فقط)،
+ * وتعرض الصور المُبلَّغ عنها مع زرين: «احذف الصورة» أو «أبقِها».
+ * الصور تُجلب بالمفتاح ثم تُعرض كـ blob (لا رابط عام للصورة المخفية).
+ */
+const ADMIN_PAGE_HTML = `<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>مراجعة صور اللاعبين</title>
+<style>
+body{margin:0;font-family:system-ui,Tahoma,sans-serif;background:#1d140b;color:#f3e6cf}
+header{padding:14px 16px;background:#2b1d0f;border-bottom:2px solid #c9a14a;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+h1{font-size:18px;margin:0;flex:1}
+button,input{font:inherit;border-radius:8px;border:1px solid #c9a14a;padding:8px 12px}
+input{background:#120c06;color:#f3e6cf;min-width:220px}
+button{background:#c9a14a;color:#1d140b;font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:#f3e6cf}
+button.danger{background:#b23b2e;border-color:#b23b2e;color:#fff}
+button:disabled{opacity:.5}
+main{padding:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.card{background:#2b1d0f;border:1px solid #5a4322;border-radius:12px;overflow:hidden}
+.card img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#120c06}
+.card .b{padding:10px;display:grid;gap:6px}
+.name{font-weight:700;word-break:break-all}
+.tag{font-size:12px;padding:2px 8px;border-radius:999px;background:#5a4322;justify-self:start}
+.tag.hid{background:#b23b2e}
+.row{display:flex;gap:8px}.row button{flex:1}
+.msg{padding:24px 16px;color:#cdb98f}
+</style></head><body>
+<header><h1>مراجعة صور اللاعبين المُبلَّغ عنها</h1>
+<input id="k" type="password" placeholder="ADMIN_KEY" autocomplete="off">
+<button id="go">دخول</button><button id="out" class="ghost" hidden>خروج</button></header>
+<div id="msg" class="msg">أدخل مفتاح الإدارة (ADMIN_KEY) لعرض البلاغات.</div>
+<main id="list"></main>
+<script>
+(function(){
+  var K="dk_admin_key", key=sessionStorage.getItem(K)||"";
+  var $=function(id){return document.getElementById(id)};
+  var urls=[];
+  function api(path,opts){opts=opts||{};opts.headers=Object.assign({Authorization:"Bearer "+key},opts.headers||{});return fetch(path,opts);}
+  function say(t){$("msg").textContent=t;$("msg").hidden=!t;}
+  function fmt(ts){try{return new Date(ts).toLocaleString("ar")}catch(e){return ""}}
+  function card(it){
+    var c=document.createElement("div");c.className="card";
+    var img=document.createElement("img");img.alt="";c.appendChild(img);
+    api("/api/admin/avatar/"+encodeURIComponent(it.username)).then(function(r){return r.ok?r.blob():null}).then(function(b){if(b){var u=URL.createObjectURL(b);urls.push(u);img.src=u;}});
+    var b=document.createElement("div");b.className="b";
+    var n=document.createElement("div");n.className="name";n.textContent=it.username;b.appendChild(n);
+    var t=document.createElement("span");t.className="tag"+(it.hidden?" hid":"");t.textContent=it.hidden?"مخفية حتى تراجعها":"ظاهرة للاعبين";b.appendChild(t);
+    var i=document.createElement("small");i.textContent=it.reports+" بلاغ · آخرها "+fmt(it.lastAt);b.appendChild(i);
+    var row=document.createElement("div");row.className="row";
+    var del=document.createElement("button");del.className="danger";del.textContent="احذف الصورة";
+    var keep=document.createElement("button");keep.className="ghost";keep.textContent="أبقِها";
+    function act(a){del.disabled=keep.disabled=true;
+      api("/api/admin/avatar-reports/"+encodeURIComponent(it.username),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:a})})
+        .then(function(r){if(!r.ok)throw 0;c.remove();if(!$("list").children.length)say("لا توجد بلاغات جديدة.");})
+        .catch(function(){del.disabled=keep.disabled=false;alert("تعذّر التنفيذ");});}
+    del.onclick=function(){act("remove")};keep.onclick=function(){act("keep")};
+    row.appendChild(del);row.appendChild(keep);b.appendChild(row);c.appendChild(b);return c;
+  }
+  function load(){
+    urls.forEach(function(u){URL.revokeObjectURL(u)});urls=[];$("list").innerHTML="";
+    if(!key){say("أدخل مفتاح الإدارة (ADMIN_KEY) لعرض البلاغات.");$("out").hidden=true;return;}
+    say("جارٍ التحميل...");
+    api("/api/admin/avatar-reports").then(function(r){
+      if(r.status===401){sessionStorage.removeItem(K);key="";throw new Error("المفتاح غير صحيح.");}
+      if(r.status===404)throw new Error("المراجعة مغلقة: لم يُضبط ADMIN_KEY على الخادم.");
+      if(!r.ok)throw new Error("تعذّر الاتصال بالخادم.");
+      return r.json();
+    }).then(function(d){
+      $("out").hidden=false;
+      if(!d.list.length){say("لا توجد بلاغات جديدة.");return;}
+      say("تُخفى الصورة تلقائيًا بعد "+d.hideAt+" بلاغات من لاعبين مختلفين حتى تراجعها.");
+      d.list.forEach(function(it){$("list").appendChild(card(it))});
+    }).catch(function(e){say(e.message||"خطأ");});
+  }
+  $("go").onclick=function(){key=$("k").value.trim();if(key)sessionStorage.setItem(K,key);$("k").value="";load();};
+  $("k").onkeydown=function(e){if(e.key==="Enter")$("go").click();};
+  $("out").onclick=function(){sessionStorage.removeItem(K);key="";load();};
+  load();
+})();
+</script></body></html>`;
 
 module.exports = {
   createProfileRoutes,
@@ -427,4 +703,8 @@ module.exports = {
   AVATAR_EMOJIS,
   AVATAR_MAX_BYTES,
   BIO_MAX,
+  REPORTS_TO_HIDE,
+  REPORT_MAX_PER_WINDOW,
+  AVATAR_BAN_MS,
+  ADMIN_PAGE_PATH,
 };

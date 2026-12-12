@@ -67,4 +67,26 @@ function grantBundle(pData, bundle) {
   return granted;
 }
 
-module.exports = { DAY_MS, WEEK_MS, dayKey, weekKey, weekEndsAt, grantBundle, RESOURCE_KEYS };
+/**
+ * يجمع حزمتي مكافأة في واحدة (لجائزة أسبوع سابق لم تُستلم بعد حين تصل جائزة جديدة،
+ * فلا تضيع الأولى بالكتابة فوقها).
+ */
+function mergeBundles(a, b) {
+  const out = {};
+  for (const src of [a, b]) {
+    if (!src || typeof src !== "object") continue;
+    for (const [k, v] of Object.entries(src)) {
+      if (k === "items" && v && typeof v === "object") {
+        out.items = out.items || {};
+        for (const [id, n] of Object.entries(v)) out.items[id] = (out.items[id] || 0) + (Math.floor(Number(n)) || 0);
+      } else if (k === "cosmetics" && Array.isArray(v)) {
+        out.cosmetics = [...new Set([...(out.cosmetics || []), ...v])];
+      } else if (RESOURCE_KEYS.includes(k)) {
+        out[k] = (out[k] || 0) + (Math.floor(Number(v)) || 0);
+      }
+    }
+  }
+  return out;
+}
+
+module.exports = { mergeBundles, DAY_MS, WEEK_MS, dayKey, weekKey, weekEndsAt, grantBundle, RESOURCE_KEYS };

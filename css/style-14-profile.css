@@ -791,3 +791,19 @@
 }
 .pp-title-ic { width: 24px; height: 24px; object-fit: contain; margin-left: 6px; vertical-align: -3px; }
 .pp-edit-av.is-default img, .rk-av.is-default img { object-fit: cover; }
+
+/* 🚩 الإبلاغ عن صورة مسيئة (ملف لاعب آخر) */
+.pp-report-row { display: flex; justify-content: center; margin: -4px 12px 12px; }
+.pp-report {
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 184, 74, 0.25);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--dk-sand-dim);
+  cursor: pointer;
+}
+.pp-report.is-armed { border-color: #c0392b; color: #ffd2c9; background: rgba(192, 57, 43, 0.25); }
+.pp-report.is-done { cursor: default; border-color: rgba(46, 204, 113, 0.35); color: #bfe9cf; }
+.pp-report .emoji-icon, .pp-report img { width: 1em; height: 1em; vertical-align: -2px; }

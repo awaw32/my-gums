@@ -157,6 +157,13 @@ export class RetentionUI {
     if (this.data[tab]) this.render();
     else { const body = document.getElementById("rt-body"); if (body) body.innerHTML = '<div class="rt-loading">⏳ جارٍ التحميل…</div>'; }
     this.send({ type: REQUEST[tab] });
+    // بلا اتصال بالخادم لا يصل أي رد: رسالة واضحة بدل «جارٍ التحميل» إلى الأبد
+    clearTimeout(this._loadTimer);
+    this._loadTimer = setTimeout(() => {
+      if (this.tab !== tab || this.data[tab]) return;
+      const body = document.getElementById("rt-body");
+      if (body?.querySelector(".rt-loading")) body.innerHTML = '<div class="rt-loading">⚠️ لا يوجد اتصال بالخادم الآن، أعد فتح النافذة بعد عودة الاتصال.</div>';
+    }, 8000);
   }
 
   render() {
@@ -226,7 +233,7 @@ export class RetentionUI {
     const pending = my.pending;
     return `
       ${pending ? `<div class="rt-pending">
-        <div>${artImg(REWARD_IMG.boss_chest, "🎁", "art-ic art-inline")} جائزة الأسبوع الماضي: المركز <b>${pending.rank}</b> من ${pending.total}${pending.defeated ? " (هُزم الزعيم ×1)" : " (نجا الزعيم ×½)"}</div>
+        <div>${artImg(REWARD_IMG.boss_chest, "🎁", "art-ic art-inline")} جائزتك: المركز <b>${pending.rank}</b> من ${pending.total}${pending.defeated ? " (هُزم الزعيم ×1)" : " (نجا الزعيم ×½)"}</div>
         <div class="rt-pending-rw">${bundleText(pending.reward)}</div>
         <button type="button" class="rt-btn rt-btn-go" data-act="boss-claim">استلم الجائزة</button>
       </div>` : ""}

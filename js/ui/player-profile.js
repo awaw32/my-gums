@@ -226,6 +226,19 @@ function friendBtn(p) {
   return "";
 }
 
+/** 🚩 زر الإبلاغ عن صورة مسيئة (في ملف غيري فقط، حين يرفع صورة) — يحتاج ضغطتين للتأكيد */
+function reportBtn(p) {
+  if (p.reported) return `<div class="pp-report-row"><span class="pp-report is-done">✅ وصل بلاغك، سيراجع فريق اللعبة الصورة</span></div>`;
+  const label = p.reportArmed ? "اضغط مرة أخرى لتأكيد البلاغ" : "إبلاغ عن صورة مسيئة";
+  return `<div class="pp-report-row"><button type="button" class="pp-report${p.reportArmed ? " is-armed" : ""}" data-act="report">⚠️ ${label}</button></div>`;
+}
+
+const REPORT_ERRORS = {
+  rate_limited: "أرسلت بلاغات كثيرة، حاول بعد قليل",
+  auth_required: "سجّل الدخول أولًا لترسل بلاغًا",
+  no_photo: "هذه الصورة لم تعد موجودة",
+};
+
 function renderProfile(ui, p, { isSelf, loading, powerHtml }) {
   const defs = achievementDefs(ui);
   const doneSet = new Set(p.achievements || []);
@@ -303,6 +316,7 @@ function renderProfile(ui, p, { isSelf, loading, powerHtml }) {
         ${isSelf ? `<button type="button" class="pp-edit-btn" data-act="edit">✎ تعديل ملفي</button>` : friendBtn(p)}
       </section>
       ${loading ? `<div class="pp-loading">⏳ جاري التحميل...</div>` : ""}
+      ${!isSelf && photo ? reportBtn(p) : ""}
 
       <section class="pp-card pp-glory">
         <div class="pp-card-head">
@@ -358,6 +372,24 @@ export function openPlayerProfile(ui, username, opts = {}) {
       e.target.closest("button").disabled = true;
     } else if (act === "edit") openEditSheet(ui, () => { data = mergeSelf(ui, myCache); paint(); });
     else if (act === "all-ach") { closeProfileModal(); ui?.showScreen?.("achievements"); }
+    else if (act === "report" && !isSelf && !data.reporting) {
+      if (!data.reportArmed) {
+        data = { ...data, reportArmed: true };
+        paint();
+        return;
+      }
+      data = { ...data, reporting: true };
+      try {
+        await networkManager.post(`/api/avatar/${encodeURIComponent(username)}/report`, {}, { timeout: 10000, retries: 0 });
+        data = { ...data, reported: true, reporting: false, reportArmed: false };
+        ui?.showNotification?.("✅ شكرًا، وصل بلاغك عن الصورة");
+      } catch (err) {
+        const code = err?.body?.error || err?.message;
+        data = { ...data, reporting: false, reportArmed: false };
+        ui?.showNotification?.(`⚠️ ${REPORT_ERRORS[code] || "تعذّر إرسال البلاغ، حاول مجددًا"}`);
+      }
+      paint();
+    }
   });
   document.addEventListener("keydown", function onKey(e) {
     if (!overlay.isConnected) { document.removeEventListener("keydown", onKey); return; }
@@ -381,7 +413,7 @@ export function openPlayerProfile(ui, username, opts = {}) {
 
   networkManager.get(`/api/profile/${encodeURIComponent(username)}`, { timeout: 6000, retries: 1 })
     .then((prof) => {
-      if (isSelf) { myCache = prof; data = mergeSelf(ui, prof); } else data = { ...prof, relation: data.relation, pid: prof.pid || data.pid };
+      if (isSelf) { myCache = prof; data = mergeSelf(ui, prof); } else data = { ...prof, relation: data.relation, pid: prof.pid || data.pid, reported: data.reported };
     })
     .catch(() => {
       if (!isSelf) data = { ...data, missing: true };
@@ -438,6 +470,7 @@ const UPLOAD_ERRORS = {
   too_big_source: "الصورة كبيرة جدًا (الحد 15MB)",
   too_large: "الصورة كبيرة جدًا بعد الضغط",
   rate_limited: "غيّرت صورتك كثيرًا، حاول بعد دقائق",
+  avatar_banned: "حُذفت صورتك السابقة لمخالفتها، يمكنك رفع صورة جديدة بعد 3 أيام",
 };
 
 function openEditSheet(ui, onSaved) {

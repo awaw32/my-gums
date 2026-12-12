@@ -14,7 +14,7 @@
  * ============================================================================
  */
 
-const { weekKey, weekEndsAt, grantBundle } = require("./common");
+const { weekKey, weekEndsAt, grantBundle, mergeBundles } = require("./common");
 
 const STATE_KEY = "tribe_war";
 const LAST_KEY = "tribe_war_last";
@@ -99,7 +99,8 @@ function createTribeWar(deps) {
         gold: villagesHeld.length * HOLD_REWARD.gold,
       };
       const tw = p.tribeWar && typeof p.tribeWar === "object" ? p.tribeWar : {};
-      tw.pending = { weekKey: state.weekKey, villages: villagesHeld, podium: podiumIdx >= 0 ? podiumIdx + 1 : 0, reward };
+      const prev = tw.pending && tw.pending.weekKey !== state.weekKey ? tw.pending.reward : null;
+      tw.pending = { weekKey: state.weekKey, villages: villagesHeld, podium: podiumIdx >= 0 ? podiumIdx + 1 : 0, reward: prev ? mergeBundles(prev, reward) : reward };
       if (villagesHeld.length) tw.heldVillageEver = true;
       p.tribeWar = tw;
       markDirty(username);
@@ -132,6 +133,9 @@ function createTribeWar(deps) {
     tick();
     const v = state.villages[pf.village];
     v[aid] = (v[aid] || 0) + pf.points;
+    // انتقل لقبيلة أخرى هذا الأسبوع؟ مساهمته تُحسب من جديد لقبيلته الحالية فقط
+    // (وإلا ينضم لقبيلة حاكمة آخر الأسبوع فيأخذ جائزتها بنقاط جمعها لغيرها)
+    if (state.memberAlliance[username] && state.memberAlliance[username] !== aid) state.members[username] = 0;
     state.members[username] = (state.members[username] || 0) + pf.points;
     state.memberAlliance[username] = aid;
     state.names[aid] = allianceName(aid);
