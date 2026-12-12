@@ -3,6 +3,7 @@ import { drawWeaponGlow, drawWeaponStarIcons } from "./combat/weapon-visuals.js"
 import { spriteFactory, SpriteFactory } from "./sprite-factory.js";
 import { stepMotion, getPose, applyPose } from "./combat/entity-motion.js";
 import { spawnSheetFx } from "./combat/weapon-hit-fx.js";
+import { combatSound } from "./combat/combat-audio.js";
 
 const nowMs = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 const DEATH_ANIM_MS = 650;
@@ -22,6 +23,8 @@ export function injectEntitiesMethods(WorldMap) {
    */
   WorldMap.prototype._spawnDeathAnim = function (m) {
     if (!m) return;
+    // 🔊 سقطة الوحش: أنين ثم ارتطام، والزعيم انهيار مدوٍّ
+    combatSound(this, m.isBoss ? "death-boss" : "death", { x: m.x, y: m.y, scale: Math.max(0.8, Math.min(1.8, (m.radius || 16) / 16)), vol: 0.85 });
     if (!this.images?.get?.("map:" + m.imageKey)) {
       spawnSheetFx(this, "poof", m.x, m.y - (m.radius || 16) * 0.4, (m.radius || 16) * 4.2, { dur: 0.6 });
       return;

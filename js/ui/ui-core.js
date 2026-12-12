@@ -974,10 +974,12 @@ export class GameUI {
     container.querySelector('#lang-select')?.addEventListener('change', e => setLang(e.target.value));
     container.querySelector('#sfx-toggle')?.addEventListener('change', e => {
       if (this.world) this.world.settings.sfx = e.target.checked;
+      window._audio?.setSfxEnabled?.(e.target.checked);
       localStorage.setItem('desert_settings', JSON.stringify(this.world?.settings || {}));
     });
     container.querySelector('#music-toggle')?.addEventListener('change', e => {
       if (this.world) this.world.settings.music = e.target.checked;
+      window._audio?.setMusicEnabled?.(e.target.checked);
       localStorage.setItem('desert_settings', JSON.stringify(this.world?.settings || {}));
     });
     container.querySelector('#sfx-volume')?.addEventListener('input', e => {

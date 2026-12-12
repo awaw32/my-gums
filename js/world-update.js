@@ -1,5 +1,6 @@
 import { getBossPhaseConfig, updateBossEnrage } from "./combat/epic-bosses.js";
 import { drawHitFx } from "./combat/weapon-hit-fx.js";
+import { updateCombatAudio } from "./combat/combat-audio.js";
 
 // 🏜️ معدلات استنزاف العطش/الحرارة خارج الواحة — يفرغ العطش خلال ~125 ثانية تقريباً
 const THIRST_DRAIN_PER_SEC = 0.8;
@@ -55,6 +56,7 @@ export function injectUpdateMethods(WorldMap) {
     this.checkCombatProximity(dt);
     this.updatePvPCombat(dt);
     this._updateComboTimer(dt);
+    updateCombatAudio(this, dt);
     this._updatePoisonEffects(dt);
 
     // ── تحديث قدرات الأسلحة + تطبيق DOT على الوحوش ──

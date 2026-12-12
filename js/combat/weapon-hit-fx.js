@@ -1,5 +1,7 @@
 "use strict";
 
+import { combatSound, bumpHeat } from "./combat-audio.js";
+
 /**
  * 💥 تأثير ضرب خاص بكل سلاح.
  *
@@ -104,6 +106,10 @@ function burst(world, rng, x, y, n, o) {
 function impact(world, st, x, y, ang, isCrit, sc, rng, groundY = y + 8) {
   const c = isCrit ? 1.35 : 1;
   const s = sc * c;
+  // 🔊 صوت الضربة بتوقيع السلاح، والوحدات الصغيرة أخفض صوتًا كي لا تغطي ضربة القائد
+  combatSound(world, "hit-" + st.kind, { x, y, scale: st.small ? 0.85 : sc * (isCrit ? 1.15 : 1), vol: st.small ? 0.45 : 1 });
+  if (isCrit) combatSound(world, "crit", { x, y });
+  bumpHeat(world, st.small ? 0.05 : 0.14, x, y);
   // 🎞️ لوحة السلاح المرسومة تحل محل الأشكال الإجرائية، ونُبقي الشرر والشظايا فوقها
   const left = Math.cos(ang) < 0 ? -1 : 1;
   let drew = false;
@@ -223,6 +229,7 @@ export function spawnWeaponHit(world, { x, y, fromX, fromY, style = "fist", isCr
     const sx = fx + Math.cos(ang) * 10, sy = fy - 14;
     const dist = Math.hypot(x - sx, ty - sy);
     if (dist > 24) {
+      combatSound(world, "shoot-" + st.kind, { x: fx, y: fy, vol: st.small ? 0.4 : 0.9 });
       pushFx(world, {
         type: "proj", x0: sx, y0: sy, x1: x, y1: ty,
         dur: Math.max(0.12, Math.min(0.26, dist / 800)),
