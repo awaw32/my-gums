@@ -178,6 +178,21 @@ const EMOJI_ICON = {
   '✉': ICONS + 'letter.webp',
   '🏳': ICONS + 'flag_white.webp',
   '🏴': ICONS + 'banner_black.webp',
+
+  // ── ورقة صاحب المشروع الأخيرة (12 ديسمبر) ──
+  '🚀': ICONS + 'rocket.webp',
+  '🎮': ICONS + 'gamepad.webp',
+  '📲': ICONS + 'phone_download.webp',
+  '🌙': ICONS + 'crescent_star.webp',
+  '🗑': ICONS + 'trash.webp',
+  '🎤': ICONS + 'microphone.webp',
+  '⏰': ICONS + 'alarm_clock.webp',
+  '🚩': ICONS + 'red_flag.webp',
+  '🎺': ICONS + 'trumpet.webp',
+  '❓': ICONS + 'question.webp',
+  '❔': ICONS + 'question.webp',
+  '🕊': ICONS + 'dove.webp',
+  '↩': ICONS + 'back_arrow.webp',
 };
 
 /** هل لهذا الإيموجي صورة؟ */
@@ -225,7 +240,7 @@ export function renderEmojiIcons(root, opts = {}) {
   let replaced = 0;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
-      if (!node.nodeValue || !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{231A}-\u{23FF}]/u.test(node.nodeValue)) {
+      if (!node.nodeValue || !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{231A}-\u{23FF}\u{21A9}]/u.test(node.nodeValue)) {
         return NodeFilter.FILTER_REJECT;
       }
       const p = node.parentElement;
@@ -244,7 +259,7 @@ export function renderEmojiIcons(root, opts = {}) {
   for (const node of targets) {
     // نطابق أزواج الإيموجي (بعض الرموز يحتاج \uFE0F)
     const text = node.nodeValue;
-    const re = /([\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{231A}-\u{23FF}])\u{FE0F}?/gu;
+    const re = /([\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{231A}-\u{23FF}\u{21A9}])\u{FE0F}?/gu;
     if (!re.test(text)) continue;
     re.lastIndex = 0;
 

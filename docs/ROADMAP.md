@@ -20,7 +20,6 @@
 
 | البند | التفاصيل | الملفات |
 |---|---|---|
-| خلفيات القرى على المنصّات الخمس الثابتة | الواحة لها خلفيتها الجديدة (منصّاتها مقيسة في `WADI_PLOTS`)، والمبنى الخامس مرسوم لكل القرى. المتبقي ينتظر صور صاحب المشروع: 4 خلفيات 1080×1920 بنفس أماكن المنصّات الخمس (الدليل `docs/village-plots-guide.png`) تستبدل الملفات `palace_ruins-bg.webp` و`mountain-bg.webp` و`plains-bg.webp` و`throne-bg.webp` (الآن أطلال القصر والسهول صورة واحدة، والجبل والعرش صورة واحدة). إن خرجت منصّات صورة جديدة عن `STANDARD_PLOTS` تُقاس بالبكسل كما في `WADI_PLOTS` | `js/ui/desert-kingdom-ui.js` · `assets/images/village/` |
 | معايرة التوازن بلعب حقيقي | بوابات القوة للوحوش والواحات والغارات (المستوى 1 → 100) لم تُختبر بلعب فعلي طويل، ومعه صحة PvP (`PVP_ARMY_HP_FACTOR` في `server/logic/combatResolver.js`) | `js/story.js` · `js/oasis-manager.js` · `js/alliance-manager.js` |
 
 ## 2. أولوية متوسطة
