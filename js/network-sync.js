@@ -1040,6 +1040,8 @@ export class NetworkSync {
       case "market_remove_response":
       case "market_sale_earned":
       case "market_sell_npc_response":
+      case "market_goldpack_info_response":
+      case "market_goldpack_buy_response":
         if (window._tradeMarket) window._tradeMarket.handleNetMessage(msg);
         break;
     }

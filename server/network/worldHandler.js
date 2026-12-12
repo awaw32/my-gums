@@ -1053,6 +1053,20 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (ws.readyState === 1) {
           ws.send(JSON.stringify({ type: "market_remove_response", ...result }));
         }
+      } else if (msg.type === "market_goldpack_info" && username && marketManager) {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "market_goldpack_info_response", ...marketManager.goldPackInfo(username) }));
+      } else if (msg.type === "market_goldpack_buy" && username && marketManager) {
+        // 🪙 مقايضة الذهب بحزمة مخطوطات/مطارق — السعر والخصم على الخادم
+        const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
+        if (requestId) {
+          const cached = getIdempotentResult(username, `gp:${requestId}`);
+          if (cached) { if (ws.readyState === 1) ws.send(JSON.stringify(cached)); return; }
+        }
+        const result = marketManager.buyGoldPack(username, String(msg.item || "").slice(0, 20));
+        if (result && result.ok) recordEconomyEvent({ username, action: "gold_pack", deltas: { gold: -result.spentGold, [result.item]: result.received }, requestId });
+        const resp = { type: "market_goldpack_buy_response", ...result };
+        if (requestId) saveIdempotentResult(username, `gp:${requestId}`, resp);
+        if (ws.readyState === 1) ws.send(JSON.stringify(resp));
       } else if (msg.type === "market_convert" && username && marketManager) {
         const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
         if (requestId) {

@@ -58,6 +58,21 @@ const CONVERSION_RATES = {
   gold_to_gems: 0.05, gems_to_gold: 15,
 };
 const CONVERTIBLE_RESOURCES = new Set(["cash", "gold", "gems"]);
+
+// 🪙 مقايضة الذهب بحزم موارد نادرة — نسخة حرفية من js/gold-exchange.js
+const GOLD_PACKS = {
+  scrolls: { amount: 10, baseGold: 500 },
+  hammers: { amount: 10, baseGold: 400 },
+};
+const GOLD_PACK_GROWTH = 1.15;
+const GOLD_PACK_DAILY_MAX = 30;
+function goldPackPrice(item, level = 1, boughtToday = 0) {
+  const p = GOLD_PACKS[item];
+  if (!p) return null;
+  const lvl = Math.max(1, Math.min(110, Math.floor(Number(level) || 1)));
+  return Math.ceil(p.baseGold * (1 + lvl / 20) * Math.pow(GOLD_PACK_GROWTH, Math.max(0, boughtToday)));
+}
+function goldPackDay(now = Date.now()) { return Math.floor(now / 86400000); }
 // حد أقصى معقول لمبلغ صرف واحد — يحدّ من تأثير أي خطأ تقريب/استغلال توقيت
 // دون منع اللعب الطبيعي (يفوق بكثير أي رصيد واقعي في نطاق مبكر إلى متوسط)
 const MAX_CONVERT_AMOUNT = 5_000_000;
@@ -324,6 +339,48 @@ function createMarketManager(deps) {
     return { ok: true, from: fromResource, to: toResource, spent: amt, received };
   }
 
+  /** حالة مقايضة اليوم للاعب (تُصفَّر مع اليوم الجديد) */
+  function goldPackState(pData, now = Date.now()) {
+    const day = goldPackDay(now);
+    let st = pData.goldExchange;
+    if (!st || typeof st !== "object" || st.day !== day) st = { day, scrolls: 0, hammers: 0 };
+    return st;
+  }
+
+  function goldPackInfo(username, now = Date.now()) {
+    const pData = memStore.get(username) || getDefaultPlayer(username);
+    const st = goldPackState(pData, now);
+    const level = pData.level || 1;
+    const items = {};
+    for (const id of Object.keys(GOLD_PACKS)) {
+      items[id] = { bought: st[id] || 0, amount: GOLD_PACKS[id].amount, price: goldPackPrice(id, level, st[id] || 0) };
+    }
+    return { ok: true, items, dailyMax: GOLD_PACK_DAILY_MAX };
+  }
+
+  /** شراء حزمة واحدة بالذهب: الخادم يخصم ويضيف، والسعر من جدوله هو */
+  function buyGoldPack(username, item, now = Date.now()) {
+    const def = GOLD_PACKS[item];
+    if (!def) return { ok: false, reason: "invalid_item" };
+    const pData = memStore.get(username) || getDefaultPlayer(username);
+    const st = goldPackState(pData, now);
+    const bought = st[item] || 0;
+    if (bought >= GOLD_PACK_DAILY_MAX) return { ok: false, reason: "daily_cap_reached", item };
+    const price = goldPackPrice(item, pData.level || 1, bought);
+    const gold = Math.floor(Number(pData.gold) || 0);
+    if (gold < price) return { ok: false, reason: "insufficient_gold", item, price };
+    pData.gold = gold - price;
+    pData[item] = Math.floor(Number(pData[item]) || 0) + def.amount;
+    st[item] = bought + 1;
+    pData.goldExchange = st;
+    memStore.set(username, pData);
+    markDirty(username);
+    return {
+      ok: true, item, spentGold: price, received: def.amount,
+      bought: st[item], nextPrice: goldPackPrice(item, pData.level || 1, st[item]), dailyMax: GOLD_PACK_DAILY_MAX,
+    };
+  }
+
   function getActiveListings() {
     ensureNpcStock();
     return Array.from(listings.values()).filter(l => !l.sold && l.expiresAt > Date.now());
@@ -347,7 +404,7 @@ function createMarketManager(deps) {
     }
   }
 
-  return { listItem, buyListing, sellToMerchant, removeListing, convertResource, getActiveListings, cleanupExpired, getSuggestedPrice };
+  return { listItem, buyListing, sellToMerchant, removeListing, convertResource, goldPackInfo, buyGoldPack, getActiveListings, cleanupExpired, getSuggestedPrice };
 }
 
-module.exports = { createMarketManager, NPC_BUY_MULT, NPC_BUY_DAILY_CASH, NPC_SELLER, TRADEABLE_ITEMS, MARKET_FEE_PERCENT, MAX_LISTINGS_PER_PLAYER };
+module.exports = { createMarketManager, GOLD_PACKS, GOLD_PACK_GROWTH, GOLD_PACK_DAILY_MAX, goldPackPrice, NPC_BUY_MULT, NPC_BUY_DAILY_CASH, NPC_SELLER, TRADEABLE_ITEMS, MARKET_FEE_PERCENT, MAX_LISTINGS_PER_PLAYER };

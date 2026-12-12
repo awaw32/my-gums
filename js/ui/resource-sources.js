@@ -53,14 +53,17 @@ export const RESOURCE_SOURCES = {
     { dest: "map", text: "اهزم الزعماء في الخريطة" },
   ],
   hammers: [
+    { dest: "territories", text: "ورشة السلاح في الأطلال، وساحة التدريب في الواحة" },
+    { dest: "market", text: "قايض الذهب بالمطارق في السوق (تبويب الصرف)" },
     { dest: "quests", text: "مكافآت المهام" },
     { dest: "map", text: "صناديق الكنز في الخريطة" },
     { dest: "daily", text: "مكافأة الدخول اليومي" },
   ],
   scrolls: [
+    { dest: "territories", text: "مكتبة المخطوطات في الأطلال، وخيمة القائد في الواحة" },
+    { dest: "market", text: "قايض الذهب بالمخطوطات في السوق (تبويب الصرف)" },
     { dest: "quests", text: "مكافآت المهام والقصة" },
-    { dest: "map", text: "الزعماء في الخريطة" },
-    { dest: "territories", text: "مخزن المخطوطات في قريتك" },
+    { dest: "map", text: "صناديق الكنز والزعماء في الخريطة" },
   ],
   food: [
     { dest: "territories", text: "مزرعة الطعام ومخيم الجنود في قريتك" },
