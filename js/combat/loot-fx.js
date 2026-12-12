@@ -17,8 +17,10 @@ const ICONS = {
   gold: "assets/images/resources/gold_32.png",
   artifacts: "assets/images/resources/artifacts_32.png",
   desertGem: "assets/images/resources/desertgem_32.png",
+  scrolls: "assets/images/resources/scrolls_32.png",
+  hammers: "assets/images/resources/hammers_32.png",
 };
-const COLORS = { cash: "#7bd389", gold: "#ffd700", artifacts: "#d9a066", desertGem: "#c77dff" };
+const COLORS = { cash: "#7bd389", gold: "#ffd700", artifacts: "#d9a066", desertGem: "#c77dff", scrolls: "#e8d5a3", hammers: "#9aa5b1" };
 const _img = {};
 function icon(kind) {
   if (typeof Image === "undefined") return null;
@@ -135,6 +137,8 @@ export function chestBurst(world, x, y, reward = {}) {
   if (reward.cash > 0) push("cash", Math.min(6, 2 + Math.floor(reward.cash / 80)));
   if (reward.gold > 0) push("gold", Math.min(6, 2 + Math.floor(reward.gold / 20)));
   if (reward.artifacts > 0) push("artifacts", Math.min(4, reward.artifacts));
+  if (reward.scrolls > 0) push("scrolls", Math.min(3, reward.scrolls));
+  if (reward.hammers > 0) push("hammers", Math.min(3, reward.hammers));
   const rare = reward.desertGem > 0;
   if (rare) push("desertGem", 1, true);
   // خلط الترتيب كي تتداخل الأنواع

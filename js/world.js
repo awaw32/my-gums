@@ -2112,6 +2112,13 @@ injectInteractionMethods(WorldMap);
   WorldMap.prototype._handleChestResponse = function (msg) {
     const chest = msg?.chestId && this._pendingChests ? this._pendingChests.get(msg.chestId) : null;
     const r = chestRes.call(this, msg);
+    if (msg?.ok && this.economy) {
+      // 📜🔨 الخادم يضيف المخطوطات والمطارق لرصيده؛ نطبّقها محليًا أيضًا (الدالة الأصلية تطبّق 4 موارد فقط)
+      for (const res of ["scrolls", "hammers"]) {
+        const v = Number(msg.reward?.[res]) || 0;
+        if (v > 0) this.economy.addRaw(res, v);
+      }
+    }
     if (msg?.ok) {
       const at = chest || this.leader;
       if (at) chestBurst(this, at.x, at.y, msg.reward || {});
