@@ -199,6 +199,15 @@ const rally = createRally({
     if (cl && cl.ws && cl.ws.readyState === 1) cl.ws.send(JSON.stringify(obj));
   },
 });
+// 🤝 مساعدة القبيلة: تقصير وقت البحث بمساعدة الأعضاء
+const { createAllianceHelp } = require("./server/logic/allianceHelp");
+const allianceHelp = createAllianceHelp({
+  memStore, markDirty, getAlliance,
+  send: (username, obj) => {
+    const cl = worldClients.get(username);
+    if (cl && cl.ws && cl.ws.readyState === 1) cl.ws.send(JSON.stringify(obj));
+  },
+});
 const { createAdminMailRoutes } = require("./server/routes/adminMail");
 const handleAdminMail = createAdminMailRoutes({
   mailbox, memStore,
@@ -215,7 +224,7 @@ const handleWorldConnection = createWorldHandler({
   applyBuildingUpgrade, BUILDING_DEFS, sanitizePlayerData,
   warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager,
   cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards,
-  retention: retentionHub, playerIds, friends, mailbox, arena, rally,
+  retention: retentionHub, playerIds, friends, mailbox, arena, rally, allianceHelp,
 });
 
 // 🔔 تذكير دوري بالهدية المجانية للاعبين غير المتصلين — no-op بلا مفاتيح VAPID

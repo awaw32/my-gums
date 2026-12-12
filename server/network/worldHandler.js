@@ -59,7 +59,7 @@ const { createBrMatches } = require("../logic/brMatch");
 const { createVoiceRooms } = require("../logic/voiceSignal");
 const { startResearch, finishResearchNow, settleResearch, researchState } = require("../db/research");
 
-function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null }) {
+function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null, allianceHelp = null }) {
 
   // مباريات المعركة الملكية النشطة: username → { matchId, startedAt } (من الخادم فقط)
   const activeBrMatches = new Map();
@@ -103,6 +103,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   const MAIL_MSG_TYPES = new Set(["mail_list", "mail_read", "mail_claim", "mail_delete", "mail_tribe"]);
   const ARENA_MSG_TYPES = new Set(["arena_get", "arena_refresh", "arena_attack", "arena_top"]);
   const RALLY_MSG_TYPES = new Set(["rally_get", "rally_open", "rally_join"]);
+  const HELP_MSG_TYPES = new Set(["help_list", "help_request", "help_give"]);
   const friendRateOk = (ws) => {
     const t = Date.now();
     ws._friendTs = (ws._friendTs || []).filter((x) => t - x < 4000);
@@ -1152,6 +1153,19 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
               ws.send(JSON.stringify({ type: "alliance_response", requestType: msg.type, ok: false, reason: "internal_error" }));
             }
           });
+      } else if (allianceHelp && HELP_MSG_TYPES.has(msg.type) && username) {
+        // 🤝 مساعدة القبيلة (server/logic/allianceHelp.js)
+        if (!friendRateOk(ws)) { sendTo(username, { type: "help_result", ok: false, reason: "slow_down" }); return; }
+        if (msg.type === "help_request") {
+          const r = allianceHelp.request(username);
+          sendTo(username, { type: "help_result", action: msg.type, ok: r.ok, reason: r.reason });
+          if (r.ok) sendTo(username, { type: "research_state", action: "research_sync", research: r.research, active: r.active });
+        } else if (msg.type === "help_give") {
+          const r = allianceHelp.help(username, msg.target === "*" ? "*" : String(msg.target || "").slice(0, 30));
+          if (r.ok && r.granted) recordEconomyEvent({ username, action: "alliance_help", deltas: r.granted });
+          sendTo(username, { type: "help_result", action: msg.type, ...r });
+        }
+        sendTo(username, { type: "help_list", ...allianceHelp.list(username) });
       } else if (rally && RALLY_MSG_TYPES.has(msg.type) && username) {
         // 🚩 حشد القبيلة (server/logic/rally.js)
         if (!friendRateOk(ws)) { sendTo(username, { type: "rally_result_ack", ok: false, reason: "slow_down" }); return; }

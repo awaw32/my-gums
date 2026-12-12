@@ -267,3 +267,9 @@
 .rl-b-main small { font-size: 0.68rem; opacity: 0.85; }
 .rl-banner .mb-btn { flex: none; min-width: 0; padding: 8px 14px; }
 .rl-x { background: transparent; border: none; color: #fff6df; font-size: 1rem; padding: 4px; cursor: pointer; }
+
+/* ═══════════════ 🤝 مساعدة القبيلة (js/ui/help-ui.js) ═══════════════ */
+.hp-card { width: min(460px, 100%); }
+.rt-help-btn { width: 100%; margin-top: 6px; padding: 9px; border-radius: 12px; border: 1.5px solid #2e9d55; background: linear-gradient(135deg, #3fbf6f, #1f7a3d); color: #fff; font-family: inherit; font-weight: 900; cursor: pointer; }
+.rt-help-btn:disabled { opacity: 0.5; }
+.rt-help-on { margin-top: 6px; text-align: center; font-weight: 800; font-size: 0.8rem; color: #1f7a3d; }

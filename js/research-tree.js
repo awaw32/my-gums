@@ -185,7 +185,7 @@ export class ResearchTree {
     this.research = next;
     const a = msg.active;
     this.active = a && this.getSkillDef(a.cat, a.skill) && Number.isFinite(a.endsAt)
-      ? { cat: a.cat, skill: a.skill, endsAt: a.endsAt, total: Number(a.total) || 0 }
+      ? { cat: a.cat, skill: a.skill, endsAt: a.endsAt, total: Number(a.total) || 0, helpReq: !!a.helpReq, helps: Array.isArray(a.helpers) ? a.helpers.length : 0 }
       : null;
     if (this._onChanged) this._onChanged();
     return { rejected, reason: msg.reason };
