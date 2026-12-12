@@ -68,6 +68,17 @@ function thump(ctx, out, t, s, vol = 0.55) {
   noise(ctx, out, t, { dur: 0.06, type: "lowpass", f0: 900 / s, vol: vol * 0.6 });
 }
 
+const STING = [293.66, 311.13, 369.99, 392, 440, 466.16, 523.25, 587.33];
+function streakSting(c, o, t, tier) {
+  const n = 2 + tier;
+  for (let i = 0; i < n; i++) {
+    const f = STING[Math.min(STING.length - 1, i + tier - 1)];
+    tone(c, o, t + i * 0.07, { f0: f, dur: i === n - 1 ? 0.45 : 0.12, vol: 0.14, type: "triangle" });
+  }
+  tone(c, o, t, { f0: 110, f1: 50, dur: 0.25, vol: 0.4 });
+  if (tier >= 3) noise(c, o, t, { dur: 0.5, type: "highpass", f0: 4000, vol: 0.12, attack: 0.01 });
+}
+
 export const RECIPES = {
   // ── الضربات حسب نوع السلاح (أسماؤها = kind في HIT_STYLES) ──
   "hit-punch": (c, o, t, s) => {
@@ -159,6 +170,21 @@ export const RECIPES = {
   },
 
   // ── لحظات المكافأة ──
+  // سلسلة القتل: نغمات صاعدة على الحجاز، تطول وتعلو مع كل عتبة
+  "streak-1": (c, o, t) => streakSting(c, o, t, 1),
+  "streak-2": (c, o, t) => streakSting(c, o, t, 2),
+  "streak-3": (c, o, t) => streakSting(c, o, t, 3),
+  "streak-4": (c, o, t) => streakSting(c, o, t, 4),
+  "boss-intro": (c, o, t) => {
+    for (const d of [0, 0.32, 0.64]) tone(c, o, t + d, { f0: 95, f1: 45, dur: 0.38, vol: 0.55 });
+    tone(c, o, t + 0.64, { f0: 146.8, dur: 1.2, vol: 0.12, type: "sawtooth", lp: 900, attack: 0.05 });
+    tone(c, o, t + 0.64, { f0: 155.6, dur: 1.2, vol: 0.1, type: "sawtooth", lp: 900, attack: 0.05 });
+  },
+  "boss-fall": (c, o, t) => {
+    tone(c, o, t, { f0: 70, f1: 28, dur: 1.4, vol: 0.6 });
+    noise(c, o, t, { dur: 0.9, type: "lowpass", f0: 1600, f1: 120, vol: 0.4 });
+    [293.66, 369.99, 440, 587.33].forEach((f, i) => tone(c, o, t + 0.35 + i * 0.09, { f0: f, dur: 1.1, vol: 0.09, type: "triangle" }));
+  },
   kill: (c, o, t) => {
     tone(c, o, t, { f0: 660, dur: 0.12, vol: 0.2, type: "triangle" });
     tone(c, o, t + 0.07, { f0: 990, dur: 0.22, vol: 0.17, type: "triangle" });

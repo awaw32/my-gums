@@ -6,6 +6,7 @@ import {
 } from "./pathfinding.js";
 import { spawnMonsterDeathEffect, spawnComboEffect } from "./combat/combat-effects.js";
 import { combatSound } from "./combat/combat-audio.js";
+import { onKillStreak, bossFall } from "./combat/heroic-moments.js";
 import { spawnWeaponHit, hitStyleFor } from "./combat/weapon-hit-fx.js";
 import { kickHit, kickAttack, animFrame } from "./combat/entity-motion.js";
 import { drawFlashed } from "./combat/sprite-flash.js";
@@ -1973,6 +1974,10 @@ export class WorldMap {
 
       this._comboCount++;
       this._comboTimer = 5;
+      // 🎬 لحظات بطولية: لافتة سلسلة القتل، وتبطئة سقوط الزعيم، وتوقّف خاطف لكل قتلة
+      onKillStreak(this, this._comboCount);
+      if (monster.isBoss) bossFall(this, monster);
+      else if (this.engine && !(this.engine.freeze > 0)) this.engine.freeze = 3;
       if (this._comboCount >= this._comboThreshold) {
         const comboMult = 1 + Math.floor(this._comboCount / 3) * 0.25;
         const bonusXp = Math.floor(10 * (comboMult - 1));
