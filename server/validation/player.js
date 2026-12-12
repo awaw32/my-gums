@@ -133,7 +133,9 @@ function sanitizePlayerData(data) {
 }
 
 // التحقق من معدل تغير الموارد — يمنع الغش بزيادة مفاجئة
-const RESOURCE_NAMES = ["cash", "gems", "gold", "hammers", "scrolls", "food", "water", "salt", "leather", "copper", "herbs", "artifacts", "desertGem"];
+// الجواهر ليست هنا: لها رصيد يومي مستقل (applyGemAllowance) لأن سقف «في الثانية» كان يسمح
+// بـ150 ألف جوهرة في حفظة واحدة بعد غياب 5 دقائق.
+const RESOURCE_NAMES = ["cash", "gold", "hammers", "scrolls", "food", "water", "salt", "leather", "copper", "herbs", "artifacts", "desertGem"];
 const MAX_RESOURCE_GAIN_PER_SEC = {
   cash: 5000, gems: 100, gold: 2000, hammers: 500, scrolls: 500, food: 5000,
   water: 1000, salt: 500, leather: 300, copper: 200, herbs: 200,
@@ -154,12 +156,41 @@ function validateResourceDelta(existing, incoming, serverNow = Date.now()) {
     const newVal = incoming[res];
     const gain = newVal - oldVal;
     if (gain <= 0) continue;
-    const maxGain = MAX_RESOURCE_GAIN_PER_SEC[res] * elapsedSec * (elapsedSec > 300 ? 5 : 1.5);
+    // ×1.5 هامش فقط: دخل الغياب يمنحه الخادم نفسه (claim-offline) فلا يمر بالحفظ،
+    // وكان ×5 بعد 5 دقائق يفتح سقفًا ضخمًا لحفظة واحدة معدّلة.
+    const maxGain = MAX_RESOURCE_GAIN_PER_SEC[res] * elapsedSec * 1.5;
     if (gain > maxGain) {
       return { ok: false, reason: `${res} gain ${Math.floor(gain)} exceeds max ${Math.floor(maxGain)} in ${Math.floor(elapsedSec)}s` };
     }
   }
   return { ok: true };
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  💎 رصيد الجواهر اليومي لما يمنحه العميل محليًا
+//  ما يمنحه الخادم (المهام، الإنجازات، الزعماء، الموسم...) يُضاف لسجل اللاعب في
+//  الخادم مباشرة فلا يظهر زيادةً في الحفظ. الزيادة التي تأتي من الحفظ وحده
+//  (خطوات البداية، تحديات الأنماط، غنائم الزعماء الملحميين) تُصرف من رصيد يمتلئ
+//  GEM_ALLOWANCE_MAX كل 24 ساعة. ما يتجاوز الرصيد يُقص ولا يُرفض الحفظ كله
+//  حتى لا يضيع تقدم اللاعب.
+// ═══════════════════════════════════════════════════════════════════
+const GEM_ALLOWANCE_MAX = 1500;
+const GEM_ALLOWANCE_REFILL_MS = 24 * 3600 * 1000;
+
+function applyGemAllowance(existing, incoming, now = Date.now()) {
+  const oldGems = Math.max(0, Number(existing.gems) || 0);
+  const prev = existing.gemAllowance;
+  let tokens = GEM_ALLOWANCE_MAX;
+  if (prev && typeof prev === "object" && Number.isFinite(prev.tokens) && Number.isFinite(prev.at)) {
+    const refill = (Math.max(0, now - prev.at) / GEM_ALLOWANCE_REFILL_MS) * GEM_ALLOWANCE_MAX;
+    tokens = Math.min(GEM_ALLOWANCE_MAX, Math.max(0, prev.tokens) + refill);
+  }
+  if (incoming.gems === undefined) return { gems: undefined, allowance: { tokens, at: now }, clamped: 0 };
+  const want = Math.max(0, Number(incoming.gems) || 0);
+  const gain = want - oldGems;
+  if (gain <= 0) return { gems: want, allowance: { tokens, at: now }, clamped: 0 };
+  const granted = Math.min(gain, Math.floor(tokens));
+  return { gems: oldGems + granted, allowance: { tokens: tokens - granted, at: now }, clamped: gain - granted };
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -609,4 +640,4 @@ function validateArmyPowerChange(existing, incoming, elapsedSec) {
   return { ok: true };
 }
 
-module.exports = { sanitizePlayerData, PlayerSaveSchema, validateResourceDelta, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange, validateArmyChange, validateArmyPowerChange, validateInvestmentsChange, validateUpgradesAndResearchChange, PLAYER_MAX_LEVEL, OASIS_CAPTURE_DATA, LANDS_BUILDING_MAX_LEVEL, HERO_MAX_LEVEL };
+module.exports = { sanitizePlayerData, PlayerSaveSchema, validateResourceDelta, applyGemAllowance, GEM_ALLOWANCE_MAX, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange, validateArmyChange, validateArmyPowerChange, validateInvestmentsChange, validateUpgradesAndResearchChange, PLAYER_MAX_LEVEL, OASIS_CAPTURE_DATA, LANDS_BUILDING_MAX_LEVEL, HERO_MAX_LEVEL };

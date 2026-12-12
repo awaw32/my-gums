@@ -1187,6 +1187,8 @@ async function init() {
         return;
       }
       if (res && typeof res.saveVersion === 'number') window._playerSaveVersion = res.saveVersion;
+      // 💎 الخادم قصّ زيادة جواهر فوق الرصيد اليومي: نتبنى رقمه حتى لا يبقى العميل أعلى منه
+      if (res && typeof res.gems === 'number') economy.gems = res.gems;
     }).catch(e => {
       // 🛡️ 409 stale_save: نسخة الخادم تقدمت (تبويب آخر أو ردّ فعل مفقود).
       // نتبنّى serverVersion ونعيد المحاولة مرة واحدة؛ بلا هذا كان الحفظ يتوقف
@@ -1720,7 +1722,8 @@ async function init() {
 
   // توصيل Tutorial
   tutorial._onComplete = () => {
-    ui.showNotification('🎉 أكملت البرنامج التعليمي!');
+    // «تخطي» يُنهي البرنامج أيضًا، لكن تهنئة «أكملت» لمن أكمله فعلًا فقط
+    if (!tutorial.dismissed) ui.showNotification('🎉 أكملت البرنامج التعليمي!');
     const tutEl = document.getElementById('tutorial-overlay');
     if (tutEl) tutEl.style.display = 'none';
   };

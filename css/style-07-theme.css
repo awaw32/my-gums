@@ -1187,9 +1187,11 @@ body:has(#gameCanvas.hidden) .first-steps-banner {
   z-index: 950 !important;
 }
 
-/* الإشعارات: منطقة مخصّصة تحت الصفوف + إشعار واحد في المرة */
+/* الإشعارات: فوق شريط الشات وأزرار التنقل + إشعار واحد في المرة.
+   كانت أعلى الشاشة (146px) فتغطي صف أيقونات القائمة وعناوين الصفحات وتبويباتها. */
 .notification-container {
-  top: calc(var(--safe-t) + 146px) !important;
+  top: auto !important;
+  bottom: calc(var(--safe-b, 0px) + 176px) !important;
   left: 50% !important;
   right: auto !important;
   width: min(92vw, 330px) !important;

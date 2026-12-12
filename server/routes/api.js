@@ -10,7 +10,7 @@ const { sanitizePlayerData } = require("../validation/player");
  * لكن قبولها كان يسمح بإرجاع تاريخ آخر استلام يومي لاستلامه مرارًا، أو ادعاء
  * فتح المسار المميز وامتلاك أشكال لم تُفتح.
  */
-const SERVER_OWNED_SAVE_KEYS = new Set(["dailyLogin", "seasonPass", "cosmetics", "pid", "friends", "friendIn", "friendOut", "goldExchange", "allianceRaidLastAt"]);
+const SERVER_OWNED_SAVE_KEYS = new Set(["dailyLogin", "seasonPass", "cosmetics", "pid", "friends", "friendIn", "friendOut", "goldExchange", "allianceRaidLastAt", "gemAllowance"]);
 const { recordEconomyEvent, getIdempotentResult, saveIdempotentResult } = require("../logic/economyAudit");
 const { computeServerOfflineRewards } = require("../logic/offlineRewards");
 const { buyInvestment, collectInvestments, upgradeTreeTrack } = require("../logic/investmentServer");
@@ -744,6 +744,12 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             // مكافحة الغش — تحقق من معدل تغير الموارد
             const { validateResourceDelta, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange, validateArmyChange, validateArmyPowerChange, validateInvestmentsChange, validateUpgradesAndResearchChange } = require("../validation/player");
             const deltaCheck = validateResourceDelta(existing, data, serverNow);
+            const { applyGemAllowance } = require("../validation/player");
+            const gemCheck = applyGemAllowance(existing, data, serverNow);
+            if (gemCheck.clamped > 0) {
+              logger.warn({ username, clamped: gemCheck.clamped }, "AntiCheat: gems gain over daily allowance clamped");
+            }
+            if (gemCheck.gems !== undefined) data.gems = gemCheck.gems;
             if (!deltaCheck.ok) {
               logger.warn({ username, reason: deltaCheck.reason }, "AntiCheat rejection");
               res.writeHead(409, { "Content-Type": "application/json" });
@@ -829,6 +835,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
               if (v !== undefined && !SERVER_OWNED_SAVE_KEYS.has(k)) merged[k] = v;
             }
             merged.last_active = lastActive;
+            merged.gemAllowance = gemCheck.allowance;
             merged.lastOfflineClaimAt = Math.max(existing.lastOfflineClaimAt || 0, data.lastOfflineClaimAt || 0);
             // نرفع saveVersion فقط في الحفظات المُعنونة بـ saveVersion (مثل saveToDB) —
             // التحديثات الجزئية السريعة مثل الموقع (sendPositionUpdate) لا ترفع الإصدار
@@ -880,7 +887,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
               );
             }
             res.writeHead(200, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ ok: true, saveVersion: merged.saveVersion, updatedAt: merged.updatedAt }));
+            res.end(JSON.stringify({ ok: true, ...(gemCheck.clamped > 0 ? { gems: merged.gems } : {}), saveVersion: merged.saveVersion, updatedAt: merged.updatedAt }));
         } catch (err) {
             logger.warn({ err: err.message }, "API save validation error");
             res.writeHead(400, { "Content-Type": "application/json" });

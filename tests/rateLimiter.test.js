@@ -31,3 +31,25 @@ describe('makeRateLimiter', () => {
     expect(check()).toBe(false);
   });
 });
+
+describe('makeHttpRateLimiter (per real client IP)', () => {
+  const { makeHttpRateLimiter, isStaticAssetRequest } = require('../server/network/rateLimiter');
+  const req = (url, ip, method = 'GET') => ({ url, method, ip });
+  it('counts each forwarded client separately, not the proxy address', () => {
+    const lim = makeHttpRateLimiter({ windowMs: 60000, max: 3, getIp: (r) => r.ip });
+    for (let i = 0; i < 3; i++) expect(lim.allow(req('/api/x', 'a'), 1000)).toBe(true);
+    expect(lim.allow(req('/api/x', 'a'), 1000)).toBe(false);
+    expect(lim.allow(req('/api/x', 'b'), 1000)).toBe(true);
+    expect(lim.allow(req('/api/x', 'a'), 70000)).toBe(true);
+  });
+  it('does not count static game files', () => {
+    const lim = makeHttpRateLimiter({ windowMs: 60000, max: 1, getIp: () => 'same' });
+    for (let i = 0; i < 200; i++) expect(lim.allow(req('/assets/images/map/a.webp?v=1', 'same'))).toBe(true);
+    expect(isStaticAssetRequest(req('/js/main.js'))).toBe(true);
+    expect(isStaticAssetRequest(req('/api/players/x'))).toBe(false);
+    expect(isStaticAssetRequest(req('/api/x.json'))).toBe(false);
+    expect(isStaticAssetRequest(req('/assets/a.png', 'x', 'POST'))).toBe(false);
+    expect(lim.allow(req('/', 'same'))).toBe(true);
+    expect(lim.allow(req('/', 'same'))).toBe(false);
+  });
+});

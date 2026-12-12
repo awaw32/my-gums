@@ -1106,7 +1106,7 @@ body.screen-shake { animation: screen-shake-kf 0.5s ease-in-out; }
    كانا يغطيان لوحة النمط. والإشعارات تنزل تحت لوحة النمط بدل أن تغطيها. */
 body.dk-war-mode #player-panel,
 body.dk-war-mode #pvp-targets-btn { display: none !important; }
-body.dk-war-mode .notification-container { top: auto !important; bottom: calc(26% + var(--safe-b, 0px)); }
+body.dk-war-mode .notification-container { top: auto !important; bottom: calc(26% + var(--safe-b, 0px)) !important; }
 
 /* 🏆 بطاقة موسم الحرب في صفحة الحرب */
 .war-season-card {
