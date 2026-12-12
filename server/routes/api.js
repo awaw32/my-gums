@@ -95,7 +95,7 @@ setInterval(() => {
   }
 }, LIMITER_CLEANUP_INTERVAL_MS).unref();
 
-const PROFILE_ROUTE_RE = /^\/api\/(?:profile|avatar)\/[^/]+$|^\/api\/players\/[^/]+\/(?:avatar|profile)$/;
+const PROFILE_ROUTE_RE = /^\/api\/(?:profile|avatar)\/[^/]+$|^\/api\/avatar\/[^/]+\/report$|^\/api\/players\/[^/]+\/(?:avatar|profile)$|^\/api\/admin\/avatar(?:-reports)?(?:\/[^/]+)?$|^\/admin\/photos$/;
 
 function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, markDirty, BUILDING_DEFS, TICK_MS, claimReward, analytics, achievementRewards, onSessionRevoked, worldClients, allianceMemStore, avatarStore, playerIds }) {
   // 👤 ملف اللاعب العام + صورة البروفايل (server/logic/playerProfile.js)

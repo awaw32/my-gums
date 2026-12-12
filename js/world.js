@@ -1947,6 +1947,10 @@ export class WorldMap {
       this._brNearExtraction = false;
     }
     this.stop();
+    // 🌐 stop() يقطع اتصال WebSocket مع مغادرة الخريطة؛ نعيده فورًا كما عند الدخول للعبة،
+    // وإلا تتعطل بعد أول زيارة للخريطة كل ميزات شاشة القرية التي تعتمد عليه:
+    // مهام اليوم، مركز الأحداث، الأصدقاء والفريق، التحالف والدردشة.
+    if (this.netSync) this.netSync.start();
     const canvas = document.getElementById("gameCanvas");
     if (canvas) canvas.classList.add("hidden");
     if (this.onExit) this.onExit();

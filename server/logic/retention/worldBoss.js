@@ -13,7 +13,7 @@
  * ============================================================================
  */
 
-const { DAY_MS, dayKey, weekKey, weekEndsAt, grantBundle } = require("./common");
+const { DAY_MS, dayKey, weekKey, weekEndsAt, grantBundle, mergeBundles } = require("./common");
 
 const STATE_KEY = "world_boss";
 const FREE_ATTACKS_PER_DAY = 5;
@@ -92,7 +92,9 @@ function createWorldBoss(deps) {
       const wb = p.worldBoss && typeof p.worldBoss === "object" ? p.worldBoss : {};
       const reward = rewardForRank(r.rank, list.length, r.damage, defeated);
       if (r.username === state.killer) reward.gems = (reward.gems || 0) + 25;
-      wb.pending = { weekKey: state.weekKey, bossId: state.bossId, rank: r.rank, total: list.length, damage: r.damage, defeated, reward };
+      // جائزة أسبوع سابق لم يستلمها بعد تُضاف للجديدة بدل أن تُمحى
+      const prev = wb.pending && wb.pending.weekKey !== state.weekKey ? wb.pending.reward : null;
+      wb.pending = { weekKey: state.weekKey, bossId: state.bossId, rank: r.rank, total: list.length, damage: r.damage, defeated, reward: prev ? mergeBundles(prev, reward) : reward };
       if (r.rank <= 10) { wb.top10Ever = true; top10.push(r.username); }
       p.worldBoss = wb;
       markDirty(r.username);

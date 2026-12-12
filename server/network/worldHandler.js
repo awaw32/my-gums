@@ -1682,7 +1682,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     ws.on("close", () => {
       if (username) {
         const c = worldClients.get(username);
-        if (c) {
+        // c.ws === ws: إغلاق اتصال قديم وصل متأخرًا بعد اتصال جديد لنفس اللاعب
+        // (مثل إعادة الاتصال عند مغادرة الخريطة) لا يعلّم الاتصال الجديد كمنقطع
+        if (c && c.ws === ws) {
           c._disconnectedAt = Date.now();
           logger.info({ username }, "[WorldWS] disconnected (grace period 30s)");
         }

@@ -144,6 +144,39 @@ describe("حرب القبائل", () => {
   });
 });
 
+describe("مراجعة: جوائز معلّقة لا تضيع ونقاط القبيلة لا تنتقل", () => {
+  it("جائزة زعيم الأسبوع السابق غير المستلمة تُضاف لجائزة الأسبوع الجديد", () => {
+    memStore.set("a", player("a"));
+    let t = Date.now();
+    const wb = createWorldBoss({ memStore, markDirty, stateStore: createMemoryStateStore(), now: () => t });
+    wb.attack("a", false, () => 0.5);
+    t = weekEndsAt(weekKey(t)) + 1000;
+    wb.tick();
+    const first = memStore.get("a").worldBoss.pending.reward;
+    t += 3000;
+    wb.attack("a", false, () => 0.5);
+    t = weekEndsAt(weekKey(t)) + 1000;
+    wb.tick();
+    const merged = memStore.get("a").worldBoss.pending.reward;
+    expect(merged.gems).toBeGreaterThan(first.gems);
+    expect(merged.gold).toBeGreaterThan(first.gold);
+    const before = memStore.get("a").gems;
+    expect(wb.claim("a").ok).toBe(true);
+    expect(memStore.get("a").gems - before).toBe(merged.gems);
+  });
+
+  it("من ينتقل لقبيلة أخرى لا يحمل نقاطه القديمة إليها", () => {
+    memStore.set("a", player("a", { allianceId: "A1" }));
+    let t = Date.now();
+    const tw = createTribeWar({ memStore, markDirty, stateStore: createMemoryStateStore(), getAlliance: () => ({ name: "x" }), now: () => t });
+    for (let i = 0; i < 10; i++) tw.record("a", "mode_run");
+    expect(tw.getState("a").my.points).toBe(100);
+    memStore.get("a").allianceId = "B1";
+    tw.record("a", "monster_kill");
+    expect(tw.getState("a").my.points).toBe(1);
+  });
+});
+
 describe("الألبوم", () => {
   it("الوحوش تُكتشف مرة، والجائزة بعد الإكمال فقط", () => {
     memStore.set("a", player("a"));

@@ -4,6 +4,7 @@ Allow: /privacy.html
 Allow: /terms.html
 Disallow: /api/
 Disallow: /metrics
+Disallow: /admin/
 Disallow: /health
 Disallow: /version
 
