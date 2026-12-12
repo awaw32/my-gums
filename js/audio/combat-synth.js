@@ -170,6 +170,24 @@ export const RECIPES = {
   },
 
   // ── لحظات المكافأة ──
+  coin: (c, o, t) => {
+    const f = 1900 + Math.random() * 500;
+    tone(c, o, t, { f0: f, dur: 0.07, vol: 0.1, type: "triangle" });
+    tone(c, o, t + 0.045, { f0: f * 1.5, dur: 0.16, vol: 0.08, type: "triangle" });
+  },
+  gem: (c, o, t) => {
+    [1568, 2093, 2637, 3136].forEach((f, i) => tone(c, o, t + i * 0.05, { f0: f, dur: 0.35, vol: 0.07, type: "sine" }));
+  },
+  chest: (c, o, t) => {
+    noise(c, o, t, { dur: 0.12, type: "lowpass", f0: 700, vol: 0.35 });
+    tone(c, o, t, { f0: 180, f1: 120, dur: 0.12, vol: 0.3, type: "triangle" });
+    [587.33, 739.99, 880].forEach((f, i) => tone(c, o, t + 0.1 + i * 0.07, { f0: f, dur: 0.3, vol: 0.1, type: "triangle" }));
+  },
+  "chest-rare": (c, o, t) => {
+    noise(c, o, t, { dur: 0.12, type: "lowpass", f0: 700, vol: 0.35 });
+    [587.33, 739.99, 880, 1174.66, 1479.98].forEach((f, i) => tone(c, o, t + 0.08 + i * 0.07, { f0: f, dur: 0.5, vol: 0.1, type: "triangle" }));
+    noise(c, o, t + 0.3, { dur: 0.9, type: "highpass", f0: 6000, vol: 0.1, attack: 0.1 });
+  },
   // سلسلة القتل: نغمات صاعدة على الحجاز، تطول وتعلو مع كل عتبة
   "streak-1": (c, o, t) => streakSting(c, o, t, 1),
   "streak-2": (c, o, t) => streakSting(c, o, t, 2),

@@ -4,6 +4,7 @@ import { spriteFactory, SpriteFactory } from "./sprite-factory.js";
 import { stepMotion, getPose, applyPose } from "./combat/entity-motion.js";
 import { spawnSheetFx } from "./combat/weapon-hit-fx.js";
 import { combatSound } from "./combat/combat-audio.js";
+import { drawDropCoins } from "./combat/loot-fx.js";
 
 const nowMs = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 const DEATH_ANIM_MS = 650;
@@ -679,6 +680,7 @@ export function injectEntitiesMethods(WorldMap) {
    * رسم drop
    */
   WorldMap.prototype._drawDropEntity = function (ctx, d) {
+    if (drawDropCoins(ctx, d)) return;
     ctx.save();
     ctx.translate(d.x, d.y);
 

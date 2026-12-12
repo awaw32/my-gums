@@ -2,6 +2,7 @@ import { getBossPhaseConfig, updateBossEnrage } from "./combat/epic-bosses.js";
 import { drawHitFx } from "./combat/weapon-hit-fx.js";
 import { updateCombatAudio } from "./combat/combat-audio.js";
 import { heroicTimeScale, updateHeroic } from "./combat/heroic-moments.js";
+import { updateLootFx, drawLootFly } from "./combat/loot-fx.js";
 
 // 🏜️ معدلات استنزاف العطش/الحرارة خارج الواحة — يفرغ العطش خلال ~125 ثانية تقريباً
 const THIRST_DRAIN_PER_SEC = 0.8;
@@ -61,6 +62,7 @@ export function injectUpdateMethods(WorldMap) {
     this._updateComboTimer(dt);
     updateCombatAudio(this, dt);
     updateHeroic(this, dt);
+    updateLootFx(this, dt);
     this._updatePoisonEffects(dt);
 
     // ── تحديث قدرات الأسلحة + تطبيق DOT على الوحوش ──
@@ -209,6 +211,7 @@ export function injectUpdateMethods(WorldMap) {
     this._drawEntitiesSorted(ctx);
 
     this.drawPvPParticles(ctx);
+    drawLootFly(this, ctx, dt);
     if (this._activeMode && this._activeMode.modeName === "cave") {
       this._activeMode.drawDarkness(ctx);
     }

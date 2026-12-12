@@ -7,6 +7,7 @@ import {
 import { spawnMonsterDeathEffect, spawnComboEffect } from "./combat/combat-effects.js";
 import { combatSound } from "./combat/combat-audio.js";
 import { onKillStreak, bossFall } from "./combat/heroic-moments.js";
+import { burstDrop, onDropCollected, chestBurst } from "./combat/loot-fx.js";
 import { spawnWeaponHit, hitStyleFor } from "./combat/weapon-hit-fx.js";
 import { kickHit, kickAttack, animFrame } from "./combat/entity-motion.js";
 import { drawFlashed } from "./combat/sprite-flash.js";
@@ -2015,7 +2016,8 @@ export class WorldMap {
   }
 
   createDrop(x, y, money, gold = 0) {
-    this.drops.push({ x, y, money, gold, life: 25 });
+    // 💰 العملات تنفجر من مكان الموت وترتد (بصري؛ القيمة نفسها)
+    this.drops.push(burstDrop({ x, y, money, gold, life: 25 }));
   }
 
   updateProjectiles(dt) {
@@ -2097,6 +2099,26 @@ injectBRMethods(WorldMap);
 injectRenderMethods(WorldMap);
 injectFxMethods(WorldMap);
 injectInteractionMethods(WorldMap);
+// 💰 بعد الجمع تطير العملات إلى القائد، والصندوق ينفجر بما منحه الخادم (بصري فقط)
+{
+  const collect = WorldMap.prototype.collectDrop;
+  WorldMap.prototype.collectDrop = function (index) {
+    const d = this.drops[index];
+    const wasCollected = !!d?.collected;
+    collect.call(this, index);
+    if (d && !wasCollected && d.collected) onDropCollected(this, d);
+  };
+  const chestRes = WorldMap.prototype._handleChestResponse;
+  WorldMap.prototype._handleChestResponse = function (msg) {
+    const chest = msg?.chestId && this._pendingChests ? this._pendingChests.get(msg.chestId) : null;
+    const r = chestRes.call(this, msg);
+    if (msg?.ok) {
+      const at = chest || this.leader;
+      if (at) chestBurst(this, at.x, at.y, msg.reward || {});
+    }
+    return r;
+  };
+}
 injectPvPMenuMethods(WorldMap);
 injectWipeHudMethods(WorldMap);
 injectEntitiesMethods(WorldMap);
