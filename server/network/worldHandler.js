@@ -54,11 +54,12 @@ const DROP_CLEANUP_MS = 60000;
 
 const proximity = require("../logic/proximity");
 const { createCoopHorde, COOP_MODE } = require("../logic/coopHorde");
+const { pvpReport } = require("../logic/mailbox");
 const { createBrMatches } = require("../logic/brMatch");
 const { createVoiceRooms } = require("../logic/voiceSignal");
 const { startResearch, finishResearchNow, settleResearch, researchState } = require("../db/research");
 
-function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null }) {
+function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null }) {
 
   // مباريات المعركة الملكية النشطة: username → { matchId, startedAt } (من الخادم فقط)
   const activeBrMatches = new Map();
@@ -99,6 +100,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   const PARTY_START_MODES = new Set(["horde", "extraction"]);
   // 🤝 رسائل الأصدقاء (الحد: 8 رسائل كل 4 ثوانٍ لكل اتصال)
   const FRIEND_MSG_TYPES = new Set(["friends_state_req", "player_search", "player_card_req", "friend_request", "friend_accept", "friend_decline", "friend_cancel", "friend_remove"]);
+  const MAIL_MSG_TYPES = new Set(["mail_list", "mail_read", "mail_claim", "mail_delete", "mail_tribe"]);
   const friendRateOk = (ws) => {
     const t = Date.now();
     ws._friendTs = (ws._friendTs || []).filter((x) => t - x < 4000);
@@ -459,6 +461,10 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (playerIds) {
           const pid = playerIds.ensure(username);
           if (pid && ws.readyState === 1) ws.send(JSON.stringify({ type: "my_pid", pid }));
+        }
+        if (mailbox && ws.readyState === 1) {
+          const unread = mailbox.unread(username);
+          if (unread) ws.send(JSON.stringify({ type: "mail_unread", unread }));
         }
         if (friends) {
           const pIn = memStore.get(username);
@@ -843,6 +849,19 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             myPower: 0,
           }));
         }
+        // 📬 تقرير المعركة في بريد الطرفين (القوتان، الجولات، ما بقي من الجيش، النقد)
+        if (mailbox) {
+          const aPow = c.army_power || 0;
+          const dPow = tc.army_power || 0;
+          const aMax = Math.max(1, battle.attackerHpStart || 1);
+          const dMax = Math.max(1, battle.defenderHpStart || 1);
+          const aLeft = (battle.attackerHpRemaining / aMax) * 100;
+          const dLeft = (battle.defenderHpRemaining / dMax) * 100;
+          try {
+            mailbox.send(username, pvpReport({ side: "attack", opponent: targetName, won, myPower: aPow, enemyPower: dPow, cashDelta: won ? winnerGain : -loserLoss, rounds: battle.rounds, myHpLeftPct: aLeft, enemyHpLeftPct: dLeft }));
+            mailbox.send(targetName, pvpReport({ side: "defense", opponent: username, won: !won, myPower: dPow, enemyPower: aPow, cashDelta: won ? -loserLoss : winnerGain, rounds: battle.rounds, myHpLeftPct: dLeft, enemyHpLeftPct: aLeft }));
+          } catch (e) { logger.warn?.("pvp report mail failed", e?.message); }
+        }
         if (won) {
           const despawnMsg = JSON.stringify({ type: "player_despawn", username: targetName });
           worldClients.forEach((cl) => { if (cl.ws.readyState === 1) cl.ws.send(despawnMsg); });
@@ -1129,6 +1148,22 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
               ws.send(JSON.stringify({ type: "alliance_response", requestType: msg.type, ok: false, reason: "internal_error" }));
             }
           });
+      } else if (mailbox && MAIL_MSG_TYPES.has(msg.type) && username) {
+        // 📬 صندوق البريد (server/logic/mailbox.js) — الخادم وحده يسلّم الجوائز
+        if (!friendRateOk(ws)) { sendTo(username, { type: "mail_result", ok: false, reason: "slow_down", action: msg.type }); return; }
+        const id = msg.id === "*" ? "*" : String(msg.id || "").slice(0, 40);
+        if (msg.type === "mail_list") {
+          sendTo(username, { type: "mail_state", ...mailbox.list(username) });
+          return;
+        }
+        let r;
+        if (msg.type === "mail_read") r = mailbox.markRead(username, id);
+        else if (msg.type === "mail_claim") r = mailbox.claim(username, id);
+        else if (msg.type === "mail_delete") r = mailbox.remove(username, id);
+        else r = mailbox.sendTribe(username, { title: msg.title, body: msg.body });
+        if (r.ok && msg.type === "mail_claim") recordEconomyEvent({ username, action: "mail_claim", deltas: r.granted || {} });
+        sendTo(username, { type: "mail_result", action: msg.type, ...r });
+        if (msg.type !== "mail_tribe") sendTo(username, { type: "mail_state", ...mailbox.list(username) });
       } else if (friends && FRIEND_MSG_TYPES.has(msg.type) && username) {
         // 🤝 الأصدقاء والبحث وبطاقة اللاعب (server/logic/friends.js)
         if (!friendRateOk(ws)) { sendTo(username, { type: "friend_result", ok: false, reason: "slow_down", action: msg.type }); return; }

@@ -674,6 +674,13 @@ export class NetworkSync {
       case "raid_give_failed":
         if (w.store) w.store.set('notification', { text: msg.reason || "تعذّر", t: Date.now() });
         break;
+      // 📬 صندوق البريد (js/ui/mailbox-ui.js)
+      case "mail_state":
+      case "mail_result":
+      case "mail_new":
+      case "mail_unread":
+        if (typeof window !== "undefined") window._mailUI?.onMessage(msg);
+        break;
       case "my_pid":
       case "friends_state":
       case "friend_requests_pending":

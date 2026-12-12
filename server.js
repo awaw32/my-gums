@@ -178,6 +178,21 @@ const retentionHub = createRetentionHub({
 });
 if (SIM_OWNER) retentionHub.start();
 
+// 📬 صندوق البريد: تقارير المعارك، جوائز الأحداث، تعويضات صاحب اللعبة، رسائل القبيلة
+const { createMailbox } = require("./server/logic/mailbox");
+const mailbox = createMailbox({
+  memStore, markDirty, stateStore: getGlobalStateStore(), getAlliance,
+  onNew: (username, mail) => {
+    const cl = worldClients.get(username);
+    if (cl && cl.ws && cl.ws.readyState === 1) cl.ws.send(JSON.stringify({ type: "mail_new", mail, unread: mailbox.unread(username) }));
+  },
+});
+const { createAdminMailRoutes } = require("./server/routes/adminMail");
+const handleAdminMail = createAdminMailRoutes({
+  mailbox, memStore,
+  resolveName: (n) => (memStore.has(n) ? n : (playerIds.usernameOf(n) || n)),
+});
+
 const { createWorldHandler } = require("./server/network/worldHandler");
 const handleWorldConnection = createWorldHandler({
   worldMonsters, worldDrops, worldClients,
@@ -188,7 +203,7 @@ const handleWorldConnection = createWorldHandler({
   applyBuildingUpgrade, BUILDING_DEFS, sanitizePlayerData,
   warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager,
   cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards,
-  retention: retentionHub, playerIds, friends,
+  retention: retentionHub, playerIds, friends, mailbox,
 });
 
 // 🔔 تذكير دوري بالهدية المجانية للاعبين غير المتصلين — no-op بلا مفاتيح VAPID
@@ -332,6 +347,7 @@ server.on("request", async (req, res) => {
     return;
   }
 
+  if (String(req.url || "").includes("/admin/mail") && await handleAdminMail(req, res)) return;
   const handled = await handleApiRequest(req, res);
   if (handled) return;
 

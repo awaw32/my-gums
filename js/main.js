@@ -1,4 +1,5 @@
 import { RetentionUI } from "./ui/retention-ui.js";
+import { MailboxUI } from "./ui/mailbox-ui.js";
 import { installI18n, getLang, setLang } from "./i18n.js";
 import { iconsUnlockedAt } from "./ui/desert-kingdom-ui.js";
 import { GameEconomy, getXpForLevel } from "./economy.js";
@@ -1100,6 +1101,8 @@ async function init() {
   };
   // 🎟️🐉⚔️📖🎭 مركز الأحداث + نافذة الدخول اليومي التلقائية
   window._retentionUI = new RetentionUI(ui, world);
+  // 📬 صندوق البريد (تقارير المعارك، جوائز الأحداث، رسائل القبيلة)
+  window._mailUI = new MailboxUI(ui, world);
 
   // 🔥 تحسين: dirty flag — نحفظ فقط عندما يكون هناك تغيير حقيقي
   let _saveDirty = false;
