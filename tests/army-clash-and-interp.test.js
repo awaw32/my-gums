@@ -4,6 +4,9 @@ import { updateRemoteTroops, updateMyUnitInPvP, isEngagedWithMe } from "../js/co
 import { RECIPES } from "../js/audio/combat-synth.js";
 import { sample, _setBufferForTest, SAMPLE_GROUPS } from "../js/audio/sample-bank.js";
 import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+// مسار من موضع ملف الاختبار: بعض الاختبارات تغيّر مجلد العمل أثناء التشغيل المتوازي
+const SFX_DIR = fileURLToPath(new URL("../assets/audio/sfx/", import.meta.url));
 
 describe("🎞️ network snapshot interpolation", () => {
   it("moves at constant speed between server updates instead of rushing then stopping", () => {
@@ -78,8 +81,8 @@ describe("⚔️ remote armies are real troops", () => {
 describe("🔊 real recorded samples", () => {
   afterEach(() => { for (const n of Object.values(SAMPLE_GROUPS).flat()) _setBufferForTest(n, null); });
   it("every sample file exists in assets/audio/sfx", () => {
-    for (const n of new Set(Object.values(SAMPLE_GROUPS).flat())) expect(existsSync(`assets/audio/sfx/${n}.mp3`), n).toBe(true);
-    expect(existsSync("assets/audio/sfx/LICENSE.txt")).toBe(true);
+    for (const n of new Set(Object.values(SAMPLE_GROUPS).flat())) expect(existsSync(`${SFX_DIR}${n}.mp3`), n).toBe(true);
+    expect(existsSync(`${SFX_DIR}LICENSE.md`)).toBe(true);
   });
   it("sword hits layer a real clang once samples are loaded, and stay synth-only before", () => {
     let started = 0;
