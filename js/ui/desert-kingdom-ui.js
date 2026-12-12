@@ -94,11 +94,33 @@ const WADI_PLOTS = {
   b4: { x: 75.4, y: 72.5, w: 41, h: 12.6 }, // أسفل اليمين
   b5: { x: 24.6, y: 69.6, w: 41, h: 12.6 }, // أسفل اليسار
 };
+// خلفيات صاحب المشروع للقرى الأربع (12 ديسمبر): مقيسة بالبكسل من كل لوحة
+const PALACE_RUINS_PLOTS = {
+  b1: { x: 50.0, y: 60.0, w: 40, h: 13 },
+  b2: { x: 75.0, y: 44.5, w: 40, h: 13 },
+  b3: { x: 25.0, y: 44.5, w: 40, h: 13 },
+  b4: { x: 75.0, y: 73.0, w: 40, h: 13 },
+  b5: { x: 25.0, y: 73.0, w: 40, h: 13 },
+};
+const MOUNTAIN_PLOTS = {
+  b1: { x: 50.0, y: 59.0, w: 40, h: 13 }, // الوسط
+  b2: { x: 77.0, y: 46.0, w: 40, h: 13 }, // أعلى اليمين
+  b3: { x: 24.0, y: 45.0, w: 40, h: 13 }, // أعلى اليسار
+  b4: { x: 77.0, y: 75.0, w: 40, h: 13 }, // أسفل اليمين
+  b5: { x: 24.0, y: 80.5, w: 40, h: 13 }, // أسفل اليسار (بعد الجسر)
+};
+const PLAINS_PLOTS = {
+  b1: { x: 50.0, y: 60.0, w: 40, h: 13 },
+  b2: { x: 75.0, y: 45.0, w: 40, h: 13 },
+  b3: { x: 25.0, y: 45.0, w: 40, h: 13 },
+  b4: { x: 75.0, y: 76.0, w: 40, h: 13 },
+  b5: { x: 25.0, y: 76.0, w: 40, h: 13 },
+};
 const VILLAGE_PLOT_GEOM = {
   wadi: WADI_PLOTS,
-  palace_ruins: STANDARD_PLOTS,
-  mountain: STANDARD_PLOTS,
-  plains: STANDARD_PLOTS,
+  palace_ruins: PALACE_RUINS_PLOTS,
+  mountain: MOUNTAIN_PLOTS,
+  plains: PLAINS_PLOTS,
   throne: STANDARD_PLOTS,
 };
 

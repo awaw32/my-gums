@@ -44,6 +44,14 @@ describe('emoji-icons', () => {
     expect(wrap.querySelector('p img.ui-emoji-icon')).not.toBeNull();
   });
 
+  it('يستبدل سهم الرجوع ↩️ وأيقونات الورقة الأخيرة (🚀 ❓ ⏰)', () => {
+    const div = document.createElement('div');
+    div.textContent = '↩️ رُفضت الترقية 🚀 ❓ ⏰';
+    expect(renderEmojiIcons(div)).toBe(4);
+    expect(div.querySelector('img').getAttribute('src')).toContain('back_arrow.webp');
+    expect(div.textContent).not.toContain('\uFE0F');
+  });
+
   it('يترك الإيموجي غير المعروف كما هو دون حذف', () => {
     expect(hasEmojiIcon('🦄')).toBe(false);
     const div = document.createElement('div');
