@@ -1,13 +1,22 @@
+// ⚖️ سلّم الواحات يغطي منحنى القوة كله (حرس القرى: الوادي 5K-14K، الأطلال
+// 20K-80K، الجبل 90K-230K، السهول 300K-640K، العرش 750K-1.25M): واحة أو اثنتان
+// لكل مرحلة، ودخلها ≈ نصف ذهب قرى تلك المرحلة فلا تطغى عليها.
+// 💰 income = ذهب كل دورة 15 ثانية (كان يُدفع كل ثانية خطأً فيعطي 15 ضعفًا:
+// 1.2 مليون ذهب/ساعة بخمس واحات). goldCost وcaptureWater كلفة الاحتلال.
+// يطابق OASIS_CAPTURE_DATA في server/validation/player.js (اختبار تطابق).
 export const OASIS_DATA = [
-  { id: 1, name: "واحة البداية", icon: "🌴", status: "free", capturePower: 0, income: 5 },
-  // 💪 capturePower على مقياس القوة الموحدة (36×) — كانت 200/500/1200/3000 على
-  // المقياس القديم، فتُحتل كل الواحات في أول دقيقة من اللاعب الجديد (≈5,700).
-  // 💧 captureWater: احتلال الواحة يتكلف ماءً أيضًا (كان المورد بلا أي مصروف)
-  { id: 2, name: "واحة النخيل", icon: "🌵", status: "hostile", capturePower: 8000, captureWater: 40, income: 15 },
-  { id: 3, name: "واحة الكنز", icon: "💎", status: "hostile", capturePower: 20000, captureWater: 60, income: 35 },
-  { id: 4, name: "واحة الأساطير", icon: "🏺", status: "hostile", capturePower: 60000, captureWater: 80, income: 80 },
-  { id: 5, name: "واحة الفراعنة", icon: "👑", status: "hostile", capturePower: 150000, captureWater: 100, income: 200 },
+  { id: 1, name: "واحة البداية", icon: "🌴", status: "free", capturePower: 0, captureWater: 0, goldCost: 0, income: 5 },
+  { id: 2, name: "واحة النخيل", icon: "🌵", status: "hostile", capturePower: 8000, captureWater: 40, goldCost: 300, income: 15 },
+  { id: 3, name: "واحة الكنز", icon: "💎", status: "hostile", capturePower: 25000, captureWater: 60, goldCost: 1000, income: 30 },
+  { id: 4, name: "واحة الأساطير", icon: "🏺", status: "hostile", capturePower: 70000, captureWater: 80, goldCost: 3000, income: 60 },
+  { id: 5, name: "واحة الفراعنة", icon: "👑", status: "hostile", capturePower: 160000, captureWater: 100, goldCost: 8000, income: 100 },
+  { id: 6, name: "واحة القوافل", icon: "🐪", status: "hostile", capturePower: 350000, captureWater: 150, goldCost: 25000, income: 250 },
+  { id: 7, name: "واحة الهلال", icon: "🌙", status: "hostile", capturePower: 750000, captureWater: 200, goldCost: 80000, income: 600 },
+  { id: 8, name: "واحة العرش", icon: "🏆", status: "hostile", capturePower: 1200000, captureWater: 300, goldCost: 200000, income: 1200 },
 ];
+
+/** دورة دفع دخل الواحات بالثواني (income لكل دورة) */
+export const OASIS_PAYOUT_SEC = 15;
 
 /** 🌴 «اقتربت»: من 90% من قوة الواحة المطلوبة يظهر للاعب كم بقي */
 export const NEAR_RATIO = 0.9;
@@ -20,7 +29,7 @@ export class OasisManager {
     this._events = null; // مرجع لـ EventManager
     this._allianceManager = null;
     this._accGold = 0;
-    this._payoutInterval = 15; // كل 15 ثانية
+    this._payoutInterval = OASIS_PAYOUT_SEC;
   }
 
   // 🛡️ مكافأة دخل مستوى التحالف (incomeMult) — كانت مُحسَبة على العميل
@@ -45,7 +54,7 @@ export class OasisManager {
     if (o.status === "free") return true;
     // يتطلب قوة + ذهب لفتح الواحة
     if (this.economy.power < o.capturePower) return false;
-    const cost = o.id * 100; // 200, 300, 400, 500 ذهب حسب الواحة
+    const cost = o.goldCost || 0;
     return this.economy.gold >= cost && this.economy.water >= (o.captureWater || 0);
   }
 
@@ -53,7 +62,7 @@ export class OasisManager {
   getCaptureCost(oasisId) {
     const o = this.oases.find(o => o.id === oasisId);
     if (!o) return { gold: 0, water: 0 };
-    return { gold: o.status === "free" ? 0 : o.id * 100, water: o.captureWater || 0 };
+    return { gold: o.status === "free" ? 0 : (o.goldCost || 0), water: o.captureWater || 0 };
   }
 
   /**
@@ -87,8 +96,8 @@ export class OasisManager {
       }
       return { code: "power", text: `تحتاج ${o.capturePower.toLocaleString()} 💪 (لديك ${this.economy.power.toLocaleString()})` };
     }
-    const cost = o.id * 100;
-    if (this.economy.gold < cost) return { code: "gold", text: `تحتاج ${cost} 🪙` };
+    const cost = o.goldCost || 0;
+    if (this.economy.gold < cost) return { code: "gold", text: `تحتاج ${cost.toLocaleString()} 🪙` };
     if (this.economy.water < (o.captureWater || 0)) {
       return { code: "water", text: `تحتاج ${o.captureWater} 💧` };
     }
@@ -105,7 +114,7 @@ export class OasisManager {
       return true;
     }
     if (this.economy.power < o.capturePower) return false;
-    const cost = o.id * 100;
+    const cost = o.goldCost || 0;
     if (this.economy.gold < cost) return false;
     if (this.economy.water < (o.captureWater || 0)) return false;
     this.economy.gold -= cost;
@@ -123,7 +132,7 @@ export class OasisManager {
         const mult = this._events.getMult("mult_oasis");
         if (mult > 1) income *= mult;
       }
-      this._accGold += income * dt;
+      this._accGold += income * dt / this._payoutInterval;
       if (this._accGold >= 1) {
         const payout = Math.floor(this._accGold);
         this.economy.addRaw("gold", payout);
@@ -147,8 +156,9 @@ export class OasisManager {
     return this.oases.map(o => ({
       id: o.id, name: o.name, icon: o.icon, captured: o.captured,
       capturePower: o.capturePower, captureWater: o.captureWater || 0,
-      gold: o.status === "free" ? 0 : o.id * 100,
-      income: o.income
+      gold: o.status === "free" ? 0 : (o.goldCost || 0),
+      income: o.income,
+      incomePerMin: Math.round(o.income * 60 / OASIS_PAYOUT_SEC)
     }));
   }
 

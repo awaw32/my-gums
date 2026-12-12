@@ -32,8 +32,8 @@ describe('🛡️ حماية السيطرة على الواحات من التز�
       const def = OASIS_CAPTURE_DATA[oasis.id];
       expect(def, `واحة ${oasis.id} مفقودة من جدول الخادم`).toBeTruthy();
       expect(def.capturePower).toBe(oasis.capturePower);
-      // العميل يحسب الذهب كـ id * 100 (js/oasis-manager.js:76)
-      expect(def.cost).toBe(oasis.status === 'free' ? 0 : oasis.id * 100);
+      expect(def.cost).toBe(oasis.goldCost);
+      expect(def.income).toBe(oasis.income);
       expect(def.water).toBe(oasis.captureWater ?? 0);
     }
   });
@@ -99,7 +99,7 @@ describe('🛡️ حماية السيطرة على الواحات من التز�
   });
 
   it('يرفض محاولة السيطرة على عدة واحات معادية دفعة واحدة بدفع جزئي فقط', () => {
-    const existing = existingPlayer({ army_power: 20000, gold: 1000, water: 1000 });
+    const existing = existingPlayer({ army_power: 30000, gold: 1000, water: 1000 });
     const totalCost = OASIS_CAPTURE_DATA[2].cost + OASIS_CAPTURE_DATA[3].cost;
     const result = validateOasesChange(existing, {
       oases: [{ id: 2, captured: true }, { id: 3, captured: true }],
@@ -110,7 +110,7 @@ describe('🛡️ حماية السيطرة على الواحات من التز�
   });
 
   it('يقبل السيطرة على عدة واحات معادية دفعة واحدة بدفع كامل صحيح', () => {
-    const existing = existingPlayer({ army_power: 20000, gold: 1000, water: 1000 });
+    const existing = existingPlayer({ army_power: 30000, gold: 1000, water: 1000 });
     const totalCost = OASIS_CAPTURE_DATA[2].cost + OASIS_CAPTURE_DATA[3].cost;
     const totalWater = OASIS_CAPTURE_DATA[2].water + OASIS_CAPTURE_DATA[3].water;
     const result = validateOasesChange(existing, {

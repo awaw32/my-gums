@@ -1907,10 +1907,10 @@ export class GameUI {
           <div class="oasis-card${o.captured ? ' oasis-captured' : ''}">
             <div class="oasis-icon">${o.icon || '🌴'}</div>
             <div class="oasis-name">${o.name || `واحة ${i + 1}`}</div>
-            <div class="oasis-income">💵 +${o.income || 0}/ثانية</div>
+            <div class="oasis-income">🪙 +${(o.incomePerMin || 0).toLocaleString()}/دقيقة</div>
             ${o.captured 
               ? '<div class="oasis-status">✅ مأسور</div>' 
-              : `<div class="oasis-req">⚔️ ${(o.capturePower || 0).toLocaleString()} 💪${o.gold ? ` · ${o.gold} 🪙` : ''}${o.captureWater ? ` · ${o.captureWater} 💧` : ''}</div>
+              : `<div class="oasis-req">⚔️ ${(o.capturePower || 0).toLocaleString()} 💪${o.gold ? ` · ${o.gold.toLocaleString()} 🪙` : ''}${o.captureWater ? ` · ${o.captureWater} 💧` : ''}</div>
                  ${(() => { const r = this.oasisManager.getBlockReason(o.id); return r?.code === 'power_near' ? `<div class="oasis-near">🔥 ${r.text}</div>` : ''; })()}
                  <button class="action-btn oasis-capture-btn" data-oasis="${o.id}" data-idx="${i}">⚔️ احتل</button>`
             }

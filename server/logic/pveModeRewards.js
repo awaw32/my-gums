@@ -23,6 +23,8 @@
  * ============================================================================
  */
 
+const { levelScale, niceRound } = require("./rewardScale");
+
 const DAILY_RESET_MS = 24 * 60 * 60 * 1000;
 const MIN_CLAIM_INTERVAL_MS = 3000;
 
@@ -67,20 +69,28 @@ function runPlausibility(mode, payload, run, now = Date.now()) {
   return null;
 }
 
-// أقصى مكسب يومي لكل وضع — سخي لكنه غير لا-نهائي
+// أقصى مكسب يومي لكل وضع — سخي لكنه غير لا-نهائي.
+// ⚖️ ذهب الأنماط (المطلوب والسقف) يُضرب بمقياس مستوى اللاعب (rewardScale) في
+// claimModeReward، فتبقى الجولة مجزية في كل مرحلة. سقوف الغارات ثابتة لأن
+// مستوى الغارة نفسه متدرج بالقوة.
 const DAILY_CAPS = {
   horde: { gold: 8000, xp: 6000 },
   cave: { gold: 6000, xp: 4000 },
   extraction: { gold: 10000, xp: 5000 },
-  alliance_raid: { cash: 300000, gold: 30000, gems: 1600, artifacts: 60, desertGem: 3 },
+  alliance_raid: { cash: 300000, gold: 30000, gems: 150, artifacts: 60, desertGem: 3 },
 };
 
+// ⚖️ مطابق لـ ALLIANCE_RAIDS في js/alliance-manager.js (اختبار تطابق).
+// الجواهر كانت 50/150/500/1500 للغارة الواحدة (سعر التذكرة المميزة كاملة 100)،
+// فيجمع القوي آلاف الجواهر يوميًا. والقوة المطلوبة لم يكن الخادم يتحقق منها.
 const ALLIANCE_RAID_REWARDS = [
-  { cash: 5000, gold: 500, gems: 50 },
-  { cash: 20000, gold: 2000, gems: 150 },
-  { cash: 75000, gold: 7500, gems: 500, artifacts: 10 },
-  { cash: 250000, gold: 25000, gems: 1500, artifacts: 50, desertGem: 3 },
+  { powerReq: 6000, cash: 5000, gold: 500, gems: 10 },
+  { powerReq: 60000, cash: 20000, gold: 2000, gems: 20 },
+  { powerReq: 300000, cash: 75000, gold: 7500, gems: 35, artifacts: 10 },
+  { powerReq: 800000, cash: 250000, gold: 25000, gems: 50, artifacts: 50, desertGem: 3 },
 ];
+// العميل يفرض ساعة بين الغارات؛ الخادم يفرض 55 دقيقة (هامش لفارق الساعات)
+const RAID_MIN_INTERVAL_MS = 55 * 60 * 1000;
 
 // 🎁 صناديق الكنز: الخادم يحدد المكافأة (لا يقبل أرقامًا من العميل) ويحدّ عدد
 // الصناديق يوميًا وبين كل صندوقين. السياق يحدد الجدول: العالم المفتوح أو الكهف.
@@ -193,8 +203,8 @@ function createPveModeRewards(deps) {
     return state;
   }
 
-  function clampToCap(state, mode, requested) {
-    const cap = DAILY_CAPS[mode];
+  function clampToCap(state, mode, requested, capOverride = null) {
+    const cap = capOverride || DAILY_CAPS[mode];
     const used = state.totals[mode] || {};
     const granted = {};
     let capped = false;
@@ -267,11 +277,15 @@ function createPveModeRewards(deps) {
     const firstFinal = payload.final !== false && !run?.finalClaimed;
     if (run && payload.final !== false) run.finalClaimed = true;
 
+    // ⚖️ ذهب الجولة وسقفه اليومي بمقياس مستوى اللاعب
+    const scale = levelScale(pData.level);
     const requested = {
-      gold: Math.max(0, Math.floor(Number(payload.gold) || 0)),
+      gold: Math.max(0, Math.floor((Number(payload.gold) || 0) * scale)),
       xp: Math.max(0, Math.floor(Number(payload.xp) || 0)),
     };
-    const { granted, capped } = clampToCap(state, mode, requested);
+    const baseCap = DAILY_CAPS[mode];
+    const scaledCap = { ...baseCap, gold: Math.floor(baseCap.gold * scale) };
+    const { granted, capped } = clampToCap(state, mode, requested, scaledCap);
     if (!granted.gold && !granted.xp) {
       state.lastClaimByMode[mode] = Date.now();
       pData.pveDailyRewards = state;
@@ -322,14 +336,23 @@ function createPveModeRewards(deps) {
     if (Date.now() - (state.lastClaimAt || 0) < MIN_CLAIM_INTERVAL_MS) {
       return { ok: false, reason: "too_frequent" };
     }
+    // 🛡️ القوة المحفوظة على الخادم يجب أن تبلغ شرط الغارة، وغارة واحدة كل ساعة
+    if ((Number(pData.army_power) || 0) < rewardDef.powerReq) {
+      return { ok: false, reason: "insufficient_power" };
+    }
+    if (Date.now() - (Number(pData.allianceRaidLastAt) || 0) < RAID_MIN_INTERVAL_MS) {
+      return { ok: false, reason: "raid_cooldown" };
+    }
 
-    const { granted, capped } = clampToCap(state, "alliance_raid", rewardDef);
+    const { powerReq: _req, ...rewardBundle } = rewardDef;
+    const { granted, capped } = clampToCap(state, "alliance_raid", rewardBundle);
     if (Object.keys(granted).length === 0) {
       return { ok: false, reason: "daily_cap_reached" };
     }
 
     applyGrant(pData, state, "alliance_raid", granted);
     state.lastClaimAt = Date.now();
+    pData.allianceRaidLastAt = state.lastClaimAt;
     pData.pveDailyRewards = state;
     memStore.set(username, pData);
     markDirty(username);
@@ -366,9 +389,11 @@ function createPveModeRewards(deps) {
 
   /** استلام مكافأة تحدٍّ يومي من جدول ثابت */
   function claimChallenge(username, challengeId) {
-    const reward = MODE_CHALLENGES[challengeId];
-    if (!reward) return { ok: false, reason: "unknown_challenge" };
+    const baseReward = MODE_CHALLENGES[challengeId];
+    if (!baseReward) return { ok: false, reason: "unknown_challenge" };
     const pData = memStore.get(username) || getDefaultPlayer(username);
+    // ⚖️ ذهب التحدي بمقياس المستوى، والجواهر ثابتة
+    const reward = { ...baseReward, gold: niceRound(baseReward.gold * levelScale(pData.level)) };
     const state = getDailyState(pData);
     if (!Array.isArray(state.challenges)) state.challenges = [];
     if (state.challenges.includes(challengeId)) return { ok: false, reason: "already_claimed", challengeId };

@@ -33,7 +33,7 @@ const ACHIEVEMENT_REWARDS = {
   pvp_1: { gold: 100, gems: 5 }, pvp_10: { gold: 500, gems: 25 }, pvp_50: { gold: 2000, gems: 100 },
   coins_1k: { gold: 50 }, coins_100k: { gold: 200, gems: 10 }, coins_1m: { gold: 1000, gems: 50 }, coins_1b: { gold: 5000, gems: 250 },
   gold_1k: { gems: 10 }, gold_100k: { gems: 50 },
-  oasis_2: { gold: 200 }, oasis_4: { gold: 600, gems: 30 }, oasis_5: { gold: 2000, gems: 100 },
+  oasis_2: { gold: 200 }, oasis_4: { gold: 600, gems: 30 }, oasis_5: { gold: 2000, gems: 100 }, oasis_8: { gold: 60000, gems: 150 },
   alliance_1: { gold: 100 }, alliance_4: { gold: 1000, gems: 50 },
   dmg_upgrade: { gold: 300, gems: 15 }, def_upgrade: { gold: 300, gems: 15 },
   cap_upgrade: { gold: 300, gems: 15 }, spd_upgrade: { gold: 300, gems: 15 },
@@ -50,7 +50,11 @@ const ACHIEVEMENT_REWARDS = {
 
 // 🛡️ سقف كلي (مدى-الحياة) مطابق تماماً لمجموع كل المكافآت الحقيقية — لا لاعب
 // حقيقي يمكن أن يتجاوزه حتى لو أنجز كل الإنجازات الـ59 فعلاً
-const LIFETIME_CAPS = { gold: 68700, gems: 4085, cash: 6200 };
+// مجموع كل مكافآت الجدول (يُحسب من الجدول نفسه فلا ينسى إنجازًا جديدًا)
+const LIFETIME_CAPS = Object.values(ACHIEVEMENT_REWARDS).reduce((acc, r) => {
+  for (const [k, v] of Object.entries(r)) acc[k] = (acc[k] || 0) + v;
+  return acc;
+}, {});
 
 function createAchievementRewards(deps) {
   const { memStore, getDefaultPlayer, markDirty } = deps;
@@ -78,6 +82,13 @@ function createAchievementRewards(deps) {
     const claimed = getClaimedSet(pData);
     if (claimed.includes(achievementId)) {
       return { ok: false, reason: "already_claimed", achievementId };
+    }
+
+    // 🌴 إنجازات الواحات تُتحقق من الواحات المحتلة المحفوظة على الخادم
+    const oasisNeed = /^oasis_(\d+)$/.exec(achievementId);
+    if (oasisNeed) {
+      const captured = Array.isArray(pData.oases) ? pData.oases.filter(o => o && o.captured === true).length : 0;
+      if (captured < Number(oasisNeed[1])) return { ok: false, reason: "not_completed", achievementId };
     }
 
     const totals = getLifetimeTotals(pData);

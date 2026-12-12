@@ -5,7 +5,7 @@
  * ============================================================================
  * 🐉 الزعيم العالمي الأسبوعي — زعيم واحد يقاتله كل اللاعبين معًا
  * - يظهر بداية كل أسبوع (ينتهي الجمعة 21:00 بتوقيت السعودية) بصحة تتناسب
- *   مع عدد اللاعبين النشطين، ويتبدّل بين أربعة زعماء.
+ *   مع مجموع قوة اللاعبين النشطين، ويتبدّل بين أربعة زعماء.
  * - الضربة يحسبها الخادم من قوة الجيش المحفوظة الموثوقة (army_power) — العميل
  *   يرسل «اضرب» فقط ولا يرسل أي رقم.
  * - 5 ضربات مجانية يوميًا، و5 إضافية بالجواهر، وفاصل قصير بين الضربات.
@@ -14,13 +14,17 @@
  */
 
 const { DAY_MS, dayKey, weekKey, weekEndsAt, grantBundle, mergeBundles } = require("./common");
+const { levelScale, niceRound } = require("../rewardScale");
 
 const STATE_KEY = "world_boss";
 const FREE_ATTACKS_PER_DAY = 5;
 const EXTRA_ATTACKS_PER_DAY = 5;
 const EXTRA_ATTACK_GEMS = 10;
 const ATTACK_COOLDOWN_MS = 2000;
-const HP_PER_ACTIVE_PLAYER = 600000;
+// ⚖️ الصحة من مجموع قوة النشطين: كانت 600K لكل لاعب مهما كانت قوته، فيسقط
+// الزعيم في يوم واحد حين يكثر الأقوياء ولا يسقط أبدًا حين يكثر الجدد.
+// الآن تكفي قرابة ربع الضربات المجانية للأسبوع من كل النشطين لهزيمته.
+const HP_SHARE_OF_WEEKLY_FREE_HITS = 0.25;
 const MIN_HP = 3000000;
 const MAX_HP = 2000000000;
 
@@ -31,8 +35,13 @@ const BOSSES = [
   { id: "wb_black_phoenix", name: "العنقاء السوداء", icon: "🦅", desc: "طائر أسطوري يعود من الرماد كل عاصفة" },
 ];
 
-/** جوائز الرتبة — مضاعفة ×1 إن هُزم الزعيم، و×0.5 إن نجا حتى نهاية الأسبوع */
-function rewardForRank(rank, total, damage, defeated) {
+/**
+ * جوائز الرتبة — مضاعفة ×1 إن هُزم الزعيم، و×0.5 إن نجا حتى نهاية الأسبوع.
+ * ⚖️ الذهب يُضرب بمقياس مستوى اللاعب، ومكافأة المشاركة تُحسب من عدد الضربات
+ * (الضرر ÷ القوة) لا من الضرر الخام: كانت damage/200 تبلغ سقفها بضربة واحدة
+ * للقوي ولا يقترب منها الضعيف أبدًا.
+ */
+function rewardForRank(rank, total, damage, defeated, level = 1, power = 0) {
   const m = defeated ? 1 : 0.5;
   let gems; let gold;
   if (rank === 1) { gems = 150; gold = 6000; }
@@ -40,7 +49,9 @@ function rewardForRank(rank, total, damage, defeated) {
   else if (rank <= 10) { gems = 60; gold = 2500; }
   else if (rank <= Math.max(10, Math.ceil(total * 0.25))) { gems = 30; gold = 1500; }
   else { gems = 10; gold = 500; }
-  gold += Math.min(3000, Math.floor(damage / 200));
+  const hits = damage / Math.max(1000, Number(power) || 0);
+  gold += Math.min(3000, Math.floor(hits * 100));
+  gold = niceRound(gold * levelScale(level));
   const bundle = { gems: Math.round(gems * m), gold: Math.round(gold * m) };
   if (rank <= 10) bundle.items = { heal_potion: 2 };
   return bundle;
@@ -55,17 +66,18 @@ function createWorldBoss(deps) {
 
   function save() { stateStore.set(STATE_KEY, state); sortedCache = null; }
 
-  function countActivePlayers(now) {
-    let n = 0;
+  /** مجموع قوة اللاعبين النشطين هذا الأسبوع (الضربة = القوة تقريبًا) */
+  function activePowerSum(now) {
+    let sum = 0;
     for (const [, p] of memStore) {
-      if (p && now - (Number(p.last_active) || 0) <= 7 * DAY_MS) n++;
+      if (p && now - (Number(p.last_active) || 0) <= 7 * DAY_MS) sum += Math.max(1000, Number(p.army_power) || 0);
     }
-    return n;
+    return sum;
   }
 
   function spawn(wk, now) {
-    const active = countActivePlayers(now);
-    const maxHp = Math.min(MAX_HP, Math.max(MIN_HP, active * HP_PER_ACTIVE_PLAYER));
+    const weeklyHits = FREE_ATTACKS_PER_DAY * 7 * HP_SHARE_OF_WEEKLY_FREE_HITS;
+    const maxHp = Math.min(MAX_HP, Math.max(MIN_HP, Math.round(activePowerSum(now) * weeklyHits)));
     const boss = BOSSES[((wk % BOSSES.length) + BOSSES.length) % BOSSES.length];
     state = { weekKey: wk, bossId: boss.id, maxHp, hp: maxHp, defeatedAt: 0, killer: "", damage: {}, settled: false };
     save();
@@ -90,7 +102,7 @@ function createWorldBoss(deps) {
       const p = memStore.get(r.username);
       if (!p) continue;
       const wb = p.worldBoss && typeof p.worldBoss === "object" ? p.worldBoss : {};
-      const reward = rewardForRank(r.rank, list.length, r.damage, defeated);
+      const reward = rewardForRank(r.rank, list.length, r.damage, defeated, p.level, p.army_power);
       if (r.username === state.killer) reward.gems = (reward.gems || 0) + 25;
       // جائزة أسبوع سابق لم يستلمها بعد تُضاف للجديدة بدل أن تُمحى
       const prev = wb.pending && wb.pending.weekKey !== state.weekKey ? wb.pending.reward : null;

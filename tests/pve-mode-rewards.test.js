@@ -86,10 +86,16 @@ describe('🛡️ مكافآت أوضاع PvE الفردية (server/logic/pveMo
   });
 
   describe('غارات التحالف (claimAllianceRaidReward)', () => {
+    // قوة لاعب العرش المحفوظة على الخادم تكفي كل الغارات
+    beforeEach(() => {
+      memStore.set('p1', { username: 'p1', gold: 0, cash: 0, gems: 0, artifacts: 0, desertGem: 0, xp: 0, army_power: 1000000 });
+    });
+
     it('يمنح جدول المكافآت الثابت للمستوى المطلوب', () => {
       const result = manager.claimAllianceRaidReward('p1', 1);
       expect(result.ok).toBe(true);
-      expect(result.granted).toEqual(ALLIANCE_RAID_REWARDS[0]);
+      const { powerReq: _p, ...bundle } = ALLIANCE_RAID_REWARDS[0];
+      expect(result.granted).toEqual(bundle);
       expect(memStore.get('p1').cash).toBe(ALLIANCE_RAID_REWARDS[0].cash);
     });
 
@@ -122,11 +128,49 @@ describe('🛡️ مكافآت أوضاع PvE الفردية (server/logic/pveMo
       manager.claimAllianceRaidReward('p1', 4); // 250000 cash
       const pData = memStore.get('p1');
       pData.pveDailyRewards.lastClaimAt = 0; // تجاوز too_frequent لهذا الاختبار
+      pData.allianceRaidLastAt = 0; // وتجاوز ساعة التبريد
       memStore.set('p1', pData);
       const result = manager.claimAllianceRaidReward('p1', 4);
       expect(result.ok).toBe(true);
       expect(result.granted.cash).toBe(DAILY_CAPS.alliance_raid.cash - 250000);
       expect(result.capped).toBe(true);
+    });
+  });
+
+  describe('⚖️ تدرّج الغارات والتحديات', () => {
+    it('يرفض غارة أعلى من قوة اللاعب المحفوظة على الخادم', () => {
+      memStore.set('p1', { username: 'p1', gems: 0, army_power: 50000 });
+      expect(manager.claimAllianceRaidReward('p1', 2).reason).toBe('insufficient_power');
+      expect(manager.claimAllianceRaidReward('p1', 1).ok).toBe(true);
+    });
+
+    it('غارة واحدة كل ساعة على الخادم', () => {
+      memStore.set('p1', { username: 'p1', gems: 0, army_power: 50000 });
+      expect(manager.claimAllianceRaidReward('p1', 1).ok).toBe(true);
+      memStore.get('p1').pveDailyRewards.lastClaimAt = 0;
+      expect(manager.claimAllianceRaidReward('p1', 1).reason).toBe('raid_cooldown');
+    });
+
+    it('جواهر الغارة الواحدة أقل من سعر التذكرة المميزة', () => {
+      for (const r of ALLIANCE_RAID_REWARDS) expect(r.gems).toBeLessThan(100);
+    });
+
+    it('ذهب الجولة وسقفها يكبران مع مستوى اللاعب', () => {
+      memStore.set('p1', { username: 'p1', gold: 0, level: 1 });
+      memStore.set('p2', { username: 'p2', gold: 0, level: 50 });
+      const low = manager.claimModeReward('p1', 'horde', { gold: 500, xp: 0, wave: 5, kills: 20 });
+      const high = manager.claimModeReward('p2', 'horde', { gold: 500, xp: 0, wave: 5, kills: 20 });
+      expect(low.grantedGold).toBe(500);
+      expect(high.grantedGold).toBeGreaterThan(low.grantedGold * 10);
+    });
+
+    it('تحدي النمط بذهب متدرج وجواهر ثابتة', () => {
+      memStore.set('p1', { username: 'p1', gold: 0, gems: 0, level: 1 });
+      memStore.set('p2', { username: 'p2', gold: 0, gems: 0, level: 40 });
+      const a = manager.claimChallenge('p1', 'horde_wave_5');
+      const b = manager.claimChallenge('p2', 'horde_wave_5');
+      expect(a.granted.gems).toBe(b.granted.gems);
+      expect(b.granted.gold).toBeGreaterThan(a.granted.gold * 5);
     });
   });
 });

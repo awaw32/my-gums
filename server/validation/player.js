@@ -265,12 +265,17 @@ function validateWeaponsChange(existing, incoming) {
 //  لأنه يبدو كدخل طبيعي مرتفع. الجدول أدناه مطابق حرفياً لـ OASIS_DATA في
 //  js/oasis-manager.js (قوة/ذهب id×100/ماء) — ويحرس التطابق اختبار انحدار.
 // ═══════════════════════════════════════════════════════════════════
+// ⚖️ يطابق OASIS_DATA في js/oasis-manager.js (capturePower/captureWater/goldCost/
+// income) — اختبار تطابق في tests/oasis-ladder.test.js. income = ذهب كل 15 ثانية.
 const OASIS_CAPTURE_DATA = {
-  1: { status: "free", capturePower: 0, cost: 0, water: 0 },
-  2: { status: "hostile", capturePower: 8000, cost: 200, water: 40 },
-  3: { status: "hostile", capturePower: 20000, cost: 300, water: 60 },
-  4: { status: "hostile", capturePower: 60000, cost: 400, water: 80 },
-  5: { status: "hostile", capturePower: 150000, cost: 500, water: 100 },
+  1: { status: "free", capturePower: 0, cost: 0, water: 0, income: 5 },
+  2: { status: "hostile", capturePower: 8000, cost: 300, water: 40, income: 15 },
+  3: { status: "hostile", capturePower: 25000, cost: 1000, water: 60, income: 30 },
+  4: { status: "hostile", capturePower: 70000, cost: 3000, water: 80, income: 60 },
+  5: { status: "hostile", capturePower: 160000, cost: 8000, water: 100, income: 100 },
+  6: { status: "hostile", capturePower: 350000, cost: 25000, water: 150, income: 250 },
+  7: { status: "hostile", capturePower: 750000, cost: 80000, water: 200, income: 600 },
+  8: { status: "hostile", capturePower: 1200000, cost: 200000, water: 300, income: 1200 },
 };
 
 function validateOasesChange(existing, incoming) {

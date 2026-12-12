@@ -6,7 +6,7 @@ import { OasisManager } from "../js/oasis-manager.js";
  * فهرس البطاقة بدل المعرّف، فكان الزر يفشل دائمًا برسالة «قوة غير كافية».
  */
 function makeEconomy(over = {}) {
-  const res = { gold: 1000, water: 500, cash: 0, ...over };
+  const res = { gold: 10000, water: 500, cash: 0, ...over };
   return {
     power: 200000,
     resources: res,
@@ -44,7 +44,7 @@ describe("🌴 مدير الواحات", () => {
   it("الاحتلال يخصم الذهب والماء معًا", () => {
     const before = { gold: economy.gold, water: economy.water };
     oases.captureOasis(3);
-    expect(economy.gold).toBe(before.gold - 300);
+    expect(economy.gold).toBe(before.gold - 1000);
     expect(economy.water).toBe(before.water - 60);
   });
 

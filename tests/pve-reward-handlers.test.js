@@ -84,6 +84,7 @@ describe('🛡️ رسائل pve_claim_reward وalliance_raid_claim_reward (worl
   it('alliance_raid_claim_reward يمنح جدول المكافآت الثابت للمستوى المطلوب', () => {
     const { memStore, handleWorldConnection } = createTestEnv();
     const client = makeConnectedClient(handleWorldConnection, 'p1');
+    memStore.set('p1', { ...(memStore.get('p1') || { username: 'p1' }), army_power: 10000 }); // شرط قوة غارة الواحة على الخادم
     client.send({ type: 'alliance_raid_claim_reward', raidLevel: 1 });
     const resp = client.ws.received.find(m => m.type === 'alliance_raid_claim_reward_response');
     expect(resp.ok).toBe(true);

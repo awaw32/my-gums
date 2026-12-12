@@ -83,22 +83,22 @@ describe('🌙 دخل غياب الواحات يطابق معرّفات العم
     oases: [{ id: oasisId, captured: true }],
   });
 
-  it('واحة 5 (دخل 200/15ث) تُحسب بقيمتها الحقيقية لا بالحد الأدنى', () => {
+  it('واحة 5 (دخل 100/15ث) تُحسب بقيمتها الحقيقية لا بالحد الأدنى', () => {
     const r = computeServerOfflineRewards(player(5), now);
-    // 200/15 × 3600 × 0.5 = 24,000
-    expect(r.offlineGold).toBeGreaterThan(20000);
+    // 100/15 × 3600 × 0.5 = 12,000
+    expect(r.offlineGold).toBeGreaterThan(10000);
   });
 
   it('واحة 2 (دخل 15/15ث) أقل بكثير من واحة 5', () => {
     const small = computeServerOfflineRewards(player(2), now).offlineGold;
     const big = computeServerOfflineRewards(player(5), now).offlineGold;
     expect(small).toBeGreaterThan(0);
-    expect(big).toBeGreaterThan(small * 10);
+    expect(big).toBeGreaterThan(small * 5);
   });
 
   it('يقبل الشكل القديم "oasis_5" أيضاً (توافقية)', () => {
     const r = computeServerOfflineRewards(player('oasis_5'), now);
-    expect(r.offlineGold).toBeGreaterThan(20000);
+    expect(r.offlineGold).toBeGreaterThan(10000);
   });
 });
 

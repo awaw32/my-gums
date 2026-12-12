@@ -6,13 +6,14 @@ const ALLIANCE_TIERS = [
 ];
 
 // 🎯 غارات التحالف: مستويات مختلفة من الغارات التعاونية
+// ⚖️ يطابق ALLIANCE_RAID_REWARDS في server/logic/pveModeRewards.js (الخادم يمنح ويتحقق من القوة)
 const ALLIANCE_RAIDS = [
   // 💪 powerReq على مقياس القوة الموحدة (لاعب جديد ≈ 5,700) — كانت 15K/50K/200K
   // فوق أقصى قوة ممكنة في المقياس القديم (≈ 4,200) فلا تُفتح الغارات 2-4 أبدًا
-  { level: 1, name: "غارة الواحة", bossId: "wadi_boss", powerReq: 6000, reward: { cash: 5000, gold: 500, gems: 50 } },
-  { level: 2, name: "غارة الأطلال", bossId: "palace_boss", powerReq: 60000, reward: { cash: 20000, gold: 2000, gems: 150 } },
-  { level: 3, name: "غارة الجبل", bossId: "mountain_boss", powerReq: 300000, reward: { cash: 75000, gold: 7500, gems: 500, artifacts: 10 } },
-  { level: 4, name: "غارة العرش", bossId: "final_boss", powerReq: 800000, reward: { cash: 250000, gold: 25000, gems: 1500, artifacts: 50, desertGem: 3 } },
+  { level: 1, name: "غارة الواحة", bossId: "wadi_boss", powerReq: 6000, reward: { cash: 5000, gold: 500, gems: 10 } },
+  { level: 2, name: "غارة الأطلال", bossId: "palace_boss", powerReq: 60000, reward: { cash: 20000, gold: 2000, gems: 20 } },
+  { level: 3, name: "غارة الجبل", bossId: "mountain_boss", powerReq: 300000, reward: { cash: 75000, gold: 7500, gems: 35, artifacts: 10 } },
+  { level: 4, name: "غارة العرش", bossId: "final_boss", powerReq: 800000, reward: { cash: 250000, gold: 25000, gems: 50, artifacts: 50, desertGem: 3 } },
 ];
 
 export { ALLIANCE_RAIDS };
