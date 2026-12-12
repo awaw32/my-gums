@@ -37,8 +37,44 @@ import { injectPvPCombatMethods } from "./world-pvp-combat.js";
 // 🎞️ لوحات حركة (8 إطارات أفقية تواجه اليمين: 0-3 مشي، 4 وقوف، 5 تحضير، 6 ضربة، 7 تألم).
 // foot = موضع القدمين من ارتفاع الإطار. إن لم تُحمَّل تُرسم الصورة الثابتة مع الحركة الإجرائية.
 export const ANIM_SHEETS = {
-  "leader-player": { frames: 8, foot: 0.975 },
+  "armored-knight": { frames: 8, foot: 1.0 },
+  "cave-dark-spirit": { frames: 8, foot: 0.98 },
+  "cave-fire-drake": { frames: 8, foot: 0.865 },
+  "cave-fire-wolf": { frames: 8, foot: 0.94 },
+  "cave-lava-scorpion": { frames: 8, foot: 0.785 },
+  "dark-sorcerer": { frames: 8, foot: 0.995 },
   "desert-scorpion": { frames: 8, foot: 0.94 },
+  "desert-thief": { frames: 8, foot: 1.0 },
+  "final-boss": { frames: 8, foot: 1.0 },
+  "fleet-knight": { frames: 8, foot: 1.0 },
+  "giant-sand": { frames: 8, foot: 0.98 },
+  "iron-knight": { frames: 8, foot: 1.0 },
+  "leader-ally": { frames: 8, foot: 0.995 },
+  "leader-enemy": { frames: 8, foot: 1.0 },
+  "leader-player": { frames: 8, foot: 1.0 },
+  "monster-1": { frames: 8, foot: 1.0 },
+  "mountain-boss": { frames: 8, foot: 1.0 },
+  "mountain-eagle": { frames: 8, foot: 0.785 },
+  "mountain-warrior": { frames: 8, foot: 1.0 },
+  "mystic-mage": { frames: 8, foot: 1.0 },
+  "palace-boss": { frames: 8, foot: 1.0 },
+  "palace-ghost": { frames: 8, foot: 0.985 },
+  "plains-boss": { frames: 8, foot: 0.955 },
+  "royal-rebel": { frames: 8, foot: 1.0 },
+  "sand-dragon": { frames: 8, foot: 1.0 },
+  "sand-sorcerer": { frames: 8, foot: 1.0 },
+  "scorpion-elite": { frames: 8, foot: 0.975 },
+  "shadow-knight": { frames: 8, foot: 1.0 },
+  "soldier-enemy": { frames: 8, foot: 1.0 },
+  "thief-assassin": { frames: 8, foot: 0.995 },
+  "unit-archer": { frames: 8, foot: 1.0 },
+  "unit-cavalry": { frames: 8, foot: 1.0 },
+  "unit-scout": { frames: 8, foot: 1.0 },
+  "unit-shield": { frames: 8, foot: 0.985 },
+  "unit-siege": { frames: 8, foot: 1.0 },
+  "unit-warrior": { frames: 8, foot: 1.0 },
+  "wadi-boss": { frames: 8, foot: 0.985 },
+  "war-sorcerer": { frames: 8, foot: 1.0 },
 };
 // 💥 لوحات تأثيرات الضرب (4 إطارات أفقية لكل صف): الأسلحة الستة + حرجة + غبار الموت + غبار الخطوة
 export const FX_SHEET_KEYS = ["w1", "w2", "w3", "w4", "w5", "w6", "crit", "poof", "dust"];
@@ -62,7 +98,6 @@ const MAP_SPRITE_PATHS = Object.fromEntries([
   ...MAP_PROP_KEYS.map((k) => ["prop-" + k, `assets/images/map/props/${k}.webp`]),
   ...["extraction", "horde", "cave", "royale", "campaign", "oasis"].map((k) => ["ground-" + k, `assets/images/map/ground/${k}.webp`]),
   ...FX_SHEET_KEYS.map((k) => ["fx-" + k, `assets/images/map/fx/${k}.webp`]),
-  ...Object.keys(ANIM_SHEETS).map((k) => ["anim-" + k, `assets/images/map/anim/${k}.webp`]),
 ]);
 // مرسومة تواجه اليسار (عكس جيشك) فتُقلب عند الرسم
 const MAP_SPRITES_FACE_LEFT = new Set(MAP_MONSTER_KEYS);
@@ -283,10 +318,26 @@ export class WorldMap {
    * عند footY، بارتفاع h. الوحوش مرسومة تواجه اليسار فتُقلب لتطابق facing.
    * تعيد false إن لم تُحمَّل الصورة بعد (فيستمر الرسم الاحتياطي).
    */
+  /**
+   * 🎞️ تحميل كسول للوحة الحركة: تُطلب أول مرة تظهر فيها الشخصية فقط (38 لوحة ≈ 3.5MB
+   * لا داعي لتنزيلها كلها عند دخول الخريطة). حتى تصل تُرسم الصورة الثابتة.
+   */
+  _ensureAnimSheet(key) {
+    const req = this._animRequested || (this._animRequested = new Set());
+    if (req.has(key) || typeof Image === "undefined") return;
+    req.add(key);
+    const img = new Image();
+    img.onload = () => this.images.set("map:anim-" + key, img);
+    img.onerror = () => {};
+    const v = (typeof window !== "undefined" && window._buildId) || "1";
+    img.src = `assets/images/map/anim/${key}.webp?v=${v}`;
+  }
+
   _drawMapSprite(ctx, key, h, footY = 0, flash = 0, anim = null) {
     // 🎞️ لوحة حركة حقيقية إن وُجدت: anim = الكائن (يُختار إطاره من حالته) أو { frame }
     if (anim) {
       const sheet = ANIM_SHEETS[key];
+      if (sheet) this._ensureAnimSheet(key);
       const simg = sheet && this.images.get("map:anim-" + key);
       if (simg && simg.naturalWidth) {
         const frame = Math.max(0, Math.min(sheet.frames - 1, anim.frame ?? animFrame(anim)));

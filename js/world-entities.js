@@ -390,7 +390,8 @@ export function injectEntitiesMethods(WorldMap) {
   WorldMap.prototype._drawArmyEntity = function (ctx, u) {
     const useSprites = this._isometricEnabled && spriteFactory.isReady;
 
-    const pose = this._poseFor(u, u.radius);
+    const unitKey = "unit-" + (u.role || "warrior");
+    const pose = this._poseFor(u, u.radius, unitKey);
     const foot = u.radius * 0.6;
 
     ctx.save();
@@ -407,7 +408,7 @@ export function injectEntitiesMethods(WorldMap) {
     // 🖼️ صورة الدور (مقاتل/قناص/درع/فارس/كشاف/حصار) إن حُمّلت
     ctx.save();
     applyPose(ctx, pose, foot);
-    const drewImg = this._drawMapSprite?.(ctx, "unit-" + (u.role || "warrior"), u.role === "cavalry" ? 46 : 40, foot, pose.flash);
+    const drewImg = this._drawMapSprite?.(ctx, unitKey, u.role === "cavalry" ? 46 : 40, foot, pose.flash, u);
     ctx.restore();
     if (drewImg) {
       // رُسم الجندي
@@ -472,7 +473,9 @@ export function injectEntitiesMethods(WorldMap) {
       ctx.translate(0, -bob);
       ctx.rotate(Math.sin((p._mo?.phase || 0) + i * 1.3) * 0.06 * walk);
       ctx.scale(p._mo ? Math.sign(p._mo.face || 1) * Math.max(0.18, Math.abs(p._mo.face)) : (p.facing || 1), 1);
-      const drewTroop = this._drawMapSprite?.(ctx, "soldier-enemy", 28, 4);
+      // 🎞️ إطار مشي لكل جندي بإزاحة طور عن جاره، أو وقوف
+      const troopFrame = walk > 0.3 ? (Math.floor(((p._mo?.phase || 0) + i * 1.3) / (Math.PI / 2)) % 4 + 4) % 4 : 4;
+      const drewTroop = this._drawMapSprite?.(ctx, "soldier-enemy", 28, 4, 0, { frame: troopFrame });
       if (drewTroop) {
         // رُسم الجندي
       } else if (useSprites) {
@@ -483,7 +486,10 @@ export function injectEntitiesMethods(WorldMap) {
       ctx.restore();
     }
 
-    const pose = this._poseFor(p, p.radius || 16);
+    // حليف (حزب/غارة) بعباءة زرقاء، وغيره قائد عدو
+    const isAllyLeader = (this.partyMembers || []).includes(p.username) || this._raidAllies?.has(p.username) || this._coopMates?.has?.(p.username);
+    const leaderKey = isAllyLeader ? "leader-ally" : "leader-enemy";
+    const pose = this._poseFor(p, p.radius || 16, leaderKey);
     const foot = (p.radius || 16) * 0.6;
 
     ctx.save();
@@ -497,11 +503,9 @@ export function injectEntitiesMethods(WorldMap) {
 
     this._drawFootDust?.(ctx, p, foot, 1);
 
-    // حليف (حزب/غارة) بعباءة زرقاء، وغيره قائد عدو
-    const isAllyLeader = (this.partyMembers || []).includes(p.username) || this._raidAllies?.has(p.username) || this._coopMates?.has?.(p.username);
     ctx.save();
     applyPose(ctx, pose, foot);
-    const drewLeader = this._drawMapSprite?.(ctx, isAllyLeader ? "leader-ally" : "leader-enemy", 50, foot, pose.flash);
+    const drewLeader = this._drawMapSprite?.(ctx, leaderKey, 50, foot, pose.flash, p);
     ctx.restore();
     if (drewLeader) {
       // رُسم القائد
