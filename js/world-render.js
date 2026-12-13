@@ -2,7 +2,7 @@ import { drawWeaponGlow, drawWeaponStarIcons, drawWeaponOnHero } from "./combat/
 import { spriteFactory, SpriteFactory } from "./sprite-factory.js";
 import { auraColor, auraId, drawAura } from "./cosmetics-catalog.js";
 import { applyPose } from "./combat/entity-motion.js";
-import { drawSafeFort } from "./world-ground.js";
+import { drawSafeFort, drawSafeFortArt } from "./world-ground.js";
 
 export function injectRenderMethods(WorldMap) {
   WorldMap.prototype.syncWeaponVisuals = function () {
@@ -184,7 +184,10 @@ export function injectRenderMethods(WorldMap) {
     const z = this.safeZone;
     if (!z || !z.w) return;
     // 🛡️ حصن مسوّر بمنظور 2.5D على المربع نفسه الذي يتحقق منه الخادم (js/world-ground.js)
-    if (part === "back") {
+    const inside = this.isInSafeZone(this.leader.x, this.leader.y);
+    // 🏰 صورة الحصن (منظور 2.5D) إن حُمّلت، وإلا الحصن المرسوم برمجيًا
+    if (drawSafeFortArt(this, ctx, z, inside, Date.now(), part)) return;
+    if (part === "back" && z.shape !== "diamond") {
       // 🌴 نخيل الواحة حول الأسوار (زينة بلا تصادم)
       const cx = z.x + z.w / 2, cy = z.y + z.h / 2, R = z.w / 2 + 105;
       for (let i = 0; i < 8; i++) {
@@ -196,7 +199,7 @@ export function injectRenderMethods(WorldMap) {
         ctx.restore();
       }
     }
-    drawSafeFort(ctx, z, this.isInSafeZone(this.leader.x, this.leader.y), Date.now(), part);
+    drawSafeFort(ctx, z, inside, Date.now(), part);
   };
 
   WorldMap.prototype.drawDrops = function (ctx) {

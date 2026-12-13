@@ -74,7 +74,8 @@ const friends = createFriends({ memStore, markDirty, playerIds });
 const worldMonsters = [];
 const worldDrops = [];
 const WORLD_W2 = 2400, WORLD_H2 = 2400;
-const SAFE_ZONE = { x: WORLD_W2 / 2 - 120, y: WORLD_H2 / 2 - 120, w: 240, h: 240 };
+// 🛡️ واحة الأمان: معين بشكل الحصن المرسوم (مطابق لـ js/world.js safeZone)
+const SAFE_ZONE = require("./server/logic/safeZone").makeSafeZone(WORLD_W2, WORLD_H2);
 const worldClients = new Map();
 
 // 🐫 القوافل العشوائية — يجب إنشاؤها قبل combatLoop لأن حلقة الوحوش تستدعي

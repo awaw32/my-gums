@@ -11,6 +11,40 @@
 
 const GROUND_SCALE = 0.5; // دقة اللوحة المرسومة مسبقًا (نصف دقة الخريطة يكفي للأرض)
 
+/** 🛡️ داخل واحة الأمان؟ معين بشكل الحصن أو مستطيل (مطابق لـ server/logic/safeZone.js) */
+export function pointInSafeZone(z, x, y) {
+  if (!z || !(z.w > 0) || !(z.h > 0)) return false;
+  if (z.shape === "diamond") {
+    const cx = z.x + z.w / 2, cy = z.y + z.h / 2;
+    return Math.abs(x - cx) / (z.w / 2) + Math.abs(y - cy) / (z.h / 2) <= 1;
+  }
+  return x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h;
+}
+
+/** صورة محمّلة من صور الخريطة أو null */
+function art(world, key) {
+  const img = world.images?.get("map:" + key);
+  return img && img.naturalWidth ? img : null;
+}
+
+/** بقعة نسيج بحواف ناعمة جدًا (لمزج الطين المتشقق والحصى فوق الكثبان) */
+function softPatch(g, img, x, y, r, alpha) {
+  if (typeof document === "undefined") return;
+  const d = Math.ceil(r * 2);
+  const t = document.createElement("canvas");
+  t.width = d; t.height = d;
+  const c = t.getContext("2d");
+  c.fillStyle = c.createPattern(img, "repeat");
+  c.save(); c.translate(-(x - r), -(y - r)); c.fillRect(x - r, y - r, d, d); c.restore();
+  c.globalCompositeOperation = "destination-in";
+  const m = c.createRadialGradient(r, r, r * 0.25, r, r, r);
+  m.addColorStop(0, `rgba(0,0,0,${alpha})`);
+  m.addColorStop(1, "rgba(0,0,0,0)");
+  c.fillStyle = m;
+  c.fillRect(0, 0, d, d);
+  g.drawImage(t, x - r, y - r);
+}
+
 function seeded(seed) {
   let s = seed >>> 0;
   return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
@@ -18,7 +52,9 @@ function seeded(seed) {
 
 /** لوحة الأرضية الكاملة (تُرسم مرة واحدة حين تُحمَّل الصور) */
 export function buildGroundCanvas(world, baseKey = "campaign", withOasis = true) {
-  const base = world.images?.get("map:ground-" + baseKey);
+  // 🏜️ أرضية صاحب المشروع الجديدة (كثبان) أساسًا إن حُمّلت، وإلا النسيج القديم
+  const dunes = baseKey === "campaign" ? art(world, "ground-dunes") : null;
+  const base = dunes || world.images?.get("map:ground-" + baseKey);
   const oasis = world.images?.get("map:ground-oasis");
   if (!base?.naturalWidth || (withOasis && !oasis?.naturalWidth)) return null;
   if (typeof document === "undefined") return null;
@@ -43,6 +79,41 @@ export function buildGroundCanvas(world, baseKey = "campaign", withOasis = true)
     grd.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = grd;
     g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  // 2ب) مناطق طين متشقق وحصى (بقع واسعة ناعمة الحواف) + زينة صغيرة مرسومة في الأرض
+  const cracked = dunes && art(world, "ground-cracked");
+  const gravel = dunes && art(world, "ground-gravel");
+  const zc = world.safeZone && world.safeZone.w > 0
+    ? { x: world.safeZone.x + world.safeZone.w / 2, y: world.safeZone.y + world.safeZone.h / 2 } : null;
+  const farFromFort = (x, y, d) => !zc || Math.hypot(x - zc.x, (y - zc.y) * 1.3) > d;
+  if (cracked || gravel) {
+    const r2 = seeded(911);
+    for (let i = 0; i < 22; i++) {
+      const x = r2() * world.W, y = r2() * world.H;
+      if (!farFromFort(x, y, 480)) continue;
+      const img = i % 2 ? gravel : cracked;
+      if (img) softPatch(g, img, x, y, 170 + r2() * 220, 0.9);
+    }
+  }
+  if (dunes) {
+    const decor = ["dune", "stones", "slab", "cactus", "thornbush", "pillar-buried", "bones-pile", "dune", "stones"];
+    const r3 = seeded(4242);
+    const obst = world.MAP_OBSTACLES || [];
+    for (let i = 0; i < 46; i++) {
+      const x = 80 + r3() * (world.W - 160), y = 80 + r3() * (world.H - 160);
+      const k = decor[Math.floor(r3() * decor.length)];
+      const sz = (k === "dune" ? 170 : k === "cactus" || k === "thornbush" ? 70 : 90) * (0.8 + r3() * 0.4);
+      if (!farFromFort(x, y, 460) || obst.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + sz * 0.6)) continue;
+      const img = art(world, "prop-" + k);
+      if (!img) continue;
+      const h = sz * (img.height / img.width);
+      g.save();
+      g.translate(x, y);
+      if (r3() < 0.5) g.scale(-1, 1);
+      g.drawImage(img, -sz / 2, -h * 0.8, sz, h);
+      g.restore();
+    }
   }
 
   // 3) عشب الواحة حول المنطقة الآمنة (يتلاشى للخارج)
@@ -82,7 +153,9 @@ export function buildGroundCanvas(world, baseKey = "campaign", withOasis = true)
 export function drawWorldGround(world, ctx) {
   const key = world.mode === "battle_royale" ? "royale" : "campaign";
   const withOasis = key === "campaign";
-  const cacheKey = `${key}:${world.W}x${world.H}:${world.safeZone?.x}`;
+  // تُعاد البناء حين تصل صور جديدة (الأرضيات والزينة تُحمّل بعد بدء اللعب)
+  const loaded = ["ground-dunes", "ground-cracked", "ground-gravel", "prop-dune", "prop-cactus", "prop-stones"].map((k) => (art(world, k) ? 1 : 0)).join("");
+  const cacheKey = `${key}:${world.W}x${world.H}:${world.safeZone?.x}:${loaded}`;
   if (!world._groundCanvas || world._groundCanvasKey !== cacheKey) {
     const c = buildGroundCanvas(world, key, withOasis);
     if (!c) return false;
@@ -251,4 +324,86 @@ export function drawSafeFort(ctx, z, inside, t = Date.now(), part = "back") {
       inside ? "لا يمكن لأحد مهاجمتك هنا" : "ممنوع القتال داخل الأسوار", inside);
   }
   ctx.restore();
+}
+
+// ── 🪨 صخور ومعالم بصور صاحب المشروع ───────────────────────────────
+
+const ROCK_BY_SIZE = [
+  [95, ["mesa", "cliff"]],
+  [70, ["boulder", "rock-arch", "cliff"]],
+  [0, ["rock-cluster", "boulder", "stones"]],
+];
+
+/** يرسم عائقًا (صخرة أو معلمًا) بصورته؛ القاعدة على دائرة التصادم نفسها. false إن لم تُحمّل الصورة */
+export function drawObstacleArt(world, ctx, rock, i) {
+  let key, w;
+  if (rock.landmark) {
+    key = "lm-" + rock.landmark;
+    w = rock.r * (rock.landmark === "well" ? 3.6 : 3.4);
+  } else {
+    const opts = ROCK_BY_SIZE.find(([min]) => rock.r >= min)[1];
+    key = "prop-" + opts[i % opts.length];
+    w = rock.r * 2.5;
+  }
+  const img = art(world, key);
+  if (!img) return false;
+  const h = w * (img.height / img.width);
+  // ظل ناعم تحت القاعدة
+  ctx.save();
+  ctx.fillStyle = "rgba(60,35,10,0.18)";
+  ctx.beginPath();
+  ctx.ellipse(rock.x, rock.y + rock.r * 0.35, rock.r * 1.05, rock.r * 0.45, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (!rock.landmark && i % 2) { ctx.translate(rock.x * 2, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(img, rock.x - w / 2, rock.y + rock.r * 0.6 - h, w, h);
+  ctx.restore();
+  return true;
+}
+
+// ── 🏰 حصن واحة الأمان بصورة صاحب المشروع ─────────────────────────
+
+// نقطة مركز فناء الحصن في الصورة (878×780) ومقياس رسمها في العالم
+const FORT_ANCHOR = { x: 440, y: 430 };
+const FORT_SCALE = 0.8;
+
+/** حدود المعين على الأرض (خط متقطع متوهج يعرّف أين تبدأ الحماية) */
+function diamondPath(ctx, z, inset = 0) {
+  const cx = z.x + z.w / 2, cy = z.y + z.h / 2, hw = z.w / 2 - inset, hh = z.h / 2 - inset * (z.h / z.w);
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - hh); ctx.lineTo(cx + hw, cy); ctx.lineTo(cx, cy + hh); ctx.lineTo(cx - hw, cy); ctx.closePath();
+}
+
+/**
+ * يرسم الحصن بالصورة: part "back" = الحصن كاملًا + حدود الحماية تحت الكائنات،
+ * "front" = السور الأمامي وأبراجه فوق الكائنات + اللافتة. false إن لم تُحمّل الصورة.
+ */
+export function drawSafeFortArt(world, ctx, z, inside, t = Date.now(), part = "back") {
+  const fort = art(world, part === "back" ? "lm-fort" : "lm-fort-front");
+  if (!fort || z.shape !== "diamond") return false;
+  const cx = z.x + z.w / 2, cy = z.y + z.h / 2;
+  const w = fort.width * FORT_SCALE * (878 / fort.width), h = fort.height * FORT_SCALE * (878 / fort.width);
+  const s = w / 878;
+  const x = cx - FORT_ANCHOR.x * s, y = cy - FORT_ANCHOR.y * s;
+  const pulse = 0.5 + 0.5 * Math.sin(t / 600);
+  ctx.save();
+  if (part === "back") {
+    // هالة أرضية + حدود الحماية المتقطعة (تظهر خارج الأسوار عند البوابات)
+    diamondPath(ctx, z, -26);
+    ctx.fillStyle = inside ? `rgba(255,215,90,${0.10 + pulse * 0.05})` : `rgba(90,200,120,${0.08 + pulse * 0.04})`;
+    ctx.fill();
+    ctx.setLineDash([16, 10]);
+    ctx.lineDashOffset = -(t / 40);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = inside ? `rgba(255,215,80,${0.7 + pulse * 0.3})` : `rgba(80,210,120,${0.55 + pulse * 0.3})`;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.drawImage(fort, x, y, w, h);
+  } else {
+    ctx.drawImage(fort, x, y, w, h);
+    sign(ctx, cx, y + 6,
+      inside ? "🛡️ أنت في واحة الأمان" : "🛡️ واحة الأمان",
+      inside ? "لا يمكن لأحد مهاجمتك هنا" : "ممنوع القتال داخل الأسوار", inside);
+  }
+  ctx.restore();
+  return true;
 }

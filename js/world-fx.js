@@ -1,3 +1,4 @@
+import { drawObstacleArt } from "./world-ground.js";
 export function injectFxMethods(WorldMap) {
   WorldMap.prototype.updateSandParticles = function (dt) {
     for (const p of this.sandParticles) {
@@ -120,6 +121,8 @@ export function injectFxMethods(WorldMap) {
     if (!this._obstacleSprites) this._prerenderObstacleSprites();
     for (let i = 0; i < this.MAP_OBSTACLES.length; i++) {
       const rock = this.MAP_OBSTACLES[i];
+      // 🖼️ صورة صاحب المشروع (صخرة/معلم بمنظور 2.5D) إن حُمّلت، وإلا الرسم الإجرائي القديم
+      if (drawObstacleArt(this, ctx, rock, i)) continue;
       const sprite = this._obstacleSprites[i];
       if (!sprite) continue;
       ctx.drawImage(sprite.canvas, rock.x - sprite.offsetX, rock.y - sprite.offsetY);
