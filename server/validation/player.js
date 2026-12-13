@@ -167,30 +167,29 @@ function validateResourceDelta(existing, incoming, serverNow = Date.now()) {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-//  💎 رصيد الجواهر اليومي لما يمنحه العميل محليًا
-//  ما يمنحه الخادم (المهام، الإنجازات، الزعماء، الموسم...) يُضاف لسجل اللاعب في
-//  الخادم مباشرة فلا يظهر زيادةً في الحفظ. الزيادة التي تأتي من الحفظ وحده
-//  (خطوات البداية، تحديات الأنماط، غنائم الزعماء الملحميين) تُصرف من رصيد يمتلئ
-//  GEM_ALLOWANCE_MAX كل 24 ساعة. ما يتجاوز الرصيد يُقص ولا يُرفض الحفظ كله
-//  حتى لا يضيع تقدم اللاعب.
+//  💎 الجواهر ملك الخادم بالكامل
+//  كل منح الجواهر يتم على الخادم (قتل الوحوش وإسقاطاتها، قتلى الأنماط، خطواتك
+//  الأولى، المهام، الإنجازات، الزعماء، الموسم...) فيُضاف لسجل اللاعب مباشرة.
+//  لذلك الحفظ يقبل نقص الجواهر (إنفاق) ولا يقبل زيادتها إطلاقًا، والزيادة تُقص
+//  ولا يُرفض الحفظ كله حتى لا يضيع تقدم اللاعب. الاستثناء الوحيد: إعادة الميلاد
+//  (js/prestige.js) تبدأ اللاعب بجواهر لا تقل عن startGems لمستواها.
 // ═══════════════════════════════════════════════════════════════════
-const GEM_ALLOWANCE_MAX = 1500;
-const GEM_ALLOWANCE_REFILL_MS = 24 * 3600 * 1000;
+const GEM_ALLOWANCE_MAX = 0;
+// مطابق لـ startGems في PRESTIGE_BONUSES (js/prestige.js) — الفهرس = مستوى البرستيج الجديد - 1
+const PRESTIGE_START_GEMS = [25, 60, 120, 250, 500];
 
 function applyGemAllowance(existing, incoming, now = Date.now()) {
   const oldGems = Math.max(0, Number(existing.gems) || 0);
-  const prev = existing.gemAllowance;
-  let tokens = GEM_ALLOWANCE_MAX;
-  if (prev && typeof prev === "object" && Number.isFinite(prev.tokens) && Number.isFinite(prev.at)) {
-    const refill = (Math.max(0, now - prev.at) / GEM_ALLOWANCE_REFILL_MS) * GEM_ALLOWANCE_MAX;
-    tokens = Math.min(GEM_ALLOWANCE_MAX, Math.max(0, prev.tokens) + refill);
-  }
-  if (incoming.gems === undefined) return { gems: undefined, allowance: { tokens, at: now }, clamped: 0 };
+  const allowance = { tokens: 0, at: now };
+  if (incoming.gems === undefined) return { gems: undefined, allowance, clamped: 0 };
   const want = Math.max(0, Number(incoming.gems) || 0);
-  const gain = want - oldGems;
-  if (gain <= 0) return { gems: want, allowance: { tokens, at: now }, clamped: 0 };
-  const granted = Math.min(gain, Math.floor(tokens));
-  return { gems: oldGems + granted, allowance: { tokens: tokens - granted, at: now }, clamped: gain - granted };
+  if (want <= oldGems) return { gems: want, allowance, clamped: 0 };
+  if (incoming.prestigeLevel !== undefined && isValidPrestigeTransition(existing, incoming)) {
+    const floor = PRESTIGE_START_GEMS[Math.min(PRESTIGE_START_GEMS.length, incoming.prestigeLevel) - 1] || 0;
+    const target = Math.min(want, Math.max(oldGems, floor));
+    return { gems: target, allowance, clamped: want - target };
+  }
+  return { gems: oldGems, allowance, clamped: want - oldGems };
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -640,4 +639,4 @@ function validateArmyPowerChange(existing, incoming, elapsedSec) {
   return { ok: true };
 }
 
-module.exports = { sanitizePlayerData, PlayerSaveSchema, validateResourceDelta, applyGemAllowance, GEM_ALLOWANCE_MAX, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange, validateArmyChange, validateArmyPowerChange, validateInvestmentsChange, validateUpgradesAndResearchChange, PLAYER_MAX_LEVEL, OASIS_CAPTURE_DATA, LANDS_BUILDING_MAX_LEVEL, HERO_MAX_LEVEL };
+module.exports = { sanitizePlayerData, PlayerSaveSchema, validateResourceDelta, applyGemAllowance, GEM_ALLOWANCE_MAX, PRESTIGE_START_GEMS, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange, validateArmyChange, validateArmyPowerChange, validateInvestmentsChange, validateUpgradesAndResearchChange, PLAYER_MAX_LEVEL, OASIS_CAPTURE_DATA, LANDS_BUILDING_MAX_LEVEL, HERO_MAX_LEVEL };
