@@ -674,6 +674,12 @@ export class NetworkSync {
       case "raid_give_failed":
         if (w.store) w.store.set('notification', { text: msg.reason || "تعذّر", t: Date.now() });
         break;
+      // 🏆 مسابقة الأسبوع (js/ui/weekly-event-ui.js)
+      case "weekly_event_state":
+      case "weekly_event_ready":
+      case "weekly_event_claim_response":
+        if (typeof window !== "undefined") window._weeklyEventUI?.onMessage(msg);
+        break;
       // 🌱 حدث الأسبوع الأول (js/ui/newbie-ui.js)
       case "newbie_state":
       case "newbie_done":

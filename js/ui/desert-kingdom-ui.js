@@ -519,7 +519,7 @@ function hasQuestToClaim(ui) {
   return !!window._storyManager?.canCompleteChapter?.();
 }
 function hasActiveEvent(ui) {
-  return (ui.events?.getActiveEvents?.() || []).length > 0;
+  return (ui.events?.getActiveEvents?.() || []).length > 0 || !!globalThis._retentionUI?.summary?.weeklyClaimable;
 }
 
 // minLevel: الأيقونة تظهر حين تصبح مفيدة (فتح تدريجي) بدل 11 أيقونة من اليوم الأول.

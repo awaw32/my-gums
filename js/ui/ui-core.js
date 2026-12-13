@@ -1748,7 +1748,13 @@ export class GameUI {
           </div>
         </div>`
       : '';
-    list.innerHTML = activeHtml + nextHtml;
+    // 🏆 مسابقة الأسبوع (من الخادم) أعلى الصفحة، ثم مضاعفات الحدث المحلية
+    const we = window._weeklyEventUI;
+    list.innerHTML = (we ? `<div id="we-mini-box">${we.cardHtml()}</div>` : "") + activeHtml + nextHtml;
+    if (we && !list._weBound) {
+      list._weBound = true;
+      list.addEventListener("click", (e) => { if (e.target.closest("[data-we-open]")) window._weeklyEventUI?.open(); });
+    }
   }
 
   renderPrestige() {

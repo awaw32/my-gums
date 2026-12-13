@@ -189,6 +189,7 @@ const mailbox = createMailbox({
 });
 // 🏟️ ساحة المبارزة المصنّفة (دوريات أسبوعية، الجوائز عبر البريد)
 const { createArena } = require("./server/logic/arena");
+retentionHub.setMailbox(mailbox);
 const arena = createArena({ memStore, markDirty, mailbox });
 // 🚩 حشد القبيلة على الزعيم العالمي
 const { createRally } = require("./server/logic/rally");
