@@ -4,6 +4,7 @@ const { PLAYER_COLORS } = require("../config");
 const logger = require("../logger");
 const { captureException } = require("../sentry");
 const { resolveMonsterKill, simulatePvPFull, computeLoot, computeMonsterReward } = require("../logic/combatResolver");
+const { buildPvPOutcome, goldLoot } = require("../logic/pvpOutcome");
 const { recordEconomyEvent, getIdempotentResult, saveIdempotentResult } = require("../logic/economyAudit");
 const { sendPush } = require("../push");
 const { customAlphabet } = require("nanoid");
@@ -827,53 +828,41 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const loserN = won ? targetName : username;
         const winnerData = memStore.get(winnerName);
         const loserData = memStore.get(loserN);
+        // 🪙 ذهب الغنيمة يُؤخذ من ذهب الخاسر (لا يُطبع من العدم)
+        const goldGain = goldLoot(winnerGain, loserData?.gold);
         if (winnerData) {
           winnerData.cash = (winnerData.cash || 0) + winnerGain;
+          winnerData.gold = (winnerData.gold || 0) + goldGain;
           memStore.set(winnerName, winnerData);
           markDirty(winnerName);
-          recordEconomyEvent({ username: winnerName, action: "pvp_win", deltas: { cash: winnerGain } });
+          recordEconomyEvent({ username: winnerName, action: "pvp_win", deltas: { cash: winnerGain, gold: goldGain } });
           retention?.onEvent(winnerName, "pvp_win");
         }
         if (loserData) {
           loserData.cash = Math.max(0, (loserData.cash || 0) - loserLoss);
+          loserData.gold = Math.max(0, (loserData.gold || 0) - goldGain);
           memStore.set(loserN, loserData);
           markDirty(loserN);
         }
 
-        // رسالة موحّدة غير ملتبسة لكل طرف: cashDelta موقّع (موجب = ربح، سالب = خسارة)
+        // ⚔️ نتيجة كاملة لكل طرف: الفائز، الجولات، الجنود الساقطون، الضرر، الغنائم والخسائر
+        const outcome = buildPvPOutcome({ battle, attackerPower: c.army_power || 0, defenderPower: tc.army_power || 0, cashGain: winnerGain, cashLoss: loserLoss, goldGain });
         if (tc.ws.readyState === 1) {
-          tc.ws.send(JSON.stringify({
-            type: "pvp_result",
-            opponent: username,
-            won: !won,
-            cashDelta: won ? -loserLoss : winnerGain,
-            myPower: c.army_power || 0,
-          }));
+          tc.ws.send(JSON.stringify({ type: "pvp_result", opponent: username, side: "defense", ...outcome.defender }));
         }
         if (c.ws.readyState === 1) {
-          c.ws.send(JSON.stringify({
-            type: "pvp_result",
-            opponent: targetName,
-            won,
-            cashDelta: won ? winnerGain : -loserLoss,
-            myPower: 0,
-          }));
+          c.ws.send(JSON.stringify({ type: "pvp_result", opponent: targetName, side: "attack", ...outcome.attacker }));
         }
-        // 📬 تقرير المعركة في بريد الطرفين (القوتان، الجولات، ما بقي من الجيش، النقد)
+        // 📬 تقرير المعركة في بريد الطرفين
         if (mailbox) {
-          const aPow = c.army_power || 0;
-          const dPow = tc.army_power || 0;
-          const aMax = Math.max(1, battle.attackerHpStart || 1);
-          const dMax = Math.max(1, battle.defenderHpStart || 1);
-          const aLeft = (battle.attackerHpRemaining / aMax) * 100;
-          const dLeft = (battle.defenderHpRemaining / dMax) * 100;
           try {
-            mailbox.send(username, pvpReport({ side: "attack", opponent: targetName, won, myPower: aPow, enemyPower: dPow, cashDelta: won ? winnerGain : -loserLoss, rounds: battle.rounds, myHpLeftPct: aLeft, enemyHpLeftPct: dLeft }));
-            mailbox.send(targetName, pvpReport({ side: "defense", opponent: username, won: !won, myPower: dPow, enemyPower: aPow, cashDelta: won ? -loserLoss : winnerGain, rounds: battle.rounds, myHpLeftPct: dLeft, enemyHpLeftPct: aLeft }));
+            mailbox.send(username, pvpReport({ side: "attack", opponent: targetName, ...outcome.attacker }));
+            mailbox.send(targetName, pvpReport({ side: "defense", opponent: username, ...outcome.defender }));
           } catch (e) { logger.warn?.("pvp report mail failed", e?.message); }
         }
-        if (won) {
-          const despawnMsg = JSON.stringify({ type: "player_despawn", username: targetName });
+        // الخاسر (مهاجمًا أو مدافعًا) يعود لقريته فيختفي من خرائط الآخرين
+        {
+          const despawnMsg = JSON.stringify({ type: "player_despawn", username: loserN });
           worldClients.forEach((cl) => { if (cl.ws.readyState === 1) cl.ws.send(despawnMsg); });
         }
         // إشعار Push إضافي (لا يستبدل رسائل WS أعلاه) للطرف الخاسر

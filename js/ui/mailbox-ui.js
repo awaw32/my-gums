@@ -4,6 +4,7 @@
 //  والعميل يضيف ما منحه الخادم بالأرقام نفسها (applyGrant) ليتطابق الحفظ.
 // ═══════════════════════════════════════════════════════════════════
 
+import { battleStatsHtml } from "./pvp-result.js";
 import { escapeHtml } from "../dom-utils.js";
 import { bundleText } from "./retention-ui.js";
 import { openPlayerCard } from "./social-ui.js";
@@ -84,6 +85,7 @@ function reportHtml(r) {
       <div class="mb-rep-line">⏱️ ${fmt(r.rounds)} جولة · ${r.arena
         ? `🏟️ <span dir="ltr">${(r.pointsDelta || 0) >= 0 ? "+" : ""}${fmt(r.pointsDelta)}</span> نقطة في الساحة`
         : `💵 <span dir="ltr">${cash >= 0 ? `+${fmt(cash)}` : `−${fmt(-cash)}`}</span>`}</div>
+      ${!r.arena && r.troops ? battleStatsHtml(r) : ""}
       <div class="mb-acts">
         ${r.arena
           ? `<button type="button" class="mb-btn ${revenge ? "red" : ""}" data-act="arena">🏟️ إلى الساحة</button>`

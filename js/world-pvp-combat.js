@@ -2,6 +2,7 @@ import { computePvPDamage, computePlayerMaxHp, computePlayerDamage } from "./com
 import { kickAttack, kickHit } from "./combat/entity-motion.js";
 import { playChargeCry } from "./combat/remote-army.js";
 import { spawnPvPParticles, updatePvPParticles, drawPvPParticles, spawnHitEffect } from "./combat/combat-effects.js";
+import { showPvPResult } from "./ui/pvp-result.js";
 
 // مطابق لـ PVP_ARMY_HP_FACTOR في server/logic/combatResolver.js: الجيش يحمل الضربات
 // فتستمر المعركة المتكافئة ~5 جولات (≈4 ثوانٍ مرئية) بدل الحسم من الضربة الأولى
@@ -165,6 +166,44 @@ export function injectPvPCombatMethods(WorldMap) {
         return;
       }
     }
+  };
+
+  /**
+   * ⚔️ نتيجة الخادم الرسمية (pvp_result) للمهاجم والمدافع: مرآة لما طبّقه الخادم على
+   * الرصيد، عقوبة القوة المؤقتة للخاسر، وبطاقة النتيجة الكاملة. تُستدعى مرة لكل معركة.
+   */
+  WorldMap.prototype._applyPvPResult = function (msg) {
+    if (!msg) return;
+    const key = `${msg.opponent}|${msg.side}|${msg.rounds}|${msg.cashDelta}`;
+    if (this._lastPvPResultKey === key && performance.now() - (this._lastPvPResultAt || 0) < 5000) return;
+    this._lastPvPResultKey = key;
+    this._lastPvPResultAt = performance.now();
+    const res = this.economy?.resources;
+    if (res) {
+      // الخادم أضاف/خصم هذا من سجل اللاعب فعلًا: نطابقه هنا بلا مضاعفات addRaw المحلية
+      for (const [k, d] of [["cash", msg.cashDelta], ["gold", msg.goldDelta]]) {
+        const v = Math.floor(Number(d) || 0);
+        if (v && res[k] !== undefined) res[k] = Math.max(0, (Number(res[k]) || 0) + v);
+      }
+    }
+    if (msg.won) {
+      this.sessionStats.pvpWins = (this.sessionStats.pvpWins || 0) + 1;
+      this._onPvPWin?.();
+    } else {
+      if (this.economy && msg.powerPenaltyPct) {
+        this.economy.pvpPenalty = Math.max(0.1, (this.economy.pvpPenalty || 1) * (1 - msg.powerPenaltyPct / 100));
+      }
+      this._pvpProtectionTimer = 30;
+      this._pvpDefeatShown = true;
+      this._isPvPEngaged = false;
+      this._pvpAttackTarget = null;
+      if (this.leader) this.leader.hp = 0;
+      this._onPvPLose?.();
+    }
+    const cash = Math.floor(Number(msg.cashDelta) || 0);
+    this._ui?.logCombat?.(msg.won ? "win" : "lose", `${msg.won ? "⚔️ انتصرت على" : "💥 هُزمت أمام"} ${msg.opponent} | ${cash >= 0 ? "+" : ""}${cash} 💵`);
+    if (typeof window !== "undefined") window._markDirty?.();
+    showPvPResult(msg, { onReturn: () => this._onPvPReturn?.() });
   };
 
   WorldMap.prototype._checkPvPEscape = function (target) {

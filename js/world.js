@@ -540,134 +540,27 @@ export class WorldMap {
       return;
     }
 
-    const won = iWon !== undefined ? iWon : false;
-    const myPower = this.economy ? this.economy.power : 5000;
-    const theirPower = tgt.army_power || 5000;
-    const myMaxHp = this.leader.maxHp || 120;
-    const myCurHp = Math.max(0, this.leader.hp);
-
-    const myEffective = Math.floor(myPower * Math.max(0, myCurHp / myMaxHp));
-
-    const enemyStats = this.estimateEnemyStats(tgt);
-    let cashLost = 0;
-    let reward = 0;
-
-    if (won) {
-      reward = Math.max(10, Math.floor(theirPower * 0.05));
-      let goldReward = Math.floor(reward * 0.2);
-      if (this._events) {
-        const pvpMult = this._events.getMult("mult_pvp");
-        if (pvpMult > 1) { reward = Math.floor(reward * pvpMult); goldReward = Math.floor(goldReward * pvpMult); }
-      }
-
-      if (this.economy) {
-        this.economy.addRaw("cash", reward);
-        this.economy.addRaw("gold", goldReward);
-      }
-
-      this.worldFx.push({
-        x: this.leader.x, y: this.leader.y,
-        text: `⚔️ انتصرت على ${tgt.username}! +${reward} 💵 +${goldReward} 🪙`,
-        color: "#4cd964", life: 2.5, maxLife: 2.5
-      });
-      if (this.store) {
-        this.store.set('notification', {
-          text: `⚔️ انتصرت على ${tgt.username}! +${reward} 💵`,
-          t: Date.now()
-        });
-      }
-      if (this._onPvPWin) this._onPvPWin();
-      this.sessionStats.pvpWins++;
-      if (this._ui && this._ui.logCombat) this._ui.logCombat('win', `⚔️ انتصرت على ${tgt.username} | +${reward} 💵 +${Math.floor(reward * 0.2)} 🪙`);
-    } else {
-      this.worldFx.push({
-        x: this.leader.x, y: this.leader.y,
-        text: `💥 هُزمت أمام ${tgt.username}!`,
-        color: "#ff4444", life: 2.5, maxLife: 2.5
-      });
+    // ⚔️ المعركة المرئية انتهت. النتيجة والغنائم والخسائر يحسمها الخادم ويطبقها على
+    // الطرفين (resolve_pvp ← pvp_result)، والعميل يعرضها فقط في _applyPvPResult
+    // (js/world-pvp-combat.js). لا أرقام متفائلة محلية ولا حفظ فوري قد يسبق رد الخادم.
+    const won = !!iWon;
+    this.worldFx.push({
+      x: this.leader.x, y: this.leader.y,
+      text: won ? `⚔️ انتصرت على ${tgt.username}!` : `💥 هُزمت أمام ${tgt.username}!`,
+      color: won ? "#4cd964" : "#ff4444", life: 2.5, maxLife: 2.5
+    });
+    if (!won) {
       this.leader.hp = 0;
-
-      // خسارة 5% من الرصيد الكلي — توازن: يخسر المهزوم من ماله الحقيقي
-      const myCash = this.economy?.cash || 0;
-      cashLost = Math.min(Math.max(10, Math.floor(myCash * 0.05)), myCash);
-      if (cashLost > 0 && this.economy) {
-        this.economy.addRaw("cash", -cashLost);
-      }
-
-      // خسارة 10% من القوة — عقوبة PvP مستقلة (pvpPenalty) عن مضاعف دخل العناصر:
-      // كانت تُخصم من economy.multiplier نفسه، فتمحوها جوهرة القوة وتضخّمها معًا
-      if (this.economy) {
-        this.economy.pvpPenalty = Math.max(0.1, (this.economy.pvpPenalty || 1) * 0.9);
-      }
-
-      // حماية لمدة 30 ثانية بعد الموت — لا يمكن مهاجمتك
-      this._pvpProtectionTimer = 30;
-
-      this._pvpDefeatShown = true;
-      this._showPvPDefeat(
-        tgt.username,
-        theirPower,
-        cashLost,
-        Math.floor(myPower * 0.1),
-        enemyStats.maxHp,
-        enemyStats.damage
-      );
-      if (this._onPvPLose) this._onPvPLose();
-      if (this._ui && this._ui.logCombat) this._ui.logCombat('lose', `💥 هُزمت أمام ${tgt.username} | خسرت ${cashLost} 💵`);
+      this._pvpDefeatShown = true; // لا تظهر شاشة «هُزم جيشك» العامة فوق بطاقة النتيجة
     }
-
-    // 🛡️ نتيجة السيرفر (simulatePvPFull) هي المرجع الرسمي — نخزّن ما طبّقناه محلياً
-    // بشكل متفائل كي نستطيع مصالحته مع رد الخادم في pvp_result (network-sync.js)
-    this._pendingPvPRecon = {
-      opponent: tgt.username,
-      cashApplied: won ? reward : -cashLost,
-      powerMultApplied: won ? 1 : 0.9,
-      ts: Date.now(),
-    };
-
     if (serverResult) {
-      // الخادم حسم المعركة مسبقًا (أُرسل resolve_pvp عند بدء الاشتباك): نمرر نتيجته
-      // للمعالج المعتاد فيصالح ما طُبّق محليًا دون إرسال ثانٍ يُحسب مرتين
       const replay = { ...serverResult, _replayed: true };
       setTimeout(() => this.netSync?._handleMessage?.(replay), 0);
     } else {
-      this._sendWS({
-        type: "resolve_pvp",
-        target: tgt.username,
-        myPower: myEffective,
-      });
+      const myPower = this.economy ? this.economy.power : 5000;
+      const ratio = Math.max(0, (this.leader.hp || 0) / (this.leader.maxHp || 120));
+      this._sendWS({ type: "resolve_pvp", target: tgt.username, myPower: Math.floor(myPower * ratio) });
     }
-
-    const newArmyPower = this.economy ? Math.max(500, Math.floor((this.economy.power || 5000))) : 5000;
-    try {
-      const endpoint = `/api/players/${encodeURIComponent(this.username)}`;
-      const payload = {
-        cash: this.economy?.cash || 0,
-        gems: this.economy?.gems || 0,
-        gold: this.economy?.gold || 0,
-        hammers: this.economy?.hammers || 0,
-        scrolls: this.economy?.scrolls || 0,
-        army_power: newArmyPower,
-        unitLevel: this.army?.unitLevel || 1,
-        weapons: this.army?.weapons?.map(w => ({ id: w.id, starLevel: w.starLevel || 1, gemLevel: w.gemLevel || 1 })) || [],
-        buildings: this.economy?.buildings || {},
-        research: this.economy?.research || {},
-        last_active: Date.now()
-      };
-      if (typeof window !== "undefined" && window._networkManager) {
-        window._networkManager.post(endpoint, payload, { timeout: 5000, retries: 1 }).catch(() => { });
-      } else {
-        const hdrs = { "Content-Type": "application/json" };
-        const tok = (typeof window !== "undefined" && window._networkManager?.getAccessToken?.()) || null;
-        if (tok) hdrs["Authorization"] = `Bearer ${tok}`;
-        fetch(`${this.apiBase}${endpoint}`, {
-          method: "POST",
-          credentials: this.apiBase ? "include" : "same-origin",
-          headers: hdrs,
-          body: JSON.stringify(payload)
-        });
-      }
-    } catch (err) { if (import.meta.env?.DEV) console.warn("⚠️ [MP] فشل إرسال نتيجة الهجوم:", err.message); }
 
     this._pvpAttackTarget = null;
     this._isPvPEngaged = false;

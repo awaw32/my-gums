@@ -145,6 +145,26 @@ describe('⚔️ القتال بين اللاعبين', () => {
     }
   });
 
+  it('الطرفان يتلقيان نتيجة كاملة (قتلى وضرر وغنائم)، والذهب ينتقل من الخاسر للفائز', () => {
+    const { handle, memStore } = makeEnv({
+      strong: { username: 'strong', army_power: 900000, cash: 100, gold: 100 },
+      weak: { username: 'weak', army_power: 5000, cash: 20000, gold: 5000 },
+    });
+    const a = join(handle, 'strong', 500, 500);
+    const d = join(handle, 'weak', 520, 500);
+    a.send({ type: 'resolve_pvp', target: 'weak' });
+    const ra = a.received.find(m => m.type === 'pvp_result');
+    const rd = d.received.find(m => m.type === 'pvp_result');
+    expect(ra).toMatchObject({ side: 'attack', won: true, enemyFallen: 8 });
+    expect(rd).toMatchObject({ side: 'defense', won: false, myFallen: 8, powerPenaltyPct: 10 });
+    expect(ra.cashDelta).toBe(-rd.cashDelta);
+    expect(ra.goldDelta).toBe(-rd.goldDelta);
+    expect(ra.goldDelta).toBeGreaterThan(0);
+    expect(memStore.get('strong').gold).toBe(100 + ra.goldDelta);
+    expect(memStore.get('weak').gold).toBe(5000 - ra.goldDelta);
+    expect(a.received.some(m => m.type === 'player_despawn' && m.username === 'weak')).toBe(true);
+  });
+
   it('إشعار الهجوم لا يصل لخصم بعيد', () => {
     const { handle } = makeEnv();
     const a = join(handle, 'far_atk', 200, 200);

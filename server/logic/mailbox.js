@@ -240,7 +240,8 @@ function createMailbox({ memStore, markDirty = () => {}, stateStore = null, now 
 }
 
 /** تقرير معركة PvP من منظور أحد الطرفين */
-function pvpReport({ side, opponent, won, myPower, enemyPower, cashDelta, rounds, myHpLeftPct, enemyHpLeftPct }) {
+function pvpReport({ side, opponent, won, myPower, enemyPower, cashDelta, rounds, myHpLeftPct, enemyHpLeftPct, goldDelta = 0, troops = 0, myFallen = 0, enemyFallen = 0, damageDealt = 0, damageTaken = 0, powerPenaltyPct = 0 }) {
+  const n = (v) => Math.max(0, Math.floor(Number(v) || 0));
   const r = {
     side: side === "defense" ? "defense" : "attack",
     opponent: clip(opponent, 30),
@@ -251,6 +252,13 @@ function pvpReport({ side, opponent, won, myPower, enemyPower, cashDelta, rounds
     rounds: Math.max(0, Math.floor(Number(rounds) || 0)),
     myHpLeftPct: Math.max(0, Math.min(100, Math.round(Number(myHpLeftPct) || 0))),
     enemyHpLeftPct: Math.max(0, Math.min(100, Math.round(Number(enemyHpLeftPct) || 0))),
+    goldDelta: Math.floor(Number(goldDelta) || 0),
+    troops: Math.min(50, n(troops)),
+    myFallen: Math.min(50, n(myFallen)),
+    enemyFallen: Math.min(50, n(enemyFallen)),
+    damageDealt: n(damageDealt),
+    damageTaken: n(damageTaken),
+    powerPenaltyPct: Math.min(100, n(powerPenaltyPct)),
   };
   const title = r.side === "attack"
     ? (r.won ? `انتصرت على ${r.opponent}` : `هُزمت أمام ${r.opponent}`)

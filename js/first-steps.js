@@ -25,7 +25,10 @@ export class FirstStepsManager {
   /** رد الخادم: أضف ما منحه فعلًا */
   applyServerGrant(msg) {
     if (!msg?.ok || !msg.granted) return;
-    for (const [k, v] of Object.entries(msg.granted)) if (v > 0) this.economy?.addRaw(k, v);
+    const res = this.economy?.resources;
+    if (!res) return;
+    // مرآة لما أضافه الخادم فعلًا (بلا مضاعفات addRaw المحلية)
+    for (const [k, v] of Object.entries(msg.granted)) if (v > 0 && res[k] !== undefined) res[k] = (Number(res[k]) || 0) + v;
   }
 
   get done() { return this.stepIndex >= FIRST_STEPS.length; }
