@@ -51,7 +51,7 @@ import { formatNumber, POWER_SCALE_K } from "./economy.js";
 import { computeKillXp } from "./progression.js";
 import { KingdomBuildings, KINGDOM_BUILDING_DEFS } from "./kingdom-buildings.js";
 import { Investments } from "./investments.js";
-import { rollHuntLoot, rollGemScrollDrops, rollBossLoot, applyLootToEconomy, formatLootText } from "./loot.js";
+import { rollHuntLoot, applyLootToEconomy } from "./loot.js";
 import { VoiceChat } from "./voice-chat.js";
 
 const API_BASE = ""; // سيرفر اللعبة يخدم الـ API والواجهة من نفس المنفذ
@@ -613,7 +613,7 @@ async function init() {
   // ساعات اللعب، ويجعل المطرقة/الجوهرة/المخطوطة «مجانية» فلا قيمة لها)
   if (!hasSavedData) {
     economy.addRaw("cash", 350);
-    economy.addRaw("gems", 20);
+    // 💎 جواهر الترحيب (20) يمنحها الخادم عند التسجيل — الحفظ لا يرفع الجواهر
     economy.addRaw("gold", 150);
     economy.addRaw("hammers", 3);
     economy.addRaw("scrolls", 3);
@@ -729,6 +729,7 @@ async function init() {
     throw err;
   }
   // 🧭 ربط الضغط على بانر "خطواتك الأولى" بالتنقل الفعلي لمكان تنفيذ كل مهمة
+  firstSteps._send = (obj) => world._sendWS?.(obj);
   firstSteps._onGoto = (stepId) => {
     if (stepId === "equip") {
       ui.showScreen("promotion");
@@ -1422,18 +1423,13 @@ async function init() {
     hero.addXp(Math.round(killXp * 0.6));
     economy.addXp(killXp);
     window._firstSteps?.notify('kill');
-    // 🎁 غنائم الصيد + الجواهر/المخطوطات (loot.js) — كانت مواد بلا أي مصدر
-    const huntLoot = rollHuntLoot(_monster?.enemyId);
-    const gemScrolls = rollGemScrollDrops(_monster?.enemyId, researchTree ? researchTree.getEffects() : null);
-    applyLootToEconomy(economy, { ...huntLoot, ...gemScrolls });
-    if (gemScrolls.gems || gemScrolls.scrolls) {
-      ui.showNotification(`🎁 ${formatLootText(gemScrolls)}`);
-    }
-    // 🐉 زعيم حملة محلي: غنائمه من جدول الزعماء + تسجيل هزيمته للفصل
+    // 🎁 غنائم الصيد (جلود/نحاس/أعشاب). الجواهر والمخطوطات وغنائم الزعماء يرميها
+    // الخادم (monster_killed على الخريطة، pve_kills في الأنماط) ويرسلها في الرد
+    applyLootToEconomy(economy, rollHuntLoot(_monster?.enemyId));
+    if (world._activeMode) world._queueModeKill?.();
+    // 🐉 زعيم حملة: تسجيل هزيمته للفصل
     if (isBoss && _monster?.enemyId) {
-      const bossLoot = rollBossLoot(_monster.enemyId);
-      applyLootToEconomy(economy, bossLoot);
-      ui.showNotification(`🏆 هزمت ${_monster.name}! ${formatLootText(bossLoot)}`);
+      ui.showNotification(`🏆 هزمت ${_monster.name}!`);
       audio.playSound('levelup');
       const chapter = storyManager.markBossDefeated(_monster.enemyId);
       if (chapter) ui.showNotification(`📖 الفصل ${chapter.id} صار قابلًا للإكمال — افتح المهام واضغط «أكمل الفصل»`);

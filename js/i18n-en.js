@@ -3612,4 +3612,5 @@ export default {
   "هدية الشيوخ اليومية": "Daily elders' gift",
   "وجمعت": "and you collected",
   "هذه جائزة مرتبتك": "Here is your rank reward",
+  "وحش على الخريطة أو في نمط": "Monster on the map or in a mode",
 };

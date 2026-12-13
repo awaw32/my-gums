@@ -526,6 +526,9 @@ export class NetworkSync {
           // 📜💎 مخطوطات وجواهر الوحش/الزعيم — يحسمها الخادم (computeMonsterReward)
           if (loot.gems > 0) w.economy.addRaw('gems', loot.gems);
           if (loot.scrolls > 0) w.economy.addRaw('scrolls', loot.scrolls);
+          if ((loot.gems > 0 || loot.scrolls > 0) && !msg.bossLoot && w.store) {
+            w.store.set('notification', { text: `🎁 ${loot.gems > 0 ? `+${loot.gems} 💎 ` : ''}${loot.scrolls > 0 ? `+${loot.scrolls} 📜` : ''}`.trim(), t: Date.now() });
+          }
           if (w.createDrop && mon) w.createDrop(mon.x, mon.y, loot.cash, loot.gold);
           if (msg.bossLoot) {
             const bl = msg.bossLoot;
@@ -673,6 +676,14 @@ export class NetworkSync {
       case "raid_attack_failed":
       case "raid_give_failed":
         if (w.store) w.store.set('notification', { text: msg.reason || "تعذّر", t: Date.now() });
+        break;
+      // ⚔️ قتلى الأنماط وإسقاطاتها من الخادم (js/world-modes.js)
+      case "pve_kills_ack":
+        w._handleModeKillsAck?.(msg);
+        break;
+      // 🧭 مكافأة «خطواتك الأولى» من الخادم
+      case "first_step_claim_response":
+        if (typeof window !== "undefined") window._firstSteps?.applyServerGrant(msg);
         break;
       // 🏆 مسابقة الأسبوع (js/ui/weekly-event-ui.js)
       case "weekly_event_state":

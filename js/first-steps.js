@@ -22,6 +22,12 @@ export class FirstStepsManager {
     this._load();
   }
 
+  /** رد الخادم: أضف ما منحه فعلًا */
+  applyServerGrant(msg) {
+    if (!msg?.ok || !msg.granted) return;
+    for (const [k, v] of Object.entries(msg.granted)) if (v > 0) this.economy?.addRaw(k, v);
+  }
+
   get done() { return this.stepIndex >= FIRST_STEPS.length; }
   get current() { return this.done ? null : FIRST_STEPS[this.stepIndex]; }
 
@@ -40,9 +46,9 @@ export class FirstStepsManager {
   async notify(actionId) {
     const step = this.current;
     if (!step || step.id !== actionId) return;
-    // منح المكافأة
-    if (step.reward.cash) this.economy?.addRaw("cash", step.reward.cash);
-    if (step.reward.gems) this.economy?.addRaw("gems", step.reward.gems);
+    // 💎 المكافأة يمنحها الخادم (server/logic/serverGems.js) مرة لكل حساب، والرد
+    // first_step_claim_response يضيفها هنا عبر applyServerGrant
+    this._send?.({ type: "first_step_claim", id: step.id });
     this.stepIndex++;
     this._save();
     // احتفال

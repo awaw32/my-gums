@@ -58,8 +58,9 @@ const { pvpReport } = require("../logic/mailbox");
 const { createBrMatches } = require("../logic/brMatch");
 const { createVoiceRooms } = require("../logic/voiceSignal");
 const { startResearch, finishResearchNow, settleResearch, researchState } = require("../db/research");
+const { rollKillDrops, claimFirstStep } = require("../logic/serverGems");
 
-function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null, allianceHelp = null }) {
+function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null, allianceHelp = null, modeKills = null }) {
 
   // مباريات المعركة الملكية النشطة: username → { matchId, startedAt } (من الخادم فقط)
   const activeBrMatches = new Map();
@@ -680,6 +681,10 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             mon.alive = false;
             mon.respawnTimer = 25;
             const loot = computeMonsterReward(mon, c);
+            // 💎📜 فرصة جوهرة/مخطوطة لكل وحش — كانت تُرمى على العميل (js/loot.js)
+            const drop = rollKillDrops(memStore.get(username));
+            loot.gems = (loot.gems || 0) + drop.gems;
+            loot.scrolls = (loot.scrolls || 0) + drop.scrolls;
             // 🛡️ تطبيق مكافآت القتل على الخادم — بدون هذا لا توجد مكافآت حقيقية
             const pData = memStore.get(username);
             if (pData) {
@@ -1423,6 +1428,18 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         coopHorde.markDown(username);
       } else if (msg.type === "coop_horde_leave" && username) {
         coopLeave(username);
+      } else if (msg.type === "pve_kills" && username && modeKills) {
+        // ⚔️ قتلى الأنماط يعدّها الخادم ويرمي إسقاطاتها بنفسه
+        const run = worldClients.get(username)?._modeRun;
+        const r = modeKills.record(username, run, String(msg.mode || ""), msg.n);
+        if (r.accepted) retention?.onEvent(username, "mode_kill", { times: r.accepted });
+        if (r.granted && ws.readyState === 1) ws.send(JSON.stringify({ type: "pve_kills_ack", granted: r.granted, total: r.total }));
+      } else if (msg.type === "first_step_claim" && username) {
+        // 🧭 مكافآت «خطواتك الأولى» من الخادم مرة لكل حساب وبالترتيب
+        const pData = memStore.get(username);
+        const r = claimFirstStep(pData, typeof msg.id === "string" ? msg.id.slice(0, 12) : "");
+        if (r.ok) { memStore.set(username, pData); markDirty(username); recordEconomyEvent({ username, action: "first_step", deltas: r.granted, requestId: null }); }
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "first_step_claim_response", ...r }));
       } else if (msg.type === "pve_run_start" && username && pveModeRewards) {
         // ⏱️ جولة جديدة (أول دخول أو «العب مجددًا» داخل النمط نفسه)
         const c = worldClients.get(username);

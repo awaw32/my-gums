@@ -162,7 +162,9 @@ const battleRoyaleRewards = createBattleRoyaleRewards({ memStore, getDefaultPlay
 // 🛡️ مكافآت أوضاع PvE الفردية (Horde/Cave/Extraction) + غارات التحالف —
 // حد أقصى يومي سيرفري (الأوضاع نفسها تبقى محاكاة عميلية)
 const { createPveModeRewards } = require("./server/logic/pveModeRewards");
-const pveModeRewards = createPveModeRewards({ memStore, getDefaultPlayer, markDirty });
+const { createModeKills } = require("./server/logic/serverGems");
+const modeKills = createModeKills({ memStore, markDirty });
+const pveModeRewards = createPveModeRewards({ memStore, getDefaultPlayer, markDirty, killsToday: modeKills.killsToday });
 
 // 🛡️ مكافآت الإنجازات (59 إنجازاً) — استلام واحد لكل id + سقف كلي مطابق لأقصى
 // ما هو ممكن فعلياً (شروط الإنجاز نفسها تبقى محسوبة على العميل)
@@ -225,7 +227,7 @@ const handleWorldConnection = createWorldHandler({
   applyBuildingUpgrade, BUILDING_DEFS, sanitizePlayerData,
   warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager,
   cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards,
-  retention: retentionHub, playerIds, friends, mailbox, arena, rally, allianceHelp,
+  retention: retentionHub, playerIds, friends, mailbox, arena, rally, allianceHelp, modeKills,
 });
 
 // 🔔 تذكير دوري بالهدية المجانية للاعبين غير المتصلين — no-op بلا مفاتيح VAPID

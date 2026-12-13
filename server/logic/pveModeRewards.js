@@ -142,6 +142,8 @@ const MODE_CHALLENGES = {
   cave_rare_1: { gold: 600, gems: 10 },
 };
 const MAX_CHALLENGES_PER_DAY = 3;
+// تحديات القتل يتحقق منها الخادم بقتلى اليوم التي عدّها هو (serverGems.createModeKills)
+const CHALLENGE_KILL_REQ = { horde_kills_40: { mode: "horde", n: 40 } };
 
 // ⚔️ موسم الحرب القديم (دُمج في تذكرة الموسم season-pass.js): لم تعد نقاطه تُجمع،
 // وتبقى مراحله هنا فقط لتسوية من بلغ مرحلة ولم يستلمها (settleWarSeason).
@@ -398,6 +400,10 @@ function createPveModeRewards(deps) {
     if (!Array.isArray(state.challenges)) state.challenges = [];
     if (state.challenges.includes(challengeId)) return { ok: false, reason: "already_claimed", challengeId };
     if (state.challenges.length >= MAX_CHALLENGES_PER_DAY) return { ok: false, reason: "daily_cap_reached", challengeId };
+    const killReq = CHALLENGE_KILL_REQ[challengeId];
+    if (killReq && typeof deps.killsToday === "function" && deps.killsToday(pData, killReq.mode) < killReq.n) {
+      return { ok: false, reason: "kills_not_verified", challengeId };
+    }
     for (const [res, amt] of Object.entries(reward)) pData[res] = (pData[res] || 0) + amt;
     state.challenges.push(challengeId);
     pData.pveDailyRewards = state;
@@ -432,4 +438,4 @@ function createPveModeRewards(deps) {
   return { isTimedMode, claimModeReward, claimAllianceRaidReward, claimChest, claimChallenge, settleWarSeason };
 }
 
-module.exports = { createPveModeRewards, rollRareChest, RARE_CHEST_DAILY_MAX, runPlausibility, WAR_SEASON_TIERS, rollChestReward, recordModeBest, MODE_BEST_FIELD, MODE_CHALLENGES, MODE_LIMITS, DAILY_CAPS, ALLIANCE_RAID_REWARDS, CHEST_DAILY_LIMITS };
+module.exports = { createPveModeRewards, rollRareChest, RARE_CHEST_DAILY_MAX, runPlausibility, WAR_SEASON_TIERS, rollChestReward, recordModeBest, MODE_BEST_FIELD, MODE_CHALLENGES, CHALLENGE_KILL_REQ, MODE_LIMITS, DAILY_CAPS, ALLIANCE_RAID_REWARDS, CHEST_DAILY_LIMITS };

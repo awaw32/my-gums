@@ -10,7 +10,8 @@ const { sanitizePlayerData } = require("../validation/player");
  * لكن قبولها كان يسمح بإرجاع تاريخ آخر استلام يومي لاستلامه مرارًا، أو ادعاء
  * فتح المسار المميز وامتلاك أشكال لم تُفتح.
  */
-const SERVER_OWNED_SAVE_KEYS = new Set(["dailyLogin", "seasonPass", "cosmetics", "pid", "friends", "friendIn", "friendOut", "goldExchange", "allianceRaidLastAt", "gemAllowance", "mail", "mailBcastAt", "arena", "allianceHelp", "newbie", "weeklyEvent"]);
+const WELCOME_GEMS = 20;
+const SERVER_OWNED_SAVE_KEYS = new Set(["dailyLogin", "seasonPass", "cosmetics", "pid", "friends", "friendIn", "friendOut", "goldExchange", "allianceRaidLastAt", "gemAllowance", "mail", "mailBcastAt", "arena", "allianceHelp", "newbie", "weeklyEvent", "firstSteps", "modeKillsDaily"]);
 const { recordEconomyEvent, getIdempotentResult, saveIdempotentResult } = require("../logic/economyAudit");
 const { computeServerOfflineRewards } = require("../logic/offlineRewards");
 const { buyInvestment, collectInvestments, upgradeTreeTrack } = require("../logic/investmentServer");
@@ -310,6 +311,8 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             pData._legacyEmpty = false;
             pData.password = await hashPassword(password);
             pData.isGuest = !!isGuest;
+            // 💎 جواهر الترحيب يمنحها الخادم (كانت تُضاف على العميل في js/main.js)
+            pData.gems = WELCOME_GEMS;
             // 🛡️ savePlayer تُزامن مع MongoDB أيضاً إن كان متصلاً (وليس فقط الذاكرة/SQLite) —
             // بدونها كانت كلمة المرور تُفقد نهائياً عند أي إعادة نشر إن كانت MONGO_URL مضبوطة
             // ولم تكن SQLite على قرص دائم.

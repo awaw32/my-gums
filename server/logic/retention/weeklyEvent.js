@@ -23,8 +23,8 @@ const BOARD_SIZE = 50;
 const THEMES = [
   {
     id: "hunt", name: "أسبوع الصيد", icon: "🦂", desc: "اقتل وحوش الخريطة وأنماط الحرب",
-    points: { monster_kill: 1, mode_run: 5 },
-    how: ["وحش على الخريطة = 1", "جولة نمط حرب = 5"],
+    points: { monster_kill: 1, mode_kill: 1, mode_run: 5 },
+    how: ["وحش على الخريطة أو في نمط = 1", "جولة نمط حرب = 5"],
   },
   {
     id: "duel", name: "أسبوع المبارزة", icon: "⚔️", desc: "انتصر على اللاعبين في الخريطة والساحة",

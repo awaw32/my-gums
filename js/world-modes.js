@@ -114,6 +114,34 @@ export function injectModesMethods(WorldMap) {
     }
   };
 
+  /** ⚔️ قتلى الأنماط يعدّها الخادم: نجمعها ونرسلها دفعة كل ثانية (pve_kills).
+   *  الخادم يقبل فقط ما يمكن قتله منذ بداية الجولة ويرمي الجواهر/المخطوطات بنفسه */
+  WorldMap.prototype._queueModeKill = function () {
+    const modeName = this._activeMode?.modeName;
+    if (!modeName) return;
+    if (this._modeKillQ && this._modeKillQ.mode !== modeName) this._flushModeKills();
+    if (!this._modeKillQ) this._modeKillQ = { mode: modeName, n: 0 };
+    this._modeKillQ.n++;
+    if (!this._modeKillTimer) this._modeKillTimer = setTimeout(() => this._flushModeKills(), 1000);
+  };
+
+  WorldMap.prototype._flushModeKills = function () {
+    if (this._modeKillTimer) { clearTimeout(this._modeKillTimer); this._modeKillTimer = null; }
+    const q = this._modeKillQ;
+    this._modeKillQ = null;
+    if (q && q.n > 0) this._sendWS?.({ type: "pve_kills", mode: q.mode, n: Math.min(30, q.n) });
+  };
+
+  /** رد الخادم على قتلى الأنماط: إسقاطات جواهر/مخطوطات منحها هو */
+  WorldMap.prototype._handleModeKillsAck = function (msg) {
+    const g = msg?.granted;
+    if (!g || !this.economy) return;
+    if (g.gems > 0) this.economy.addRaw("gems", g.gems);
+    if (g.scrolls > 0) this.economy.addRaw("scrolls", g.scrolls);
+    const parts = [g.gems > 0 ? `+${g.gems} 💎` : "", g.scrolls > 0 ? `+${g.scrolls} 📜` : ""].filter(Boolean).join(" ");
+    if (parts && this.leader) this.worldFx.push({ x: this.leader.x, y: this.leader.y - 50, text: `🎁 ${parts}`, color: "#7fd8ff", life: 1.8, maxLife: 1.8 });
+  };
+
   /** 🏆 سجل الأنماط والتحديات اليومية (من الشنطة). null في الاختبارات بلا واجهة */
   WorldMap.prototype._modeProgress = function () {
     return (typeof window !== "undefined" && window._loadoutManager?.progress) || null;
