@@ -674,6 +674,34 @@ export class NetworkSync {
       case "raid_give_failed":
         if (w.store) w.store.set('notification', { text: msg.reason || "تعذّر", t: Date.now() });
         break;
+      // 🤝 مساعدة القبيلة (js/ui/help-ui.js)
+      case "help_list":
+      case "help_new":
+      case "help_received":
+      case "help_result":
+        if (typeof window !== "undefined") window._helpUI?.onMessage(msg);
+        break;
+      // 🚩 حشد القبيلة (js/ui/rally-ui.js)
+      case "rally_state":
+      case "rally_open":
+      case "rally_update":
+      case "rally_result_ack":
+      case "rally_result":
+        if (typeof window !== "undefined") window._rallyUI?.onMessage(msg);
+        break;
+      // 🏟️ ساحة المبارزة (js/ui/arena-ui.js)
+      case "arena_state":
+      case "arena_result":
+      case "arena_top":
+        if (typeof window !== "undefined") window._arenaUI?.onMessage(msg);
+        break;
+      // 📬 صندوق البريد (js/ui/mailbox-ui.js)
+      case "mail_state":
+      case "mail_result":
+      case "mail_new":
+      case "mail_unread":
+        if (typeof window !== "undefined") window._mailUI?.onMessage(msg);
+        break;
       case "my_pid":
       case "friends_state":
       case "friend_requests_pending":

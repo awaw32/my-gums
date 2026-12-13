@@ -251,6 +251,8 @@ function simulatePvPFull(attacker, defender) {
 
   return {
     attackerWon,
+    attackerHpStart: aHp,
+    defenderHpStart: bHp,
     attackerHpRemaining: Math.max(0, aCur),
     defenderHpRemaining: Math.max(0, bCur),
     rounds,

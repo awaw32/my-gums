@@ -178,6 +178,42 @@ const retentionHub = createRetentionHub({
 });
 if (SIM_OWNER) retentionHub.start();
 
+// 📬 صندوق البريد: تقارير المعارك، جوائز الأحداث، تعويضات صاحب اللعبة، رسائل القبيلة
+const { createMailbox } = require("./server/logic/mailbox");
+const mailbox = createMailbox({
+  memStore, markDirty, stateStore: getGlobalStateStore(), getAlliance,
+  onNew: (username, mail) => {
+    const cl = worldClients.get(username);
+    if (cl && cl.ws && cl.ws.readyState === 1) cl.ws.send(JSON.stringify({ type: "mail_new", mail, unread: mailbox.unread(username) }));
+  },
+});
+// 🏟️ ساحة المبارزة المصنّفة (دوريات أسبوعية، الجوائز عبر البريد)
+const { createArena } = require("./server/logic/arena");
+const arena = createArena({ memStore, markDirty, mailbox });
+// 🚩 حشد القبيلة على الزعيم العالمي
+const { createRally } = require("./server/logic/rally");
+const rally = createRally({
+  memStore, getAlliance, worldBoss: retentionHub.worldBoss, mailbox,
+  send: (username, obj) => {
+    const cl = worldClients.get(username);
+    if (cl && cl.ws && cl.ws.readyState === 1) cl.ws.send(JSON.stringify(obj));
+  },
+});
+// 🤝 مساعدة القبيلة: تقصير وقت البحث بمساعدة الأعضاء
+const { createAllianceHelp } = require("./server/logic/allianceHelp");
+const allianceHelp = createAllianceHelp({
+  memStore, markDirty, getAlliance,
+  send: (username, obj) => {
+    const cl = worldClients.get(username);
+    if (cl && cl.ws && cl.ws.readyState === 1) cl.ws.send(JSON.stringify(obj));
+  },
+});
+const { createAdminMailRoutes } = require("./server/routes/adminMail");
+const handleAdminMail = createAdminMailRoutes({
+  mailbox, memStore,
+  resolveName: (n) => (memStore.has(n) ? n : (playerIds.usernameOf(n) || n)),
+});
+
 const { createWorldHandler } = require("./server/network/worldHandler");
 const handleWorldConnection = createWorldHandler({
   worldMonsters, worldDrops, worldClients,
@@ -188,7 +224,7 @@ const handleWorldConnection = createWorldHandler({
   applyBuildingUpgrade, BUILDING_DEFS, sanitizePlayerData,
   warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager,
   cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards,
-  retention: retentionHub, playerIds, friends,
+  retention: retentionHub, playerIds, friends, mailbox, arena, rally, allianceHelp,
 });
 
 // 🔔 تذكير دوري بالهدية المجانية للاعبين غير المتصلين — no-op بلا مفاتيح VAPID
@@ -332,6 +368,7 @@ server.on("request", async (req, res) => {
     return;
   }
 
+  if (String(req.url || "").includes("/admin/mail") && await handleAdminMail(req, res)) return;
   const handled = await handleApiRequest(req, res);
   if (handled) return;
 

@@ -253,6 +253,7 @@ export class RetentionUI {
         <button type="button" class="rt-btn rt-btn-attack" data-act="attack" ${my.freeLeft > 0 ? "" : "disabled"}>⚔️ اضرب (${my.freeLeft} مجانية)</button>
         <button type="button" class="rt-btn rt-btn-premium" data-act="attack-paid" ${my.freeLeft <= 0 && my.extraLeft > 0 ? "" : "disabled"}>💎 ضربة إضافية (${my.extraCost}) · ${my.extraLeft}</button>
       </div>`}
+      ${typeof window !== "undefined" ? (window._rallyUI?.panelHtml?.(b) || "") : ""}
       <div class="rt-note">ضربتك = قوة جيشك الموحدة (±10%، و10% فرصة ضربة حاسمة). ارفع قوتك لتضرب أقوى. الجوائز حسب الترتيب عند هزيمته أو نهاية الأسبوع، ونصفها إن نجا.</div>
       <div class="rt-sec">🏅 أفضل المقاتلين</div>
       <ol class="rt-rank">${(d.top || []).map(r => `<li class="${r.username === this.world?.username ? "me" : ""}"><span>${r.rank}</span><span>${escapeHtml(r.username)}</span><b>${fmt(r.damage)}</b></li>`).join("") || '<li class="empty">كن أول من يضربه!</li>'}</ol>
@@ -371,6 +372,7 @@ export class RetentionUI {
         onConfirm: () => this.send({ type: "world_boss_attack", paid: true }),
       });
     });
+    if (typeof window !== "undefined") window._rallyUI?.bind?.(body);
     body.querySelector('[data-act="boss-claim"]')?.addEventListener("click", once(() => this.send({ type: "world_boss_claim" })));
     body.querySelector('[data-act="tribe-claim"]')?.addEventListener("click", once(() => this.send({ type: "tribe_war_claim" })));
     body.querySelectorAll("[data-album]").forEach(b => b.addEventListener("click", once(() => this.send({ type: "album_claim", setId: b.dataset.album }))));

@@ -91,6 +91,9 @@ export function renderResearchTreeView(ui, container) {
             <div class="rt-active-row"><span>${esc(aDef.icon || "🔬")} قيد البحث: <b>${esc(aDef.name)}</b> ← Lv.${rt.getLevel(a.cat, a.skill) + 1}</span><b class="rt-left" id="rt-left"></b></div>
             <div class="rt-bar"><i id="rt-fill"></i></div>
             <button type="button" class="rt-finish" id="rt-finish"></button>
+            ${a.helpReq
+              ? `<div class="rt-help-on">🤝 مساعدات القبيلة: ${a.helps || 0}/10</div>`
+              : `<button type="button" class="rt-help-btn" id="rt-help">🤝 اطلب مساعدة القبيلة</button>`}
           </div>` : `<div class="rt-idle">🔬 لا بحث جارٍ · المس عقدة لتبدأ</div>`}
         ${effChips ? `<div class="rt-effs">${effChips}</div>` : ""}
       </div>
@@ -117,6 +120,10 @@ export function renderResearchTreeView(ui, container) {
     };
     paint();
     container._rtTimer = setInterval(paint, 500);
+    container.querySelector("#rt-help")?.addEventListener("click", (e) => {
+      e.currentTarget.disabled = true;
+      window._helpUI?.requestHelp?.();
+    });
     container.querySelector("#rt-finish")?.addEventListener("click", () => {
       const r = rt.finishNow();
       if (!r.ok) {

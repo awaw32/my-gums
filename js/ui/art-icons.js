@@ -24,6 +24,10 @@ export const MENU_ICON_IMG = Object.fromEntries([
   ["events_panel", "events"], ["market", "market"], ["oases", "oases"], ["prestige_panel", "prestige"],
   ["settings", "settings"],
 ].map(([k, f]) => [k, `${A}ui/menu/${f}.webp`]));
+// 📬 البريد: رسمة الرسالة من أيقونات صاحب اللعبة (لا أيقونة قائمة خاصة بعد)
+MENU_ICON_IMG.mail = `${A}ui/icons/letter.webp`;
+MENU_ICON_IMG.arena = `${A}ui/icons/arena.webp`;
+MENU_ICON_IMG.alliance_help = `${A}ui/emoji/handshake.png`;
 
 /** الغنائم والصناديق */
 export const REWARD_IMG = {

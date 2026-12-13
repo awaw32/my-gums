@@ -175,14 +175,15 @@ function createWorldBoss(deps) {
   }
 
   /** ضربة على الزعيم. paid=true تستعمل ضربة إضافية بالجواهر */
-  function attack(username, paid = false, rng = Math.random) {
+  /** opts.mult: مضاعف ضرر حشد القبيلة (≤1.5)، opts.rally: الحشد يتجاوز فاصل الضربات */
+  function attack(username, paid = false, rng = Math.random, opts = {}) {
     tick();
     const now = nowFn();
     const p = memStore.get(username);
     if (!p) return { ok: false, reason: "no_player" };
     if (state.hp <= 0) return { ok: false, reason: "defeated" };
     const wb = playerState(p, now);
-    if (now - (wb.lastAttackAt || 0) < ATTACK_COOLDOWN_MS) return { ok: false, reason: "cooldown" };
+    if (!opts.rally && now - (wb.lastAttackAt || 0) < ATTACK_COOLDOWN_MS) return { ok: false, reason: "cooldown" };
     if (paid) {
       if ((wb.extraUsed || 0) >= EXTRA_ATTACKS_PER_DAY) return { ok: false, reason: "no_extra_left" };
       if ((Number(p.gems) || 0) < EXTRA_ATTACK_GEMS) return { ok: false, reason: "insufficient_gems" };
@@ -192,7 +193,8 @@ function createWorldBoss(deps) {
     // الضرر من القوة الموثوقة على الخادم فقط، مع تفاوت ±10% وضربة حاسمة 10%
     const power = Math.max(1000, Number(p.army_power) || 0);
     const crit = rng() < 0.1;
-    let dmg = Math.round(power * (0.9 + rng() * 0.2) * (crit ? 1.5 : 1));
+    const mult = Math.max(1, Math.min(1.5, Number(opts.mult) || 1));
+    let dmg = Math.round(power * (0.9 + rng() * 0.2) * (crit ? 1.5 : 1) * mult);
     dmg = Math.min(dmg, state.hp);
     if (paid) { p.gems -= EXTRA_ATTACK_GEMS; wb.extraUsed = (wb.extraUsed || 0) + 1; }
     else wb.freeUsed = (wb.freeUsed || 0) + 1;

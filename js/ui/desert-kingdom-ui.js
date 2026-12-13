@@ -528,10 +528,18 @@ const QUICK_LINKS = [
   // 📜 «المهام» = كل ما يُفعل اليوم وبعده: مهام اليوم (من الخادم) + جاهز للاستلام + القصة + التحالف
   // (كانت «اليوم» أيقونة مستقلة تكرر نصف هذا — دُمجت هنا)
   { id: "quests", icon: "📜", label: "المهام", dot: hasQuestToClaim },
+  // 📬 البريد (js/ui/mailbox-ui.js) — النقطة = رسائل غير مقروءة أو جوائز لم تُستلم
+  { action: () => window._mailUI?.open(), key: "mail", icon: "✉️", label: "البريد", dot: () => (window._mailUI?.unread || 0) > 0,
+    minLevel: 2, show: () => (globalThis._mailUI?.unread || 0) > 0 },
   // 🎟️🐉⚔️📖 مركز الأحداث (js/ui/retention-ui.js) — النقطة من ملخص الخادم
   { action: () => window._retentionUI?.open("season"), key: "season_pass", icon: "🎟️", label: "الموسم", dot: () => !!window._retentionUI?.summary?.seasonClaimable, minLevel: 2 },
   { action: () => window._retentionUI?.open("boss"), key: "world_boss", icon: "🐉", label: "الزعيم", dot: () => { const s = window._retentionUI?.summary || {}; return !!(s.bossAttacks || s.bossPending); }, minLevel: 3 },
   { action: () => window._retentionUI?.open("album"), key: "album", icon: "📖", label: "الألبوم", dot: () => !!window._retentionUI?.summary?.albumClaimable, minLevel: 3 },
+  // 🤝 مساعدة القبيلة (js/ui/help-ui.js) — تظهر لأعضاء القبائل فقط، والنقطة = من يحتاج مساعدة
+  { action: () => window._helpUI?.open(), key: "alliance_help", icon: "🤝", label: "المساعدة", dot: () => (window._helpUI?.count || 0) > 0,
+    minLevel: 999, show: () => !!globalThis._helpUI?.inTribe },
+  // 🏟️ الساحة المصنّفة (js/ui/arena-ui.js) — النقطة = بقيت هجمات اليوم
+  { action: () => window._arenaUI?.open(), key: "arena", icon: "🏟️", label: "الساحة", dot: () => !!window._arenaUI?.hasAttacks, minLevel: 5 },
   { action: () => window._retentionUI?.open("tribe"), key: "tribe_war", icon: "⚔️", label: "حرب القبائل", dot: () => !!window._retentionUI?.summary?.tribePending, minLevel: 5 },
   { proxy: "hero-toggle-btn", icon: "🦸", label: "البطل" },
   { id: "inventory", icon: "📦", label: "المخزون" },
