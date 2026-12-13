@@ -1,3 +1,4 @@
+import { drawWorldGround } from "./world-ground.js";
 import { getBossPhaseConfig, updateBossEnrage } from "./combat/epic-bosses.js";
 import { drawHitFx } from "./combat/weapon-hit-fx.js";
 import { updateCombatAudio } from "./combat/combat-audio.js";
@@ -190,6 +191,8 @@ export function injectUpdateMethods(WorldMap) {
     // ── رسم الأرضية (الأوضاع الخاصة أو isometric tiles أو flat) ──
     if (this._activeMode && typeof this._activeMode.drawBackground === "function") {
       this._activeMode.drawBackground(ctx);
+    } else if (drawWorldGround(this, ctx)) {
+      // 🏜️ أرضية العالم بإحداثيات اللعب نفسها (js/world-ground.js)
     } else if (this._isometricEnabled && this._iso._generated) {
       this._iso.drawTiles(ctx);
     } else if (this.mapImage) {
@@ -211,6 +214,8 @@ export function injectUpdateMethods(WorldMap) {
 
     // ── رسم الكائنات مع Depth Sorting ──
     this._drawEntitiesSorted(ctx);
+    // 🛡️ السور الأمامي وأبراجه ولافتة الواحة فوق الكائنات (منظور 2.5D)
+    this.drawSafeZone(ctx, "front");
 
     this.drawPvPParticles(ctx);
     drawLootFly(this, ctx, dt);

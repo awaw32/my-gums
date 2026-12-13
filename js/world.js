@@ -1838,7 +1838,23 @@ export class WorldMap {
           m._idleTimer = 0;
         }
       }
+      // 🛡️ الوحوش لا تدخل واحة الأمان: من عبر السور يُدفع لأقرب حافة خارجها
+      if (!this._activeMode && this.mode !== "battle_royale") this._pushOutOfSafeZone(m);
     }
+  }
+
+  _pushOutOfSafeZone(m) {
+    const z = this.safeZone;
+    if (!z || !z.w || !this.isInSafeZone(m.x, m.y)) return;
+    const pad = (m.radius || 12) + 4;
+    const opts = [
+      [m.x - z.x, z.x - pad, null], [z.x + z.w - m.x, z.x + z.w + pad, null],
+      [m.y - z.y, null, z.y - pad], [z.y + z.h - m.y, null, z.y + z.h + pad],
+    ].sort((p, q) => p[0] - q[0]);
+    const [, nx, ny] = opts[0];
+    if (nx !== null) m.x = nx; else m.y = ny;
+    m._chaseTarget = null;
+    m._patrolTarget = null;
   }
 
   /**
