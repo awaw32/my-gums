@@ -17,6 +17,7 @@ import { GameEconomy, getXpForLevel, formatNumber } from '../js/economy.js';
 import { GameArmy } from '../js/army.js';
 import { GameHero } from '../js/hero.js';
 import { STORY_CHAPTERS, STORY_VILLAGES, STORY_REWARDS } from '../js/story.js';
+import { connectFakeStoryServer } from './helpers/fake-story-server.js';
 
 // =====================================================================
 // 1. 🎁 بونص الترحيب للاعب الجديد
@@ -170,6 +171,7 @@ describe('🎯 خيارات القصة والمكافآت', () => {
   });
 
   it('يجب أن يمنح الاختيار الأول مكافأة مالية (cash: 50)', () => {
+    connectFakeStoryServer(story, economy);
     const scene = story.getNextScene(); // wadi_intro
     const choice = story.makeChoice(scene.id, 0);
     expect(choice).toBeTruthy();
@@ -179,6 +181,7 @@ describe('🎯 خيارات القصة والمكافآت', () => {
   });
 
   it('يجب أن يمنح الاختيار الثاني ذهباً (gold: 10)', () => {
+    connectFakeStoryServer(story, economy);
     const scene = story.getNextScene(); // wadi_intro
     const initialGold = economy.gold;
     story.makeChoice(scene.id, 1);
@@ -193,6 +196,7 @@ describe('🎯 خيارات القصة والمكافآت', () => {
   });
 
   it('يجب أن يمنح الاختيار XP عند اختياره', () => {
+    connectFakeStoryServer(story, economy);
     const scene = story.getNextScene(); // wadi_intro
     const initialXp = economy.xp;
     // المشهد الثاني (wadi_danger) يعطي xp: 50
@@ -341,6 +345,7 @@ describe('📖 إكمال الفصل الأول', () => {
       building.update(10);
     }
 
+    connectFakeStoryServer(story, economy);
     const initialXp = economy.xp;
     const initialCash = economy.cash;
     

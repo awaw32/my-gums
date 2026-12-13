@@ -55,10 +55,11 @@ describe('🛡️ حماية landsState (مستويات مباني القرى) �
     expect(result.ok).toBe(true);
   });
 
-  it('يرفض قفزة أكبر من +3 دفعة واحدة', () => {
+  it('يرفض قفزة أكبر من +10 دفعة واحدة (الحد من الخادم لا من الحفظ)', () => {
     const existing = existingPlayer();
     const result = validateLandsStateChange(existing, {
-      landsState: { b1: { level: 7, state: 'built' } },
+      maxUpgradeJump: 15,
+      landsState: { b1: { level: 14, state: 'built' } },
     });
     expect(result.ok).toBe(false);
     expect(result.reason).toMatch(/jump rejected/);
@@ -99,7 +100,7 @@ describe('🛡️ حماية landsState (مستويات مباني القرى) �
   it('يرفض مبنى جديد يبدأ فوق السقف المسموح للقفزة', () => {
     const existing = existingPlayer({ landsState: {} });
     const result = validateLandsStateChange(existing, {
-      landsState: { b2: { level: 10, state: 'built' } },
+      landsState: { b2: { level: 11, state: 'built' } },
     });
     expect(result.ok).toBe(false);
   });

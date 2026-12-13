@@ -6,6 +6,7 @@ import { GameArmy } from '../js/army.js';
 import { PrestigeManager } from '../js/prestige.js';
 import { ENEMY_TYPES, getEnemyForLevel, getBossForVillage, getEnemiesForVillage } from '../js/enemies.js';
 import { STORY_CHAPTERS, STORY_VILLAGES } from '../js/story.js';
+import { connectFakeStoryServer } from './helpers/fake-story-server.js';
 
 describe('Story System', () => {
   let economy, village, story;
@@ -55,6 +56,7 @@ describe('Story System', () => {
       b.state = 'ready';
       b.level = 1;
     });
+    connectFakeStoryServer(story, economy);
     const initialXp = economy.xp;
     // 🐉 إتمام الفصل يتطلب هزيمة زعيمه أيضًا (قاعدة جديدة)
     expect(story.canCompleteChapter()).toBe(false);

@@ -60,6 +60,7 @@ const { createBrMatches } = require("../logic/brMatch");
 const { createVoiceRooms } = require("../logic/voiceSignal");
 const { startResearch, finishResearchNow, settleResearch, researchState } = require("../db/research");
 const { rollKillDrops, claimFirstStep } = require("../logic/serverGems");
+const { claimChapter, claimChoice } = require("../logic/storyRewards");
 
 function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null, allianceHelp = null, modeKills = null }) {
 
@@ -148,11 +149,29 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     }
   };
   /** سقوط لاعب في المباراة: يُبث للأعضاء، وإن حُسمت المباراة تُعلن النتيجة */
+  /** نهاية مباراة المعركة الملكية: الخادم يسجل الانتصار والقتلى في سجل كل عضو ثم يعلن النتيجة */
+  const endBrMatch = (m) => {
+    if (!m._statsRecorded) {
+      m._statsRecorded = true;
+      for (const name of m.members) {
+        const pData = memStore.get(name);
+        if (!pData) continue;
+        const k = Math.max(0, Math.floor(Number(m.kills?.get?.(name)) || 0));
+        const won = m.winner === name ? 1 : 0;
+        if (!k && !won) continue;
+        pData.brKills = (Number(pData.brKills) || 0) + k;
+        pData.brWins = (Number(pData.brWins) || 0) + won;
+        memStore.set(name, pData);
+        markDirty(name);
+      }
+    }
+    sendToMatch(m, brMatches.resultMsg(m));
+  };
   const brEliminate = (name, by) => {
     const r = brMatches.eliminate(name, by);
     if (!r.ok) return r;
     sendToMatch(r.match, { type: "br_player_eliminated", playerId: name, by: r.killer || by || "zone", kills: r.killer ? r.match.kills.get(r.killer) : undefined });
-    if (r.ended) sendToMatch(r.match, brMatches.resultMsg(r.match));
+    if (r.ended) endBrMatch(r.match);
     return r;
   };
 
@@ -204,7 +223,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
 
   function flushWorld() {
     for (const room of coopHorde.tick()) sendCoopState(room);
-    for (const m of brMatches.tick()) sendToMatch(m, brMatches.resultMsg(m));
+    for (const m of brMatches.tick()) endBrMatch(m);
     const list = [];
     worldClients.forEach((c) => {
       // 👻 المنقطع تُحفظ حالته 30ث لإعادة الاتصال، لكنه لا يُعرض كشبح متجمّد
@@ -1352,7 +1371,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           const r = brMatches.extract(username);
           if (r.ok) {
             sendToMatch(r.match, { type: "br_player_extracted", playerId: username });
-            if (r.ended) sendToMatch(r.match, brMatches.resultMsg(r.match));
+            if (r.ended) endBrMatch(r.match);
           }
         }
       } else if (msg.type === "br_claim_reward" && username && battleRoyaleRewards) {
@@ -1429,6 +1448,17 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const r = claimFirstStep(pData, typeof msg.id === "string" ? msg.id.slice(0, 12) : "");
         if (r.ok) { memStore.set(username, pData); markDirty(username); recordEconomyEvent({ username, action: "first_step", deltas: r.granted, requestId: null }); }
         if (ws.readyState === 1) ws.send(JSON.stringify({ type: "first_step_claim_response", ...r }));
+      } else if ((msg.type === "story_claim" || msg.type === "story_choice") && username) {
+        // 📖 مكافآت القصة من الخادم: مرة لكل فصل ولكل مشهد، وبشرط مستوى الفصل
+        const pData = memStore.get(username);
+        const r = msg.type === "story_claim"
+          ? claimChapter(pData, msg.chapterId)
+          : claimChoice(pData, msg.sceneId, msg.index);
+        if (r.ok) {
+          memStore.set(username, pData); markDirty(username);
+          recordEconomyEvent({ username, action: msg.type, deltas: r.granted, requestId: null });
+        }
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "story_claim_response", ...r }));
       } else if (msg.type === "pve_run_start" && username && pveModeRewards) {
         // ⏱️ جولة جديدة (أول دخول أو «العب مجددًا» داخل النمط نفسه)
         const c = worldClients.get(username);

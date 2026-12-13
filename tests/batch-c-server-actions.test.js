@@ -140,8 +140,11 @@ describe('⚔️ Batch C: Server actions (investments, upgradeTree, war double-d
 
   it('validateArmyChange و validateHeroChange يرفضان قفزات الجنود/التدريب وفتح قدرات قبل المستوى المطلوب', () => {
     expect(validateArmyChange({ unitLevel: 1 }, { unitLevel: 2 }).ok).toBe(true);
-    expect(validateArmyChange({ unitLevel: 1 }, { unitLevel: 50 }).ok).toBe(false);
-    expect(validateArmyChange({ trainingLevel: 1 }, { trainingLevel: 15 }).ok).toBe(false);
+    // قفزة كبيرة تُقص إلى +3 بدل رفض الحفظ كله
+    const big = { unitLevel: 50, trainingLevel: 15 };
+    expect(validateArmyChange({ unitLevel: 1, trainingLevel: 1 }, big).ok).toBe(true);
+    expect(big.unitLevel).toBe(4);
+    expect(big.trainingLevel).toBe(4);
     expect(validateHeroChange({ hero: { level: 1 } }, { hero: { level: 1, abilities: { rally: { unlocked: true } } } }).ok).toBe(false);
     expect(validateHeroChange({ hero: { level: 20 } }, { hero: { level: 20, abilities: { rally: { unlocked: true } } } }).ok).toBe(true);
   });

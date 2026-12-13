@@ -1,0 +1,29 @@
+import { STORY_CHAPTERS, STORY_REWARDS } from "../js/story.js";
+
+// ما يمنحه الخادم فقط (اللقب والدفاع وقوة التحالف تبقى على الجهاز)
+export const SERVER_KEYS = ["cash", "gold", "gems", "scrolls", "hammers", "food", "water", "xp", "unitLevels", "trainingLevel", "knowledgeLevel"];
+
+function pick(reward) {
+  const r = {};
+  for (const k of SERVER_KEYS) if (Number(reward?.[k]) > 0) r[k] = Number(reward[k]);
+  return r;
+}
+
+export async function buildStoryRewardsData() {
+  const chapters = STORY_CHAPTERS.map((ch) => {
+    const choices = {};
+    for (const s of ch.scenes || []) {
+      if (Array.isArray(s.choices)) choices[s.id] = s.choices.map((c) => pick(c.reward));
+    }
+    return {
+      id: ch.id,
+      village: ch.village,
+      levelRequired: ch.levelRequired || 1,
+      isEpilogue: !!ch.isEpilogue,
+      reward: pick(ch.reward),
+      villageReward: ch.isEpilogue ? {} : pick(STORY_REWARDS.village_complete?.[ch.village]),
+      choices,
+    };
+  });
+  return { chapters };
+}

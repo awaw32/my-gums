@@ -374,7 +374,9 @@ async function loadFromDatabase(economy, army, village, username) {
       window._brWins = data.brWins ?? 0;
       window._brKills = data.brKills ?? 0;
       window._loadedHero = data.hero || null;
-      if (data.multiplier) economy.multiplier = data.multiplier;
+      // multiplier المحفوظ هو عقوبة PvP (min(1, pvpPenalty)) وليس مضاعف الدخل:
+      // تحميله في مضاعف الدخل كان يخفض دخل الخاسر بعد إعادة الدخول
+      if (Number(data.multiplier) > 0) economy.pvpPenalty = Math.max(0.3, Math.min(1, Number(data.multiplier)));
       if (data.knowledgeLevel) economy.knowledgeLevel = data.knowledgeLevel;
       if (data.knowledgeType) economy.knowledgeType = data.knowledgeType;
       if (data.armyYardLevel) economy.armyYardLevel = data.armyYardLevel;
@@ -730,6 +732,10 @@ async function init() {
   }
   // 🧭 ربط الضغط على بانر "خطواتك الأولى" بالتنقل الفعلي لمكان تنفيذ كل مهمة
   firstSteps._send = (obj) => world._sendWS?.(obj);
+  // 📖 مطالبات مكافآت القصة: تُرسل الآن ثم كل 45 ثانية حتى يرد الخادم
+  storyManager._send = (obj) => world._sendWS?.(obj);
+  setTimeout(() => storyManager.flushClaims(), 5000);
+  setInterval(() => storyManager.flushClaims(), 45000);
   firstSteps._onGoto = (stepId) => {
     if (stepId === "equip") {
       ui.showScreen("promotion");
@@ -1208,6 +1214,14 @@ async function init() {
       if (res && typeof res.saveVersion === 'number') window._playerSaveVersion = res.saveVersion;
       // 💎 الخادم قصّ زيادة جواهر فوق الرصيد اليومي: نتبنى رقمه حتى لا يبقى العميل أعلى منه
       if (res && typeof res.gems === 'number') economy.gems = res.gems;
+      // 🛡️ الخادم قصّ زيادة فوق الممكن: نتبنى أرقامه
+      if (res && typeof res.cash === 'number') economy.resources.cash = res.cash;
+      if (res && typeof res.gold === 'number') economy.resources.gold = res.gold;
+      if (res && typeof res.level === 'number') {
+        economy.level = res.level;
+        economy.xp = Number(res.xp) || 0;
+        economy.xpToNext = getXpForLevel(res.level);
+      }
     }).catch(e => {
       // 🛡️ 409 stale_save: نسخة الخادم تقدمت (تبويب آخر أو ردّ فعل مفقود).
       // نتبنّى serverVersion ونعيد المحاولة مرة واحدة؛ بلا هذا كان الحفظ يتوقف
@@ -1646,19 +1660,7 @@ async function init() {
   storyManager._onChapterComplete = (chapter) => {
     // مكافآت إضافية: Hero XP, Army Levels, Knowledge, Training
     if (chapter.reward.heroXp) hero.addXp(chapter.reward.heroXp);
-    if (chapter.reward.unitLevels) {
-      for (let i = 0; i < chapter.reward.unitLevels; i++) {
-        if (army.unitLevel < army.maxUnitLevel) army.unitLevel++;
-      }
-    }
-    if (chapter.reward.trainingLevel) {
-      for (let i = 0; i < chapter.reward.trainingLevel; i++) {
-        if (army.trainingLevel < army.maxTrainingLevel) army.trainingLevel++;
-      }
-    }
-    if (chapter.reward.knowledgeLevel && economy.knowledgeLevel < chapter.reward.knowledgeLevel) {
-      economy.knowledgeLevel = chapter.reward.knowledgeLevel;
-    }
+    // مستويات الجيش والمعرفة والموارد يمنحها الخادم (storyManager.applyServerClaim)
     saveToDB(); persistGameSession(economy, village, army);
 
     // تشغيل مشهد النصر
