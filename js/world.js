@@ -14,6 +14,7 @@ import { spawnWeaponHit, hitStyleFor } from "./combat/weapon-hit-fx.js";
 import { kickHit, kickAttack, animFrame } from "./combat/entity-motion.js";
 import { drawFlashed } from "./combat/sprite-flash.js";
 import { showPvPDefeat } from "./ui/context-menu.js";
+import { pointInSafeZone } from "./world-ground.js";
 import { computeWeaponDamage, computePlayerMaxHp, computePlayerDamage, applyRageMultiplier, computePvPDamage, rollCrit } from "./combat-engine.js";
 import { WeaponAbilityManager } from "./combat/weapon-abilities.js";
 import { computeKnowledgeBonuses } from "./economy.js";
@@ -96,12 +97,17 @@ const MAP_UNIT_KEYS = [
   "leader-player", "leader-enemy", "leader-ally", "soldier-enemy", "bandit-br", "unit-downed",
   "unit-warrior", "unit-archer", "unit-shield", "unit-cavalry", "unit-scout", "unit-siege",
 ];
-export const MAP_PROP_KEYS = ["rocks", "palm", "bones", "pillars", "tent", "crates", "deadtree", "lava", "crystal", "chest", "campfire", "cart"];
+export const MAP_PROP_KEYS = ["rocks", "palm", "bones", "pillars", "tent", "crates", "deadtree", "lava", "crystal", "chest", "campfire", "cart",
+  // 🏜️ تضاريس العالم المفتوح (لوحة صاحب المشروع 4×3، منظور 2.5D)
+  "boulder", "rock-cluster", "mesa", "rock-arch", "cliff", "dune", "stones", "slab", "cactus", "thornbush", "pillar-buried", "bones-pile"];
+// 🏰 معالم كبيرة + حصن واحة الأمان (fort-front = السور الأمامي يُرسم فوق الكائنات)
+export const MAP_LANDMARK_KEYS = ["fort", "fort-front", "temple", "camp", "well", "skeleton"];
 const MAP_SPRITE_PATHS = Object.fromEntries([
   ...MAP_MONSTER_KEYS.map((k) => [k, `assets/images/map/monsters/${k}.webp`]),
   ...MAP_UNIT_KEYS.map((k) => [k, `assets/images/map/units/${k}.webp`]),
   ...MAP_PROP_KEYS.map((k) => ["prop-" + k, `assets/images/map/props/${k}.webp`]),
-  ...["extraction", "horde", "cave", "royale", "campaign", "oasis"].map((k) => ["ground-" + k, `assets/images/map/ground/${k}.webp`]),
+  ...["extraction", "horde", "cave", "royale", "campaign", "oasis", "dunes", "cracked", "gravel"].map((k) => ["ground-" + k, `assets/images/map/ground/${k}.webp`]),
+  ...MAP_LANDMARK_KEYS.map((k) => ["lm-" + k, `assets/images/map/landmarks/${k}.webp`]),
   ...FX_SHEET_KEYS.map((k) => ["fx-" + k, `assets/images/map/fx/${k}.webp`]),
 ]);
 // مرسومة تواجه اليسار (عكس جيشك) فتُقلب عند الرسم
@@ -195,7 +201,8 @@ export class WorldMap {
     this.spawnInterval = 10;
     this.cameraMode = "follow";
     this.mapImage = null;
-    this.safeZone = { x: this.W / 2 - 120, y: this.H / 2 - 120, w: 240, h: 240 };
+    // 🛡️ واحة الأمان: معين بشكل الحصن (مطابق لـ makeSafeZone في server/logic/safeZone.js)
+    this.safeZone = { x: this.W / 2 - 240, y: this.H / 2 - 132, w: 480, h: 264, shape: "diamond" };
     this.worldFx = [];
     // 🧾 النصوص العائمة في نفس المكان كانت تتراكب (ضرر + «قتلت» + COMBO + غنيمة).
     // كل نص جديد قريب من نص حيّ يُرفع فوقه بدل أن يُكتب عليه.
@@ -540,134 +547,27 @@ export class WorldMap {
       return;
     }
 
-    const won = iWon !== undefined ? iWon : false;
-    const myPower = this.economy ? this.economy.power : 5000;
-    const theirPower = tgt.army_power || 5000;
-    const myMaxHp = this.leader.maxHp || 120;
-    const myCurHp = Math.max(0, this.leader.hp);
-
-    const myEffective = Math.floor(myPower * Math.max(0, myCurHp / myMaxHp));
-
-    const enemyStats = this.estimateEnemyStats(tgt);
-    let cashLost = 0;
-    let reward = 0;
-
-    if (won) {
-      reward = Math.max(10, Math.floor(theirPower * 0.05));
-      let goldReward = Math.floor(reward * 0.2);
-      if (this._events) {
-        const pvpMult = this._events.getMult("mult_pvp");
-        if (pvpMult > 1) { reward = Math.floor(reward * pvpMult); goldReward = Math.floor(goldReward * pvpMult); }
-      }
-
-      if (this.economy) {
-        this.economy.addRaw("cash", reward);
-        this.economy.addRaw("gold", goldReward);
-      }
-
-      this.worldFx.push({
-        x: this.leader.x, y: this.leader.y,
-        text: `⚔️ انتصرت على ${tgt.username}! +${reward} 💵 +${goldReward} 🪙`,
-        color: "#4cd964", life: 2.5, maxLife: 2.5
-      });
-      if (this.store) {
-        this.store.set('notification', {
-          text: `⚔️ انتصرت على ${tgt.username}! +${reward} 💵`,
-          t: Date.now()
-        });
-      }
-      if (this._onPvPWin) this._onPvPWin();
-      this.sessionStats.pvpWins++;
-      if (this._ui && this._ui.logCombat) this._ui.logCombat('win', `⚔️ انتصرت على ${tgt.username} | +${reward} 💵 +${Math.floor(reward * 0.2)} 🪙`);
-    } else {
-      this.worldFx.push({
-        x: this.leader.x, y: this.leader.y,
-        text: `💥 هُزمت أمام ${tgt.username}!`,
-        color: "#ff4444", life: 2.5, maxLife: 2.5
-      });
+    // ⚔️ المعركة المرئية انتهت. النتيجة والغنائم والخسائر يحسمها الخادم ويطبقها على
+    // الطرفين (resolve_pvp ← pvp_result)، والعميل يعرضها فقط في _applyPvPResult
+    // (js/world-pvp-combat.js). لا أرقام متفائلة محلية ولا حفظ فوري قد يسبق رد الخادم.
+    const won = !!iWon;
+    this.worldFx.push({
+      x: this.leader.x, y: this.leader.y,
+      text: won ? `⚔️ انتصرت على ${tgt.username}!` : `💥 هُزمت أمام ${tgt.username}!`,
+      color: won ? "#4cd964" : "#ff4444", life: 2.5, maxLife: 2.5
+    });
+    if (!won) {
       this.leader.hp = 0;
-
-      // خسارة 5% من الرصيد الكلي — توازن: يخسر المهزوم من ماله الحقيقي
-      const myCash = this.economy?.cash || 0;
-      cashLost = Math.min(Math.max(10, Math.floor(myCash * 0.05)), myCash);
-      if (cashLost > 0 && this.economy) {
-        this.economy.addRaw("cash", -cashLost);
-      }
-
-      // خسارة 10% من القوة — عقوبة PvP مستقلة (pvpPenalty) عن مضاعف دخل العناصر:
-      // كانت تُخصم من economy.multiplier نفسه، فتمحوها جوهرة القوة وتضخّمها معًا
-      if (this.economy) {
-        this.economy.pvpPenalty = Math.max(0.1, (this.economy.pvpPenalty || 1) * 0.9);
-      }
-
-      // حماية لمدة 30 ثانية بعد الموت — لا يمكن مهاجمتك
-      this._pvpProtectionTimer = 30;
-
-      this._pvpDefeatShown = true;
-      this._showPvPDefeat(
-        tgt.username,
-        theirPower,
-        cashLost,
-        Math.floor(myPower * 0.1),
-        enemyStats.maxHp,
-        enemyStats.damage
-      );
-      if (this._onPvPLose) this._onPvPLose();
-      if (this._ui && this._ui.logCombat) this._ui.logCombat('lose', `💥 هُزمت أمام ${tgt.username} | خسرت ${cashLost} 💵`);
+      this._pvpDefeatShown = true; // لا تظهر شاشة «هُزم جيشك» العامة فوق بطاقة النتيجة
     }
-
-    // 🛡️ نتيجة السيرفر (simulatePvPFull) هي المرجع الرسمي — نخزّن ما طبّقناه محلياً
-    // بشكل متفائل كي نستطيع مصالحته مع رد الخادم في pvp_result (network-sync.js)
-    this._pendingPvPRecon = {
-      opponent: tgt.username,
-      cashApplied: won ? reward : -cashLost,
-      powerMultApplied: won ? 1 : 0.9,
-      ts: Date.now(),
-    };
-
     if (serverResult) {
-      // الخادم حسم المعركة مسبقًا (أُرسل resolve_pvp عند بدء الاشتباك): نمرر نتيجته
-      // للمعالج المعتاد فيصالح ما طُبّق محليًا دون إرسال ثانٍ يُحسب مرتين
       const replay = { ...serverResult, _replayed: true };
       setTimeout(() => this.netSync?._handleMessage?.(replay), 0);
     } else {
-      this._sendWS({
-        type: "resolve_pvp",
-        target: tgt.username,
-        myPower: myEffective,
-      });
+      const myPower = this.economy ? this.economy.power : 5000;
+      const ratio = Math.max(0, (this.leader.hp || 0) / (this.leader.maxHp || 120));
+      this._sendWS({ type: "resolve_pvp", target: tgt.username, myPower: Math.floor(myPower * ratio) });
     }
-
-    const newArmyPower = this.economy ? Math.max(500, Math.floor((this.economy.power || 5000))) : 5000;
-    try {
-      const endpoint = `/api/players/${encodeURIComponent(this.username)}`;
-      const payload = {
-        cash: this.economy?.cash || 0,
-        gems: this.economy?.gems || 0,
-        gold: this.economy?.gold || 0,
-        hammers: this.economy?.hammers || 0,
-        scrolls: this.economy?.scrolls || 0,
-        army_power: newArmyPower,
-        unitLevel: this.army?.unitLevel || 1,
-        weapons: this.army?.weapons?.map(w => ({ id: w.id, starLevel: w.starLevel || 1, gemLevel: w.gemLevel || 1 })) || [],
-        buildings: this.economy?.buildings || {},
-        research: this.economy?.research || {},
-        last_active: Date.now()
-      };
-      if (typeof window !== "undefined" && window._networkManager) {
-        window._networkManager.post(endpoint, payload, { timeout: 5000, retries: 1 }).catch(() => { });
-      } else {
-        const hdrs = { "Content-Type": "application/json" };
-        const tok = (typeof window !== "undefined" && window._networkManager?.getAccessToken?.()) || null;
-        if (tok) hdrs["Authorization"] = `Bearer ${tok}`;
-        fetch(`${this.apiBase}${endpoint}`, {
-          method: "POST",
-          credentials: this.apiBase ? "include" : "same-origin",
-          headers: hdrs,
-          body: JSON.stringify(payload)
-        });
-      }
-    } catch (err) { if (import.meta.env?.DEV) console.warn("⚠️ [MP] فشل إرسال نتيجة الهجوم:", err.message); }
 
     this._pvpAttackTarget = null;
     this._isPvPEngaged = false;
@@ -1152,8 +1052,6 @@ export class WorldMap {
       { x: 1680, y: 410, r: 65 },
       { x: 1950, y: 850, r: 120 },
       { x: 620, y: 920, r: 75 },
-      { x: 980, y: 1150, r: 90 },
-      { x: 1350, y: 1320, r: 55 },
       { x: 1720, y: 1080, r: 100 },
       { x: 2100, y: 1450, r: 80 },
       { x: 450, y: 1550, r: 70 },
@@ -1170,6 +1068,11 @@ export class WorldMap {
       { x: 2100, y: 1500, r: 42 }, // صخرة جنوب شرق
       { x: 750, y: 750, r: 30 },   // صخرة وسط غرب
       { x: 1600, y: 600, r: 35 },  // صخرة وسط شرق
+      // 🏛️ معالم كبيرة في أطراف الصحراء (تُرسم بصورها في drawMapObstacles)
+      { x: 1900, y: 1960, r: 75, landmark: "temple" },
+      { x: 330, y: 1960, r: 70, landmark: "camp" },
+      { x: 2130, y: 260, r: 45, landmark: "well" },
+      { x: 820, y: 2160, r: 70, landmark: "skeleton" },
     ];
     for (const rock of this.MAP_OBSTACLES) {
       markObstacle(rock.x, rock.y, rock.r);
@@ -1230,8 +1133,7 @@ export class WorldMap {
   }
 
   isInSafeZone(x, y) {
-    const z = this.safeZone;
-    return x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h;
+    return pointInSafeZone(this.safeZone, x, y);
   }
 
   // ==================== الحركة والقتال ====================
@@ -1945,7 +1847,24 @@ export class WorldMap {
           m._idleTimer = 0;
         }
       }
+      // 🛡️ الوحوش لا تدخل واحة الأمان: من عبر السور يُدفع لأقرب حافة خارجها
+      if (!this._activeMode && this.mode !== "battle_royale") this._pushOutOfSafeZone(m);
     }
+  }
+
+  _pushOutOfSafeZone(m) {
+    const z = this.safeZone;
+    if (!z || !z.w || !this.isInSafeZone(m.x, m.y)) return;
+    // ادفعه على الخط من مركز الواحة حتى يخرج من المعين (مع هامش نصف قطره)
+    const cx = z.x + z.w / 2, cy = z.y + z.h / 2;
+    let dx = m.x - cx, dy = m.y - cy;
+    if (Math.abs(dx) + Math.abs(dy) < 1) { dx = 1; dy = 0; }
+    const k = 1 / (Math.abs(dx) / (z.w / 2) + Math.abs(dy) / (z.h / 2));
+    const pad = 1 + ((m.radius || 12) + 6) / Math.min(z.w / 2, z.h / 2);
+    m.x = cx + dx * k * pad;
+    m.y = cy + dy * k * pad;
+    m._chaseTarget = null;
+    m._patrolTarget = null;
   }
 
   /**

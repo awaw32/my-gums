@@ -555,51 +555,14 @@ export class NetworkSync {
           break;
         }
         // 🛡️ أنا المُدافَع عليّ: النتيجة تُعرض بعد أن تدور المعركة على شاشتي أيضًا
-        if (!msg._replayed && !w._pendingPvPRecon && w.otherPlayers?.get(msg.opponent)?._attackingMeUntil > performance.now()) {
+        if (!msg._replayed && msg.side === "defense" && w.otherPlayers?.get(msg.opponent)?._attackingMeUntil > performance.now()) {
           const replay = { ...msg, _replayed: true };
           setTimeout(() => this._handleMessage(replay), 3500);
           break;
         }
-        // 🎉 احتفال النصر — يُشغَّل لأي طرف انتصر (مهاجم أو مدافع)
+        // 🎉 احتفال النصر، ثم النتيجة الرسمية من الخادم (رصيد، عقوبة، بطاقة النتيجة)
         if (msg.won) celebrate('pvp_win', `+${msg.cashDelta || 0} 💵`);
-        // 🛡️ نتيجة الخادم (simulatePvPFull) هي الرسمية. إن كنتُ المهاجم وسبق أن طبّقت
-        // نتيجة متفائلة محلياً في resolvePvP()، صالِح الفارق إن اختلفت النتيجتان.
-        // إن لم تكن هناك مصالحة معلّقة (أنا المُدافَع عليّ)، طبّق cashDelta مباشرة —
-        // لم يكن يُطبَّق أي أثر اقتصادي على المدافع من قبل.
-        const recon = w._pendingPvPRecon;
-        const iAmAttacker = recon && recon.opponent === msg.opponent && (Date.now() - recon.ts) < 15000;
-        if (iAmAttacker) {
-          w._pendingPvPRecon = null;
-          const wonMismatch = (recon.cashApplied > 0) !== msg.won;
-          if (wonMismatch && w.economy) {
-            // اعكس ما طُبّق محلياً بالخطأ، وطبّق نتيجة الخادم الصحيحة
-            w.economy.addRaw('cash', -recon.cashApplied);
-            if (recon.powerMultApplied !== 1 && w.economy.pvpPenalty) {
-              w.economy.pvpPenalty = Math.min(1, w.economy.pvpPenalty / recon.powerMultApplied);
-            }
-            w.economy.addRaw('cash', msg.cashDelta || 0);
-            if (w.store) {
-              w.store.set('notification', {
-                text: msg.won ? `✅ صحّح الخادم النتيجة: لقد انتصرت فعلاً على ${msg.opponent}!` : `⚠️ صحّح الخادم النتيجة: لقد خسرت فعلياً أمام ${msg.opponent}`,
-                t: Date.now()
-              });
-            }
-          } else if (w.store) {
-            const text = msg.won
-              ? `⚔️ انتصرت على ${msg.opponent}! مكافأة: ${msg.cashDelta} 💵`
-              : `⚔️ هُزمت أمام ${msg.opponent}! خسارة: ${Math.abs(msg.cashDelta || 0)} 💵`;
-            w.store.set('notification', { text, t: Date.now() });
-          }
-        } else {
-          // أنا المُدافَع عليّ — لم يُطبَّق أي شيء محلياً بعد، طبّق نتيجة الخادم مباشرة
-          if (w.economy && msg.cashDelta) w.economy.addRaw('cash', msg.cashDelta);
-          if (w.store) {
-            const text = msg.won
-              ? `🛡️ صددت هجوم ${msg.opponent}! +${msg.cashDelta} 💵`
-              : `💥 هاجمك ${msg.opponent} وهزمك! -${Math.abs(msg.cashDelta || 0)} 💵`;
-            w.store.set('notification', { text, t: Date.now() });
-          }
-        }
+        w._applyPvPResult?.(msg);
         break;
       }
       case "pvp_notify": {

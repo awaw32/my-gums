@@ -2,6 +2,7 @@ import { drawWeaponGlow, drawWeaponStarIcons, drawWeaponOnHero } from "./combat/
 import { spriteFactory, SpriteFactory } from "./sprite-factory.js";
 import { auraColor, auraId, drawAura } from "./cosmetics-catalog.js";
 import { applyPose } from "./combat/entity-motion.js";
+import { drawSafeFort, drawSafeFortArt } from "./world-ground.js";
 
 export function injectRenderMethods(WorldMap) {
   WorldMap.prototype.syncWeaponVisuals = function () {
@@ -177,64 +178,28 @@ export function injectRenderMethods(WorldMap) {
    * شفيف + حدود ذهبية نابضة + تسمية "منطقة آمنة"، ويتغيّر اللون إلى الذهبي
    * الصلب عندما يكون بطلك داخلها ليشعر بالفارق فوراً.
    */
-  WorldMap.prototype.drawSafeZone = function (ctx) {
-    // 🏜️ لا منطقة آمنة في باتل رويال (خريطة 2000×2000 بنظام منطقة واحدة)
-    // ولا في أوضاع الكهف/الاستخراج — الواحة تخصّ الخريطة الرئيسية فقط.
+  WorldMap.prototype.drawSafeZone = function (ctx, part = "back") {
+    // 🏜️ لا منطقة آمنة في باتل رويال ولا في أوضاع الحرب — الواحة تخصّ الخريطة الرئيسية فقط.
     if (this.mode === "battle_royale" || this._activeMode) return;
     const z = this.safeZone;
     if (!z || !z.w) return;
-
+    // 🛡️ حصن مسوّر بمنظور 2.5D على المربع نفسه الذي يتحقق منه الخادم (js/world-ground.js)
     const inside = this.isInSafeZone(this.leader.x, this.leader.y);
-    const t = Date.now();
-    const pulse = 0.5 + 0.5 * Math.sin(t / 600); // 0…1 نبض بطيء
-
-    ctx.save();
-
-    // ── ملء داخلي: أخضر هادئ، يزداد حدة قليلاً مع النبض ──
-    const fillAlpha = (inside ? 0.14 : 0.10) + pulse * 0.04;
-    ctx.fillStyle = inside
-      ? `rgba(76, 217, 100, ${fillAlpha})`
-      : `rgba(120, 200, 160, ${fillAlpha})`;
-    ctx.fillRect(z.x, z.y, z.w, z.h);
-
-    // ── الحدود: متقطّعة ذهبية تنسجم مع --dk-line (#c9a24a) ──
-    ctx.setLineDash([14, 8]);
-    ctx.lineDashOffset = -(t / 40); // انزلاق بطيء يوحي بأنها "طاقة" شغّالة
-    ctx.lineWidth = inside ? 3.5 : 2.5;
-    ctx.strokeStyle = inside
-      ? `rgba(255, 215, 80, ${0.75 + pulse * 0.25})`
-      : `rgba(201, 162, 74, ${0.55 + pulse * 0.2})`;
-    ctx.strokeRect(z.x, z.y, z.w, z.h);
-    ctx.setLineDash([]);
-    ctx.lineDashOffset = 0;
-
-    // ── توهج داخلي رفيع عند الحافة ──
-    ctx.strokeStyle = inside
-      ? `rgba(255, 245, 200, ${0.25 + pulse * 0.2})`
-      : "rgba(255, 245, 200, 0.15)";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(z.x + 5, z.y + 5, z.w - 10, z.h - 10);
-
-    // ── التسمية أعلى المنطقة ──
-    const cx = z.x + z.w / 2;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.shadowColor = "rgba(0,0,0,0.85)";
-    ctx.shadowBlur = 5;
-
-    ctx.font = "bold 16px Cairo, sans-serif";
-    ctx.fillStyle = inside ? "#ffd700" : "#a8e6a0";
-    ctx.fillText("🛡️ منطقة آمنة", cx, z.y - 16);
-
-    ctx.font = "bold 11px Cairo, sans-serif";
-    ctx.fillStyle = inside ? "#fff3c4" : "rgba(255, 243, 196, 0.85)";
-    ctx.fillText(
-      inside ? "أنت داخل الواحة المحصّنة — لا قتال هنا" : "ممنوع القتال داخل هذه المنطقة",
-      cx, z.y - 36
-    );
-
-    ctx.shadowBlur = 0;
-    ctx.restore();
+    // 🏰 صورة الحصن (منظور 2.5D) إن حُمّلت، وإلا الحصن المرسوم برمجيًا
+    if (drawSafeFortArt(this, ctx, z, inside, Date.now(), part)) return;
+    if (part === "back" && z.shape !== "diamond") {
+      // 🌴 نخيل الواحة حول الأسوار (زينة بلا تصادم)
+      const cx = z.x + z.w / 2, cy = z.y + z.h / 2, R = z.w / 2 + 105;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + 0.39;
+        ctx.save();
+        ctx.translate(cx + Math.cos(a) * R, cy + Math.sin(a) * R * 0.9);
+        if (i % 2) ctx.scale(-1, 1);
+        this._drawMapSprite?.(ctx, "prop-palm", 78 + (i % 3) * 10, 0);
+        ctx.restore();
+      }
+    }
+    drawSafeFort(ctx, z, inside, Date.now(), part);
   };
 
   WorldMap.prototype.drawDrops = function (ctx) {

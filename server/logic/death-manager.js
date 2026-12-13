@@ -1,4 +1,5 @@
 "use strict";
+const { pointInSafeZone } = require("./safeZone");
 
 const { sendPush, enabled: pushEnabled } = require("../push");
 
@@ -32,8 +33,7 @@ function createDeathManager(deps) {
   }
 
   function isInSafeZone(x, y) {
-    return x >= SAFE_ZONE.x && x <= SAFE_ZONE.x + SAFE_ZONE.w &&
-      y >= SAFE_ZONE.y && y <= SAFE_ZONE.y + SAFE_ZONE.h;
+    return pointInSafeZone(SAFE_ZONE, x, y);
   }
 
   function despawnCrate(id, reason) {

@@ -1,4 +1,5 @@
 "use strict";
+const { pointInSafeZone } = require("./safeZone");
 
 const { getEnemyForLevel, calculateEnemyPower } = require("../data/enemies");
 const metrics = require("../metrics");
@@ -35,7 +36,7 @@ function createCombatLoop(deps) {
         y = 150 + Math.random() * (WORLD_H2 - 300);
       }
       tries++;
-    } while (x >= SAFE_ZONE.x && x <= SAFE_ZONE.x + SAFE_ZONE.w && y >= SAFE_ZONE.y && y <= SAFE_ZONE.y + SAFE_ZONE.h);
+    } while (pointInSafeZone(SAFE_ZONE, x, y) || pointInSafeZone(SAFE_ZONE, x, y + 60));
     const playerLevel = getAveragePlayerLevel();
     const enemy = getEnemyForLevel(playerLevel);
     const scaled = calculateEnemyPower(enemy, playerLevel);
