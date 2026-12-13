@@ -16,6 +16,7 @@ const { createWorldBoss } = require("./worldBoss");
 const { createTribeWar } = require("./tribeWar");
 const { createCollections } = require("./collections");
 const { createDailyQuests } = require("./dailyQuests");
+const { createNewbieEvent } = require("./newbieEvent");
 const { COSMETIC_ITEMS } = require("../cosmetics-shop");
 
 const TYPES = new Set([
@@ -25,6 +26,7 @@ const TYPES = new Set([
   "album_get", "album_claim",
   "wardrobe_get", "wardrobe_equip", "wardrobe_unequip",
   "daily_quests_get", "daily_quests_claim",
+  "newbie_get", "newbie_claim",
   "retention_summary",
 ]);
 
@@ -37,6 +39,7 @@ function createRetentionHub(deps) {
   const tribeWar = createTribeWar({ memStore, markDirty, stateStore, getAlliance });
   const collections = createCollections({ memStore, markDirty });
   const dailyQuests = createDailyQuests({ memStore, markDirty });
+  const newbie = createNewbieEvent({ memStore, markDirty });
 
   function sendTo(username, obj) {
     const c = worldClients?.get(username);
@@ -61,6 +64,8 @@ function createRetentionHub(deps) {
       tribeWar.record(username, source, data);
       const questsDone = dailyQuests.record(username, source, data.times || 1);
       if (questsDone.length) sendTo(username, { type: "daily_quests_done", quests: questsDone, state: dailyQuests.getState(username) });
+      const newbieDone = newbie.record(username, source, data.times || 1);
+      if (newbieDone.length) sendTo(username, { type: "newbie_done", tasks: newbieDone });
       if (source === "monster_kill" && data.enemyId) {
         const found = collections.discover(username, "monsters", data.enemyId);
         if (found) {
@@ -90,6 +95,7 @@ function createRetentionHub(deps) {
       inTribe: !!p.allianceId,
       albumClaimable: collections.hasClaimable(p),
       questsClaimable: dailyQuests.hasClaimable(p),
+      newbie: (() => { const nb = newbie.getState(username); return nb.eligible ? { claimable: nb.claimable, dayNow: nb.dayNow } : null; })(),
       seasonTier: seasonPass?.getState ? (seasonPass.getState(username)?.tier || 0) : 0,
     };
   }
@@ -205,6 +211,14 @@ function createRetentionHub(deps) {
         if (r.ok) onEvent(username, "daily_quest");
         break;
       }
+      case "newbie_get":
+        send({ type: "newbie_state", ...newbie.getState(username) });
+        break;
+      case "newbie_claim": {
+        const r = newbie.claim(username, typeof msg.id === "string" ? msg.id.slice(0, 20) : "");
+        send({ type: "newbie_claim_response", ...r, state: newbie.getState(username) });
+        break;
+      }
       case "retention_summary":
         send({ type: "retention_summary", ...summary(username) });
         break;
@@ -241,7 +255,7 @@ function createRetentionHub(deps) {
     timer.unref?.();
   }
 
-  return { handles, handle, onEvent, onJoin, start, summary, worldBoss, tribeWar, collections, dailyQuests };
+  return { handles, handle, onEvent, onJoin, start, summary, worldBoss, tribeWar, collections, dailyQuests, newbie };
 }
 
 module.exports = { createRetentionHub, RETENTION_TYPES: TYPES };

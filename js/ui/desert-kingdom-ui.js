@@ -527,6 +527,9 @@ function hasActiveEvent(ui) {
 const QUICK_LINKS = [
   // 📜 «المهام» = كل ما يُفعل اليوم وبعده: مهام اليوم (من الخادم) + جاهز للاستلام + القصة + التحالف
   // (كانت «اليوم» أيقونة مستقلة تكرر نصف هذا — دُمجت هنا)
+  // 🌱 حدث الأسبوع الأول (js/ui/newbie-ui.js) — للاعب الجديد فقط طوال الحدث
+  { action: () => window._newbieUI?.open(), key: "newbie", icon: "🌱", label: "بداية قوية", dot: () => !!window._retentionUI?.summary?.newbie?.claimable,
+    minLevel: 999, show: () => !!globalThis._retentionUI?.summary?.newbie },
   { id: "quests", icon: "📜", label: "المهام", dot: hasQuestToClaim },
   // 📬 البريد (js/ui/mailbox-ui.js) — النقطة = رسائل غير مقروءة أو جوائز لم تُستلم
   { action: () => window._mailUI?.open(), key: "mail", icon: "✉️", label: "البريد", dot: () => (window._mailUI?.unread || 0) > 0,

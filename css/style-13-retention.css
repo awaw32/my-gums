@@ -273,3 +273,24 @@
 .rt-help-btn { width: 100%; margin-top: 6px; padding: 9px; border-radius: 12px; border: 1.5px solid #2e9d55; background: linear-gradient(135deg, #3fbf6f, #1f7a3d); color: #fff; font-family: inherit; font-weight: 900; cursor: pointer; }
 .rt-help-btn:disabled { opacity: 0.5; }
 .rt-help-on { margin-top: 6px; text-align: center; font-weight: 800; font-size: 0.8rem; color: #1f7a3d; }
+
+/* ═══════════════ 🌱 بداية قوية (js/ui/newbie-ui.js) ═══════════════ */
+.nb-card { width: min(480px, 100%); }
+.nb-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 4px 0 10px; }
+.nb-day { position: relative; display: flex; flex-direction: column; align-items: center; padding: 6px 0; border-radius: 12px; border: 1.5px solid #d8b878; background: #fffaf0; color: #5a3a1a; font-family: inherit; cursor: pointer; line-height: 1.1; }
+.nb-day small { font-size: 0.56rem; opacity: 0.75; }
+.nb-day b { font-size: 1rem; }
+.nb-day.active { background: linear-gradient(135deg, #f0b429, #c9862a); border-color: #a86a1a; color: #fff; }
+.nb-day.locked { opacity: 0.6; }
+.nb-day.done:not(.active) { background: #e4f5e9; border-color: #2e9d55; color: #1f7a3d; }
+.nb-task { display: flex; align-items: center; gap: 10px; padding: 10px; margin: 6px 0; border-radius: 14px; background: #fffaf0; border: 1.5px solid #e0c48a; }
+.nb-task.ready { border-color: #2e9d55; box-shadow: 0 0 0 2px rgba(46, 157, 85, 0.2); }
+.nb-task.claimed { opacity: 0.65; }
+.nb-t-main, .nb-f-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nb-t-main b, .nb-f-main b { font-size: 0.84rem; }
+.nb-t-main small, .nb-f-main small { font-size: 0.68rem; font-weight: 700; }
+.nb-task .mb-btn, .nb-final .mb-btn { flex: none; min-width: 0; }
+.nb-final { display: flex; align-items: center; gap: 10px; margin: 12px 0 6px; padding: 12px; border-radius: 16px; background: linear-gradient(135deg, #3b2312, #6b3a14); color: #fff6df; border: 2px solid #f0b429; }
+.nb-final .rt-xp span { color: #2b1608; }
+.nb-f-ic { width: 56px; height: 56px; flex: none; display: grid; place-items: center; font-size: 2rem; }
+.nb-f-img { width: 56px; height: 56px; object-fit: contain; }

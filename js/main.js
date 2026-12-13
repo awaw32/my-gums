@@ -3,6 +3,7 @@ import { MailboxUI } from "./ui/mailbox-ui.js";
 import { ArenaUI } from "./ui/arena-ui.js";
 import { RallyUI } from "./ui/rally-ui.js";
 import { HelpUI } from "./ui/help-ui.js";
+import { NewbieUI } from "./ui/newbie-ui.js";
 import { installI18n, getLang, setLang } from "./i18n.js";
 import { iconsUnlockedAt } from "./ui/desert-kingdom-ui.js";
 import { GameEconomy, getXpForLevel } from "./economy.js";
@@ -1112,6 +1113,8 @@ async function init() {
   window._rallyUI = new RallyUI(ui, world);
   // 🤝 مساعدة القبيلة (تقصير وقت البحث)
   window._helpUI = new HelpUI(ui, world);
+  // 🌱 حدث الأسبوع الأول للاعب الجديد
+  window._newbieUI = new NewbieUI(ui, world);
 
   // 🔥 تحسين: dirty flag — نحفظ فقط عندما يكون هناك تغيير حقيقي
   let _saveDirty = false;

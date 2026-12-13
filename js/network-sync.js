@@ -674,6 +674,12 @@ export class NetworkSync {
       case "raid_give_failed":
         if (w.store) w.store.set('notification', { text: msg.reason || "تعذّر", t: Date.now() });
         break;
+      // 🌱 حدث الأسبوع الأول (js/ui/newbie-ui.js)
+      case "newbie_state":
+      case "newbie_done":
+      case "newbie_claim_response":
+        if (typeof window !== "undefined") window._newbieUI?.onMessage(msg);
+        break;
       // 🤝 مساعدة القبيلة (js/ui/help-ui.js)
       case "help_list":
       case "help_new":
