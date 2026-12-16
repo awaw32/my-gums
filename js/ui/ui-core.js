@@ -158,6 +158,9 @@ export class GameUI {
           const target = whisperTarget?.value.trim();
           if (!target) { this.showNotification('❌ اكتب اسم المستلم أولاً'); return; }
           this.world._sendWS({ type: "chat", message: text, channel: "whisper", target });
+        } else if (this._chatChannel === "party") {
+          // 👥 نفس دردشة لوبي الفريق: تستمر داخل الجولة
+          if (!this.world.sendPartyChat?.(text)) { this.showNotification('👥 انضم إلى فريق أولًا'); return; }
         } else {
           this.world._sendWS({ type: "chat", message: text, channel: this._chatChannel });
         }
@@ -595,6 +598,7 @@ export class GameUI {
       const isMe = m.username === this.world?.username;
       if (m.channel === "alliance") el.style.borderRight = "2px solid #d97706";
       if (m.channel === "whisper") el.style.borderRight = "2px solid #9b59b6";
+      if (m.channel === "party") el.style.borderRight = "2px solid #3b8ed8";
       const author = document.createElement("span");
       author.className = "chat-author";
       author.style.color = isMe ? '#4cd964' : '#FFD700';

@@ -406,6 +406,8 @@ export class NetworkSync {
     this._ws.onclose = () => {
       console.warn("[WS] قطع الاتصال، إعادة محاولة...");
       this._ws = null;
+      // 🎙️ الخادم يُخرجنا من غرفة الصوت عند الانقطاع: نغلق اتصالات WebRTC والميكروفون هنا أيضًا
+      if (typeof window !== "undefined") window._voiceChat?.stop?.();
       this._wsReconnectCount = (this._wsReconnectCount || 0) + 1;
       if (this._wsReconnectCount > 10) {
         // 🛡️ كان اللاعب يبقى عالقاً بصمت تماماً هنا بلا أي رسالة أو زر — لا
@@ -589,7 +591,11 @@ export class NetworkSync {
         if (w._onChatHistory && Array.isArray(msg.list)) w._onChatHistory(msg.list);
         break;
       case "broadcast_chat":
+        if (msg.channel === "party") w._onPartyChat?.(msg);
         if (w._onChatMessage) w._onChatMessage(msg.username, msg.message, msg.channel);
+        break;
+      case "voice_roster":
+        w._onVoiceRoster?.(msg.members);
         break;
       case "tribe_help":
         // 🆘 أيقونة حمراء على الخريطة لمدة 60 ثانية عند مكان النداء

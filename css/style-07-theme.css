@@ -798,30 +798,61 @@ button {
   #tribe-help-btn { bottom: calc(120px + var(--safe-b)) !important; }
   #party-world-btn { bottom: calc(170px + var(--safe-b)) !important; }
   #pvp-targets-btn { bottom: calc(220px + var(--safe-b)) !important; }
-  #world-buttons #voice-btn { bottom: calc(270px + var(--safe-b)) !important; width: 36px !important; height: 36px !important; }
-  #world-buttons #voice-mute-btn { bottom: calc(270px + var(--safe-b)) !important; left: 54px !important; }
+  #voice-dock { bottom: calc(8px + var(--safe-b)); --vd-size: 36px; }
+  #voice-dock .vd-lbl { display: none; }
   .hero-quickbar { bottom: calc(280px + var(--safe-b)) !important; gap: 4px !important; }
   .hero-quick-btn { width: 36px !important; height: 36px !important; font-size: 1rem !important; }
 }
 
-/* 🎙️ صوت الحزب: فوق «أهداف»، وزر الكتم بجانبه حين يعمل */
-#world-buttons #voice-btn {
-  width: 44px !important; height: 44px !important; left: 12px !important; right: auto !important;
-  bottom: calc(352px + var(--safe-b)) !important; font-size: 1.05rem !important;
-  background: linear-gradient(180deg, #a5d8ff, #3b8ed8) !important; color: #06203a !important;
-  border: 2px solid #1d5c94 !important; box-shadow: 0 3px 0 rgba(20, 60, 100, 0.55), 0 8px 14px rgba(0, 0, 0, 0.3) !important;
+/* 🎙️ شريط صوت الفريق (js/ui/voice-ui.js): صف مرن في أسفل الشاشة يسارًا، في الشريط
+   الفارغ تحت زر «شات» والخريطة المصغرة (كلاهما يبدأ فوق 84px). كان زر «صوت» فوق «أهداف»
+   فيغطي لوحة الحشد على الشاشات القصيرة. عرضه محدود كي لا يصل للخريطة المصغرة يمينًا،
+   وطبقته (66) فوق أزرار الخريطة (65) وتحت الدردشة (70) والنوافذ (2000+). */
+#voice-dock {
+  --vd-size: 44px;
+  position: fixed; left: 12px; right: auto;
+  bottom: calc(14px + var(--safe-b));
+  z-index: 66;
+  display: flex; align-items: center; gap: 6px;
+  direction: ltr; /* الميكروفون دائمًا بجانب عمود الأزرار الأيسر */
+  max-width: calc(100vw - 24px);
+  padding: 3px; border-radius: 999px;
+  pointer-events: auto;
 }
-#world-buttons #voice-btn.voice-on { background: linear-gradient(180deg, #7ff0a8, #1f9d55) !important; border-color: #0f6b34 !important; animation: voice-pulse 1.6s ease-in-out infinite; }
-@keyframes voice-pulse { 50% { box-shadow: 0 0 0 6px rgba(76, 217, 100, 0.35), 0 8px 14px rgba(0, 0, 0, 0.3); } }
-#world-buttons #voice-mute-btn {
-  width: 36px !important; height: 36px !important; left: 62px !important; right: auto !important;
-  bottom: calc(356px + var(--safe-b)) !important; font-size: 0.95rem !important;
-  background: linear-gradient(180deg, #fdf0ce, #e2c08a) !important; border: 2px solid #8a5a22 !important;
+#voice-dock.hidden { display: none !important; }
+#voice-dock:has(.vd-mic) { background: rgba(28, 16, 6, 0.72); border: 1px solid rgba(255, 215, 130, 0.35); padding-inline-end: 6px; }
+#voice-dock .vd-btn {
+  position: relative; flex: 0 0 auto;
+  width: var(--vd-size); height: var(--vd-size); border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-size: 1.05rem; line-height: 1; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
+  background: linear-gradient(180deg, #a5d8ff, #3b8ed8); color: #06203a;
+  border: 2px solid #1d5c94; box-shadow: 0 3px 0 rgba(20, 60, 100, 0.55), 0 6px 12px rgba(0, 0, 0, 0.3);
 }
-#voice-btn.hidden, #voice-mute-btn.hidden { display: none !important; }
+#voice-dock .vd-lbl {
+  position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 2px;
+  padding: 0 5px; border-radius: 6px; white-space: nowrap; pointer-events: none;
+  font: 800 9px/13px Cairo, sans-serif; color: #fff3d6; background: rgba(40, 22, 8, 0.78);
+}
+#voice-dock .vd-mic { background: linear-gradient(180deg, #fdf0ce, #e2c08a); border-color: #8a5a22; color: #3a2008; }
+#voice-dock .vd-mic.live { background: linear-gradient(180deg, #7ff0a8, #1f9d55); border-color: #0f6b34; animation: voice-pulse 1.2s ease-in-out infinite; }
+@keyframes voice-pulse { 50% { box-shadow: 0 0 0 6px rgba(76, 217, 100, 0.35), 0 6px 12px rgba(0, 0, 0, 0.3); } }
+#voice-dock .vd-faces { display: flex; gap: 3px; min-width: 0; overflow: hidden; }
+#voice-dock .vd-face {
+  flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center; font: 800 10px/1 Cairo, sans-serif; overflow: hidden;
+  color: #fff3d6; background: #5a3a18; border: 2px solid #8a6a3a; transition: box-shadow 0.12s, border-color 0.12s;
+}
+#voice-dock .vd-face.is-speaking { border-color: #4cd964; box-shadow: 0 0 0 3px rgba(76, 217, 100, 0.45); }
+#voice-dock .vd-btn, #voice-dock .vd-mini { min-width: 0; min-height: 0; padding: 0; margin: 0; }
+#voice-dock .vd-mini {
+  flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; font-size: 0.8rem; line-height: 1;
+  display: grid; place-items: center; cursor: pointer;
+  color: #fff3d6; background: rgba(255, 243, 214, 0.12); border: 1px solid rgba(255, 215, 130, 0.4);
+}
+#voice-dock .vd-leave { color: #ffb3a8; }
 
 /* اسم صغير تحت كل زر في العمود الاجتماعي (كانت أيقونات بلا شرح) */
-#voice-btn[data-label]::after,
 #chat-toggle-btn[data-label]::after,
 #tribe-help-btn[data-label]::after,
 #party-world-btn[data-label]::after,
