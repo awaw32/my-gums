@@ -1614,6 +1614,9 @@ export class GameUI {
                   .catch(() => this.showNotification(`🏆 حصلت على ${got || rewardTxt}`));
               } else if (msg.reason === 'already_claimed') {
                 this.showNotification('✅ هذه الجائزة وصلتك من قبل');
+              } else if (msg.reason === 'not_completed') {
+                const prog = Number.isFinite(msg.have) && Number.isFinite(msg.need) ? ` (${Number(msg.have).toLocaleString()}/${Number(msg.need).toLocaleString()})` : '';
+                this.showNotification(`⏳ الخادم لم يسجّل اكتمال هذا الهدف بعد${prog} — أكمله ثم استلم`);
               } else {
                 const why = { timeout: 'الخادم لم يرد — تحقق من الاتصال وحاول مجددًا', offline: 'لا يوجد اتصال بالخادم', lifetime_cap_reached: 'بلغت الحد الأقصى لجوائز الإنجازات' }[msg.reason];
                 this.showNotification(`❌ تعذّر الاستلام${why ? ': ' + why : ''}`);

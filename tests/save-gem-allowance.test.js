@@ -33,8 +33,8 @@ describe('gems are server-owned on client saves', () => {
   });
   it('materials no longer get a 5x burst after 5 minutes', () => {
     const now = 600_001;
-    const existing = { hammers: 0, updatedAt: 1 };
-    expect(validateResourceDelta(existing, { hammers: 500 * 600 * 1.5 }, now).ok).toBe(true);
-    expect(validateResourceDelta(existing, { hammers: 500 * 600 * 2 }, now).ok).toBe(false);
+    const existing = { food: 0, updatedAt: 1 };
+    expect(validateResourceDelta(existing, { food: 5000 * 600 * 1.5 }, now).ok).toBe(true);
+    expect(validateResourceDelta(existing, { food: 5000 * 600 * 2 }, now).ok).toBe(false);
   });
 });

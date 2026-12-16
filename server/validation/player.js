@@ -136,7 +136,8 @@ function sanitizePlayerData(data) {
 // التحقق من معدل تغير الموارد — يمنع الغش بزيادة مفاجئة
 // الجواهر ليست هنا: لها رصيد يومي مستقل (applyGemAllowance) لأن سقف «في الثانية» كان يسمح
 // بـ150 ألف جوهرة في حفظة واحدة بعد غياب 5 دقائق.
-const RESOURCE_NAMES = ["hammers", "scrolls", "food", "water", "salt", "leather", "copper", "herbs", "artifacts", "desertGem"];
+// المخطوطات والمطارق تُقص حسب المستوى في saveClamps.clampMaterials
+const RESOURCE_NAMES = ["food", "water", "salt", "leather", "copper", "herbs", "artifacts", "desertGem"];
 const MAX_RESOURCE_GAIN_PER_SEC = {
   cash: 5000, gems: 100, gold: 2000, hammers: 500, scrolls: 500, food: 5000,
   water: 1000, salt: 500, leather: 300, copper: 200, herbs: 200,
@@ -625,21 +626,4 @@ function validateUpgradesAndResearchChange(existing, incoming) {
   return { ok: true };
 }
 
-const ARMY_POWER_MAX_GAIN_PER_SEC = 300;
-const ARMY_POWER_JUMP_ALLOWANCE = 60000;
-
-function validateArmyPowerChange(existing, incoming, elapsedSec) {
-  if (incoming.army_power === undefined) return { ok: true };
-  const next = Number(incoming.army_power);
-  if (!Number.isFinite(next) || next < 0) return { ok: false, reason: "army_power invalid" };
-  const prev = Number(existing.army_power) || 0;
-  if (next <= prev) return { ok: true }; // الانخفاض شرعي (عقوبة PvP / إعادة توزيع القوة)
-  const windowSec = Math.min(3600, Math.max(1, Number(elapsedSec) || 1));
-  const maxGain = Math.max(prev * 0.5, ARMY_POWER_JUMP_ALLOWANCE) + ARMY_POWER_MAX_GAIN_PER_SEC * windowSec;
-  if (next - prev > maxGain) {
-    return { ok: false, reason: `army_power jump ${Math.floor(next - prev)} exceeds max ${Math.floor(maxGain)}` };
-  }
-  return { ok: true };
-}
-
-module.exports = { sanitizePlayerData, PlayerSaveSchema, validateResourceDelta, applyGemAllowance, GEM_ALLOWANCE_MAX, PRESTIGE_START_GEMS, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange, validateArmyChange, validateArmyPowerChange, validateInvestmentsChange, validateUpgradesAndResearchChange, PLAYER_MAX_LEVEL, OASIS_CAPTURE_DATA, LANDS_BUILDING_MAX_LEVEL, HERO_MAX_LEVEL };
+module.exports = { sanitizePlayerData, PlayerSaveSchema, validateResourceDelta, applyGemAllowance, GEM_ALLOWANCE_MAX, PRESTIGE_START_GEMS, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange, validateArmyChange, validateInvestmentsChange, validateUpgradesAndResearchChange, PLAYER_MAX_LEVEL, OASIS_CAPTURE_DATA, LANDS_BUILDING_MAX_LEVEL, HERO_MAX_LEVEL };

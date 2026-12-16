@@ -526,6 +526,7 @@ export class NetworkSync {
           // 📜💎 مخطوطات وجواهر الوحش/الزعيم — يحسمها الخادم (computeMonsterReward)
           if (loot.gems > 0) w.economy.addRaw('gems', loot.gems);
           if (loot.scrolls > 0) w.economy.addRaw('scrolls', loot.scrolls);
+          if (loot.items && typeof window !== "undefined") window._applyServerItems?.(loot.items);
           if ((loot.gems > 0 || loot.scrolls > 0) && !msg.bossLoot && w.store) {
             w.store.set('notification', { text: `🎁 ${loot.gems > 0 ? `+${loot.gems} 💎 ` : ''}${loot.scrolls > 0 ? `+${loot.scrolls} 📜` : ''}`.trim(), t: Date.now() });
           }

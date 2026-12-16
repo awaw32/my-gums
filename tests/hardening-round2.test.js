@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
-  validateArmyPowerChange,
   validateResourceDelta,
 } from '../server/validation/player.js';
 import { computeServerOfflineRewards } from '../server/logic/offlineRewards.js';
@@ -16,44 +15,14 @@ import { createBattleRoyaleRewards } from '../server/logic/battleRoyaleRewards.j
 //   5) تكرار مكافأة BR بمعرّف مباراة مُرسل من العميل
 // ═══════════════════════════════════════════════════════════════════
 
-describe('🛡️ سقف نمو القوة (validateArmyPowerChange)', () => {
-  const existing = (over = {}) => ({ army_power: 5000, updatedAt: Date.now() - 5000, ...over });
-
-  it('يرفض قفزة خيالية في حفظة واحدة', () => {
-    const r = validateArmyPowerChange(existing(), { army_power: 1e15 }, 5);
-    expect(r.ok).toBe(false);
-    expect(r.reason).toMatch(/army_power jump/);
-  });
-
-  it('يقبل نمواً معقولاً (قفزة ترقية/سلاح)', () => {
-    const r = validateArmyPowerChange(existing(), { army_power: 5000 + 40000 }, 5);
-    expect(r.ok).toBe(true);
-  });
-
-  it('يقبل الانخفاض دائماً (عقوبة PvP / إعادة توزيع)', () => {
-    const r = validateArmyPowerChange(existing({ army_power: 90000 }), { army_power: 1000 }, 5);
-    expect(r.ok).toBe(true);
-  });
-
-  it('يحدّ النمو بمرور الوقت بدل السماح بسقف مفتوح', () => {
-    const base = existing({ army_power: 5000 });
-    const oneSecond = validateArmyPowerChange(base, { army_power: 5000 + 200000 }, 1);
-    const oneHour = validateArmyPowerChange(base, { army_power: 5000 + 200000 }, 3600);
-    expect(oneSecond.ok).toBe(false);
-    expect(oneHour.ok).toBe(true);
-  });
-
-  it('يتجاهل الحفظات التي لا تحمل army_power', () => {
-    expect(validateArmyPowerChange(existing(), { cash: 10 }, 5).ok).toBe(true);
-  });
-});
+// سقف نمو القوة صار قصًّا بالمستوى ورصيدًا زمنيًا: tests/save-clamps.test.js
 
 describe('🛡️ نافذة معدل الموارد لا تُسمَّم من العميل (validateResourceDelta)', () => {
   const now = Date.now();
 
   it('يرفض كسباً ضخماً حين يحاول العميل تصغير last_active', () => {
     const existing = { cash: 100, updatedAt: now - 5000, last_active: 1 };
-    const r = validateResourceDelta({ ...existing, hammers: 100 }, { hammers: 100 + 10_000_000, last_active: 1 }, now);
+    const r = validateResourceDelta({ ...existing, food: 100 }, { food: 100 + 100_000_000, last_active: 1 }, now);
     expect(r.ok).toBe(false);
     expect(r.reason).toMatch(/exceeds max/);
   });
@@ -65,8 +34,8 @@ describe('🛡️ نافذة معدل الموارد لا تُسمَّم من ا
   });
 
   it('يستخدم updatedAt (ساعة الخادم) حتى لو كان last_active أحدث منه', () => {
-    const existing = { hammers: 0, updatedAt: now - 2000, last_active: now };
-    const r = validateResourceDelta(existing, { hammers: 500000 }, now);
+    const existing = { food: 0, updatedAt: now - 2000, last_active: now };
+    const r = validateResourceDelta(existing, { food: 5_000_000 }, now);
     expect(r.ok).toBe(false);
   });
 

@@ -26,7 +26,7 @@ import { NotificationManager } from "./notification-manager.js";
 import { AchievementManager } from "./achievements.js";
 import { DailyLoginManager } from "./daily-login.js";
 import { PrestigeManager } from "./prestige.js";
-import { InventoryManager } from "./inventory.js";
+import { InventoryManager, ITEM_DEFS } from "./inventory.js";
 import { DroppedItemsManager } from "./dropped-items.js";
 import { EventManager } from "./events.js";
 import { TutorialManager } from "./tutorial.js";
@@ -505,6 +505,18 @@ async function init() {
     researchTree.prestigeLevel = level;
   })(prestige._onPrestige);
   const inventory = new InventoryManager(economy);
+  // 🎁 عناصر منحها الخادم (إسقاط وحش أو قتلى الأنماط): نضيفها بالأرقام نفسها
+  window._applyServerItems = (items) => {
+    if (!items || typeof items !== 'object') return;
+    for (const [id, n] of Object.entries(items)) {
+      const cnt = Math.max(0, Math.floor(Number(n) || 0));
+      if (!cnt || !ITEM_DEFS[id]) continue;
+      inventory._addItem(id, cnt);
+      ui?.showNotification?.(`🎁 حصلت على ${ITEM_DEFS[id].name}${cnt > 1 ? ` ×${cnt}` : ''}!`);
+    }
+    audio?.playSound?.('collect');
+    markDirty();
+  };
   const droppedItems = new DroppedItemsManager();
   window._inventory = inventory;
 
@@ -1224,6 +1236,10 @@ async function init() {
       // 🛡️ الخادم قصّ زيادة فوق الممكن: نتبنى أرقامه
       if (res && typeof res.cash === 'number') economy.resources.cash = res.cash;
       if (res && typeof res.gold === 'number') economy.resources.gold = res.gold;
+      if (res && typeof res.scrolls === 'number') economy.scrolls = res.scrolls;
+      if (res && typeof res.hammers === 'number') economy.hammers = res.hammers;
+      // 🎁 المخزون ملك الخادم: عند الاختلاف نتبنى سجله
+      if (res && res.inventory && typeof res.inventory === 'object') inventory.loadState(res.inventory);
       if (res && typeof res.level === 'number') {
         economy.level = res.level;
         economy.xp = Number(res.xp) || 0;
@@ -1465,31 +1481,8 @@ async function init() {
       ui.showNotification('💠 جوهرة صحراوية!');
     }
 
-    // 🎁 إسقاط عناصر عشوائية من الوحوش (فرصة 15%)
-    if (Math.random() < 0.15) {
-      const dropTable = [
-        { id: "bandage", chance: 0.40, name: "باندج" },
-        { id: "heal_potion", chance: 0.25, name: "جرعة علاج" },
-        { id: "xp_scroll", chance: 0.15, name: "لفافة خبرة" },
-        { id: "fire_sword", chance: 0.08, name: "سيف ناري" },
-        { id: "desert_shield", chance: 0.06, name: "درع صحراوي" },
-        { id: "arena_ticket", chance: 0.04, name: "تذكرة ساحة" },
-        { id: "iron_sword", chance: 0.02, name: "سيف حديدي" },
-      ];
-      const roll = Math.random();
-      let cumulative = 0;
-      for (const item of dropTable) {
-        cumulative += item.chance;
-        if (roll <= cumulative) {
-          if (inventory.canCarry(item.id, 1)) {
-            inventory._addItem(item.id, 1);
-            ui.showNotification(`🎁 حصلت على ${item.name}!`);
-            audio.playSound('collect');
-          }
-          break;
-        }
-      }
-    }
+    // 🎁 إسقاطات العناصر يرميها الخادم الآن (server/logic/itemDrops.js) وتصل مع
+    // monster_killed / pve_kills_ack فتُضاف عبر window._applyServerItems
   };
   // 🌐 قتل وحش على الخادم: خبرة + إنجازات + تسجيل زعيم الفصل.
   // الغنائم المادية يحسمها الخادم (network-sync)، أما الخبرة والزعيم فمحليان —

@@ -170,7 +170,10 @@ const pveModeRewards = createPveModeRewards({ memStore, getDefaultPlayer, markDi
 // 🛡️ مكافآت الإنجازات (59 إنجازاً) — استلام واحد لكل id + سقف كلي مطابق لأقصى
 // ما هو ممكن فعلياً (شروط الإنجاز نفسها تبقى محسوبة على العميل)
 const { createAchievementRewards } = require("./server/logic/achievementRewards");
-const achievementRewards = createAchievementRewards({ memStore, getDefaultPlayer, markDirty });
+const achievementRewards = createAchievementRewards({
+  memStore, getDefaultPlayer, markDirty,
+  getAllianceLevel: (p) => (p && p.allianceId && getAlliance(p.allianceId)?.level) || 0,
+});
 
 const { createRetentionHub } = require("./server/logic/retention/hub");
 const { getGlobalStateStore } = require("./server/db/globalState");

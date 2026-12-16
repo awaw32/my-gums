@@ -1,5 +1,7 @@
 "use strict";
 
+const { checkAchievement } = require("./achievementStats");
+
 /**
  * server/logic/achievementRewards.js
  * ============================================================================
@@ -57,7 +59,7 @@ const LIFETIME_CAPS = Object.values(ACHIEVEMENT_REWARDS).reduce((acc, r) => {
 }, {});
 
 function createAchievementRewards(deps) {
-  const { memStore, getDefaultPlayer, markDirty } = deps;
+  const { memStore, getDefaultPlayer, markDirty, getAllianceLevel } = deps;
 
   function getClaimedSet(pData) {
     if (!Array.isArray(pData.claimedAchievements)) pData.claimedAchievements = [];
@@ -84,12 +86,10 @@ function createAchievementRewards(deps) {
       return { ok: false, reason: "already_claimed", achievementId };
     }
 
-    // 🌴 إنجازات الواحات تُتحقق من الواحات المحتلة المحفوظة على الخادم
-    const oasisNeed = /^oasis_(\d+)$/.exec(achievementId);
-    if (oasisNeed) {
-      const captured = Array.isArray(pData.oases) ? pData.oases.filter(o => o && o.captured === true).length : 0;
-      if (captured < Number(oasisNeed[1])) return { ok: false, reason: "not_completed", achievementId };
-    }
+    // ✅ الشرط يتحقق منه الخادم من سجله هو (server/logic/achievementStats.js)
+    const allianceLevel = typeof getAllianceLevel === "function" ? getAllianceLevel(pData) : 0;
+    const check = checkAchievement(pData, achievementId, { allianceLevel });
+    if (!check.ok) return { ok: false, reason: "not_completed", achievementId, have: check.have, need: check.need };
 
     const totals = getLifetimeTotals(pData);
     for (const [res, amt] of Object.entries(reward)) {

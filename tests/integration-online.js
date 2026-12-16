@@ -238,12 +238,11 @@ async function main() {
     if (r.status !== 401) throw new Error(`Got ${r.status}`);
   });
 
-  await test("Upgrade endpoint", async () => {
+  await test("Legacy upgrade endpoint is gone", async () => {
     const r = await httpReq("POST", "/api/upgrades/inttest1",
       { armyYardLevel: 2 },
       { Authorization: `Bearer ${token1}` });
-    if (![200, 400].includes(r.status))
-      throw new Error(`Got ${r.status}`);
+    if (r.status === 200) throw new Error(`Got ${r.status}`);
   });
 
   // ============ WEB SOCKET ============
