@@ -274,6 +274,29 @@ export class NetworkSync {
     this.send({ type: "monsters_req" }, { queueable: false });
   }
 
+  /**
+   * 📍 مواضع فقط (رسالة wpos بين قوائم world_players الكاملة): تحدّث اللاعبين
+   * المعروفين ولا تضيف ولا تحذف أحدًا؛ القائمة الكاملة التالية تتولى ذلك.
+   * @param {Array<Array>} rows [الاسم، الوضع، x، y، ct، pt، hp]
+   */
+  syncPlayerPositions(rows) {
+    const w = this.world;
+    if (!w) return;
+    const myMode = currentWorldMode(w);
+    const arrival = performance.now();
+    for (const row of rows) {
+      if (!Array.isArray(row)) continue;
+      const [name, mode, x, y, ct, pt, hp] = row;
+      const ent = w.otherPlayers.get(name);
+      if (!ent || !Number.isFinite(x) || !Number.isFinite(y)) continue;
+      if (!sharesWorldWith(myMode, mode || "campaign") && !isCoopMate(w, myMode, mode, name)) continue;
+      ent.targetX = x;
+      ent.targetY = y;
+      ingestPlayerSnap(ent, { ct, pt }, x, y, arrival);
+      if (Number.isFinite(hp)) ent.hp = hp;
+    }
+  }
+
   syncOtherPlayers(players) {
     const w = this.world;
     if (!w) return;
@@ -475,6 +498,9 @@ export class NetworkSync {
       case "world_players":
         this.syncOtherPlayers(msg.list || []);
         if (w.store) w.store.set('players', msg.list || []);
+        break;
+      case "wpos":
+        this.syncPlayerPositions(msg.p || []);
         break;
       case "world_monsters":
         // 🔬 أول رد بعد join: نطلب حالة البحث الموثوقة من الخادم
