@@ -38,6 +38,8 @@ function normalizeMode(mode, fallback = "campaign") {
 }
 
 // 🏕️ نقطة الإحياء بعد الهزيمة: مركز الواحة (js/world-wipe-hud.js → W/2, H/2)
+/** حد رسائل الموضع في الثانية (العميل يرسل 20/ث؛ الهامش يمتص تكدّسها بعد تعليق الشبكة) */
+const MAX_UPDATES_PER_SEC = 120;
 const RESPAWN_X = 1200;
 const RESPAWN_Y = 1200;
 function isRespawnPoint(x, y) {
@@ -347,6 +349,12 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   // 🎞️ 20 مرة/ث: فاصل البث الأقصر يقلل ما يجب أن يخزنه جوال المستقبِل،
   // فتقل الفجوات والتقطيع في حركة اللاعبين الآخرين على شبكات الجوال
   const BROADCAST_MS = 50;
+  // 📦 القائمة الكاملة (~500 بايت للاعب) 4 مرات/ث أو فور دخول/خروج/تبديل وضع؛
+  // وبينها رسالة wpos بالمواضع فقط (~50 بايت للاعب). بث القائمة الكاملة 20 مرة/ث
+  // كان يستهلك ~0.8 ميغابت/ث لكل جوال مع 10 لاعبين، وامتلاء الشبكة نفسه يسبب التقطيع.
+  const FULL_LIST_MS = 250;
+  let _lastFullAt = 0;
+  let _rosterSig = "";
   let _worldDirty = false;
   const _broadcastTimer = setInterval(() => {
     if (!_worldDirty) return;
@@ -354,6 +362,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     flushWorld();
   }, BROADCAST_MS);
   if (_broadcastTimer.unref) _broadcastTimer.unref();
+
+  /** موضع لاعب مختصر لرسالة wpos: [الاسم، الوضع، x، y، ct، pt، hp] */
+  function compactPlayer(e) {
+    return [e.username, e.mode, e.x_position, e.y_position, e.ct, e.pt, e.hp];
+  }
 
   function broadcastWorld() {
     _worldDirty = true;
@@ -393,9 +406,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         last_active: Date.now()
       });
     });
+    const nowMs = Date.now();
+    const sig = list.map((e) => `${e.username}:${e.mode}`).join("|");
+    const full = sig !== _rosterSig || nowMs - _lastFullAt >= FULL_LIST_MS;
+    if (full) { _rosterSig = sig; _lastFullAt = nowMs; }
+    const compact = (arr) => JSON.stringify({ type: "wpos", p: arr.map(compactPlayer) });
     // 📡 بث حسب القرب عند كثرة اللاعبين (server/logic/proximity.js)
     if (list.length < proximity.PROX_MIN_CLIENTS) {
-      const msg = JSON.stringify({ type: "world_players", list, online: list.length });
+      const msg = full ? JSON.stringify({ type: "world_players", list, online: list.length }) : compact(list);
       worldClients.forEach((c) => {
         if (!c._disconnectedAt && c.ws.readyState === 1) c.ws.send(msg);
       });
@@ -408,7 +426,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       worldClients.forEach((c) => {
         if (c._disconnectedAt || c.ws.readyState !== 1) return;
         const vis = proximity.visibleFor(c, entries, allianceOf).map(strip);
-        c.ws.send(JSON.stringify({ type: "world_players", list: vis, online: list.length }));
+        c.ws.send(full ? JSON.stringify({ type: "world_players", list: vis, online: list.length }) : compact(vis));
       });
     }
     // 🏴 الغارة: كل لاعب يعرف من حلفاؤه فيها (بلا كشف أكواد الفرق للآخرين)،
@@ -428,6 +446,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     const ip = getClientIp(req);
     let username = null;
     let worldMsgCount = 0;
+    let worldUpdateCount = 0;
     let worldLastReset = Date.now();
     const _pvpCooldowns = new Map();
     const _pvpCleanupInterval = setInterval(() => {
@@ -441,13 +460,18 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
 
     ws.on("message", (raw) => {
       const now = Date.now();
-      if (now - worldLastReset > 1000) { worldMsgCount = 0; worldLastReset = now; }
-      if (++worldMsgCount > 60) { ws.close(1008, "Rate limit"); return; }
+      if (now - worldLastReset > 1000) { worldMsgCount = 0; worldUpdateCount = 0; worldLastReset = now; }
 
       // 20KB: إشارة الصوت تصل إلى 16KB (VOICE_MAX_SIGNAL_BYTES)، وكان حد 10KB يقطع اتصال من يرسل عرض صوت كبيرًا
       if (raw.length > 20480) { ws.close(1009, "Message too large"); return; }
       let msg;
-      try { msg = JSON.parse(raw); } catch { return; }
+      try { msg = JSON.parse(raw); } catch { if (++worldMsgCount > 60) ws.close(1008, "Rate limit"); return; }
+      // 📍 رسائل الموضع (20/ث) لها عدادها: بعد تعليق شبكة الجوال ثانيتين أو ثلاثًا
+      // تصل كلها دفعة واحدة، وكانت تُحسب مع البقية فيُقطع اتصال اللاعب بسبب «Rate limit».
+      // الزائد منها يُهمل بصمت (الموضع التالي يغني عنه) بدل قطع الاتصال.
+      if (msg && msg.type === "update") {
+        if (++worldUpdateCount > MAX_UPDATES_PER_SEC) return;
+      } else if (++worldMsgCount > 60) { ws.close(1008, "Rate limit"); return; }
 
       // 🛡️ استثناء غير متوقع داخل أي معالج رسالة (خطأ برمجي حقيقي) كان يُبتلع
       // بصمت تام (لا تسجيل، لا Sentry) أو يتسبب بانهيار العملية بالكامل
