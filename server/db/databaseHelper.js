@@ -1,6 +1,8 @@
 "use strict";
 
 const logger = require("../logger");
+const fs = require("fs");
+const path = require("path");
 
 // التخزين: SQLite محلية + memStore في الذاكرة (أزيلت طبقة MongoDB: الإنتاج لم يستخدمها قط)
 
@@ -200,13 +202,7 @@ try {
   // كانت ستنشئ ملفات نسخ احتياطية فعلية على القرص كأثر جانبي غير مقصود.
   if (!process.env.VITEST && process.env.NODE_ENV !== "test") {
     const runBackup = () => {
-      backupDatabase(sqliteDb, fs, path, DATA_DIR)
-        .then(({ backupPath, removed }) => {
-          logger.info({ backupPath, removedOld: removed }, "SQLite backup completed");
-        })
-        .catch((e) => {
-          logger.warn({ err: e.message }, "SQLite backup failed");
-        });
+      runBackupNow().catch(() => { /* مسجّل في runBackupNow */ });
     };
     runBackup();
     setInterval(runBackup, 24 * 60 * 60 * 1000);
@@ -322,6 +318,70 @@ async function backupDatabase(db, fs, path, dataDir) {
   return { backupPath, removed };
 }
 
+/** يفتح النسخة للقراءة ويتأكد أنها سليمة وفيها اللاعبون */
+function verifyBackup(backupPath) {
+  const Database = require("better-sqlite3");
+  const db = new Database(backupPath, { readonly: true, fileMustExist: true });
+  try {
+    const check = db.prepare("PRAGMA quick_check").pluck().get();
+    const players = db.prepare("SELECT COUNT(*) FROM players").pluck().get();
+    return { ok: check === "ok", check, players };
+  } finally {
+    db.close();
+  }
+}
+
+// 📋 حالة آخر نسخة (تعرضها صفحة /admin/stats وحقل backup في /health)
+const backupStatus = { lastAt: 0, lastOk: null, lastError: "", lastPlayers: 0, lastSize: 0 };
+let _onBackupFailed = null;
+
+/** نسخة الآن + تحقق من سلامتها. يرمي عند الفشل بعد تسجيله */
+async function runBackupNow() {
+  if (!sqliteAvailable || !sqliteDb) throw new Error("sqlite_unavailable");
+  backupStatus.lastAt = Date.now();
+  try {
+    const { backupPath, removed } = await backupDatabase(sqliteDb, fs, path, DATA_DIR);
+    const v = verifyBackup(backupPath);
+    if (!v.ok) throw new Error(`backup_check_failed: ${v.check}`);
+    backupStatus.lastOk = true;
+    backupStatus.lastError = "";
+    backupStatus.lastPlayers = v.players;
+    try { backupStatus.lastSize = fs.statSync(backupPath).size; } catch { backupStatus.lastSize = 0; }
+    logger.info({ backupPath, removedOld: removed, players: v.players }, "SQLite backup completed");
+    return { backupPath: path.basename(backupPath), players: v.players, size: backupStatus.lastSize };
+  } catch (e) {
+    backupStatus.lastOk = false;
+    backupStatus.lastError = String(e?.message || e).slice(0, 200);
+    logger.warn({ err: backupStatus.lastError }, "SQLite backup failed");
+    try { _onBackupFailed?.(backupStatus.lastError); } catch { /* التنبيه اختياري */ }
+    throw e;
+  }
+}
+
+/** قائمة النسخ الموجودة (الأحدث أولًا) مع حالة آخر نسخة */
+function getBackupStatus() {
+  const dir = path.join(DATA_DIR, "backups");
+  let files = [];
+  try {
+    files = fs.readdirSync(dir)
+      .filter((f) => f.startsWith("desert-kingdom-") && f.endsWith(".db"))
+      .map((f) => {
+        const st = fs.statSync(path.join(dir, f));
+        return { name: f, size: st.size, at: st.mtimeMs };
+      })
+      .sort((a, b) => b.at - a.at);
+  } catch { /* لا مجلد بعد */ }
+  return { ...backupStatus, files };
+}
+
+function onBackupFailed(fn) { _onBackupFailed = typeof fn === "function" ? fn : null; }
+
+/** عدد كل اللاعبين في SQLite (الذاكرة لا تحمل من غاب 30 يومًا) */
+function countStoredPlayers() {
+  if (!sqliteAvailable || !sqliteDb) return memStore.size;
+  try { return sqliteDb.prepare("SELECT COUNT(*) FROM players").pluck().get(); } catch { return memStore.size; }
+}
+
 // ═══════════════════════════════════════════════════════════════════
 //  دوال الحفظ والتحميل الأساسية
 // ═══════════════════════════════════════════════════════════════════
@@ -375,5 +435,10 @@ module.exports = {
   INACTIVE_EVICTION_MS,
   pruneOldBackups,
   backupDatabase,
+  verifyBackup,
+  runBackupNow,
+  getBackupStatus,
+  onBackupFailed,
+  countStoredPlayers,
   BACKUP_RETENTION_MS,
 };

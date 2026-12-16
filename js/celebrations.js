@@ -25,9 +25,19 @@ let _bannerTimer = null;
 export function celebrate(kind, subtitle = "") {
   const preset = CELEBRATION_PRESETS[kind] || CELEBRATION_PRESETS.mode_win;
   if (preset.shake) screenShake();
-  confettiBurst(preset.confetti);
+  // ⚡ وضع الأداء الموفّر: نصف القصاصات
+  confettiBurst(window.__dkLowPerf ? Math.ceil(preset.confetti / 2) : preset.confetti);
+  vibrate(preset.shake ? [30, 40, 60] : [20, 30, 20]);
   showVictoryBanner(preset.icon, preset.title, subtitle);
   playCelebrationSound(preset.sound);
+}
+
+/** اهتزاز الجوال الخفيف (يتبع إعداد المؤثرات الصوتية) */
+function vibrate(pattern) {
+  try {
+    if (window._audio?.sfxEnabled === false || !navigator.vibrate) return;
+    navigator.vibrate(pattern);
+  } catch { /* المتصفح يمنعه */ }
 }
 
 /** اهتزاز الشاشة القصير */

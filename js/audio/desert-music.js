@@ -13,6 +13,27 @@ const MAQSUM = ["D", "T", ".", "T", "D", ".", "T", "."];
 const MAQSUM_FILL = ["D", "T", "t", "T", "D", "t", "T", "t"];
 const LOOKAHEAD = 0.25;
 
+/**
+ * 🎼 مزاج الموسيقى لكل مكان: نفس المقام بإيقاع وطبقة وحرارة دنيا مختلفة
+ *  - village: هدوء القرية والقوائم (عود أكثر، بلا طبول)
+ *  - map: الخريطة المفتوحة (تحمى مع القتال)
+ *  - horde: حشد لا يتوقف (طبول دائمة وسرعة أعلى)
+ *  - extraction: ترقّب (نبض خفيف ونغمة أخفض)
+ *  - cave: كهف مظلم (أبطأ وأعمق)
+ */
+export const MUSIC_MOODS = {
+  village: { bpm: 84, heatFloor: 0, pitch: 1, pluckBars: 2, wind: 0.35 },
+  map: { bpm: 92, heatFloor: 0, pitch: 1, pluckBars: 4, wind: 0.5 },
+  horde: { bpm: 104, heatFloor: 0.45, pitch: 1, pluckBars: 4, wind: 0.4 },
+  extraction: { bpm: 96, heatFloor: 0.12, pitch: 0.89, pluckBars: 4, wind: 0.45 },
+  cave: { bpm: 76, heatFloor: 0, pitch: 0.75, pluckBars: 3, wind: 0.25 },
+};
+
+/** مزاج معروف أو «map» */
+export function moodOf(name) {
+  return MUSIC_MOODS[name] ? name : "map";
+}
+
 export class DesertMusic {
   constructor(ctx, out) {
     this.ctx = ctx;
@@ -33,6 +54,15 @@ export class DesertMusic {
     this._wind = null;
     this._drone = [];
     this._phrase = [];
+    this.mood = "map";
+    this._windGain = null;
+  }
+
+  setMood(name) {
+    const m = moodOf(name);
+    if (m === this.mood) return;
+    this.mood = m;
+    if (this._windGain) this._windGain.gain.setTargetAtTime(MUSIC_MOODS[m].wind, this.ctx.currentTime, 1.2);
   }
 
   get running() { return !!this._timer; }
@@ -91,7 +121,8 @@ export class DesertMusic {
     lfoAmt.gain.value = 220;
     lfo.connect(lfoAmt).connect(f.frequency);
     const g = c.createGain();
-    g.gain.value = 0.5;
+    g.gain.value = MUSIC_MOODS[this.mood]?.wind ?? 0.5;
+    this._windGain = g;
     src.connect(f).connect(g).connect(this.calm);
     src.start();
     lfo.start();
@@ -157,8 +188,10 @@ export class DesertMusic {
   _schedule() {
     const c = this.ctx;
     if (c.state !== "running") return;
-    const h = this.heat;
-    const bpm = 92 + 28 * h;
+    const mood = MUSIC_MOODS[this.mood] || MUSIC_MOODS.map;
+    const h = Math.max(this.heat, mood.heatFloor);
+    const p = mood.pitch;
+    const bpm = mood.bpm + 28 * h;
     const eighth = 60 / bpm / 2;
     if (this._next < c.currentTime - 0.5) this._next = c.currentTime + 0.05;
     while (this._next < c.currentTime + LOOKAHEAD) {
@@ -176,13 +209,13 @@ export class DesertMusic {
       if (h > 0.25 && inBar === 0 && bar % 2 === 0) this._phrase = this._makePhrase(h);
       if (h > 0.25 && this._phrase.length && (inBar % 2 === 0 || h > 0.7)) {
         const f = this._phrase.shift();
-        if (f) this._pluck(this.war, t, f, 0.09 + 0.05 * h, 0.5);
+        if (f) this._pluck(this.war, t, f * p, 0.09 + 0.05 * h, 0.5);
       }
       // 🪕 نقرة عود هادئة في أوقات السلم
-      if (h < 0.25 && inBar === 0 && bar % 4 === 0) {
+      if (h < 0.25 && inBar === 0 && bar % mood.pluckBars === 0) {
         const root = Math.random() < 0.7 ? HIJAZ[0] : HIJAZ[4];
-        this._pluck(this.calm, t, root, 0.1, 1.4);
-        if (Math.random() < 0.5) this._pluck(this.calm, t + eighth * 3, HIJAZ[Math.random() < 0.5 ? 3 : 2], 0.06, 1.0);
+        this._pluck(this.calm, t, root * p, 0.1, 1.4);
+        if (Math.random() < 0.5) this._pluck(this.calm, t + eighth * 3, HIJAZ[Math.random() < 0.5 ? 3 : 2] * p, 0.06, 1.0);
       }
       this._next += eighth;
       this._step++;

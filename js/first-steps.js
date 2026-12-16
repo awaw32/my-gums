@@ -60,9 +60,11 @@ export class FirstStepsManager {
       if (this.done) {
         celebrate("mode_win", `🧭 أكملت خطواتك الأولى! ${step.rewardLabel}`);
       } else {
-        confettiBurst(10);
+        confettiBurst(window.__dkLowPerf ? 5 : 10);
         if (window._audio) window._audio.sfxCollect();
       }
+      // 🎁 المكافأة الفورية ظاهرة للاعب (يمنحها الخادم)
+      window._storeRef?.set?.("notification", { text: `🎁 ${step.goal}: ${step.rewardLabel}`, t: Date.now() });
     } catch { /* الاحتفال اختياري */ }
     this.render();
   }

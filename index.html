@@ -115,6 +115,7 @@
     <link rel="stylesheet" href="css/style-14-profile.css" />
     <link rel="stylesheet" href="css/style-15-social.css" />
     <link rel="stylesheet" href="css/style-16-heroic.css" />
+    <link rel="stylesheet" href="css/style-17-polish.css" />
   <link rel="icon" type="image/png" href="assets/images/icons/favicon-64.png">
   <link rel="preload" as="image" href="assets/images/bg/splash-poster.webp" type="image/webp">
   <!-- 🛡️ Safari على iOS لا يدعم SVG لـ apple-touch-icon تحديداً (بعكس favicon
@@ -133,11 +134,12 @@
         <div class="loading-bar-fill" id="loading-progress"></div>
       </div>
       <p class="loading-pct" id="loading-pct">0%</p>
-      <div id="loading-error" class="loading-error hidden">
-        <div style="font-size:2rem;margin-bottom:10px">😵</div>
-        <div style="font-weight:700;font-size:0.9rem;color:#e74c3c">عذراً! تعذر تحميل اللعبة</div>
-        <div style="font-size:0.75rem;color:var(--beige-dark);margin:8px 0 16px">قد يكون اتصالك بالإنترنت ضعيفاً أو الخادم مشغولاً</div>
-        <button id="reload-btn" onclick="(window.__dkHealForce || function () { location.reload(); })()" style="padding:12px 32px;min-height:44px;background:linear-gradient(135deg,#d97706,#f59e0b);color:#fff;border:none;border-radius:12px;font-size:0.85rem;font-weight:700;cursor:pointer;font-family:inherit">🔄 حاول مجدداً</button>
+      <p class="loading-tip" id="loading-tip" aria-live="polite"></p>
+      <div id="loading-error" class="loading-error hidden" role="alert">
+        <div class="le-icon">🏜️</div>
+        <div class="le-title" id="loading-error-title">تعذّر تحميل اللعبة</div>
+        <div class="le-desc" id="loading-error-desc">قد يكون اتصالك بالإنترنت ضعيفًا أو الخادم مشغولًا. تقدّمك محفوظ على الخادم.</div>
+        <button id="reload-btn" class="le-btn" onclick="(window.__dkHealForce || function () { location.reload(); })()">🔄 حاول مجددًا</button>
       </div>
     </div>
   </div>
