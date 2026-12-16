@@ -1,59 +1,75 @@
 /**
- * 🎞️ استيفاء لقطات الشبكة: الخادم يبث المواقع كل ~100ms، والتحرك نحو آخر موضع
- * بنسبة ثابتة كل إطار كان يعطي حركة «اندفاع ثم تباطؤ» مع كل رسالة (تقطيع واضح).
- * هنا نحفظ آخر اللقطات بوقتها، ونرسم الكيان متأخرًا قليلًا على خط مستقيم بين
- * لقطتين، فتكون السرعة ثابتة وسلسة كما يتحرك صاحبها.
+ * 🎞️ استيفاء لقطات الشبكة: الخادم يبث المواقع ~كل 50ms، ونرسم الكيان متأخرًا
+ * قليلًا على خط مستقيم بين لقطتين، فتكون السرعة ثابتة وسلسة كما يتحرك صاحبها.
  *
- * وقت اللقطة الأدق هو وقت أخذها عند مصدرها (ساعة جوال اللاعب ct، أو ساعة الخادم
- * للوحوش) محوّلًا لساعتنا عبر «ساعة» لكل مصدر (createClock/remoteToLocal). بهذا
- * لا يظهر تذبذب شبكة المرسل ولا شبكتنا في السرعة، والتأخير يتكيّف مع اهتزاز الشبكة.
+ * ⏱️ اللقطات تُحفظ بوقت أخذها عند مصدرها (ساعة جوال اللاعب ct، أو ساعة الخادم
+ * للوحوش) لا بوقت وصولها. لكل مصدر «ساعة» تقدّر فرق الساعتين من أسرع مسار
+ * وصل، وتقيس أسوأ تأخر حديث (الاهتزاز). مؤشر العرض (playhead) يتقدم بسرعة
+ * حقيقية ولا يقفز ولا يرجع للخلف: إن تأخرت البيانات ينتظر عند آخر لقطة ثم
+ * يلحق بهدوء بحد أقصى ±15% من السرعة، وإن اتسع الاهتزاز يزيد مخزن الانتظار
+ * تدريجيًا. هذا يمنع الفجوات والارتداد (قفزة للاستقراء ثم رجوع) على شبكة الجوال.
  */
 
-export const INTERP_DELAY = 140;   // مللي ثانية خلف الزمن الحقيقي (أكبر من فاصل البث)
-const MAX_SNAPS = 12;
-const MAX_EXTRAPOLATE = 120;       // إن تأخرت رسالة: نكمل بنفس السرعة قليلًا ثم نقف
+export const INTERP_DELAY = 140;   // مللي ثانية خلف الزمن الحقيقي (للّقطات المحلية القديمة)
+const MAX_SNAPS = 24;              // 24 لقطة × 50ms = 1.2 ثانية من التاريخ
+const MAX_EXTRAPOLATE = 120;       // للتوافق القديم فقط (sampleSnap بلا ساعة)
 export const TELEPORT_DIST = 400;  // قفزة أبعد من هذا = انتقال (إحياء/تبديل وضع)
-const HOLD_GAP_MS = 250;           // فجوة أطول من هذا بين لقطتين = كان واقفًا
 const MIN_HOLD_GAP_MS = 40;        // أقصر من هذا: لا داعي لتقدير بداية الحركة
+const BACKFILL_MIN_MS = 50;        // لا نقدّر وقوفًا أقصر من هذا
 const DEFAULT_SPEED = 140;         // سرعة القائد الأساسية (px/s) قبل أن نقيس سرعته
 
-/** يضيف لقطة موضع وقتها now (بساعتنا المحلية) */
-export function pushSnap(ent, x, y, now = performance.now()) {
+/**
+ * يضيف لقطة موضع بوقت t (بساعة مصدر الكيان: ct/ساعة الخادم، أو performance.now
+ * للّقطات المحلية). اللقطات مرتبة زمنيًا، والقديمة المتأخرة لا تعيد الكيان للخلف.
+ */
+export function pushSnap(ent, x, y, t = performance.now()) {
   const snaps = ent._snaps || (ent._snaps = []);
   const last = snaps[snaps.length - 1];
   if (last && Math.hypot(x - last.x, y - last.y) > TELEPORT_DIST) snaps.length = 0;
-  if (last && now <= last.t) {
+  if (last && t <= last.t) {
     // لقطة قديمة وصلت متأخرة عن أحدث منها: لا تعيد الكيان للخلف
-    if (now > last.t - 1) { last.x = x; last.y = y; }
+    if (t > last.t - 1) { last.x = x; last.y = y; }
     return;
   }
-  // كان واقفًا ثم تحرك: لقطة الوقوف الأخيرة قد تسبق بداية الحركة بمئات الأجزاء من الثانية
-  // (لا يرسل الواقف إلا كل ثانية)، فتُفرد الخطوة الأولى على كل تلك المدة (زحف ثم اندفاع).
-  // نقدّر لحظة البداية من المسافة وسرعته المعتادة ونثبّته حتى تلك اللحظة.
   if (last && (x !== last.x || y !== last.y)) {
-    const prev = snaps[snaps.length - 2];
-    const wasStill = !prev || (prev.x === last.x && prev.y === last.y) || now - last.t > HOLD_GAP_MS;
-    const gap = now - last.t;
-    if (wasStill && gap > MIN_HOLD_GAP_MS) {
+    const gap = t - last.t;
+    const dist = Math.hypot(x - last.x, y - last.y);
+    if (gap > MIN_HOLD_GAP_MS && dist > 0) {
       const v = ent._vEst || DEFAULT_SPEED;
-      const startAt = now - Math.hypot(x - last.x, y - last.y) / v * 1000;
-      if (startAt > last.t + 1) snaps.push({ t: startAt, x: last.x, y: last.y });
-    } else if (gap > 0 && gap <= HOLD_GAP_MS) {
-      // سرعته المعتادة أثناء الحركة (متوسط متحرك)
-      const v = Math.hypot(x - last.x, y - last.y) / gap * 1000;
-      ent._vEst = ent._vEst ? ent._vEst * 0.8 + v * 0.2 : v;
+      // كان واقفًا ثم تحرك: آخر لقطة وقوف قد تسبق بداية الحركة (الواقف لا يرسل
+      // إلا كل ثانية). نقدّر لحظة البداية من المسافة وسرعته المعتادة ونثبّت
+      // الوقوف حتى تلك اللحظة بدل «زحف ثم اندفاع».
+      const startAt = t - (dist / v) * 1000;
+      if (startAt > last.t + BACKFILL_MIN_MS) {
+        snaps.push({ t: startAt, x: last.x, y: last.y });
+      } else {
+        // حركة متصلة: نحدّث سرعته المعتادة المتوسطة (متوسط متحرك)
+        const avg = (dist / gap) * 1000;
+        if (avg > 20 && avg < 600) ent._vEst = ent._vEst ? ent._vEst * 0.8 + avg * 0.2 : avg;
+      }
     }
   }
-  snaps.push({ t: now, x, y });
+  snaps.push({ t, x, y });
   if (snaps.length > MAX_SNAPS) snaps.splice(0, snaps.length - MAX_SNAPS);
 }
 
-/** الموضع المستوفى عند الزمن now (أو null بلا لقطات) */
-export function sampleSnap(ent, now = performance.now(), delay = INTERP_DELAY, maxExtrapolate = MAX_EXTRAPOLATE) {
+/**
+ * الموضع المستوفى عند الزمن t (أو null بلا لقطات).
+ * delay/maxExtrapolate للتوافق مع الاستدعاءات القديمة (لقطات بالزمن المحلي).
+ */
+export function sampleSnap(ent, t = performance.now(), delay = INTERP_DELAY, maxExtrapolate = MAX_EXTRAPOLATE) {
   const snaps = ent._snaps;
   if (!snaps || !snaps.length) return null;
-  const rt = now - delay;
+  const rt = t - delay;
   if (snaps.length === 1 || rt <= snaps[0].t) return { x: snaps[0].x, y: snaps[0].y };
+  if (rt >= snaps[snaps.length - 1].t) {
+    // بعد آخر لقطة: استقراء قصير بالسرعة الأخيرة ثم ثبات (السلوك القديم)
+    const a = snaps[snaps.length - 2], b = snaps[snaps.length - 1];
+    const over = Math.min(maxExtrapolate, rt - b.t);
+    const span = Math.max(1, b.t - a.t);
+    if (maxExtrapolate <= 0 || span > 600 || over <= 0) return { x: b.x, y: b.y };
+    return { x: b.x + ((b.x - a.x) / span) * over, y: b.y + ((b.y - a.y) / span) * over };
+  }
   for (let i = snaps.length - 1; i > 0; i--) {
     const a = snaps[i - 1], b = snaps[i];
     if (rt >= a.t && rt <= b.t) {
@@ -61,20 +77,10 @@ export function sampleSnap(ent, now = performance.now(), delay = INTERP_DELAY, m
       return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
     }
   }
-  // بعد آخر لقطة: استقراء قصير بالسرعة الأخيرة ثم ثبات
-  const a = snaps[snaps.length - 2], b = snaps[snaps.length - 1];
-  const over = Math.min(maxExtrapolate, rt - b.t);
-  const span = Math.max(1, b.t - a.t);
-  // فجوة طويلة بين آخر لقطتين = كان واقفًا ثم تحرك (أو العكس): لا نستقرئ بسرعة وهمية
-  if (span > 600 || over <= 0) return { x: b.x, y: b.y };
-  return { x: b.x + ((b.x - a.x) / span) * over, y: b.y + ((b.y - a.y) / span) * over };
+  return { x: snaps[0].x, y: snaps[0].y };
 }
 
-/**
- * ⏱️ وقت الموضع من الخادم (pt = لحظة قبوله الموضع) محوّلًا لساعة performance المحلية.
- * الإزاحة = أقل فرق رأيناه (أسرع مسار)، مشتركة لكل الكيانات.
- * (للتوافق مع البث القديم؛ الجديد يستخدم createClock/remoteToLocal)
- */
+/** (توافق قديم) يحوّل وقت الخادم pt إلى ساعة performance المحلية */
 export function serverTimeToLocal(clock, pt, localNow = performance.now()) {
   if (!(pt > 0)) return localNow;
   const off = localNow - pt;
@@ -82,79 +88,129 @@ export function serverTimeToLocal(clock, pt, localNow = performance.now()) {
   return pt + clock.off;
 }
 
-/** للكيانات ذات وقت الخادم لا نستقرئ: التأخير يغطي الفجوات، والاستقراء يتجاوز نقطة التوقف */
+/** للتوافق القديم: الكيانات ذات وقت الخادم لم تعد تستقرئ */
 export const SERVER_TIMED_EXTRAPOLATE = 0;
-
-/** تأخير الرسم للكيانات ذات وقت الخادم: فاصل البث (100ms) + هامش اهتزاز الشبكة */
 export const SERVER_TIMED_DELAY = 220;
 
-/* ═══════════════════ ساعة لكل مصدر + تأخير متكيّف ═══════════════════ */
+/* ═══════════════════ ساعة لكل مصدر + مخزن اهتزاز + مؤشر عرض ═══════════════════ */
 
-/** حدود تأخير الرسم المتكيّف (مللي ثانية) */
+/** حدود مخزن الانتظار (مللي ثانية) */
 export const ADAPTIVE_MIN_DELAY = 130;
-export const ADAPTIVE_MAX_DELAY = 450;
-/** استقراء مسموح عند تأخر لقطة: يكمل بالسرعة نفسها بدل الوقوف ثم القفز */
-export const ADAPTIVE_EXTRAPOLATE = 160;
-/** زحف الإزاحة للأعلى لكل لقطة: يلحق انحراف الساعتين وتغيّر مسار الشبكة */
-const CLOCK_RELAX_MS = 0.05;
-const CLOCK_RESYNC_MS = 2000;
-/** هبوط قمة الاهتزاز المحفوظة (ms لكل ثانية): الشبكة إن تحسنت يضيق التأخير خلال ثوانٍ */
-const JITTER_DECAY_PER_S = 20;
-const JITTER_STEP_MS = 60;
+export const ADAPTIVE_MAX_DELAY = 520;
+/** لم نعد نستقرئ أبدًا: ننتظر عند آخر لقطة ثم نلحق بهدوء (بلا قفز ولا رجوع) */
+export const ADAPTIVE_EXTRAPOLATE = 0;
 
-/**
- * ساعة مصدر بعيد: تحوّل وقته لوقتنا، وتقيس اهتزاز وصول لقطاته.
- * @param {number} base فاصل الإرسال المتوقع (ms) — أقل تأخير معقول
- */
-export function createClock(base = 100) {
-  return { off: undefined, jit: 0, base, delay: Math.max(ADAPTIVE_MIN_DELAY, base + 100) };
+const CLOCK_RELAX_MS = 0.1;         // زحف الإزاحة للأعلى لكل لقطة: يلحق انحراف الساعتين
+const CLOCK_BACK_MS = 200;          // رجوع ساعة المصدر أكثر من هذا = المصدر أعاد التحميل/نام الجهاز
+const JITTER_DECAY_PER_S = 30;      // هبوط قمة الاهتزاز المحفوظة (ms لكل ثانية)
+const MAX_JITTER_MS = 800;
+const IDLE_RESYNC_MS = 700;         // لا لقطات جديدة: الكيان واقف (أو انقطع) → نعيد ضبط المؤشر
+const FREEZE_ERR_MS = 120;          // تأخرت الشبكة فجأة أكثر من المخزن: نجمّد المؤشر حتى يلحق الهدف
+const SLOW_RATE = 0.12;             // أقصى تبطيء لملاحقة الهدف (12%)
+const FAST_RATE = 0.15;             // أقصى تسريع لملاحقة الهدف (15%)
+const BUFFER_RISE_MS_PER_S = 300;   // اتساع المخزن عند ارتفاع الاهتزاز
+const BUFFER_FALL_MS_PER_S = 15;    // انكماش المخزن عند هدوء الشبكة (بطيء كي لا يُلاحظ)
+
+/** ساعة مصدر بعيد: تقدّر فرق الساعتين، واهتزاز الوصول، ومؤشر العرض */
+export function createClock(base = 50) {
+  const delay = Math.max(ADAPTIVE_MIN_DELAY, base * 1.5 + 55);
+  return { off: undefined, jit: 0, base, delay, play: undefined, at: undefined, resets: 0 };
 }
 
 /**
- * يحوّل وقتًا بساعة المصدر (ts) لوقت performance المحلي.
- * الإزاحة = أسرع وصول رأيناه (مع زحف بطيء للأعلى)، والفرق عنها = اهتزاز هذه اللقطة.
+ * يحوّل وقتًا بساعة المصدر (ts) لوقت performance المحلي (توافق قديم)، ويحدّث
+ * في الوقت نفسه: الإزاحة (أسرع مسار)، وقمة الاهتزاز الحديثة.
  */
 export function remoteToLocal(clock, ts, localNow = performance.now()) {
   if (!(ts > 0)) return localNow;
   const off = localNow - ts;
-  if (clock.off === undefined || off < clock.off) clock.off = off;
-  // قفزة كبيرة (أعاد المرسل تحميل الصفحة فبدأت ساعته من الصفر، أو نام الجهاز): مزامنة جديدة
-  else if (off - clock.off > CLOCK_RESYNC_MS) { clock.off = off; clock.jit = 0; clock.resets = (clock.resets || 0) + 1; }
+  // ساعة المصدر رجعت للخلف (أعاد المرسل تحميل الصفحة فبدأت من الصفر، أو نام
+  // الجهاز): مزامنة جديدة. أما الرسالة المتأخرة فساعة مصدرها أكبر من السابقة،
+  // فلا تُعامَل كمزامنة جديدة (وإلا رجع مؤشر العرض للخلف وقفز الكيان).
+  if (clock.srcLast !== undefined && ts < clock.srcLast - CLOCK_BACK_MS) {
+    clock.off = off; clock.jit = 0; clock.play = undefined; clock.at = undefined;
+    clock.resets = (clock.resets || 0) + 1;
+  } else if (clock.off === undefined || off < clock.off) clock.off = off;
   else clock.off = Math.min(off, clock.off + CLOCK_RELAX_MS);
-  const late = off - clock.off;
-  // أسوأ تأخر رأيناه مؤخرًا (قمة تهبط ببطء): ثابت تقريبًا على شبكة متذبذبة، فلا
-  // يتأرجح التأخير مع كل رسالة (كل تغيير فيه يبطئ أو يسرّع الحركة المرسومة)
+  if (clock.srcLast === undefined || ts > clock.srcLast) clock.srcLast = ts;
+  const late = Math.max(0, off - clock.off);
   const since = clock.at === undefined ? 0 : Math.max(0, localNow - clock.at);
   clock.at = localNow;
-  // قفزة مفردة (توقف لحظي للجهاز) لا تُعتمد كاملة: تتسع القمة 60ms في كل مرة
+  // أسوأ تأخر رأيناه مؤخرًا (قمة تهبط ببطء): المخزن يتسع فورًا ليهضم القفزة
+  // بدل أن تتجمد الحركة ثم تقفز، ويهبط بهدوء عندما تهدأ الشبكة
   const decayed = Math.max(0, clock.jit - JITTER_DECAY_PER_S * since / 1000);
-  clock.jit = Math.max(decayed, Math.min(late, decayed + JITTER_STEP_MS));
+  clock.jit = Math.min(MAX_JITTER_MS, Math.max(decayed, late));
   return ts + clock.off;
 }
 
-/** التأخير المستهدف: فاصل الإرسال + أسوأ تأخر حديث + هامش، ضمن الحدود */
+/** نبضة حياة للساعة: الرسالة وصلت لكن الموضع لم يتغير (الكيان واقف) */
+export function touchClock(clock, localNow = performance.now()) {
+  if (clock) clock.at = localNow;
+}
+
+/** المخزن المستهدف: فاصل البث + هامش + أسوأ اهتزاز حديث، ضمن الحدود */
 export function targetDelay(clock) {
-  const want = clock.base + 30 + clock.jit;
+  const want = clock.base * 1.5 + 55 + clock.jit;
   return Math.max(ADAPTIVE_MIN_DELAY, Math.min(ADAPTIVE_MAX_DELAY, want));
 }
 
-/**
- * يقرّب تأخير الرسم من المستهدف ببطء (dt بالثواني) كي لا «يقفز» الزمن المرسوم،
- * ويعيد التأخير الحالي.
- */
+/** يقرّب المخزن الحالي من المستهدف (dt بالثواني) ويعيد المخزن الحالي */
 export function stepDelay(clock, dt) {
-  const want = targetDelay(clock);
-  const diff = want - clock.delay;
-  // تغيير التأخير يُبطئ/يسرّع الزمن المرسوم نفسه، فنحدّه: تمدد حتى 8% (الوقوف
-  // المفاجئ أسوأ) وانكماش حتى 3% من سرعة الحركة — لا يلحظه اللاعب
-  const maxStep = (diff > 0 ? 80 : 30) * dt;
-  clock.delay += Math.max(-maxStep, Math.min(maxStep, diff));
+  const diff = targetDelay(clock) - clock.delay;
+  const up = BUFFER_RISE_MS_PER_S * dt;
+  const down = BUFFER_FALL_MS_PER_S * dt;
+  clock.delay += Math.max(-down, Math.min(up, diff));
   return clock.delay;
 }
 
 /**
+ * ⏱️ زمن المصدر الذي يجب رسم الكيان عنده الآن (بساعة المصدر: ct/ساعة الخادم).
+ * الهدف = «الآن عند المصدر» ناقص المخزن. المؤشر يتقدم بخطوات حقيقية ويُعدّل
+ * سرعته بهدوء (لا يقفز): لا يتجاوز أحدث لقطة وصلت (ينتظر عندها ثم يلحق)،
+ * وإذا كان الكيان واقفًا (لا لقطات جديدة) يعود لمزامنة الهدف.
+ * @param {number} latestSnapT وقت أحدث لقطة (لئلا نسبق البيانات فنقفز عند وصولها)
+ */
+export function renderTime(clock, now = performance.now(), dtMs = 16.7, latestSnapT) {
+  // لا نعرف فرق الساعتين بعد: لا مؤشر حتى تصل أول لقطة
+  if (clock.off === undefined) { clock.play = undefined; return now; }
+  stepDelay(clock, dtMs / 1000);
+  const srcNow = now - clock.off;
+  const target = srcNow - clock.delay;
+  if (clock.play === undefined) {
+    clock.play = target;
+    return clock.play;
+  }
+  const sinceMsg = clock.at !== undefined ? now - clock.at : 0;
+  // انقطعت الرسائل (شبكة): نمسك المؤشر عند آخر لقطة معروضة ولا نتقدم فوق
+  // بيانات مفقودة؛ عندما تعود تُستوفى الحركة من جديد بهدوء بلا قفز
+  if (sinceMsg > IDLE_RESYNC_MS) {
+    if (latestSnapT !== undefined && clock.play > latestSnapT) clock.play = latestSnapT;
+    return clock.play;
+  }
+  // الرسائل تصل لكن الموضع لم يتغير منذ مدة: الكيان واقف → وائم المؤشر مع
+  // الزمن الحقيقي كي لا يتأخر عند بدء الحركة من جديد
+  if (latestSnapT === undefined || srcNow - latestSnapT > IDLE_RESYNC_MS) {
+    clock.play = target;
+    return clock.play;
+  }
+  const err = target - clock.play;
+  let next;
+  if (err < -FREEZE_ERR_MS) {
+    // تأخرت الشبكة فجأة أكثر من المخزن: نجمّد المؤشر مكانه حتى يلحق الهدف
+    // (وقفة قصيرة بدل الرجوع للخلف أو القفز فوق لقطات لم تُعرض بعد)
+    next = clock.play;
+  } else {
+    next = clock.play + dtMs + Math.max(-SLOW_RATE * dtMs, Math.min(FAST_RATE * dtMs, err * 0.1));
+    if (next < clock.play) next = clock.play; // لا يرجع للخلف أبدًا
+  }
+  if (latestSnapT !== undefined && next > latestSnapT) next = Math.max(clock.play, latestSnapT);
+  clock.play = next;
+  return clock.play;
+}
+
+/**
  * 🧈 يحرّك الموضع المرسوم نحو الموضع المستوفى: الفروق الصغيرة تُطبّق فورًا
- * (حركة عادية)، والتصحيحات الأكبر (بعد استقراء خاطئ) تُذاب خلال ~100ms بدل القفز.
+ * (حركة عادية)، والتصحيحات الأكبر تُذاب خلال ~100ms بدل القفز.
  */
 export function smoothToward(ent, tx, ty, dt) {
   const dx = tx - ent.x, dy = ty - ent.y;
