@@ -219,6 +219,28 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           }
           const existing = memStore.get(sanitized);
 
+          // 🔒 حساب قديم بلا كلمة مرور (فارغة نصًا أو bcrypt("") أو بلا حقل): كان أي
+          // شخص يعرف الاسم يدخل بأي كلمة مرور فتصبح كلمته هو. الآن لا دخول له بكلمة
+          // مرور إطلاقًا: صاحبه يدخل بجلسته المحفوظة ويضع كلمة من «حماية الحساب»،
+          // أو يعيّنها له صاحب اللعبة من /admin/mail.
+          const isLegacyEmptyAccount = async (rec) => {
+            if (!rec.password) return true;
+            if (rec._legacyEmpty === false || !rec.password.startsWith("$2")) return false;
+            const empty = await comparePassword("", rec.password);
+            if (!empty) rec._legacyEmpty = false; // لا نعيد مقارنة bcrypt مكلفة في كل دخول
+            return empty;
+          };
+          if (existing && await isLegacyEmptyAccount(existing)) {
+            if (mode === "register") {
+              res.writeHead(409, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "هذا الاسم مستخدم بالفعل" }));
+              return;
+            }
+            res.writeHead(401, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: "حساب قديم بلا كلمة مرور: افتح اللعبة من جهازك المعتاد وضع كلمة مرور من الإعدادات، أو راسل صاحب اللعبة", legacyNoPassword: true }));
+            return;
+          }
+
           if (existing && existing.password) {
             // طلب إنشاء حساب باسم موجود مسبقاً → رفض صريح بدل الدخول الصامت
             if (mode === "register") {
@@ -228,33 +250,15 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             }
             // ── حساب موجود — تحقق من كلمة المرور ──
             let pwOk = false;
-            let isLegacyEmpty = false;
-
-            if (existing.password.startsWith("$2")) {
-              // كلمة المرور بصيغة bcrypt → تحقق عادي
+            let needsRehash = false;
+            if (typeof password !== "string" || !password) {
+              pwOk = false;
+            } else if (existing.password.startsWith("$2")) {
               pwOk = await comparePassword(password, existing.password);
-
-              // إذا لم تطابق كلمة المرور، تحقق إذا كان هذا حساباً قديماً (كلمة مرور فارغة)
-              if (!pwOk && password && password.length > 0) {
-                // هل كلمة المرور المخزنة هي bcrypt("")؟
-                const emptyMatch = await comparePassword("", existing.password);
-                if (emptyMatch) {
-                  // حساب قديم بكلمة مرور فارغة → ترقية
-                  isLegacyEmpty = true;
-                  pwOk = true;
-                }
-              }
             } else {
-              // هجرة من plaintext → bcrypt (للحسابات القديمة جداً)
-              const isPlainMatch = password === existing.password;
-              const isEmptyPlain = existing.password === "";
-              if (isPlainMatch) {
-                pwOk = true;
-              } else if (isEmptyPlain && password && password.length > 0) {
-                // حساب قديم بكلمة مرور فارغة (plaintext) → ترقية
-                isLegacyEmpty = true;
-                pwOk = true;
-              }
+              // كلمة مرور نصية قديمة جدًا: تُقبل مرة ثم تُشفَّر فورًا
+              pwOk = password === existing.password;
+              needsRehash = pwOk;
             }
 
             if (!pwOk) {
@@ -275,10 +279,8 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
 
             usernameFailLimiters.delete(pairKey);
 
-            // ترقية كلمة المرور للحسابات القديمة
-            if (isLegacyEmpty && password && password.length > 0) {
+            if (needsRehash) {
               existing.password = await hashPassword(password);
-              // 🛡️ savePlayer تُزامن مع MongoDB أيضاً إن كان متصلاً (وليس فقط الذاكرة/SQLite)
               await require("../db/databaseHelper").savePlayer(sanitized, existing);
             }
 
@@ -287,9 +289,6 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             const refreshTok = generateRefreshToken(sanitized, tv);
             setRefreshCookie(refreshTok);
             const response = { token, username: sanitized };
-            if (isLegacyEmpty) {
-              response.passwordUpgraded = true;
-            }
             res.writeHead(200, { "Content-Type": "application/json" });
             res.end(JSON.stringify(response));
             return;
@@ -379,6 +378,64 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       setRefreshCookie(newRefresh);
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ token: newAccess, username: result.username }));
+      return true;
+    }
+
+    // 🔑 حماية الحساب: كلمة مرور جديدة. الضيف والحساب القديم بلا كلمة مرور لا يُطلب
+    // منهما القديمة (لا يعرفانها)، وغيرهما يُطلب منه إثباتها.
+    if (req.url.split("?")[0] === "/api/auth/change-password" && req.method === "POST") {
+      if (!isSameOriginCsrfSafe()) {
+        res.writeHead(403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "csrf rejected" }));
+        return true;
+      }
+      const { verifyToken, isTokenCurrent, hashPassword, comparePassword } = require("../network/auth");
+      const authHeader = req.headers["authorization"];
+      const auth = authHeader && authHeader.startsWith("Bearer ") ? verifyToken(authHeader.slice(7)) : { valid: false };
+      const rec = auth.valid ? memStore.get(auth.username) : null;
+      if (!rec || !isTokenCurrent(auth, rec)) {
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "auth required" }));
+        return true;
+      }
+      let body = "";
+      let size = 0;
+      req.on("data", chunk => {
+        size += chunk.length;
+        if (size > 2048) { req.destroy(); return; }
+        body += chunk;
+      });
+      req.on("end", async () => {
+        try {
+          const parsed = JSON.parse(body || "{}");
+          const newPw = typeof parsed.newPassword === "string" ? parsed.newPassword : "";
+          const oldPw = typeof parsed.oldPassword === "string" ? parsed.oldPassword : "";
+          if (newPw.length < 4 || newPw.length > 128) {
+            res.writeHead(400, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: "كلمة المرور يجب أن تكون 4 أحرف على الأقل" }));
+            return;
+          }
+          const legacyEmpty = !rec.password || (rec._legacyEmpty !== false && rec.password.startsWith("$2") && await comparePassword("", rec.password));
+          const freeChange = !!rec.isGuest || legacyEmpty;
+          if (!freeChange) {
+            const ok = rec.password.startsWith("$2") ? await comparePassword(oldPw, rec.password) : oldPw === rec.password;
+            if (!ok) {
+              res.writeHead(401, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "كلمة المرور الحالية غير صحيحة" }));
+              return;
+            }
+          }
+          rec.password = await hashPassword(newPw);
+          rec._legacyEmpty = false;
+          rec.isGuest = false;
+          await require("../db/databaseHelper").savePlayer(auth.username, rec);
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, username: auth.username }));
+        } catch {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "invalid json" }));
+        }
+      });
       return true;
     }
 
@@ -652,8 +709,20 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           res.end(JSON.stringify({ error: "forbidden" }));
           return true;
         }
+        // 🔑 هل يحتاج الحساب كلمة مرور؟ (ضيف أو حساب قديم بلا كلمة) — لتذكير «احمِ حسابك»
+        const recForPw = memStore.get(username);
+        let needsPassword = false;
+        if (recForPw) {
+          if (recForPw.isGuest || !recForPw.password) needsPassword = true;
+          else if (recForPw._legacyEmpty !== false && recForPw.password.startsWith("$2")) {
+            const { comparePassword } = require("../network/auth");
+            needsPassword = await comparePassword("", recForPw.password);
+            if (!needsPassword) recForPw._legacyEmpty = false;
+          }
+        }
         if (!databaseHelper.mongoConnected) {
           let data = { ...(memStore.get(username) || getDefaultPlayer(username)) };
+          data.needsPassword = needsPassword;
           delete data.password;
           delete data.token;
           delete data.tokenVersion;

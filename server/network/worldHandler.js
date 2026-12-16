@@ -313,7 +313,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       if (now - worldLastReset > 1000) { worldMsgCount = 0; worldLastReset = now; }
       if (++worldMsgCount > 60) { ws.close(1008, "Rate limit"); return; }
 
-      if (raw.length > 10240) { ws.close(1009, "Message too large"); return; }
+      // 20KB: إشارة الصوت تصل إلى 16KB (VOICE_MAX_SIGNAL_BYTES)، وكان حد 10KB يقطع اتصال من يرسل عرض صوت كبيرًا
+      if (raw.length > 20480) { ws.close(1009, "Message too large"); return; }
       let msg;
       try { msg = JSON.parse(raw); } catch { return; }
 

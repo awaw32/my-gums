@@ -79,7 +79,7 @@ async function tryLogin(username, password, isGuest = false, mode = null) {
     const data = await networkManager.post('/api/auth/login', payload, { timeout: 8000 });
     networkManager.setAccessToken(data.token);
     localStorage.removeItem("player_token");
-    return { ok: true, isNew: !!data.isNew, passwordUpgraded: !!data.passwordUpgraded, username: data.username };
+    return { ok: true, isNew: !!data.isNew, username: data.username };
   } catch (err) {
     if (err?.name === 'AbortError') return { ok: false, error: 'تعذر الاتصال بالخادم', status: 0 };
     return { ok: false, error: err?.message || 'خطأ في الشبكة', status: err?.status || 0 };
@@ -187,19 +187,6 @@ async function getOrPromptUsername() {
     if (result.ok) {
       localStorage.setItem("player_username", name);
       overlay.remove();
-      // إذا تم ترقية حساب قديم، نعرض رسالة تأكيد
-      if (result.passwordUpgraded) {
-        setTimeout(() => {
-          const toast = document.getElementById('notification-container');
-          if (toast) {
-            const el = document.createElement('div');
-            el.className = 'notification-toast notif-success';
-            el.textContent = '✅ تم ترقية حسابك القديم! يمكنك الآن تسجيل الدخول بكلمة المرور الجديدة 🔐';
-            toast.appendChild(el);
-            setTimeout(() => { el.classList.add('notif-dismiss'); setTimeout(() => el.remove(), 300); }, 4000);
-          }
-        }, 500);
-      }
       return name;
     }
 
@@ -278,34 +265,29 @@ async function loadFromDatabase(economy, army, village, username) {
   try {
     data = await networkManager.loadFromDatabase(username);
   } catch (err) {
-    if (err?.status === 401 || err?.status === 403) {
-      networkManager.clearAccessToken();
-      try {
-        const loginData = await networkManager.post('/api/auth/login', { username, password: '' }, { timeout: 8000 });
-        if (loginData?.token) {
-          networkManager.setAccessToken(loginData.token);
-          data = await networkManager.loadFromDatabase(username);
-        }
-      } catch { /* old account fallback failed */ }
-    }
+    // 🔒 لا دخول بكلمة مرور فارغة بعد الآن (كان مدخلًا لسرقة الحسابات القديمة)
+    if (err?.status === 401 || err?.status === 403) networkManager.clearAccessToken();
   }
   if (!data) return;
   window._playerSaveVersion = data.saveVersion || 0;
+  window._needsPassword = !!data.needsPassword;
+  const srvNum = (v, dflt = 0) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : dflt; };
   try {
     if (data && data.cash !== undefined) {
-      economy.cash = Math.max(economy.cash, data.cash);
-      economy.gems = Math.max(economy.gems, data.gems || 0);
-      economy.gold = Math.max(economy.gold, data.gold || 0);
-      economy.hammers = Math.max(economy.hammers, data.hammers || 0);
-      economy.scrolls = Math.max(economy.scrolls, data.scrolls || 0);
-      economy.resources.food = Math.max(economy.resources.food, data.food ?? 50);
-      economy.resources.artifacts = Math.max(economy.resources.artifacts, data.artifacts ?? 0);
-      economy.resources.desertGem = Math.max(economy.resources.desertGem, data.desertGem ?? 0);
-      economy.resources.water = Math.max(economy.resources.water, data.water ?? 0);
-      economy.resources.salt = Math.max(economy.resources.salt, data.salt ?? 0);
-      economy.resources.leather = Math.max(economy.resources.leather, data.leather ?? 0);
-      economy.resources.copper = Math.max(economy.resources.copper, data.copper ?? 0);
-      economy.resources.herbs = Math.max(economy.resources.herbs, data.herbs ?? 0);
+      // 🛡️ الخادم هو المرجع: أخذ الأكبر كان يعيد محليًا ما أُنفق أو خُسر على الخادم
+      economy.cash = srvNum(data.cash);
+      economy.gems = srvNum(data.gems);
+      economy.gold = srvNum(data.gold);
+      economy.hammers = srvNum(data.hammers);
+      economy.scrolls = srvNum(data.scrolls);
+      economy.resources.food = srvNum(data.food, 50);
+      economy.resources.artifacts = srvNum(data.artifacts, 0);
+      economy.resources.desertGem = srvNum(data.desertGem, 0);
+      economy.resources.water = srvNum(data.water, 0);
+      economy.resources.salt = srvNum(data.salt, 0);
+      economy.resources.leather = srvNum(data.leather, 0);
+      economy.resources.copper = srvNum(data.copper, 0);
+      economy.resources.herbs = srvNum(data.herbs, 0);
       if (data.lastFoodDecayCheck) economy.lastFoodDecayCheck = data.lastFoodDecayCheck;
       economy.level = data.level || 1;
       economy.xp = data.xp || 0;
@@ -1434,7 +1416,16 @@ async function init() {
   });
 
   // ربط أحداث الإنجازات الأخرى
+  // 🔑 تذكير «احمِ حسابك» للضيف أو الحساب بلا كلمة مرور (مرة في الجلسة، ثم عند 5 و10)
+  const nudgeAccount = (force = false) => {
+    if (!window._needsPassword || (economy.level || 1) < 3) return;
+    if (!force && sessionStorage.getItem('dk_pw_nudge')) return;
+    sessionStorage.setItem('dk_pw_nudge', '1');
+    ui?.showNotification?.('🔑 احمِ حسابك: ضع كلمة مرور من ⚙️ الإعدادات حتى لا يضيع تقدمك');
+  };
+  setTimeout(() => nudgeAccount(), 90000);
   economy._onLevelUp = (lvl) => {
+    if (lvl === 5 || lvl === 10) nudgeAccount(true);
     ui.maybeShowStoryBeat?.(2500, { bossOnly: true });
     ui.showNotification(`🎉 ترقيت إلى المستوى ${lvl}!`);
     celebrate('level_up', `المستوى ${lvl} 🏅`);

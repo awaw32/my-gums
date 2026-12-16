@@ -125,6 +125,14 @@ input[type="number"] { -moz-appearance: textfield; }
 /* ====== شاشة الإعدادات ====== */
 .settings-grid { display: flex; flex-direction: column; gap: 12px; padding: 16px; direction: rtl; }
 .setting-row { display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.5); border-radius: 12px; padding: 12px 16px; }
+/* 🔑 حماية الحساب */
+.setting-account { display: grid; gap: 8px; background: rgba(255,255,255,0.55); border: 1px solid var(--border-light, #e6d3ae); border-radius: 12px; padding: 12px 16px; }
+.setting-account.needs-pw { border-color: #d9822b; background: rgba(255, 236, 205, 0.85); }
+.setting-account-title { font-weight: 800; color: var(--text-primary, #4b2c13); }
+.setting-account-name { font-size: 0.8rem; color: var(--text-secondary, #7a5a36); }
+.setting-account-warn { font-size: 0.78rem; color: #a4441a; line-height: 1.5; }
+.setting-account .name-input { width: 100%; box-sizing: border-box; }
+.setting-account-msg { min-height: 1em; font-size: 0.78rem; color: #8f3b2c; }
 .setting-row span { font-size: 0.85rem; font-weight: 600; color: var(--text-primary, #3d2b1a); }
 .setting-select { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border, #e5d5b7); font-size: 0.8rem; font-family: inherit; background: #fff; }
 .toggle-switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
