@@ -26,7 +26,8 @@ import { spriteFactory } from "./sprite-factory.js";
 import { IsometricSystem, DepthSorter } from "./isometric.js";
 import { SOLDIER_ROLES, sanitizeFormation, roleHitMultiplier, roleDodges } from "./army.js";
 import { getBossPhaseConfig, triggerBossPhase } from "./combat/epic-bosses.js";
-import { installMapEvents, queueMonsterDamage, flushMonsterDamage } from "./map-events.js";
+import { installMapEvents, queueMonsterDamage, flushMonsterDamage, clearMapEventUi, flushPendingLootCards } from "./map-events.js";
+import { resetTeamRevive } from "./team-revive.js";
 import { injectPartyMethods, injectPartyExtras } from "./world-party.js";
 import { injectSocialMethods } from "./world-social.js";
 import { injectModesMethods } from "./world-modes.js";
@@ -1008,6 +1009,9 @@ export class WorldMap {
   start() {
     if (this.running) return;
     this.running = true;
+    // 🧱 عناصر الخريطة (لوحة الحدث، بطاقات الغنيمة، الإنعاش) تظهر فقط مع هذا الصنف
+    if (typeof document !== "undefined") document.body?.classList.add("dk-on-map");
+    flushPendingLootCards(this);
     if (window._loadedPosition) {
       this.leader.x = window._loadedPosition.x;
       this.leader.y = window._loadedPosition.y;
@@ -1150,6 +1154,16 @@ export class WorldMap {
 
   stop() {
     this.running = false;
+    // 🧱 لا يخرج شيء من واجهة الخريطة إلى الأراضي: لوحة القافلة/الزعيم، بطاقات
+    // الغنيمة، بطاقة اللاعب، بطاقة السقوط، وإشعارات الخريطة الظاهرة
+    resetTeamRevive(this);
+    clearMapEventUi(this);
+    this._hidePvPMenu?.();
+    if (typeof document !== "undefined") {
+      document.body?.classList.remove("dk-on-map");
+      document.getElementById("raid-sheet")?.remove();
+    }
+    this._ui?.notifier?.clearScope?.("map");
     this.stopMultiplayerSync();
     this.otherPlayers.clear();
     const zoomInBtn = document.getElementById("zoom-in-btn");
@@ -2072,7 +2086,9 @@ export class WorldMap {
     if (this.netSync) {
       this.netSync.sendWSUpdate({ force: true });
       this.netSync.send({ type: "leave" }, { queueable: false });
-      await this.netSync.sendPositionUpdate();
+      // 💰 مكافأة الخروج/نهاية الجولة طُلبت للتو: ننتظر ردها قبل قطع الاتصال، وإلا
+      // ضاع الرد ولم تُضف لرصيدك (والحفظ التالي يعيده بدونها)
+      await Promise.all([this.netSync.sendPositionUpdate(), this.netSync.awaitRewardReplies?.(2500)]);
     }
     this._pvpDisabled = false;
     if (this.mode === "battle_royale") {

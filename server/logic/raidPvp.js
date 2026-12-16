@@ -94,18 +94,46 @@ function isDowned(c, now) {
   return !!c && Number(c.downedUntil) > now;
 }
 
+// ==================== 💚 السقوط والإنعاش لكل فريق ====================
+//  كان الإنعاش داخل غارة الاستخراج فقط. الآن في كل خريطة يلعب فيها الفريق معًا:
+//  العالم المفتوح، الاستخراج، والحشد التعاوني. الحليف = نفس الفريق (وفي الغارة
+//  أيضًا نفس التحالف) وفي النمط نفسه الآن.
+const TEAM_DOWN_MODES = new Set(["campaign", RAID_MODE, "horde"]);
+
+function inTeamMode(c) {
+  return !!c && TEAM_DOWN_MODES.has(c.mode || "campaign") && !c._disconnectedAt;
+}
+
+/** حليفان يستطيع أحدهما إنعاش الآخر الآن */
+function areTeamMates(a, b, memStore) {
+  if (!a || !b || a === b || !inTeamMode(a) || !inTeamMode(b)) return false;
+  if ((a.mode || "campaign") !== (b.mode || "campaign")) return false;
+  if ((a.mode || "campaign") === RAID_MODE) return areRaidAllies(a, b, memStore);
+  return !!a.partyCode && a.partyCode === b.partyCode;
+}
+
+/** أسماء من يستطيع إنعاش اللاعب الآن (في نمطه نفسه) */
+function teamMatesOf(c, clients, memStore) {
+  const out = [];
+  if (!inTeamMode(c)) return out;
+  clients.forEach((o) => {
+    if (o !== c && areTeamMates(c, o, memStore)) out.push(o.username);
+  });
+  return out.sort();
+}
+
 /** @returns {string|null} سبب رفض السقوط (حينها يموت اللاعب موتًا عاديًا) */
 function raidDownBlock(c, clients, memStore, now) {
-  if (!inRaid(c)) return "خارج الغارة";
+  if (!inTeamMode(c)) return "لا إنعاش في هذا النمط";
   if (isDowned(c, now)) return "ساقط بالفعل";
-  if (raidAlliesOf(c, clients, memStore).length === 0) return "لا حليف معك";
+  if (teamMatesOf(c, clients, memStore).length === 0) return "لا حليف معك";
   return null;
 }
 
 /** @returns {string|null} سبب رفض الإنعاش */
 function raidReviveBlock(c, tc, now, memStore) {
-  if (!inRaid(c) || !inRaid(tc)) return "الإنعاش داخل غارة الاستخراج فقط";
-  if (!areRaidAllies(c, tc, memStore)) return "تنعش حلفاءك فقط";
+  if (!inTeamMode(c) || !inTeamMode(tc)) return "الإنعاش لفريقك داخل اللعب فقط";
+  if (!areTeamMates(c, tc, memStore)) return "تنعش أعضاء فريقك فقط";
   if (isDowned(c, now)) return "لا تستطيع وأنت ساقط";
   if (!isDowned(tc, now)) return "حليفك ليس ساقطًا";
   if (!Number.isFinite(c.x) || !Number.isFinite(tc.x) || Math.hypot(c.x - tc.x, c.y - tc.y) > RAID_REVIVE_RANGE) {
@@ -144,4 +172,8 @@ module.exports = {
   isDowned,
   raidDownBlock,
   raidReviveBlock,
+  TEAM_DOWN_MODES,
+  inTeamMode,
+  areTeamMates,
+  teamMatesOf,
 };

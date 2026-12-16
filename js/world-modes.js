@@ -2,6 +2,7 @@ import { ExtractionMode } from "./modes/extraction-mode.js";
 import { HordeMode } from "./modes/horde-mode.js";
 import { CaveMode } from "./modes/cave-mode.js";
 import { mountModeHud, unmountModeHud } from "./ui/mode-hud.js";
+import { resetTeamRevive } from "./team-revive.js";
 
 export function injectModesMethods(WorldMap) {
   WorldMap.prototype.switchToMode = function (modeName) {
@@ -47,7 +48,7 @@ export function injectModesMethods(WorldMap) {
         const n = Number(localStorage.getItem("dk_ctrl_hint") || 0);
         if (n < 3 && this.store) {
           localStorage.setItem("dk_ctrl_hint", String(n + 1));
-          setTimeout(() => this.store.set("notification", { text: "👆 المس الأرض للتحرك · اقترب من وحش وسيهاجمه جيشك تلقائيًا", t: Date.now() }), 2800);
+          setTimeout(() => this.store.set("notification", { text: "👆 المس الأرض للتحرك · اقترب من وحش وسيهاجمه جيشك تلقائيًا", t: Date.now(), scope: "map" }), 2800);
         }
       } catch { /* بلا تخزين */ }
     }
@@ -107,6 +108,9 @@ export function injectModesMethods(WorldMap) {
 
   WorldMap.prototype.exitCurrentMode = function () {
     if (this._activeMode) {
+      // ⚔️ قتلى آخر ثانية تُرسل الآن (لا تضيع إسقاطاتها مع الخروج)، ولا يبقى سقوط معلّق
+      this._flushModeKills?.();
+      resetTeamRevive(this);
       if (typeof this._activeMode.exit === 'function') this._activeMode.exit();
       this._activeMode = null;
       this._activeModeName = null;

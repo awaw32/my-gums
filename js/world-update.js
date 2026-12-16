@@ -6,6 +6,7 @@ import { heroicTimeScale, updateHeroic } from "./combat/heroic-moments.js";
 import { updateLootFx, drawLootFly } from "./combat/loot-fx.js";
 import { updateAmbience, drawAmbienceWorld, drawAmbienceScreen } from "./world-ambience.js";
 import { queueMonsterDamage, flushMonsterDamage, updateMapEvents } from "./map-events.js";
+import { tickTeamRevive, drawTeamRevive } from "./team-revive.js";
 
 // 🏜️ معدلات استنزاف العطش/الحرارة خارج الواحة — يفرغ العطش خلال ~125 ثانية تقريباً
 const THIRST_DRAIN_PER_SEC = 0.8;
@@ -180,6 +181,7 @@ export function injectUpdateMethods(WorldMap) {
       }
     }
     if (this.mode === "battle_royale") this.updateBR(dt);
+    tickTeamRevive(this, dt);
     if (this._activeMode) {
       this._activeMode.update(dt);
       // 🩹 عناصر العلاج المجهّزة لهذا النمط تُستهلك تلقائيًا عند انخفاض الدم
@@ -245,5 +247,7 @@ export function injectUpdateMethods(WorldMap) {
     this.drawPvPMenu(ctx, cam);
     // 🛡️ واجهة BR (المؤقت/اللاعبون/القتلى) عنصر DOM واحد فقط (#br-timer/#br-players/#br-kills) — لا نسخة مكررة على الـ canvas
     if (this._activeMode) this._activeMode.drawUI(ctx, cam);
+    // 🆘 سهم وعلامة لكل حليف ساقط ينتظر إنعاشك
+    drawTeamRevive(this, ctx, cam);
   };
 }

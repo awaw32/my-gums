@@ -183,8 +183,18 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
    * ضرر لاعب على وحش بعد كل الحراس: الوضع، الواحة، المسافة، الدلو.
    * يعيد { applied, killed, reason }
    */
+  /** 💚 رسالة لكل من يستطيع إنعاش هذا اللاعب (فريقه في نمطه نفسه) */
+  function notifyTeam(c, payload) {
+    const text = JSON.stringify(payload);
+    raid.teamMatesOf(c, worldClients, memStore).forEach((n) => {
+      const a = worldClients.get(n);
+      if (a && a.ws.readyState === 1) a.ws.send(text);
+    });
+  }
+
   function hitMonster(c, mon, wanted, now = Date.now()) {
     if (!mon || !mon.alive || mon._local) return { applied: 0, reason: "gone" };
+    if (raid.isDowned(c, now)) return { applied: 0, reason: "downed" };
     if ((c.mode || "campaign") !== "campaign") return { applied: 0, reason: "mode" };
     if (deathManager && deathManager.isInSafeZone(c.x, c.y)) return { applied: 0, reason: "safe_zone" };
     if (!Number.isFinite(c.x) || Math.hypot(c.x - mon.x, c.y - mon.y) > MONSTER_HIT_RANGE + (mon.radius || 0)) return { applied: 0, reason: "too_far" };
@@ -699,6 +709,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             if (prevMode === "campaign" && Number.isFinite(c.x) && Number.isFinite(c.y)) {
               c._campaignReturn = { x: c.x, y: c.y };
             }
+            // 💚 من يغادر النمط وهو ساقط لم يعد ينتظر إنعاشًا (يُبلَّغ فريقه قبل التبديل)
+            if (raid.isDowned(c, now)) {
+              c.downedUntil = 0;
+              notifyTeam(c, { type: "raid_ally_up", name: esc(c.username), revived: false });
+            }
             c.mode = newMode;
             c._modeChangedAt = now;
             if (prevMode === COOP_MODE) coopLeave(c.username);
@@ -716,7 +731,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
               c.protectedUntil = Math.max(c.protectedUntil || 0, now + raid.RAID_SPAWN_PROTECTION_MS);
             }
           }
-          if (msg.x_position !== undefined || msg.y_position !== undefined) {
+          // 💀 الساقط لا يتحرك حتى يُنعَش: الخادم يُبقي موضعه
+          const frozen = !modeChanged && raid.isDowned(c, now);
+          if (!frozen && (msg.x_position !== undefined || msg.y_position !== undefined)) {
             const lastX = c.x;
             const lastY = c.y;
             const newX = msg.x_position ?? lastX;
@@ -933,6 +950,16 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           brEliminate(loser, winner);
           return;
         }
+        // 👥 لا قتال داخل الفريق الواحد
+        if (c.partyCode && c.partyCode === tc.partyCode) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "👥 في فريقك — لا هجوم على فريقك" }));
+          return;
+        }
+        // 💀 لا قتال مع لاعب ساقط ينتظر إنعاش فريقه، ولا من ساقط
+        if (raid.isDowned(c, now) || raid.isDowned(tc, now)) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "💀 لاعب ساقط — لا قتال الآن" }));
+          return;
+        }
         // 🗺️ القتال الحر في العالم المفتوح فقط، وبين لاعبين في الوضع نفسه
         if ((c.mode || "campaign") !== "campaign" || (tc.mode || "campaign") !== "campaign") {
           if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "القتال بين اللاعبين متاح في العالم المفتوح فقط" }));
@@ -1092,16 +1119,16 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         }
         c.downedUntil = now + raid.RAID_DOWN_MS;
         if (ws.readyState === 1) ws.send(JSON.stringify({ type: "raid_down_ack", ok: true, until: c.downedUntil, ms: raid.RAID_DOWN_MS }));
-        const note = JSON.stringify({ type: "raid_ally_downed", name: esc(username), x: c.x, y: c.y });
-        raid.raidAlliesOf(c, worldClients, memStore).forEach((n) => {
-          const a = worldClients.get(n);
-          if (a && a.ws.readyState === 1) a.ws.send(note);
-        });
+        notifyTeam(c, { type: "raid_ally_downed", name: esc(username), x: c.x, y: c.y, ms: raid.RAID_DOWN_MS });
         broadcastWorld();
       } else if (msg.type === "raid_down_end" && username) {
         // استسلام أو انتهاء المهلة: لم يعد ساقطًا
         const c = worldClients.get(username);
-        if (c) { c.downedUntil = 0; broadcastWorld(); }
+        if (c && c.downedUntil) {
+          c.downedUntil = 0;
+          notifyTeam(c, { type: "raid_ally_up", name: esc(username), revived: false });
+          broadcastWorld();
+        }
       } else if (msg.type === "raid_revive" && username) {
         const c = worldClients.get(username);
         const tc = worldClients.get(String(msg.target || ""));
@@ -1114,6 +1141,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         tc.downedUntil = 0;
         if (tc.ws.readyState === 1) tc.ws.send(JSON.stringify({ type: "raid_revived", from: esc(username), hpRatio: raid.RAID_REVIVE_HP_RATIO }));
         if (ws.readyState === 1) ws.send(JSON.stringify({ type: "raid_revive_ok", target: esc(tc.username) }));
+        notifyTeam(tc, { type: "raid_ally_up", name: esc(tc.username), revived: true, by: esc(username) });
         broadcastWorld();
       } else if (msg.type === "chat" && username) {
         // 🗨️ دردشة 4 قنوات: عام (الجميع)، قبلي (أعضاء التحالف فقط)، همس (مستلم واحد)،
@@ -1606,9 +1634,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           else if (ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_horde_solo" }));
         }
       } else if (msg.type === "coop_horde_kill" && username) {
-        coopHorde.reportKills(username, msg.n);
+        if (!raid.isDowned(worldClients.get(username), now)) coopHorde.reportKills(username, msg.n);
       } else if (msg.type === "coop_horde_boss_hit" && username) {
-        coopHorde.hitBoss(username, msg.dmg);
+        if (!raid.isDowned(worldClients.get(username), now)) coopHorde.hitBoss(username, msg.dmg);
       } else if (msg.type === "coop_horde_down" && username) {
         coopHorde.markDown(username);
       } else if (msg.type === "coop_horde_leave" && username) {
