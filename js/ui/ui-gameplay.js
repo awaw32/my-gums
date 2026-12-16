@@ -1059,11 +1059,13 @@ GameUI.prototype.enterAdventure = function() {
   if (worldButtons) worldButtons.classList.remove("hidden");
   this.showPlayerPanel();
   if (this.world) {
-    this.world._pvpDisabled = true;
+    // ⚔️ العالم المفتوح مشترك: المس لاعبًا لتهاجمه أو تضيفه لفريقك أو تراسله.
+    // الهجوم ممنوع داخل الواحة وعلى المحميّين (_pvpBlockReason والخادم يتحققان)
+    this.world._pvpDisabled = false;
     this.world._campaignMode = false;
     this.world.enterWorldMap();
   }
-  this.showNotification("🐍 مغامرة الصحراء — قاتل الوحوش واجمع الغنائم! (PvP معطّل)");
+  this.showNotification("🐍 مغامرة الصحراء — قاتل الوحوش، والمس أي لاعب لتهاجمه أو تدعوه لفريقك");
 };
 
 GameUI.prototype.enterCampaign = function() {

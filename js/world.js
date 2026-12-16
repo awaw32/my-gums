@@ -1,5 +1,6 @@
 import { GameEngine } from "./engine.js";
-import { pushSnap, sampleSnap, TELEPORT_DIST, SERVER_TIMED_DELAY, SERVER_TIMED_EXTRAPOLATE } from "./net-interp.js";
+import { pushSnap, sampleSnap, TELEPORT_DIST, SERVER_TIMED_DELAY, SERVER_TIMED_EXTRAPOLATE, stepDelay, smoothToward, ADAPTIVE_EXTRAPOLATE } from "./net-interp.js";
+import { monsterClock } from "./monster-sync.js";
 import { updateRemoteTroops, updateMyUnitInPvP } from "./combat/remote-army.js";
 import {
   initCollisionGrid,
@@ -506,26 +507,28 @@ export class WorldMap {
 
   // حركة سلسة للوحوش (تُستدعى من updateMonstersAI)
   _lerpMonsterPositions(dt) {
-    const lerp = Math.min(1, dt * 12);
     const now = performance.now();
+    // ⏱️ كل الجوالات ترسم الوحش عند الزمن نفسه من ساعة الخادم (js/monster-sync.js)،
+    // متأخرًا بما يكفي لاهتزاز هذه الشبكة، فيمشي بسرعته الحقيقية بلا وقوف وقفز
+    const delay = stepDelay(monsterClock(this), dt);
     for (const m of this.monsters) {
-      if (m._targetX == null || m._targetY == null) continue;
-      // هدف مستوفى بين لقطات الخادم: يتحرك بسلاسة بدل القفز كل رسالة
-      const at = m._snaps && m.alive ? sampleSnap(m, now) : null;
+      if (m._local || m._targetX == null || m._targetY == null) continue;
+      const at = m._snaps && m.alive ? sampleSnap(m, now, delay, ADAPTIVE_EXTRAPOLATE) : null;
       if (at) { m._targetX = at.x; m._targetY = at.y; }
-      if (m.alive) {
-        const dx = m._targetX - m.x;
-        m.x += dx * lerp;
-        m.y += (m._targetY - m.y) * lerp;
-      }
+      if (m.alive) smoothToward(m, m._targetX, m._targetY, dt);
     }
   }
 
+  /**
+   * 👆 لاعب تحت لمسة الإصبع: الجسم يُرسم فوق قدميه (p.y)، فنقيس من منتصف الجسم،
+   * ونوسّع الهدف عند التصغير كي يبقى بحجم إصبع (~44px) على الشاشة.
+   */
   findOtherPlayerAt(wx, wy) {
+    const zoom = this.engine?.camera?.zoom || 1;
     let closest = null;
-    let minDist = 60;
+    let minDist = Math.max(56, 44 / zoom);
     for (const [, p] of this.otherPlayers) {
-      const d = Math.hypot(p.x - wx, p.y - wy);
+      const d = Math.min(Math.hypot(p.x - wx, p.y - wy), Math.hypot(p.x - wx, p.y - 22 - wy));
       if (d < minDist) {
         minDist = d;
         closest = p;
@@ -840,14 +843,20 @@ export class WorldMap {
         continue;
       }
       // 🎞️ استيفاء بين لقطات الخادم بسرعة ثابتة (net-interp.js) بدل الاندفاع نحو آخر موضع
-      const at = p._serverTimed
-        ? sampleSnap(p, now, SERVER_TIMED_DELAY, SERVER_TIMED_EXTRAPOLATE)
-        : sampleSnap(p, now);
+      // ⏱️ بوقت جوال صاحبه (ct): تأخير يتكيّف مع اهتزاز الشبكة + استقراء قصير عند تأخر
+      // رسالة، ثم تذويب أي تصحيح بدل القفز (smoothToward)
+      const at = p._adaptive && p._clock
+        ? sampleSnap(p, now, stepDelay(p._clock, dt), ADAPTIVE_EXTRAPOLATE)
+        : p._serverTimed
+          ? sampleSnap(p, now, SERVER_TIMED_DELAY, SERVER_TIMED_EXTRAPOLATE)
+          : sampleSnap(p, now);
       const tx = at ? at.x : p.targetX, ty = at ? at.y : p.targetY;
-      const dx = tx - p.x;
-      if (Math.abs(dx) > 0.6) p.facing = dx >= 0 ? 1 : -1;
-      p.x = tx;
-      p.y = ty;
+      const px = p.x;
+      if (p._adaptive) smoothToward(p, tx, ty, dt);
+      else { p.x = tx; p.y = ty; }
+      // الاتجاه من الحركة الفعلية المتراكمة (لا يرتجف مع كل بكسل)
+      p._faceAcc = (p._faceAcc || 0) * 0.8 + (p.x - px);
+      if (Math.abs(p._faceAcc) > 0.8) p.facing = p._faceAcc >= 0 ? 1 : -1;
       updateRemoteTroops(this, p, dt);
     }
   }
@@ -1042,7 +1051,15 @@ export class WorldMap {
       this._isometricEnabled = false;
     }
 
-    this.spawnMonsters(); // وحوش محلية كبديل (يتم تحديثها من السيرفر عند الاتصال)
+    // 🐺 وحوش العالم من الخادم. الوحوش المحلية بديل للعب بلا اتصال فقط: كانت تظهر
+    // فورًا بأنواع حسب مستوى كل لاعب ثم تتبدل، فلا تُولَّد إلا إن لم يصل الخادم خلال ثوانٍ
+    if (!this.netSync) this.spawnMonsters();
+    else {
+      clearTimeout(this._monsterFallbackTimer);
+      this._monsterFallbackTimer = setTimeout(() => {
+        if (this.running && !this._monstersSynced && !this.netSync?.isConnected) this.spawnMonsters();
+      }, 5000);
+    }
     this.spawnTreasureChests(); // 🎁 صناديق الكنز في الخريطة
 
     // 🪨 عوائق/صخور الصحراء — مصفوفة واحدة تُستخدم لكل من التصادم والرسم البصري
@@ -1696,6 +1713,8 @@ export class WorldMap {
         // في الحشد والكهف لا يعود الوحش الميت (كان يعود بعد 25ث فلا تنتهي الموجة
         // ولا يُفتح العمق التالي). الاستخراج يسمح بالعودة: وحوشه مصدر ذهب مستمر.
         if (this._activeMode && !this._activeMode.allowMonsterRespawn) continue;
+        // 🐺 وحوش العالم يحييها الخادم وحده (في موضعها ووقتها للجميع)
+        if (connected && !m._local) continue;
         m.respawnTimer -= dt;
         if (m.respawnTimer <= 0) this.respawnMonster(m);
         continue;
@@ -1705,8 +1724,9 @@ export class WorldMap {
       if (m._shieldTimer > 0) m._shieldTimer -= dt;
       if (m._phaseTimer > 0) m._phaseTimer -= dt;
 
-      // إذا السيرفر متصل — لا نحرك الوحوش محلياً (السيرفر هو المسؤول)
-      if (connected) continue;
+      // إذا السيرفر متصل — لا نحرك وحوش العالم محلياً (السيرفر هو المسؤول)؛
+      // وحوش معركة القصة الخاصة (_local) تبقى محلية
+      if (connected && !m._local) continue;
 
       let target = this.leader;
       let minDist = Math.hypot(m.x - this.leader.x, m.y - this.leader.y);
@@ -1899,6 +1919,7 @@ export class WorldMap {
 
     monster.hp -= dmg;
     monster._aggroTimer = 10; // رد فعل هجومي فوري للوحوش الدفاعية
+    monster._selfHitAt = performance.now(); // صحته المحلية تبقى ظاهرة رغم مزامنة الخادم
     const finalDmg = dmg;
 
     // تحقق من مراحل الزعيم (Phases)
@@ -1946,7 +1967,7 @@ export class WorldMap {
       this.sessionStats.kills++;
       // وحوش أنماط الحرب محلية: إرسالها كان يُظهر «المنطقة الآمنة — اخرج منها للقتال»
       // (القائد في وسط خريطة النمط = واحة العالم عند الخادم)، وقد يضرب وحش العالم ذا الرقم نفسه
-      if (!this._activeMode) this._sendWS({ type: "monster_killed", id: monster.id });
+      if (!this._activeMode && !monster._local) this._sendWS({ type: "monster_killed", id: monster.id });
 
       spawnMonsterDeathEffect(this, monster);
       this._spawnDeathAnim?.(monster);
