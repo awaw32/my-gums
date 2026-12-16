@@ -3,7 +3,7 @@
 const { PLAYER_COLORS } = require("../config");
 const logger = require("../logger");
 const { captureException } = require("../sentry");
-const { resolveMonsterKill, simulatePvPFull, computeLoot, computeMonsterReward } = require("../logic/combatResolver");
+const { simulatePvPFull, computeLoot, computeMonsterReward } = require("../logic/combatResolver");
 const { buildPvPOutcome, goldLoot } = require("../logic/pvpOutcome");
 const { recordEconomyEvent, getIdempotentResult, saveIdempotentResult } = require("../logic/economyAudit");
 const { sendPush } = require("../push");
@@ -66,8 +66,130 @@ const achievementStats = require("../logic/achievementStats");
 const itemDrops = require("../logic/itemDrops");
 
 const monsterSync = require("../logic/monsterSync");
+const monsterCombat = require("../logic/monsterCombat");
+const { computePlayerStats } = require("../logic/formulas");
 
-function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null, allianceHelp = null, modeKills = null }) {
+// ⚔️ أبعد مسافة يُقبل منها ضرر لاعب على وحش (القائد + أبعد جندي/قذيفة/قدرة منطقة)
+const MONSTER_HIT_RANGE = 260;
+// ضربات وحش ظهر للتو لا تُقبل (يمنع حصد نقطة الظهور)
+const MONSTER_SPAWN_GRACE_MS = 800;
+const MONSTER_DMG_MAX_ROWS = 16;
+
+function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null, allianceHelp = null, modeKills = null, mapBoss = null, mapChests = null }) {
+
+  // ⚔️ دلو ضرر لكل لاعب من إحصاءاته الموثوقة (server/logic/monsterCombat.js)
+  const damageLedger = monsterCombat.createDamageLedger({
+    getCap: (name) => {
+      const p = memStore.get(name) || getDefaultPlayer(name);
+      try { return monsterCombat.dpsCapFromStats(computePlayerStats(p), p.level); } catch { return 200; }
+    },
+  });
+  const ledgerPrune = setInterval(() => damageLedger.prune(), 60000);
+  if (ledgerPrune.unref) ledgerPrune.unref();
+
+  const broadcastAll = (obj) => {
+    const msg = JSON.stringify(obj);
+    worldClients.forEach((cl) => { if (cl.ws.readyState === 1 && !cl._disconnectedAt) cl.ws.send(msg); });
+  };
+
+  /** يمنح غنيمة وحش لصاحبها (مسار القتل الموثوق الوحيد على الخريطة) */
+  function grantMonsterLoot(username, mon, loot, { drops }) {
+    const pData = memStore.get(username);
+    if (drops) {
+      // 💎📜 فرصة جوهرة/مخطوطة لكل وحش — كانت تُرمى على العميل (js/loot.js)
+      const drop = rollKillDrops(pData);
+      loot.gems = (loot.gems || 0) + drop.gems;
+      loot.scrolls = (loot.scrolls || 0) + drop.scrolls;
+      // 🎁 إسقاط العنصر يرميه الخادم ويضيفه لمخزونه (server/logic/itemDrops.js)
+      const items = pData ? itemDrops.rollAndGrant(pData, 1) : null;
+      if (items) loot.items = items;
+    }
+    if (pData) {
+      pData.cash = (pData.cash || 0) + (loot.cash || 0);
+      pData.gold = (pData.gold || 0) + (loot.gold || 0);
+      if (loot.artifacts) pData.artifacts = (pData.artifacts || 0) + loot.artifacts;
+      if (loot.desertGem) pData.desertGem = (pData.desertGem || 0) + loot.desertGem;
+      if (loot.cashBonus) pData.cash = (pData.cash || 0) + loot.cashBonus;
+      if (loot.scrolls) pData.scrolls = (pData.scrolls || 0) + loot.scrolls;
+      if (loot.gems) pData.gems = (pData.gems || 0) + loot.gems;
+      addServerKills(pData, 1);
+      achievementStats.bump(pData, "cashEarned", (loot.cash || 0) + (loot.cashBonus || 0));
+      achievementStats.bump(pData, "goldEarned", loot.gold || 0);
+      memStore.set(username, pData);
+      markDirty(username);
+    }
+    retention?.onEvent(username, "monster_kill", { enemyId: mon.enemyId });
+    return loot;
+  }
+
+  /**
+   * ☠️ صحة الوحش على الخادم بلغت صفرًا: الغنيمة بنسبة الضرر.
+   * صاحب أكبر ضرر يأخذ نصيبه + الإسقاطات النادرة (رسالة monster_killed للجميع)،
+   * ومن ساعد بـ20% فأكثر يأخذ نصيبه من المال والذهب (monster_assist له وحده).
+   */
+  function killMonster(mon, now = Date.now()) {
+    mon.alive = false;
+    mon.hp = 0;
+    mon.respawnTimer = 25;
+    if (mon.isMapBoss) {
+      mapBoss?.onKilled(mon, now);
+      monsterCombat.resetCombatState(mon);
+      return;
+    }
+    const receivers = monsterCombat.lootReceivers(mon);
+    if (!receivers.length && mon._lastHitBy) receivers.push({ username: mon._lastHitBy, share: 1 });
+    const [top, ...assists] = receivers;
+    let topLoot = null;
+    if (top) {
+      const full = computeMonsterReward(mon, memStore.get(top.username) || getDefaultPlayer(top.username));
+      topLoot = { ...full, ...monsterCombat.splitLoot(full, top.share) };
+      grantMonsterLoot(top.username, mon, topLoot, { drops: true });
+    }
+    const killedBy = top ? esc(top.username) : "";
+    broadcastAll({
+      type: "monster_killed", id: mon.id, killedBy,
+      loot: topLoot ? { cash: topLoot.cash, gold: topLoot.gold, gems: topLoot.gems || 0, scrolls: topLoot.scrolls || 0, ...(topLoot.items ? { items: topLoot.items } : {}) } : null,
+      bossLoot: mon.isBoss && topLoot ? { artifacts: topLoot.artifacts, desertGem: topLoot.desertGem, cashBonus: topLoot.cashBonus } : null,
+      share: top ? Math.round(top.share * 100) : 100,
+    });
+    for (const a of assists) {
+      const full = computeMonsterReward(mon, memStore.get(a.username) || getDefaultPlayer(a.username));
+      const part = monsterCombat.splitLoot(full, a.share);
+      grantMonsterLoot(a.username, mon, part, { drops: false });
+      sendTo(a.username, { type: "monster_assist", id: mon.id, loot: part, share: Math.round(a.share * 100), killedBy });
+    }
+    if (mon.isRaider && caravanManager?.noteRaiderKill) caravanManager.noteRaiderKill(mon, receivers.map((r) => r.username));
+    // 🐫 إذا كان هذا حارس قافلة، تحقّق إن مات كل حراسها لإنهاء القافلة فوراً
+    if (mon.isCaravanGuard && caravanManager) {
+      const active = caravanManager.getActiveCaravan();
+      if (active && active.id === mon.caravanId) {
+        const anyGuardAlive = worldMonsters.some(m => active.guardIds.includes(m.id) && m.alive);
+        if (!anyGuardAlive) {
+          caravanManager.despawnCaravan("killed");
+          if (analytics) analytics.track("caravan_killed");
+        }
+      }
+    }
+    monsterCombat.resetCombatState(mon);
+  }
+
+  /**
+   * ضرر لاعب على وحش بعد كل الحراس: الوضع، الواحة، المسافة، الدلو.
+   * يعيد { applied, killed, reason }
+   */
+  function hitMonster(c, mon, wanted, now = Date.now()) {
+    if (!mon || !mon.alive || mon._local) return { applied: 0, reason: "gone" };
+    if ((c.mode || "campaign") !== "campaign") return { applied: 0, reason: "mode" };
+    if (deathManager && deathManager.isInSafeZone(c.x, c.y)) return { applied: 0, reason: "safe_zone" };
+    if (!Number.isFinite(c.x) || Math.hypot(c.x - mon.x, c.y - mon.y) > MONSTER_HIT_RANGE + (mon.radius || 0)) return { applied: 0, reason: "too_far" };
+    if (now - (mon._spawnTime || 0) < MONSTER_SPAWN_GRACE_MS) return { applied: 0, reason: "just_spawned" };
+    const want = Math.min(Math.max(0, Math.floor(Number(wanted) || 0)), Math.ceil(mon.hp));
+    const got = damageLedger.take(c.username, want);
+    if (!got) return { applied: 0, reason: "budget" };
+    const killed = monsterCombat.applyDamage(mon, c.username, got, now);
+    if (killed) killMonster(mon, now);
+    return { applied: got, killed };
+  }
 
   // مباريات المعركة الملكية النشطة: username → { matchId, startedAt } (من الخادم فقط)
   const activeBrMatches = new Map();
@@ -306,14 +428,10 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     let worldMsgCount = 0;
     let worldLastReset = Date.now();
     const _pvpCooldowns = new Map();
-    const _monsterKillTimestamps = new Map(); // 🛡️ منع القتل المزدوج للوحوش
     const _pvpCleanupInterval = setInterval(() => {
       const cutoff = Date.now() - 300000;
       for (const [key, time] of _pvpCooldowns) {
         if (time < cutoff) _pvpCooldowns.delete(key);
-      }
-      for (const [key, time] of _monsterKillTimestamps) {
-        if (time < cutoff) _monsterKillTimestamps.delete(key);
       }
     }, 300000);
     ws.on("close", () => clearInterval(_pvpCleanupInterval));
@@ -492,6 +610,12 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (Array.isArray(claimedAch) && claimedAch.length) {
             ws.send(JSON.stringify({ type: "achievements_claimed_sync", ids: claimedAch.slice(0, 200) }));
           }
+        }
+        // 🗺️ أحداث الخريطة المشتركة: الصناديق، زعيم الخريطة، القافلة
+        if (ws.readyState === 1) {
+          if (mapChests) ws.send(JSON.stringify(mapChests.listMessage()));
+          if (mapBoss) ws.send(JSON.stringify(mapBoss.publicState()));
+          if (caravanManager?.publicState) ws.send(JSON.stringify(caravanManager.publicState()));
         }
         if (retention && ws.readyState === 1) {
           retention.onJoin(username, (obj) => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); });
@@ -675,101 +799,47 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           c._monstersReqAt = now;
           ws.send(JSON.stringify(monsterSync.fullRosterMessage(worldMonsters, now)));
         }
+      } else if (msg.type === "monster_dmg" && username) {
+        // ⚔️ ضرر مجمّع من جوال اللاعب: h = [[id, ضرر], ...] — الخادم يقصّه بدلوه ويطرحه
+        const c = worldClients.get(username);
+        if (!c || !Array.isArray(msg.h)) return;
+        const now = Date.now();
+        for (const row of msg.h.slice(0, MONSTER_DMG_MAX_ROWS)) {
+          if (!Array.isArray(row)) continue;
+          const mon = worldMonsters.find((m) => m.id === row[0]);
+          hitMonster(c, mon, row[1], now);
+        }
       } else if (msg.type === "monster_killed" && username) {
+        // ☠️ الوحش مات على جوال اللاعب: آخر ضرره (ما بقي من صحته) يمر بالحراس نفسها،
+        // والخادم يحسم الموت. إن نجا الوحش يُخبَر الجوال ليعيده حيًا.
         const mon = worldMonsters.find(m => m.id === msg.id);
         const c = worldClients.get(username);
         if (mon && mon.alive && c) {
-          // 🛡️ المنطقة الآمنة: لا قتل وحوش ولا غنائم منها — يمنع الزرع من الواحة
-          // ويطابق حصانة الضرر في العميل (damageHero) ومنع PvP سيرفرياً.
-          if (deathManager && deathManager.isInSafeZone(c.x, c.y)) {
+          const r = hitMonster(c, mon, mon.hp);
+          if (r.reason === "safe_zone") {
             if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "🚫 المنطقة الآمنة — اخرج منها للقتال" }));
             return;
           }
-          const now = Date.now();
-          const dx = c.x - mon.x;
-          const dy = c.y - mon.y;
-          if (Math.hypot(dx, dy) > 150) {
+          if (r.reason === "too_far") {
             if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "أنت بعيد جداً عن هذا الوحش" }));
-            return;
           }
-          if (now - (mon._spawnTime || 0) < 3000) {
-            if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "هذا الوحش ظهر لتوه" }));
-            return;
-          }
-          const killKey = `kill_${msg.id}`;
-          const lastKill = _monsterKillTimestamps.get(killKey) || 0;
-          if (now - lastKill < 3000) {
-            if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "هذا الوحش قد مات بالفعل" }));
-            return;
-          }
-          const result = resolveMonsterKill(c, mon, Date.now());
-          if (!result.valid) return;
-          if (result.returnDamage > 0) {
-            c.hp = Math.max(0, c.hp - result.returnDamage);
-          }
-          if (result.poisonInfo) {
-            if (!c._poisonEffects) c._poisonEffects = [];
-            c._poisonEffects.push(result.poisonInfo);
-          }
-          const dmgMsg = JSON.stringify({
-            type: "monster_hit", id: msg.id, hp: mon.hp, maxHp: mon.maxHp,
-            dmg: result.damage, isCrit: result.isCrit, killedBy: esc(username),
-            returnDamage: result.returnDamage,
-            dodged: result.wasDodged,
-            phased: result.wasPhased,
-            sandstormActive: result.sandstormActive,
-            abilities: result.abilitiesTriggered,
-            poisonActive: !!result.poisonInfo,
-          });
-          worldClients.forEach((cl) => { if (cl.ws.readyState === 1) cl.ws.send(dmgMsg); });
-          if (result.killed) {
-            _monsterKillTimestamps.set(killKey, now);
-            mon.alive = false;
-            mon.respawnTimer = 25;
-            const loot = computeMonsterReward(mon, c);
-            // 💎📜 فرصة جوهرة/مخطوطة لكل وحش — كانت تُرمى على العميل (js/loot.js)
-            const drop = rollKillDrops(memStore.get(username));
-            loot.gems = (loot.gems || 0) + drop.gems;
-            loot.scrolls = (loot.scrolls || 0) + drop.scrolls;
-            // 🎁 إسقاط العنصر يرميه الخادم ويضيفه لمخزونه (server/logic/itemDrops.js)
-            { const pd = memStore.get(username); const items = pd ? itemDrops.rollAndGrant(pd, 1) : null; if (items) loot.items = items; }
-            // 🛡️ تطبيق مكافآت القتل على الخادم — بدون هذا لا توجد مكافآت حقيقية
-            const pData = memStore.get(username);
-            if (pData) {
-              pData.cash = (pData.cash || 0) + loot.cash;
-              pData.gold = (pData.gold || 0) + loot.gold;
-              if (loot.artifacts) pData.artifacts = (pData.artifacts || 0) + loot.artifacts;
-              if (loot.desertGem) pData.desertGem = (pData.desertGem || 0) + loot.desertGem;
-              if (loot.cashBonus) pData.cash = (pData.cash || 0) + loot.cashBonus;
-              if (loot.scrolls) pData.scrolls = (pData.scrolls || 0) + loot.scrolls;
-              if (loot.gems) pData.gems = (pData.gems || 0) + loot.gems;
-              addServerKills(pData, 1);
-              achievementStats.bump(pData, "cashEarned", (loot.cash || 0) + (loot.cashBonus || 0));
-              achievementStats.bump(pData, "goldEarned", loot.gold || 0);
-              memStore.set(username, pData);
-              markDirty(username);
-            }
-            retention?.onEvent(username, "monster_kill", { enemyId: mon.enemyId });
-            const killMsg = JSON.stringify({
-              type: "monster_killed", id: msg.id, killedBy: esc(username),
-              loot: { cash: loot.cash, gold: loot.gold, gems: loot.gems || 0, scrolls: loot.scrolls || 0, ...(loot.items ? { items: loot.items } : {}) },
-              bossLoot: mon.isBoss ? { artifacts: loot.artifacts, desertGem: loot.desertGem, cashBonus: loot.cashBonus } : null,
-            });
-            worldClients.forEach((cl) => { if (cl.ws.readyState === 1) cl.ws.send(killMsg); });
-
-            // 🐫 إذا كان هذا حارس قافلة، تحقّق إن مات كل حراسها لإنهاء القافلة فوراً
-            if (mon.isCaravanGuard && caravanManager) {
-              const active = caravanManager.getActiveCaravan();
-              if (active && active.id === mon.caravanId) {
-                const anyGuardAlive = worldMonsters.some(m => active.guardIds.includes(m.id) && m.alive);
-                if (!anyGuardAlive) {
-                  caravanManager.despawnCaravan("killed");
-                  if (analytics) analytics.track("caravan_killed");
-                }
-              }
-            }
+          if (mon.alive && ws.readyState === 1) {
+            ws.send(JSON.stringify({ type: "monster_hit", id: mon.id, hp: Math.round(mon.hp), maxHp: mon.maxHp, survived: true }));
           }
         }
+      } else if (msg.type === "map_chest_open" && username && mapChests && pveModeRewards) {
+        // 🎁 صندوق خريطة حقيقي: بجواره، أول من يفتحه يأخذه، والمكافأة من الخادم
+        const c = worldClients.get(username);
+        const id = typeof msg.id === "string" ? msg.id.slice(0, 32) : "";
+        const chk = mapChests.check(id, c);
+        if (!chk.ok) { if (ws.readyState === 1) ws.send(JSON.stringify({ type: "map_chest_open_response", id, ok: false, reason: chk.reason })); return; }
+        const result = pveModeRewards.claimChest(username, { context: "world", tier: chk.chest.tier });
+        if (result && result.ok) {
+          mapChests.take(id);
+          recordEconomyEvent({ username, action: "chest_world", deltas: result.reward, requestId: null });
+          broadcastAll({ type: "map_chest_taken", id, by: esc(username) });
+        }
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "map_chest_open_response", id, tier: chk.chest.tier, ...result }));
       } else if (msg.type === "pvp_attack" && username) {
         const target = msg.target;
         const attacker = username;
@@ -1575,7 +1645,12 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           const cached = getIdempotentResult(username, `chest:${requestId}`);
           if (cached) { if (ws.readyState === 1) ws.send(JSON.stringify(cached)); return; }
         }
-        const result = pveModeRewards.claimChest(username, { context: msg.context, depth: msg.depth });
+        // 🎁 صناديق العالم المفتوح صارت من الخادم (map_chest_open): لا صندوق «عالم» بلا صندوق حقيقي
+        if (msg.context !== "cave") {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "chest_open_response", chestId: typeof msg.chestId === "string" ? msg.chestId.slice(0, 64) : null, ok: false, reason: "use_map_chest" }));
+          return;
+        }
+        const result = pveModeRewards.claimChest(username, { context: "cave", depth: msg.depth });
         if (result && result.ok) recordEconomyEvent({ username, action: `chest_${result.context}`, deltas: result.reward, requestId });
         const resp = { type: "chest_open_response", chestId: typeof msg.chestId === "string" ? msg.chestId.slice(0, 64) : null, ...result };
         if (requestId) saveIdempotentResult(username, `chest:${requestId}`, resp);

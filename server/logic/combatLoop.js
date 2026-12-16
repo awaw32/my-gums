@@ -4,6 +4,20 @@ const { pointInSafeZone } = require("./safeZone");
 const { getEnemyForLevel, calculateEnemyPower } = require("../data/enemies");
 const metrics = require("../metrics");
 const { MONSTER_TICK_MS, createMonsterBroadcaster } = require("./monsterSync");
+const { eligiblePlayers, stepWildMonster, stepCaravanGuard, resetCombatState } = require("./monsterCombat");
+
+/** وحوش لا تُحيا بعد موتها: تنتهي بنهاية حدثها (قافلة/زعيم الخريطة) */
+function isEventMonster(m) {
+  return !!(m.isCaravanGuard || m.isRaider || m.isMapBoss);
+}
+
+/** رسالة هجمات الوحوش في هذه الدورة: [[id, dmg, [أهداف], قدرة, نصف قطر]] */
+function attacksMessage(events, now = Date.now()) {
+  return {
+    type: "mon_atk", t: now,
+    a: events.map((e) => [e.id, e.dmg || 0, e.tg || [], e.ab || "", e.r || 0]),
+  };
+}
 
 // 🏜️ عاصفة رملية عالمية — كل 20 دقيقة لمدة 90 ثانية، رؤية أقل ووحوش نادرة x2
 const SANDSTORM_INTERVAL_MS = 20 * 60 * 1000;
@@ -11,7 +25,7 @@ const SANDSTORM_DURATION_MS = 90 * 1000;
 const SANDSTORM_WARNING_MS = 15 * 1000; // تحذير قبل 15 ثانية من البدء
 
 function createCombatLoop(deps) {
-  const { TICK_MS, worldMonsters, worldClients, SAFE_ZONE, WORLD_W2, WORLD_H2, broadcastBus, isOwner = true, caravanManager = null } = deps;
+  const { TICK_MS, worldMonsters, worldClients, SAFE_ZONE, WORLD_W2, WORLD_H2, broadcastBus, isOwner = true, caravanManager = null, mapBoss = null, mapChests = null } = deps;
 
   let lastTickTime = performance.now();
   let globalSandstormActive = false;
@@ -110,49 +124,61 @@ function createCombatLoop(deps) {
   // في الجوال، فلا يصل الوحش لآخر لقطة ويقف ثم يقفز.
   const DT = MONSTER_TICK_MS / 1000;
   const nextMonsterMessage = createMonsterBroadcaster();
-  const monsterInterval = isOwner ? setInterval(() => {
-    // 🐫 حراس القافلة يتحركون كوحدة واحدة من A إلى B (وليس دورية عشوائية حول
-    // نقطة الظهور) — يُحدَّثون هنا مرة واحدة قبل حلقة الوحوش العادية.
-    if (caravanManager) caravanManager.stepCaravanGuards(DT);
-
-    for (const m of worldMonsters) {
-      if (!m.alive) {
-        // 🏜️ أثناء العاصفة الرملية العالمية: الوحوش تُعاد x2 أسرع (أشبه بمضاعفة الظهور)
-        m.respawnTimer -= globalSandstormActive ? DT * 2 : DT;
-        if (m.respawnTimer <= 0) {
-          if (m.isCaravanGuard) continue; // حراس القافلة لا يُعاد إحياؤهم — القافلة تنتهي بموتهم
-          m.alive = true; m.hp = m.maxHp;
-          m.x = m.spawnX; m.y = m.spawnY;
-          m._spawnTime = Date.now();
-        }
-      } else if (!m.isCaravanGuard) {
-        if (!m._patrolTarget || Math.hypot(m.x - m._patrolTarget.x, m.y - m._patrolTarget.y) < 12) {
-          m._patrolTarget = {
-            x: m.spawnX + (Math.random() - 0.5) * 150,
-            y: m.spawnY + (Math.random() - 0.5) * 150,
-          };
-          m._patrolSpeed = 12 + Math.random() * 8;
-        }
-        const dx = m._patrolTarget.x - m.x;
-        const dy = m._patrolTarget.y - m.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist > 2) {
-          const step = Math.min(dist, (m._patrolSpeed || 16) * DT);
-          m.x += (dx / dist) * step;
-          m.y += (dy / dist) * step;
-        }
-      }
-      if (m._shieldTimer !== undefined) m._shieldTimer = Math.max(0, m._shieldTimer - DT);
-      if (m._phaseTimer !== undefined) m._phaseTimer = Math.max(0, m._phaseTimer - DT);
-      if (m._sandstormTimer !== undefined) m._sandstormTimer = Math.max(0, m._sandstormTimer - DT);
-    }
-    // 📡 القائمة الكاملة عند تغيّر التشكيلة، وإلا المواضع فقط (server/logic/monsterSync.js)
-    if (worldClients.size === 0) return;
-    const out = nextMonsterMessage(worldMonsters);
+  function sendAll(out) {
     const msg = JSON.stringify(out);
     worldClients.forEach((c) => { if (c.ws.readyState === 1 && !c._disconnectedAt) c.ws.send(msg); });
     if (broadcastBus) broadcastBus.publish(out.type, out);
-  }, MONSTER_TICK_MS) : null;
+  }
+
+  /** دورة وحوش واحدة (10/ث). مفصولة عن المؤقّت لتُختبر مباشرة. */
+  function monsterStep(dt = DT, now = Date.now()) {
+    const events = [];
+    // 🐫 القافلة: حراسها يتحركون كوحدة A→B، وقطاع الطرق يهاجمونها
+    if (caravanManager) {
+      const ev = caravanManager.stepCaravanGuards(dt, now);
+      if (Array.isArray(ev)) events.push(...ev);
+    }
+    const players = eligiblePlayers(worldClients, SAFE_ZONE);
+    for (const m of worldMonsters) {
+      if (!m.alive) {
+        if (isEventMonster(m)) continue;
+        // 🏜️ أثناء العاصفة الرملية العالمية: الوحوش تُعاد x2 أسرع (أشبه بمضاعفة الظهور)
+        m.respawnTimer -= globalSandstormActive ? dt * 2 : dt;
+        if (m.respawnTimer <= 0) {
+          m.alive = true; m.hp = m.maxHp;
+          m.x = m.spawnX; m.y = m.spawnY;
+          m._spawnTime = now;
+          resetCombatState(m);
+        }
+      } else if (m.isMapBoss || m.isRaider) {
+        // يحرّكهما حدثاهما (mapBoss / caravanManager)
+      } else if (m.isCaravanGuard) {
+        const ev = stepCaravanGuard(m, players, dt, now);
+        if (ev) events.push(ev);
+      } else {
+        // ⚔️ يطارد أقرب لاعب متصل (أو من ضربه) ويضربه، ويعود لموطنه إن ابتعد
+        const ev = stepWildMonster(m, players, dt, now, SAFE_ZONE);
+        if (ev) events.push(ev);
+      }
+      if (m._shieldTimer !== undefined) m._shieldTimer = Math.max(0, m._shieldTimer - dt);
+      if (m._phaseTimer !== undefined) m._phaseTimer = Math.max(0, m._phaseTimer - dt);
+      if (m._sandstormTimer !== undefined) m._sandstormTimer = Math.max(0, m._sandstormTimer - dt);
+    }
+    // 👹 زعيم الخريطة الجماعي: الجدولة والضربة الأرضية
+    if (mapBoss) {
+      const ev = mapBoss.step(dt, now);
+      if (Array.isArray(ev)) events.push(...ev);
+    }
+    // 🎁 صناديق جديدة ظهرت مكان ما فُتح
+    if (mapChests && mapChests.step().length && worldClients.size) sendAll(mapChests.listMessage());
+    if (worldClients.size === 0) return events;
+    // 📡 القائمة الكاملة عند تغيّر التشكيلة، وإلا المواضع فقط (server/logic/monsterSync.js)
+    sendAll(nextMonsterMessage(worldMonsters, now));
+    if (events.length) sendAll(attacksMessage(events, now));
+    return events;
+  }
+
+  const monsterInterval = isOwner ? setInterval(() => monsterStep(), MONSTER_TICK_MS) : null;
 
   const poisonInterval = isOwner ? setInterval(() => {
     worldClients.forEach((c, name) => {
@@ -207,8 +233,9 @@ function createCombatLoop(deps) {
     poisonInterval,
     initWorldMonsters,
     gameTick,
+    monsterStep,
     isSandstormActive,
   };
 }
 
-module.exports = { createCombatLoop };
+module.exports = { createCombatLoop, attacksMessage, isEventMonster };

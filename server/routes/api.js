@@ -10,7 +10,7 @@ const { sanitizePlayerData } = require("../validation/player");
  * فتح المسار المميز وامتلاك أشكال لم تُفتح.
  */
 const WELCOME_GEMS = 20;
-const SERVER_OWNED_SAVE_KEYS = new Set(["dailyLogin", "seasonPass", "cosmetics", "pid", "friends", "friendIn", "friendOut", "goldExchange", "allianceRaidLastAt", "gemAllowance", "mail", "mailBcastAt", "arena", "allianceHelp", "newbie", "weeklyEvent", "firstSteps", "modeKillsDaily", "storyClaims", "econAt", "xpAt", "killsAt", "kills", "weeklyKills", "weekKey", "brWins", "brKills", "villageSrv", "achStats", "powerAllow", "matAt", "claimedAchievements", "achievementRewardTotals", "createdAt", "invitedBy", "inviteRewarded", "invites"]);
+const SERVER_OWNED_SAVE_KEYS = new Set(["dailyLogin", "mapEvents", "seasonPass", "cosmetics", "pid", "friends", "friendIn", "friendOut", "goldExchange", "allianceRaidLastAt", "gemAllowance", "mail", "mailBcastAt", "arena", "allianceHelp", "newbie", "weeklyEvent", "firstSteps", "modeKillsDaily", "storyClaims", "econAt", "xpAt", "killsAt", "kills", "weeklyKills", "weekKey", "brWins", "brKills", "villageSrv", "achStats", "powerAllow", "matAt", "claimedAchievements", "achievementRewardTotals", "createdAt", "invitedBy", "inviteRewarded", "invites"]);
 const { recordEconomyEvent, getIdempotentResult, saveIdempotentResult } = require("../logic/economyAudit");
 const { computeServerOfflineRewards } = require("../logic/offlineRewards");
 const { buyInvestment, collectInvestments, upgradeTreeTrack } = require("../logic/investmentServer");

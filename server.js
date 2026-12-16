@@ -81,9 +81,47 @@ const worldClients = new Map();
 // 🐫 القوافل العشوائية — يجب إنشاؤها قبل combatLoop لأن حلقة الوحوش تستدعي
 // stepCaravanGuards في كل تكة (300ms) لتحريك القافلة كوحدة واحدة A→B.
 const { createCaravanManager } = require("./server/logic/caravan-manager");
+const avgOnlineLevel = () => {
+  let n = 0, sum = 0;
+  worldClients.forEach((c) => { if (!c._disconnectedAt) { n++; sum += c.level || 1; } });
+  return n ? sum / n : 1;
+};
 const caravanManager = createCaravanManager({
   worldMonsters, worldClients, WORLD_W2, WORLD_H2, memStore,
+  markDirty, safeZone: SAFE_ZONE, getAverageLevel: avgOnlineLevel,
 });
+
+// 🗺️ أحداث الخريطة المشتركة: صناديق الكنز وزعيم الخريطة الجماعي (الخادم هو المرجع)
+const { createMapChests } = require("./server/logic/mapChests");
+const mapChests = createMapChests({ W: WORLD_W2, H: WORLD_H2, safeZone: SAFE_ZONE });
+mapChests.init();
+const { createMapBoss } = require("./server/logic/mapBoss");
+const { computePlayerStats: statsForBoss } = require("./server/logic/formulas");
+const sendWorld = (name, obj) => {
+  const c = worldClients.get(name);
+  if (c && !c._disconnectedAt && c.ws.readyState === 1) c.ws.send(JSON.stringify(obj));
+};
+const mapBoss = createMapBoss({
+  worldMonsters, worldClients, memStore, markDirty, W: WORLD_W2, H: WORLD_H2, safeZone: SAFE_ZONE,
+  // ضرر/ثانية تقديري: القائد ~1.25 ضربة/ث بضرر الخادم الموثوق + الجيش
+  dpsEstimate: (p) => { try { return statsForBoss(p).totalDamage * 1.4 + 20; } catch { return 50; } },
+  // الضربة الأرضية: 15% من صحة أقوى المتصلين (خطرة على من يقاتله وحده)
+  bossDamageFor: (list) => {
+    let hp = 120;
+    for (const p of list) { try { hp = Math.max(hp, statsForBoss(p).maxHp); } catch { /* لاعب ناقص البيانات */ } }
+    return Math.round(hp * 0.15);
+  },
+  broadcast: (obj) => {
+    const msg = JSON.stringify(obj);
+    worldClients.forEach((c) => { if (!c._disconnectedAt && c.ws.readyState === 1) c.ws.send(msg); });
+  },
+  sendTo: sendWorld,
+  onEvent: (...a) => retentionHub?.onEvent(...a),
+});
+// 🧪 تجربة محلية فقط: MAP_BOSS_SOON_MS=20000 يبدأ عدّ الزعيم بعد 20 ثانية من الإقلاع
+if (process.env.NODE_ENV !== "production" && Number(process.env.MAP_BOSS_SOON_MS) > 0) {
+  setTimeout(() => mapBoss.forceSoon(), Number(process.env.MAP_BOSS_SOON_MS));
+}
 
 // 📊 تحليلات مجهولة الهوية — لا اسم مستخدم ولا IP، فقط أحداث لمعرفة نقاط ترك اللعب
 const { createAnalytics } = require("./server/logic/analytics");
@@ -98,7 +136,7 @@ const deathManager = createDeathManager({
 const { createCombatLoop } = require("./server/logic/combatLoop");
 const combatSystem = createCombatLoop({
   WORLD_W, TICK_MS, worldMonsters, worldClients, SAFE_ZONE, WORLD_W2, WORLD_H2,
-  broadcastBus, isOwner: SIM_OWNER, caravanManager,
+  broadcastBus, isOwner: SIM_OWNER, caravanManager, mapBoss, mapChests,
 });
 if (SIM_OWNER) caravanManager.initCaravans();
 
@@ -241,7 +279,7 @@ const handleWorldConnection = createWorldHandler({
   applyBuildingUpgrade, BUILDING_DEFS, sanitizePlayerData,
   warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager,
   cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards,
-  retention: retentionHub, playerIds, friends, mailbox, arena, rally, allianceHelp, modeKills,
+  retention: retentionHub, playerIds, friends, mailbox, arena, rally, allianceHelp, modeKills, mapBoss, mapChests,
 });
 
 // 🔔 تذكير دوري بالهدية المجانية للاعبين غير المتصلين — no-op بلا مفاتيح VAPID

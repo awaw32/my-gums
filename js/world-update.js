@@ -5,6 +5,7 @@ import { updateCombatAudio } from "./combat/combat-audio.js";
 import { heroicTimeScale, updateHeroic } from "./combat/heroic-moments.js";
 import { updateLootFx, drawLootFly } from "./combat/loot-fx.js";
 import { updateAmbience, drawAmbienceWorld, drawAmbienceScreen } from "./world-ambience.js";
+import { queueMonsterDamage, flushMonsterDamage, updateMapEvents } from "./map-events.js";
 
 // 🏜️ معدلات استنزاف العطش/الحرارة خارج الواحة — يفرغ العطش خلال ~125 ثانية تقريباً
 const THIRST_DRAIN_PER_SEC = 0.8;
@@ -70,6 +71,7 @@ export function injectUpdateMethods(WorldMap) {
     updateLootFx(this, dt);
     updateAmbience(this, dt, cam);
     this._updatePoisonEffects(dt);
+    updateMapEvents(this, dt);
 
     // ── تحديث قدرات الأسلحة + تطبيق DOT على الوحوش ──
     if (this._weaponAbilities) {
@@ -79,6 +81,7 @@ export function injectUpdateMethods(WorldMap) {
         if (!m.alive) continue;
         const dotDmg = this._weaponAbilities.getDotDamage(m.id);
         if (dotDmg > 0) {
+          queueMonsterDamage(this, m, Math.min(dotDmg, Math.max(0, m.hp)));
           m.hp -= dotDmg;
           m._selfHitAt = performance.now();
           this.worldFx.push({ x: m.x, y: m.y - 10, text: `-${Math.floor(dotDmg)}`, color: "#af52de", life: 0.5, maxLife: 0.5 });
@@ -90,7 +93,7 @@ export function injectUpdateMethods(WorldMap) {
             if (this._onMonsterKilled) this._onMonsterKilled();
             if (this._activeMode) this._activeMode.onMonsterKilled(m);
             // 🐺 وحش العالم: الخادم يحسم القتل للجميع (كان يموت عندك فقط ثم يعود حيًا)
-            else if (!m._local) this._sendWS({ type: "monster_killed", id: m.id });
+            else if (!m._local) { flushMonsterDamage(this, true); this._sendWS({ type: "monster_killed", id: m.id }); }
             this.sessionStats.kills++;
             this.createDrop(m.x, m.y, m.rewardMoney ?? 10, m.rewardGold ?? 5);
             this.worldFx.push({ x: m.x, y: m.y, text: `💀 ${m.name}`, color: "#FFD700", life: 1.5, maxLife: 1.5 });
@@ -118,7 +121,7 @@ export function injectUpdateMethods(WorldMap) {
 
     // تحديث enrage timer للزعماء
     for (const m of this.monsters) {
-      if (m.isBoss && m.alive) {
+      if (m.isBoss && m.alive && !m.isMapBoss) {
         const bossConfig = getBossPhaseConfig(m.enemyId || "");
         if (bossConfig) updateBossEnrage(this, m, bossConfig, dt);
       }

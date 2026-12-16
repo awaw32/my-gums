@@ -1,5 +1,6 @@
 import { celebrate } from "./celebrations.js";
 import { pushSnap, serverTimeToLocal, createClock, remoteToLocal } from "./net-interp.js";
+import { MAP_EVENT_TYPES, handleMapEventMessage } from "./map-events.js";
 import { applyMonsterRoster, applyMonsterPositions } from "./monster-sync.js";
 
 /** فاصل إرسال موضعنا للخادم (ms) — وهو فاصل لقطات اللاعبين الآخرين عندنا */
@@ -450,6 +451,8 @@ export class NetworkSync {
   _handleMessage(msg) {
     const w = this.world;
     if (!w) return;
+    // 🗺️ أحداث الخريطة المشتركة (هجمات الوحوش، الصناديق، الزعيم الجماعي، القافلة)
+    if (MAP_EVENT_TYPES.has(msg.type)) { handleMapEventMessage(w, msg); return; }
     switch (msg.type) {
       case "world_players":
         this.syncOtherPlayers(msg.list || []);
@@ -471,7 +474,7 @@ export class NetworkSync {
         if (mh) { mh.hp = msg.hp; mh.maxHp = msg.maxHp; }
         // 🛡️ إذا تفادى الوحش الضربة الأخيرة أو اختفى (phase)، فهو لم يمت فعلياً على الخادم —
         // لكن العميل ربما "قتله" محلياً بتفاؤل زائد؛ أعده حياً فوراً بدل انتظار مزامنة world_monsters
-        if ((msg.dodged || msg.phased) && mh && !mh.alive) {
+        if ((msg.dodged || msg.phased || msg.survived) && mh && !mh.alive) {
           mh.alive = true;
         }
         if (msg.returnDamage > 0 && w.leader) {
@@ -930,11 +933,16 @@ export class NetworkSync {
         break;
       // ==================== 🐫 رسائل القوافل ====================
       case "caravan_spawn":
-        w._activeCaravan = { id: msg.id, x: msg.x, y: msg.y, toX: msg.toX, toY: msg.toY, gold: msg.gold };
-        if (w.store) w.store.set('notification', { text: `🐫 قافلة ذهب ظهرت في الصحراء! ادمر حراسها لتنهبها`, t: Date.now() });
+        w._activeCaravan = { id: msg.id, x: msg.x, y: msg.y, toX: msg.toX, toY: msg.toY, gold: msg.gold, hp: msg.maxHp || 0, maxHp: msg.maxHp || 0, escorts: 0, raiders: 0 };
+        if (w.store) w.store.set('notification', { text: `🐫 قافلة ذهب ظهرت! رافقها ضد قطاع الطرق، أو اغزُ حراسها`, t: Date.now() });
         break;
       case "caravan_despawn":
-        if (w._activeCaravan && w._activeCaravan.id === msg.id) w._activeCaravan = null;
+        if (w._activeCaravan && w._activeCaravan.id === msg.id) {
+          const near = w.leader && Math.hypot((w._activeCaravan.x || 0) - w.leader.x, (w._activeCaravan.y || 0) - w.leader.y) < 700;
+          if (near && w.store && msg.reason === "lost") w.store.set('notification', { text: `💀 قطاع الطرق نهبوا القافلة`, t: Date.now() });
+          if (near && w.store && msg.reason === "killed") w.store.set('notification', { text: `🗡️ سقط حراس القافلة… نُهبت`, t: Date.now() });
+          w._activeCaravan = null;
+        }
         break;
       // ==================== 🏆 مزاد الجمعة الأسطوري ====================
       case "auction_start":
