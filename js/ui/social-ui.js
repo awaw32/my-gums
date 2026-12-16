@@ -12,6 +12,7 @@ import { shareText, inviteMessage } from "../share.js";
 import { formatNumber, formatCompact } from "../economy.js";
 import { avatarMarkup, esc, openPlayerProfile } from "./player-profile.js";
 import { formatPid, PARTY_MODES } from "../world-social.js";
+import { voiceLobbyHtml, paintVoiceLive } from "./voice-ui.js";
 
 const compact = (n) => formatCompact(Math.floor(Number(n) || 0));
 const FRAME_IRON = "assets/images/ui/profile/frame_iron.webp";
@@ -65,7 +66,8 @@ function copyText(text, ui, label) {
 
 /* ═══════════════════════ لوحة الأصدقاء والفريق ═══════════════════════ */
 
-const STORE_KEYS = ["friends", "playerSearch", "partyCode", "partyMembers", "quickMatch", "friendGifts", "myPid"];
+const STORE_KEYS = ["friends", "playerSearch", "partyCode", "partyMembers", "quickMatch", "friendGifts", "myPid", "partyChat", "voiceRoster", "voiceUI"];
+const KEEP_INPUTS = ["so-search-input", "so-chat-input"];
 
 /**
  * يرسم لوحة الأصدقاء داخل عنصر، ويعيد رسمها مع كل تحديث من الخادم.
@@ -75,17 +77,22 @@ const STORE_KEYS = ["friends", "playerSearch", "partyCode", "partyMembers", "qui
 export function mountFriendsPanel(el, world) {
   if (!el) return;
   el._soUnsubs?.forEach((u) => typeof u === "function" && u());
-  const st = el._soState || (el._soState = { q: "", showCode: false });
+  const st = el._soState || (el._soState = { q: "", showCode: false, chat: "" });
   const paint = () => {
     if (!el.isConnected) { el._soUnsubs?.forEach((u) => typeof u === "function" && u()); el._soUnsubs = []; return; }
-    const focused = document.activeElement?.classList?.contains("so-search-input");
-    const caret = focused ? document.activeElement.selectionStart : null;
+    // إعادة الرسم لا تُضيّع ما يكتبه اللاعب (البحث أو دردشة الفريق)
+    const act = document.activeElement;
+    const keep = el.contains(act) ? KEEP_INPUTS.find((c) => act.classList?.contains(c)) : null;
+    const caret = keep ? act.selectionStart : null;
     el.innerHTML = friendsPanelHtml(world, st);
-    if (focused) {
-      const inp = el.querySelector(".so-search-input");
+    if (keep) {
+      const inp = el.querySelector(`.${keep}`);
       inp?.focus();
       if (inp && caret !== null) inp.setSelectionRange(caret, caret);
     }
+    const log = el.querySelector(".so-pchat-log");
+    if (log) log.scrollTop = log.scrollHeight;
+    if (window._voiceChat) paintVoiceLive(window._voiceChat.state(), world?.username);
   };
   el._soPaint = paint;
   el._soUnsubs = world?.store ? STORE_KEYS.map((k) => world.store.on(k, paint)) : [];
@@ -104,9 +111,13 @@ function friendsPanelHtml(world, st) {
   const data = world?._friends || { friends: [], incoming: [], outgoing: [], max: 100 };
   const me = world?.username || "";
   const pid = world?.myPid || 0;
+  // 👥 لوبي الفريق أولًا حين يكون لك فريق أو تبحث عن واحد: هو ما جئت من أجله
+  const lobbyFirst = !!(world?.partyCode || world?._quickMatch);
+  const team = teamHtml(world, st, connected);
   return `
     <div class="so-panel">
       ${connected ? "" : `<div class="so-warn">⚠️ لا يوجد اتصال بالخادم الآن. القوائم تظهر عند عودة الاتصال.</div>`}
+      ${lobbyFirst ? team : ""}
       <section class="so-idcard">
         ${hexAvatar({ username: me, ...myAvatarPrefs() }, { gold: true })}
         <div class="so-id-who">
@@ -140,7 +151,7 @@ function friendsPanelHtml(world, st) {
         ${searchResultsHtml(world, st)}
       </section>
 
-      ${teamHtml(world, st, connected)}
+      ${lobbyFirst ? "" : team}
 
       <section class="so-box">
         <div class="so-head">
@@ -233,16 +244,18 @@ function teamHtml(world, st, connected) {
     body = `<div class="so-searching">⏳ نبحث لك عن فريق: ${m ? `${m.icon} ${m.label}` : ""}<small>ستدخلون معًا تلقائيًا</small></div>
       <button type="button" class="so-btn so-btn-ghost so-wide" data-act="quick-cancel">إلغاء البحث</button>`;
   } else if (code) {
+    const roster = new Set(world?._voiceRoster || []);
     const chips = members.map((n) => {
       const f = friendsByName.get(n) || { username: n };
-      return `<span class="so-chip${n === me ? " me" : ""}">${hexAvatar(n === me ? { username: n, ...myAvatarPrefs() } : f)}<span data-no-tr>${esc(n === me ? "أنت" : n)}</span></span>`;
+      return `<span class="so-chip${n === me ? " me" : ""}" data-voice-name="${esc(n)}" data-in-roster="${roster.has(n) ? 1 : 0}">${hexAvatar(n === me ? { username: n, ...myAvatarPrefs() } : f)}<span class="so-chip-name" data-no-tr>${esc(n === me ? "أنت" : n)}</span><span class="so-chip-v" aria-hidden="true">🎧</span></span>`;
     }).join("");
     const empty = Math.max(0, 4 - members.length);
     body = `<div class="so-chips">${chips}${'<span class="so-chip so-chip-empty"><span class="so-plus">＋</span><span>مكان فارغ</span></span>'.repeat(empty)}</div>
-      <div class="so-sub">ادعُ أصدقاءك المتصلين من القائمة بالأسفل، ثم ابدأوا معًا:</div>
+      ${voiceLobbyHtml(world, window._voiceChat, [...roster])}
+      ${partyChatHtml(world, st, connected)}
+      <div class="so-sub">${members.length > 1 ? "جاهزون؟ ابدأوا معًا وسيدخل الفريق كله نفس الجولة:" : "ادعُ أصدقاءك المتصلين من القائمة بالأسفل، ثم ابدأوا معًا:"}</div>
       <div class="so-modes">${PARTY_MODES.map((m) => `<button type="button" class="so-btn so-btn-gold so-mode" data-act="start" data-mode="${m.mode}" ${connected && members.length > 1 ? "" : "disabled"}><span class="so-mode-l">${m.icon} ${m.label}</span><small>ابدأوا معًا</small></button>`).join("")}</div>
       <div class="so-team-foot">
-        <button type="button" class="so-btn so-btn-ghost" data-act="voice">🎙️ صوت الفريق</button>
         <button type="button" class="so-btn so-btn-ghost" data-act="leave">🚪 مغادرة الفريق</button>
       </div>`;
   } else {
@@ -265,6 +278,21 @@ function teamHtml(world, st, connected) {
     </section>`;
 }
 
+function partyChatHtml(world, st, connected) {
+  const me = world?.username;
+  const log = world?.partyChatLog?.() || [];
+  const rows = log.length
+    ? log.map((m) => `<div class="so-pmsg${m.username === me ? " me" : ""}"><b data-no-tr>${esc(m.username === me ? "أنت" : m.username)}:</b> <span data-no-tr>${esc(m.message)}</span></div>`).join("")
+    : `<div class="so-empty">💬 اكتبوا هنا لتنسيق الدخول: من يجهّز؟ أي نمط؟</div>`;
+  return `<div class="so-pchat">
+    <div class="so-pchat-log" aria-live="polite">${rows}</div>
+    <form class="so-search so-pchat-form" data-act="party-chat">
+      <input class="so-chat-input" type="text" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="رسالة لفريقك" value="${esc(st.chat || "")}">
+      <button type="submit" class="so-btn so-btn-gold" ${connected ? "" : "disabled"}>إرسال</button>
+    </form>
+  </div>`;
+}
+
 function bindFriendsPanel(el, world, st) {
   const ui = () => uiOf(world);
   let debounce = null;
@@ -273,6 +301,7 @@ function bindFriendsPanel(el, world, st) {
     world?.searchPlayers?.(st.q);
   };
   el.addEventListener("input", (e) => {
+    if (e.target.classList?.contains("so-chat-input")) { st.chat = e.target.value; return; }
     if (!e.target.classList?.contains("so-search-input")) return;
     st.q = e.target.value;
     clearTimeout(debounce);
@@ -283,6 +312,10 @@ function bindFriendsPanel(el, world, st) {
     e.preventDefault();
     const form = e.target;
     if (form.dataset.act === "search") { clearTimeout(debounce); runSearch(); }
+    if (form.dataset.act === "party-chat") {
+      const inp = form.querySelector(".so-chat-input");
+      if (world?.sendPartyChat?.(inp?.value)) { st.chat = ""; if (inp) inp.value = ""; }
+    }
     if (form.dataset.act === "join-code") {
       const code = (form.querySelector(".so-code-input")?.value || "").trim().toUpperCase();
       if (code.length >= 4) world?.joinParty?.(code);
@@ -314,7 +347,9 @@ function bindFriendsPanel(el, world, st) {
       case "quick-cancel": world?.cancelQuickMatch?.(); el._soPaint?.(); break;
       case "start": world?.startPartyMode?.(b.dataset.mode); b.disabled = true; break;
       case "leave": world?.leaveParty?.(); break;
-      case "voice": document.getElementById("voice-btn")?.click(); break;
+      case "voice-join": world?._voiceUI?.join?.(); break;
+      case "voice-leave": world?._voiceUI?.leave?.(); break;
+      case "voice-mode": world?._voiceUI?.setMode?.(b.dataset.mode, "lobby"); break;
       case "show-code": st.showCode = true; el._soPaint?.(); break;
       case "copy-code": copyText(world?.partyCode || "", ui(), "نُسخ كود الفريق"); break;
     }

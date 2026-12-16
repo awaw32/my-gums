@@ -94,9 +94,17 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     const cl = worldClients.get(name);
     if (cl && !cl._disconnectedAt && cl.ws.readyState === 1) cl.ws.send(JSON.stringify(obj));
   };
+  // من في صوت الفريق الآن: يصل كل أعضاء الحزب (حتى من لم يفتح الصوت) ليظهر في اللوبي
+  const sendVoiceRoster = (code) => {
+    if (!code) return;
+    const members = [...(voiceRooms.rooms.get(code) || [])];
+    for (const m of partyMembers(worldClients, code)) sendTo(m, { type: "voice_roster", members });
+  };
   const voiceLeave = (name) => {
     const r = voiceRooms.leave(name);
-    if (r) for (const p of r.peers) sendTo(p, { type: "voice_peer_left", username: name });
+    if (!r) return;
+    for (const p of r.peers) sendTo(p, { type: "voice_peer_left", username: name });
+    sendVoiceRoster(r.code);
   };
 
   // 👑 مباريات المعركة الملكية على الخادم (server/logic/brMatch.js)
@@ -126,6 +134,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     if (!code) return;
     const members = partyMembers(worldClients, code);
     for (const m of members) sendTo(m, { type: "party_state", code, members });
+    sendVoiceRoster(code);
   };
   const setParty = (c, code) => {
     const old = c.partyCode || null;
@@ -977,8 +986,10 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (ws.readyState === 1) ws.send(JSON.stringify({ type: "raid_revive_ok", target: esc(tc.username) }));
         broadcastWorld();
       } else if (msg.type === "chat" && username) {
-        // 🗨️ دردشة 3 قنوات: عام (الجميع)، قبلي (أعضاء التحالف فقط)، همس (مستلم واحد)
-        const channel = ["general", "alliance", "whisper"].includes(msg.channel) ? msg.channel : "general";
+        // 🗨️ دردشة 4 قنوات: عام (الجميع)، قبلي (أعضاء التحالف فقط)، همس (مستلم واحد)،
+        // فريق (أعضاء الحزب فقط: لوبي «فريقك» وداخل النمط، لا تُحفظ في السجل العام)
+        const channel = ["general", "alliance", "whisper", "party"].includes(msg.channel) ? msg.channel : "general";
+        if (channel === "party" && !worldClients.get(username)?.partyCode) return;
         const cleanMessage = filterChatMessage(String(msg.message || "").slice(0, 200));
         if (!cleanMessage.trim()) return;
         // 🛡️ رسالة واحدة كل ثانية لكل لاعب — حد 60 رسالة/ث العام كان يسمح بإغراق الشات
@@ -990,7 +1001,10 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         { const pd = memStore.get(username); if (pd) { achievementStats.bump(pd, "chat"); markDirty(username); } }
         const chatPayload = { username: esc(username), message: esc(cleanMessage), channel };
 
-        if (channel === "whisper") {
+        if (channel === "party") {
+          const code = worldClients.get(username).partyCode;
+          for (const m of partyMembers(worldClients, code)) sendTo(m, { type: "broadcast_chat", ...chatPayload });
+        } else if (channel === "whisper") {
           const targetName = String(msg.target || "");
           const target = worldClients.get(targetName);
           const whisperMsg = JSON.stringify({ type: "broadcast_chat", ...chatPayload });
@@ -1425,10 +1439,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         }
       } else if (msg.type === "voice_join" && username) {
         const c = worldClients.get(username);
+        // دخول/خروج متكرر يفتح اتصالات WebRTC جديدة عند الجميع: مرة كل ثانية
+        if (c && now - (c._voiceJoinAt || 0) < 1000) return;
+        if (c) c._voiceJoinAt = now;
         const r = voiceRooms.join(username, c?.partyCode);
         if (!r.ok) { sendTo(username, { type: "voice_error", reason: r.reason }); return; }
         sendTo(username, { type: "voice_peers", peers: r.peers });
         for (const p of r.peers) sendTo(p, { type: "voice_peer_joined", username });
+        sendVoiceRoster(r.code);
       } else if (msg.type === "voice_leave" && username) {
         voiceLeave(username);
       } else if (msg.type === "voice_signal" && username) {

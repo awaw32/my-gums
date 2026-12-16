@@ -207,7 +207,7 @@
 
 /* ───────── البحث ───────── */
 .so-search { display: flex; gap: 6px; margin-bottom: 8px; }
-.so-search-input, .so-code-input, .al-input {
+.so-search-input, .so-code-input, .so-chat-input, .al-input {
   flex: 1;
   min-width: 0;
   height: 40px;
@@ -220,7 +220,7 @@
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
   box-sizing: border-box;
 }
-.so-search-input:focus, .so-code-input:focus, .al-input:focus { outline: none; border-color: var(--dk-gold-hi); }
+.so-search-input:focus, .so-code-input:focus, .so-chat-input:focus, .al-input:focus { outline: none; border-color: var(--dk-gold-hi); }
 .so-search-input::placeholder, .so-code-input::placeholder, .al-input::placeholder { color: rgba(210, 185, 140, 0.55); }
 .so-code { margin-top: 10px; }
 .so-code-val { color: var(--dk-gold-hi); letter-spacing: 0.1em; }
@@ -495,3 +495,48 @@ button.pp-id {
   .so-hex.rk-hex { width: 40px; height: 50px; }
   .so-id-num { font-size: 1.2rem; }
 }
+
+/* ═══ 🎙️ لوبي الفريق: الصوت ودردشة الفريق (js/ui/voice-ui.js + social-ui.js) ═══
+   كلها داخل .so-sheet-body القابل للتمرير، فلا تتراكب مع أشرطة الشاشة أو أزرار اللعب. */
+.so-chip { position: relative; }
+.so-chip > .so-chip-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.so-chip-v { display: none; position: absolute; top: 4px; left: 4px; font-size: 0.7rem; line-height: 1; }
+.so-chip.in-voice .so-chip-v { display: block; }
+.so-chip.is-speaking { border-color: #4cd964; box-shadow: 0 0 0 3px rgba(76, 217, 100, 0.4); }
+.so-chip.is-speaking .so-chip-v::after { content: "🔊"; }
+.so-chip.is-speaking .so-chip-v { font-size: 0; }
+.so-chip.is-speaking .so-chip-v::after { font-size: 0.8rem; }
+
+.so-voice {
+  display: flex; flex-direction: column; gap: 8px;
+  margin: 2px 0 10px; padding: 10px; border-radius: 14px;
+  background: rgba(59, 142, 216, 0.1); border: 1px solid rgba(120, 180, 240, 0.35);
+}
+.so-voice .so-wide { margin-top: 0; }
+.so-vhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: 0.85rem; font-weight: 800; color: var(--dk-sand, #f3e2c0); }
+.so-vstat { font-size: 0.78rem; font-weight: 700; color: var(--dk-sand-dim, #c9b48c); }
+.so-vstat.live { color: #4cd964; }
+.so-vsegs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; border-radius: 12px; background: rgba(0, 0, 0, 0.35); }
+.so-vseg {
+  min-height: 40px; border: 0; border-radius: 10px; cursor: pointer;
+  font: 800 0.8rem/1.2 Cairo, sans-serif; color: var(--dk-sand-dim, #c9b48c); background: transparent;
+}
+.so-vseg.on { color: #2a1606; background: linear-gradient(180deg, #ffe08a, #e8b84a); box-shadow: 0 2px 0 #8a5a22; }
+.so-ptt {
+  width: 100%; min-height: 56px; font-size: 1rem; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.so-ptt.on { background: linear-gradient(180deg, #7ff0a8, #1f9d55) !important; color: #06240f !important; border-color: #0f6b34 !important; }
+
+.so-pchat { margin-bottom: 10px; }
+.so-pchat-log {
+  max-height: 132px; min-height: 52px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  display: flex; flex-direction: column; gap: 3px;
+  margin-bottom: 6px; padding: 8px; border-radius: 12px;
+  background: rgba(0, 0, 0, 0.3); border: 1px solid var(--dk-line, rgba(232, 184, 74, 0.25));
+  font-size: 0.85rem; line-height: 1.45;
+}
+.so-pchat-log .so-empty { padding: 4px; margin: 0; }
+.so-pmsg { overflow-wrap: anywhere; color: var(--dk-sand, #f3e2c0); }
+.so-pmsg b { color: #ffd700; }
+.so-pmsg.me b { color: #4cd964; }
+.so-pchat-form { margin-bottom: 0; }

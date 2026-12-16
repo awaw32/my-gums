@@ -55,6 +55,7 @@ import { KingdomBuildings, KINGDOM_BUILDING_DEFS } from "./kingdom-buildings.js"
 import { Investments } from "./investments.js";
 import { rollHuntLoot, applyLootToEconomy } from "./loot.js";
 import { VoiceChat } from "./voice-chat.js";
+import { mountVoiceUI, voiceLobbyKey } from "./ui/voice-ui.js";
 import { VillageSync } from "./village-sync.js";
 
 const API_BASE = ""; // سيرفر اللعبة يخدم الـ API والواجهة من نفس المنفذ
@@ -1919,39 +1920,20 @@ async function init() {
   document.getElementById('play-friend-btn')?.addEventListener('click', openParty);
   document.getElementById('party-world-btn')?.addEventListener('click', openParty);
 
-  // 🎙️ الشات الصوتي للحزب (WebRTC مباشر بين الأجهزة، js/voice-chat.js)
-  const voiceBtn = document.getElementById('voice-btn');
-  const voiceMuteBtn = document.getElementById('voice-mute-btn');
-  const paintVoice = (st) => {
-    if (voiceBtn) {
-      voiceBtn.classList.toggle('voice-on', st.active);
-      voiceBtn.textContent = st.active ? '🔊' : '🎙️';
-      voiceBtn.dataset.label = st.active ? `صوت ${st.peers.length + 1}` : 'صوت';
-      voiceBtn.title = st.active ? 'إنهاء الصوت' : 'تحدّث مع فريقك';
-    }
-    if (voiceMuteBtn) {
-      voiceMuteBtn.classList.toggle('hidden', !st.active);
-      voiceMuteBtn.textContent = st.muted ? '🔇' : '🎤';
-      voiceMuteBtn.title = st.muted ? 'تشغيل الميكروفون' : 'كتم الميكروفون';
-    }
-  };
-  const voice = new VoiceChat((msg) => netSync.send(msg, { queueable: false }), { onChange: paintVoice });
-  window._voiceChat = voice;
-  voiceBtn?.addEventListener('click', async () => {
-    if (voice.active) { voice.stop(); return; }
-    if (!world.partyCode) { ui.showNotification('👥 انضم إلى فريق أولًا لتتحدث مع أصدقائك'); return; }
-    if (!voice.supported) { ui.showNotification('🎙️ جهازك لا يدعم الصوت المباشر'); return; }
-    try {
-      await voice.start();
-      ui.showNotification('🎙️ الصوت يعمل مع فريقك');
-    } catch {
-      ui.showNotification('🎙️ اسمح للعبة باستخدام الميكروفون ثم حاول مجددًا');
-    }
+  // 🎙️ صوت الفريق (WebRTC مباشر بين الأجهزة، js/voice-chat.js + js/ui/voice-ui.js)
+  //   الانضمام = استماع فقط؛ حالة الميكروفون منفصلة بين اللوبي والخريطة/النمط؛
+  //   مغادرة الفريق أو تغييره أو انقطاع الاتصال يغلق الصوت كاملًا.
+  let voiceUI = null;
+  const voice = new VoiceChat((msg) => netSync.send(msg, { queueable: false }), {
+    onChange: (st) => {
+      world.store?.set('voiceUI', voiceLobbyKey(st));
+      voiceUI?.render();
+    },
   });
-  voiceMuteBtn?.addEventListener('click', () => voice.toggleMute());
-  const voiceInterval = setInterval(() => {
-    if (voiceBtn) voiceBtn.classList.toggle('hidden', !world.partyCode && !voice.active);
-  }, 1000);
+  window._voiceChat = voice;
+  voiceUI = mountVoiceUI(voice, world, { notify: (t) => ui.showNotification(t) });
+  world.store?.on('partyCode', () => { if (voice.active) voice.stop(); voiceUI.render(); });
+  const voiceInterval = setInterval(() => voiceUI.tick(), 400);
   _gameIntervals.push(voiceInterval);
 
   // 🎯 أهداف PvP مقترحة

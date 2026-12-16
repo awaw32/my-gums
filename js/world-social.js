@@ -34,6 +34,8 @@ export const PARTY_MODES = [
   { mode: "extraction", icon: "🪙", label: "غارة الذهب" },
 ];
 
+export const PARTY_CHAT_MAX = 40;
+
 export function injectSocialMethods(WorldMap) {
   const notify = (w, text) => w.store?.set("notification", { text, t: Date.now() });
 
@@ -56,6 +58,31 @@ export function injectSocialMethods(WorldMap) {
   WorldMap.prototype.startPartyMode = function (mode) {
     if (!this.partyCode) return;
     this._sendWS({ type: "party_start_mode", mode });
+  };
+
+  // 💬 دردشة الفريق: قناة "party" في الخادم (أعضاء الحزب فقط). تُمسح عند تغيّر الفريق.
+  WorldMap.prototype.sendPartyChat = function (text) {
+    const message = String(text || "").trim().slice(0, 200);
+    if (!message || !this.partyCode) return false;
+    this._sendWS({ type: "chat", channel: "party", message });
+    return true;
+  };
+  WorldMap.prototype.partyChatLog = function () {
+    const log = this._partyChat;
+    return log && log.code === this.partyCode ? log.list : [];
+  };
+  WorldMap.prototype._onPartyChat = function (msg) {
+    if (!this.partyCode || !msg?.username) return;
+    if (!this._partyChat || this._partyChat.code !== this.partyCode) this._partyChat = { code: this.partyCode, list: [] };
+    const list = this._partyChat.list;
+    list.push({ username: msg.username, message: msg.message, t: Date.now() });
+    if (list.length > PARTY_CHAT_MAX) list.splice(0, list.length - PARTY_CHAT_MAX);
+    this.store?.set("partyChat", { code: this.partyCode, n: list.length, t: Date.now() });
+  };
+  // 🎧 من في صوت الفريق الآن (حتى لو لم تنضم أنت)
+  WorldMap.prototype._onVoiceRoster = function (members) {
+    this._voiceRoster = Array.isArray(members) ? members.filter((n) => typeof n === "string") : [];
+    this.store?.set("voiceRoster", this._voiceRoster.join(","));
   };
 
   /** بعد تغيّر علاقة: نحدّث نتائج البحث والبطاقة المفتوحة لنفس اللاعب */
