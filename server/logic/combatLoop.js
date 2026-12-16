@@ -3,7 +3,7 @@ const { pointInSafeZone } = require("./safeZone");
 
 const { getEnemyForLevel, calculateEnemyPower } = require("../data/enemies");
 const metrics = require("../metrics");
-const { MONSTER_TICK_MS, createMonsterBroadcaster } = require("./monsterSync");
+const { MONSTER_TICK_MS, createMonsterBroadcaster, wantsWorldMonsters } = require("./monsterSync");
 const { eligiblePlayers, stepWildMonster, stepCaravanGuard, resetCombatState } = require("./monsterCombat");
 
 /** وحوش لا تُحيا بعد موتها: تنتهي بنهاية حدثها (قافلة/زعيم الخريطة) */
@@ -124,9 +124,9 @@ function createCombatLoop(deps) {
   // في الجوال، فلا يصل الوحش لآخر لقطة ويقف ثم يقفز.
   const DT = MONSTER_TICK_MS / 1000;
   const nextMonsterMessage = createMonsterBroadcaster();
-  function sendAll(out) {
+  function sendAll(out, filter = wantsWorldMonsters) {
     const msg = JSON.stringify(out);
-    worldClients.forEach((c) => { if (c.ws.readyState === 1 && !c._disconnectedAt) c.ws.send(msg); });
+    worldClients.forEach((c) => { if (c.ws.readyState === 1 && !c._disconnectedAt && filter(c)) c.ws.send(msg); });
     if (broadcastBus) broadcastBus.publish(out.type, out);
   }
 
@@ -170,7 +170,7 @@ function createCombatLoop(deps) {
       if (Array.isArray(ev)) events.push(...ev);
     }
     // 🎁 صناديق جديدة ظهرت مكان ما فُتح
-    if (mapChests && mapChests.step().length && worldClients.size) sendAll(mapChests.listMessage());
+    if (mapChests && mapChests.step().length && worldClients.size) sendAll(mapChests.listMessage(), () => true);
     if (worldClients.size === 0) return events;
     // 📡 القائمة الكاملة عند تغيّر التشكيلة، وإلا المواضع فقط (server/logic/monsterSync.js)
     sendAll(nextMonsterMessage(worldMonsters, now));

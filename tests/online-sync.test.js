@@ -104,7 +104,8 @@ describe('👥 بث اللاعبين', () => {
     const a = join(handle, 'a', 500, 500);
     join(handle, 'b', 520, 500);
     const ghost = join(handle, 'ghost', 540, 500);
-    worldClients.get('ghost')._disconnectedAt = Date.now();
+    // انقطع منذ أكثر من مهلة الظهور (4ث)
+    worldClients.get('ghost')._disconnectedAt = Date.now() - 5000;
     a.received.length = 0;
     for (let i = 0; i < 5; i++) a.send({ type: 'update', x_position: 500 + i, y_position: 500 });
     expect(a.received.filter(m => m.type === 'world_players')).toHaveLength(0);
@@ -116,6 +117,27 @@ describe('👥 بث اللاعبين', () => {
     expect(names).not.toContain('ghost');
     expect(lists[0].list.find(p => p.username === 'b').mode).toBe('campaign');
     expect(ghost.received.filter(m => m.type === 'world_players')).toHaveLength(0);
+  });
+});
+
+describe('📶 انقطاع قصير', () => {
+  it('من انقطع للتو يبقى ظاهرًا واقفًا، ويختفي بعد مهلة الظهور', () => {
+    vi.useFakeTimers();
+    const { handle, worldClients } = makeEnv();
+    const a = join(handle, 'a', 500, 500);
+    join(handle, 'blip', 520, 500);
+    worldClients.get('blip')._disconnectedAt = Date.now();
+    a.received.length = 0;
+    a.send({ type: 'update', x_position: 501, y_position: 500 });
+    vi.advanceTimersByTime(60);
+    const first = a.received.filter(m => m.type === 'world_players').at(-1);
+    expect(first.list.map(p => p.username)).toContain('blip');
+    a.received.length = 0;
+    vi.advanceTimersByTime(4100);
+    a.send({ type: 'update', x_position: 502, y_position: 500 });
+    vi.advanceTimersByTime(60);
+    const later = a.received.filter(m => m.type === 'world_players').at(-1);
+    expect(later.list.map(p => p.username)).not.toContain('blip');
   });
 });
 
@@ -200,26 +222,69 @@ describe('🗺️ ظهور اللاعبين عند العميل', () => {
 
 
 describe('📦 بث المواضع المختصر وحد رسائل الموضع', () => {
-  it('القائمة الكاملة 4 مرات/ث، وبينها wpos بالمواضع فقط', () => {
+  it('القائمة الكاملة نادرة (عند التغيّر وكل 2ث)، وبينها wpos بمن تحرك فقط', () => {
     vi.useFakeTimers();
     const { handle } = makeEnv();
     const a = join(handle, 'a', 500, 500);
     const b = join(handle, 'b', 520, 500);
+    join(handle, 'idle', 560, 500);
+    const cave = join(handle, 'cave', 900, 900);
+    cave.send({ type: 'update', mode: 'cave', x_position: 900, y_position: 900 });
     vi.advanceTimersByTime(60); // أول بث بعد الدخول: قائمة كاملة
     a.received.length = 0;
+    b.received.length = 0;
+    cave.received.length = 0;
     for (let i = 1; i <= 20; i++) {
       b.send({ type: 'update', x_position: 520 + i, y_position: 500, ct: 1000 + i * 50 });
       vi.advanceTimersByTime(50);
     }
     const full = a.received.filter(m => m.type === 'world_players');
     const pos = a.received.filter(m => m.type === 'wpos');
-    expect(full.length).toBeGreaterThanOrEqual(3);
-    expect(full.length).toBeLessThanOrEqual(5);
-    expect(pos.length).toBeGreaterThan(10);
+    expect(full.length).toBeLessThanOrEqual(1);
+    expect(pos.length).toBeGreaterThanOrEqual(18);
+    // الواقف لا يُرسل موضعه مرارًا، ولا يستلم المتحرك صفه هو
+    expect(pos.every(m => m.p.every(r => r[0] === 'b'))).toBe(true);
+    expect(b.received.filter(m => m.type === 'wpos')).toHaveLength(0);
+    // من في الكهف لا يستلم مواضع العالم المفتوح
+    expect(cave.received.filter(m => m.type === 'wpos')).toHaveLength(0);
     const row = pos.at(-1).p.find(r => r[0] === 'b');
     expect(row.slice(0, 2)).toEqual(['b', 'campaign']);
-    expect(row[2]).toBeGreaterThanOrEqual(539);
+    expect(row[2]).toBe(540);
     expect(row[2]).toBe(520 + (row[4] - 1000) / 50); // الموضع ووقت أخذه من الرسالة نفسها
+  });
+
+  it('يبث الموضع فور وصوله إن لم يُبث شيء خلال آخر 45ms (بلا انتظار مؤقت ثابت)', () => {
+    vi.useFakeTimers();
+    const { handle } = makeEnv();
+    const a = join(handle, 'a', 500, 500);
+    const b = join(handle, 'b', 520, 500);
+    vi.advanceTimersByTime(200);
+    a.received.length = 0;
+    b.send({ type: 'update', x_position: 521, y_position: 500, ct: 5000 });
+    vi.advanceTimersByTime(0); // setImmediate فقط
+    expect(a.received.find(m => m.type === 'wpos')?.p[0][2]).toBe(521);
+    // تحديث آخر بعد 10ms ينتظر إكمال الفاصل ثم يُبث
+    vi.advanceTimersByTime(10);
+    b.send({ type: 'update', x_position: 522, y_position: 500, ct: 5010 });
+    vi.advanceTimersByTime(0);
+    expect(a.received.filter(m => m.type === 'wpos')).toHaveLength(1);
+    vi.advanceTimersByTime(40);
+    expect(a.received.filter(m => m.type === 'wpos')).toHaveLength(2);
+  });
+
+  it('صحة القائد تصل للآخرين (كانت ثابتة على قيمة الدخول)', () => {
+    vi.useFakeTimers();
+    const { handle } = makeEnv();
+    const a = join(handle, 'a', 500, 500);
+    const b = join(handle, 'b', 520, 500, { hp: 300, maxHp: 300 });
+    vi.advanceTimersByTime(200);
+    a.received.length = 0;
+    b.send({ type: 'update', x_position: 521, y_position: 500, ct: 5000, hp: 120, maxHp: 300 });
+    vi.advanceTimersByTime(60);
+    expect(a.received.find(m => m.type === 'wpos').p[0][6]).toBe(120);
+    b.send({ type: 'update', x_position: 522, y_position: 500, ct: 5050, hp: 99999, maxHp: 300 });
+    vi.advanceTimersByTime(60);
+    expect(a.received.filter(m => m.type === 'wpos').at(-1).p[0][6]).toBe(300); // مقصوصة بالأقصى
   });
 
   it('دخول لاعب جديد يرسل القائمة الكاملة فورًا', () => {

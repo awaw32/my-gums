@@ -177,22 +177,13 @@ export class NetworkSync {
       mode: currentWorldMode(w),
       x_position: px,
       y_position: py,
-      army_power: w.economy ? w.economy.power : 5000,
+      // 📦 ما يقرؤه الخادم فقط (القوة والسلاح والمستويات من حفظه الموثوق، واللقب عند
+      // الدخول): كانت الرسالة ~600 بايت ×20/ث تزاحم رفع الجوال فتتأخر المواضع نفسها
       kills: w.sessionStats.kills,
       coinsEarned: w.sessionStats.coinsEarned,
-      unitLevel: w.army?.unitLevel || 1,
       armyAlive: w.armyUnits.filter(u => u.hp > 0).length,
-      hp: Math.floor(w.leader.hp),
+      hp,
       maxHp: Math.floor(w.leader.maxHp),
-      level: w.economy?.level || 1,
-      armyYardLevel: w.economy?.armyYardLevel || 1,
-      knowledgeLevel: w.economy?.knowledgeLevel || 1,
-      knowledgeType: w.economy?.knowledgeType || "economic",
-      equippedWeapon: w._equippedWeapon || "",
-      weaponStarLevel: w._weaponStarLevel || 1,
-      weaponGemLevel: w._weaponGemLevel || 1,
-      repTitle: w._reputation ? w._reputation.getTitle().name : "محايد",
-      repIcon: w._reputation ? w._reputation.getTitle().icon : "😐",
     };
     // 🏴 ما تحمله في الغارة (الخادم يقصّه ويعتبره رهان القتال فقط)
     if (w.mode === "extraction") update.raid_carry = raidCarryValue(w._activeMode);

@@ -36,7 +36,17 @@ if (USE_HTTPS) {
 // 🛡️ الافتراضي في مكتبة ws هو 100MB: كانت الرسالة تُستلم كاملة في الذاكرة قبل
 // فحص الحجم في worldHandler. 20KB تكفي أكبر رسالة شرعية (إشارة الصوت حتى 16KB).
 const WS_MAX_PAYLOAD = 20 * 1024;
-const wss = new WebSocketServer({ server, maxPayload: WS_MAX_PAYLOAD });
+// 🗜️ ضغط رسائل WebSocket (permessage-deflate، تدعمه كل المتصفحات): مواضع الوحوش
+// واللاعبين أرقام متكررة تنضغط لنحو الربع، فتصل أسرع على شبكة الجوال الضعيفة.
+// الرسائل الصغيرة (<256 بايت) تُرسل بلا ضغط. maxPayload يُطبّق بعد فك الضغط.
+// WS_DEFLATE=0 يطفئه.
+const WS_DEFLATE = process.env.WS_DEFLATE !== "0" ? {
+  threshold: 256,
+  serverMaxWindowBits: 13,
+  zlibDeflateOptions: { level: 3, memLevel: 7 },
+  concurrencyLimit: 8,
+} : false;
+const wss = new WebSocketServer({ server, maxPayload: WS_MAX_PAYLOAD, perMessageDeflate: WS_DEFLATE });
 
 // 🛡️ حد أقصى لعدد اتصالات WebSocket المتزامنة من نفس IP — انظر التعليق في الملف
 const { createConnectionLimiter } = require("./server/network/connectionLimiter");
@@ -288,12 +298,13 @@ startReminderPush({ memStore, worldClients, retention: retentionHub, seasonPass:
 
 // 🌐 موزّع استقبال واحد فقط لكل العملية — يُرحّل أحداث النسخ الأخرى (عبر Redis) إلى العملاء
 // المحليين المتصلين بهذه النسخة تحديداً. لا شيء هنا يعمل ما لم يُضبط REDIS_URL.
+const { wantsWorldMonsters } = require("./server/logic/monsterSync");
 broadcastBus.init((event) => {
   switch (event.kind) {
     case "world_monsters":
     case "mon_pos": {
       const msg = JSON.stringify({ ...event.payload, type: event.kind });
-      worldClients.forEach((c) => { if (c.ws.readyState === 1) c.ws.send(msg); });
+      worldClients.forEach((c) => { if (c.ws.readyState === 1 && wantsWorldMonsters(c)) c.ws.send(msg); });
       break;
     }
     case "poison_tick": {
