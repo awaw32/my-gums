@@ -2,7 +2,7 @@
  * 📡 حجم بث الخريطة المشتركة: القائمة الكاملة عند التغيّر فقط، wpos بمن تحرك لمن
  * يشاركه خريطته، والوحوش لمن في العالم المفتوح فقط، ورسالة الموضع الصاعدة مختصرة.
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { createRequire } from "node:module";
 import { NetworkSync } from "../js/network-sync.js";
 
@@ -66,6 +66,8 @@ describe("📦 playerSync", () => {
 
 describe("⬆️ رسالة الموضع الصاعدة", () => {
   it("تحمل ما يقرؤه الخادم فقط (بلا القوة والسلاح واللقب كل 50ms)", () => {
+    // Node 20 بلا WebSocket عام (تستعمل الشيفرة WebSocket.OPEN فقط)
+    if (typeof globalThis.WebSocket === "undefined") vi.stubGlobal("WebSocket", { OPEN: 1 });
     const sent = [];
     const ns = new NetworkSync("", "me");
     ns._ws = { readyState: 1, send: (d) => sent.push(JSON.parse(d)) };
