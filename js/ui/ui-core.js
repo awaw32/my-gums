@@ -477,8 +477,12 @@ export class GameUI {
     const modalOpen = !document.getElementById("modal-overlay")?.classList.contains("hidden");
     // ولا داخل نمط حرب (الدرس عن القرية): ينتظر بلا حد حتى العودة
     const inMode = !!this.world?._activeMode;
+    // ولا فوق شاشة أخرى: «هذه قريتك» كانت تغطي الإنجازات والسوق والترتيب وكل شاشة
+    const wrongScreen = step.id === "territories" && this.currentScreen && this.currentScreen !== "territories";
+    const overlayEl = document.getElementById("tutorial-overlay");
+    if (wrongScreen && overlayEl) overlayEl.style.display = "none";
     const blocking = modalOpen || document.querySelector(".cinematic-dialogue, .cinematic-overlay, #story-overlay, .battle-scene");
-    if (inMode || (blocking && (this._tutorialWaits = (this._tutorialWaits || 0) + 1) <= 120)) {
+    if (inMode || wrongScreen || (blocking && (this._tutorialWaits = (this._tutorialWaits || 0) + 1) <= 120)) {
       clearTimeout(this._tutorialWaitTimer);
       this._tutorialWaitTimer = setTimeout(() => this.showTutorialStep(), 1000);
       return;
@@ -1356,6 +1360,10 @@ export class GameUI {
     const miniMap = document.getElementById("mini-map");
     if (miniMap) miniMap.classList.add("hidden");
     this.currentScreen = name;
+    // درس «هذه قريتك» يظهر في القرية فقط: يختفي عند تركها ويعود عند الرجوع
+    if (this.tutorial?.current?.id === "territories" && document.getElementById("tutorial-overlay")?.style.display === "flex") {
+      this.showTutorialStep();
+    }
     const content = this.els.content;
     content.textContent = "";
     if (this.screens[name]) {
