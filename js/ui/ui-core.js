@@ -1864,8 +1864,8 @@ export class GameUI {
     const todayIdx = state.canClaim ? state.currentDay % 7 : -1;
     container.innerHTML = `
       <div class="daily-council-intro">🏛️ يرحب بك مجلس الشيوخ يا بطل — احضر يومياً واكسب حكمة الصحراء ومكافآتها</div>
-      <div class="daily-streak${state.streak >= 3 ? ' daily-streak-hot' : ''}">🔥 سلسلتك: <b>${state.streak}</b> يوم متتالٍ${state.streakBonusPercent > 0 ? ` — مكافآتك أقوى بـ <b>+${state.streakBonusPercent}%</b>` : ''}</div>
-      <div class="daily-streak-warn">⚠️ يوم غياب واحد يعيد سلسلتك ليوم واحد ويُفقدك لقب "${state.loyalTitle}"!</div>
+      <div class="daily-streak${state.streak >= 3 ? ' daily-streak-hot' : ''}">🔥 ${state.streak > 0 ? `سلسلتك: <b>${state.streak}</b> يوم متتالٍ` : 'ابدأ سلسلتك اليوم'}${state.streakBonusPercent > 0 ? ` — مكافآتك أقوى بـ <b>+${state.streakBonusPercent}%</b>` : ''}</div>
+      ${state.streak > 0 ? `<div class="daily-streak-warn">⚠️ يوم غياب واحد يعيد سلسلتك ليوم واحد${state.loyalTitleEarned ? ` ويُفقدك لقب "${state.loyalTitle}"` : ''}!</div>` : ''}
       ${titleHtml}
       ${milestoneHtml}
       <div class="daily-wisdom">📜 حكمة اليوم: «${todayReward.wisdom}»</div>

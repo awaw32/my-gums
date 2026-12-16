@@ -655,9 +655,9 @@ GameUI.prototype._renderTribalWarSection = function() {
       html += `
         <div class="tribal-war-card ${mySide === 'attacker' ? 'war-attacker' : mySide === 'defender' ? 'war-defender' : 'war-observer'}">
           <div class="tribal-war-header">
-            <span class="war-tribe-name">${war.attacker}</span>
+            <span class="war-tribe-name">${escapeHtml(war.attacker)}</span>
             <span class="war-vs">⚔️</span>
-            <span class="war-tribe-name">${war.defender}</span>
+            <span class="war-tribe-name">${escapeHtml(war.defender)}</span>
           </div>
           <div class="tribal-war-scores">
             <span class="war-score">${war.attackerScore} نقطة</span>
@@ -665,9 +665,9 @@ GameUI.prototype._renderTribalWarSection = function() {
             <span class="war-score">${war.defenderScore} نقطة</span>
           </div>
           <div class="tribal-war-loot">
-            🪙 غنائم ${war.attacker}: ${war.attackerLoot || 0} | 🪙 غنائم ${war.defender}: ${war.defenderLoot || 0}
+            🪙 غنائم ${escapeHtml(war.attacker)}: ${war.attackerLoot || 0} | 🪙 غنائم ${escapeHtml(war.defender)}: ${war.defenderLoot || 0}
           </div>
-          ${mySide ? `<button class="tribal-war-action-btn" data-war-id="${war.id}" data-side="${mySide}">🗡️ أرسل جيشك للحرب</button>` : ''}
+          ${mySide ? `<button class="tribal-war-action-btn" data-war-id="${escapeHtml(war.id)}" data-side="${mySide}">🗡️ أرسل جيشك للحرب</button>` : ''}
         </div>
       `;
     }
@@ -691,7 +691,7 @@ GameUI.prototype._renderTribalWarSection = function() {
       html += `
         <div class="tribal-ranking-row">
           <span class="tribal-rank-medal">${medal}</span>
-          <span class="tribal-rank-name">${r.name}</span>
+          <span class="tribal-rank-name">${escapeHtml(r.name)}</span>
           <span class="tribal-rank-stats">🔥 ${r.wins} | 💔 ${r.losses} | 🪙 ${r.totalLoot}</span>
         </div>
       `;
