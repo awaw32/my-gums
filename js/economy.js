@@ -322,6 +322,13 @@ export class GameEconomy {
     }
   }
 
+  /** خبرة منحها الخادم فعلًا: تُضاف كما هي بلا مضاعفات الجهاز (مرآة لسجل الخادم) */
+  addXpRaw(amount) {
+    const saved = [this._prestige, this._events];
+    this._prestige = null; this._events = null;
+    try { this.addXp(amount); } finally { [this._prestige, this._events] = saved; }
+  }
+
   getVillageIncome(village) {
     if (!village) return { cash: 0, gold: 0, food: 0 };
     return village.getIncomeRate();

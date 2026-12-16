@@ -53,7 +53,7 @@ describe('🛡️ نافذة معدل الموارد لا تُسمَّم من ا
 
   it('يرفض كسباً ضخماً حين يحاول العميل تصغير last_active', () => {
     const existing = { cash: 100, updatedAt: now - 5000, last_active: 1 };
-    const r = validateResourceDelta(existing, { cash: 100 + 10_000_000, last_active: 1 }, now);
+    const r = validateResourceDelta({ ...existing, hammers: 100 }, { hammers: 100 + 10_000_000, last_active: 1 }, now);
     expect(r.ok).toBe(false);
     expect(r.reason).toMatch(/exceeds max/);
   });
@@ -65,8 +65,8 @@ describe('🛡️ نافذة معدل الموارد لا تُسمَّم من ا
   });
 
   it('يستخدم updatedAt (ساعة الخادم) حتى لو كان last_active أحدث منه', () => {
-    const existing = { cash: 0, updatedAt: now - 2000, last_active: now };
-    const r = validateResourceDelta(existing, { cash: 500000 }, now);
+    const existing = { hammers: 0, updatedAt: now - 2000, last_active: now };
+    const r = validateResourceDelta(existing, { hammers: 500000 }, now);
     expect(r.ok).toBe(false);
   });
 

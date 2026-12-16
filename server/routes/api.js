@@ -11,7 +11,7 @@ const { sanitizePlayerData } = require("../validation/player");
  * فتح المسار المميز وامتلاك أشكال لم تُفتح.
  */
 const WELCOME_GEMS = 20;
-const SERVER_OWNED_SAVE_KEYS = new Set(["dailyLogin", "seasonPass", "cosmetics", "pid", "friends", "friendIn", "friendOut", "goldExchange", "allianceRaidLastAt", "gemAllowance", "mail", "mailBcastAt", "arena", "allianceHelp", "newbie", "weeklyEvent", "firstSteps", "modeKillsDaily"]);
+const SERVER_OWNED_SAVE_KEYS = new Set(["dailyLogin", "seasonPass", "cosmetics", "pid", "friends", "friendIn", "friendOut", "goldExchange", "allianceRaidLastAt", "gemAllowance", "mail", "mailBcastAt", "arena", "allianceHelp", "newbie", "weeklyEvent", "firstSteps", "modeKillsDaily", "storyClaims", "econAt", "xpAt", "killsAt", "brWins", "brKills"]);
 const { recordEconomyEvent, getIdempotentResult, saveIdempotentResult } = require("../logic/economyAudit");
 const { computeServerOfflineRewards } = require("../logic/offlineRewards");
 const { buyInvestment, collectInvestments, upgradeTreeTrack } = require("../logic/investmentServer");
@@ -753,6 +753,14 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
               logger.warn({ username, clamped: gemCheck.clamped }, "AntiCheat: gems gain over daily allowance clamped");
             }
             if (gemCheck.gems !== undefined) data.gems = gemCheck.gems;
+            // 🛡️ النقد والذهب والمستوى والقتلى: قصّ ما فوق الممكن بدل رفض الحفظ كله
+            const { clampIncome, clampLevelXp, clampKills } = require("../validation/saveClamps");
+            const incomeCheck = clampIncome(existing, data, serverNow);
+            const xpCheck = clampLevelXp(existing, data, serverNow);
+            const killsClamped = clampKills(existing, data, serverNow);
+            if (Object.keys(incomeCheck.clamped).length || xpCheck.clamped || killsClamped) {
+              logger.warn({ username, income: incomeCheck.clamped, xp: xpCheck.clamped, kills: killsClamped }, "AntiCheat: save gain clamped");
+            }
             if (!deltaCheck.ok) {
               logger.warn({ username, reason: deltaCheck.reason }, "AntiCheat rejection");
               res.writeHead(409, { "Content-Type": "application/json" });
@@ -839,6 +847,9 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             }
             merged.last_active = lastActive;
             merged.gemAllowance = gemCheck.allowance;
+            if (incomeCheck.touched) merged.econAt = serverNow;
+            if (xpCheck.touched) merged.xpAt = serverNow;
+            if (data.kills !== undefined) merged.killsAt = serverNow;
             merged.lastOfflineClaimAt = Math.max(existing.lastOfflineClaimAt || 0, data.lastOfflineClaimAt || 0);
             // نرفع saveVersion فقط في الحفظات المُعنونة بـ saveVersion (مثل saveToDB) —
             // التحديثات الجزئية السريعة مثل الموقع (sendPositionUpdate) لا ترفع الإصدار
@@ -890,7 +901,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
               );
             }
             res.writeHead(200, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ ok: true, ...(gemCheck.clamped > 0 ? { gems: merged.gems } : {}), saveVersion: merged.saveVersion, updatedAt: merged.updatedAt }));
+            res.end(JSON.stringify({ ok: true, ...(gemCheck.clamped > 0 ? { gems: merged.gems } : {}), ...(incomeCheck.clamped.cash ? { cash: merged.cash } : {}), ...(incomeCheck.clamped.gold ? { gold: merged.gold } : {}), ...(xpCheck.clamped ? { level: merged.level, xp: merged.xp } : {}), saveVersion: merged.saveVersion, updatedAt: merged.updatedAt }));
         } catch (err) {
             logger.warn({ err: err.message }, "API save validation error");
             res.writeHead(400, { "Content-Type": "application/json" });

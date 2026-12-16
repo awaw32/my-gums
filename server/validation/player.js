@@ -99,7 +99,8 @@ const PlayerSaveSchema = z.object({
   loadout: safeObject(30).optional(),
   market: safeObject(50).optional(),
   reputation: z.object({ score: z.number().int().min(-10000).max(10000) }).optional(),
-  multiplier: z.number().min(0).max(1000).optional(),
+  // عقوبة PvP فقط (min(1, pvpPenalty)) — ليست مضاعف دخل
+  multiplier: z.number().min(0).max(1).optional(),
   researchTree: safeObject(50).optional(),
   completedVillages: z.array(z.string()).max(50).optional(),
   currentChapter: z.number().int().min(1).max(100).optional(),
@@ -135,7 +136,7 @@ function sanitizePlayerData(data) {
 // التحقق من معدل تغير الموارد — يمنع الغش بزيادة مفاجئة
 // الجواهر ليست هنا: لها رصيد يومي مستقل (applyGemAllowance) لأن سقف «في الثانية» كان يسمح
 // بـ150 ألف جوهرة في حفظة واحدة بعد غياب 5 دقائق.
-const RESOURCE_NAMES = ["cash", "gold", "hammers", "scrolls", "food", "water", "salt", "leather", "copper", "herbs", "artifacts", "desertGem"];
+const RESOURCE_NAMES = ["hammers", "scrolls", "food", "water", "salt", "leather", "copper", "herbs", "artifacts", "desertGem"];
 const MAX_RESOURCE_GAIN_PER_SEC = {
   cash: 5000, gems: 100, gold: 2000, hammers: 500, scrolls: 500, food: 5000,
   water: 1000, salt: 500, leather: 300, copper: 200, herbs: 200,
@@ -365,6 +366,7 @@ function validateOasesChange(existing, incoming) {
 //  للحماية العملية، تماشياً مع أسلوب isValidPrestigeTransition أعلاه.
 // ═══════════════════════════════════════════════════════════════════
 const LANDS_BUILDING_MAX_LEVEL = 30;
+const LANDS_MAX_JUMP_PER_SAVE = 10; // العميل يحفظ بعد كل ترقية، و10 تغطي ترقيات متتالية سريعة
 
 function validateLandsStateChange(existing, incoming) {
   if (incoming.landsState === undefined) return { ok: true };
@@ -374,7 +376,8 @@ function validateLandsStateChange(existing, incoming) {
   const existingLands = (existing && typeof existing.landsState === "object" && !Array.isArray(existing.landsState))
     ? existing.landsState
     : {};
-  const maxAllowedJump = (typeof incoming.maxUpgradeJump === "number") ? incoming.maxUpgradeJump : 3;
+  // 🛡️ الحد من الخادم فقط: كان يُقرأ من الحفظ نفسه (maxUpgradeJump) فيرفعه العابث إلى 15
+  const maxAllowedJump = LANDS_MAX_JUMP_PER_SAVE;
 
   for (const [buildingId, entry] of Object.entries(incoming.landsState)) {
     if (!entry || typeof entry !== "object") continue;
@@ -456,18 +459,15 @@ function validateArmyChange(existing, incoming) {
       return { ok: false, reason: "unitLevel invalid" };
     }
     const oldUnit = Number(existing.unitLevel) || 1;
-    if (incoming.unitLevel > oldUnit + ARMY_MAX_JUMP_PER_SAVE) {
-      return { ok: false, reason: "unitLevel jump rejected" };
-    }
+    // قصّ لا رفض: الرفض كان يوقف كل الحفظات اللاحقة للاعب (مكافآت القصة +5/+10 قديمًا)
+    if (incoming.unitLevel > oldUnit + ARMY_MAX_JUMP_PER_SAVE) incoming.unitLevel = oldUnit + ARMY_MAX_JUMP_PER_SAVE;
   }
   if (incoming.trainingLevel !== undefined) {
     if (typeof incoming.trainingLevel !== "number" || !Number.isInteger(incoming.trainingLevel) || incoming.trainingLevel < 1 || incoming.trainingLevel > ARMY_MAX_TRAINING_LEVEL) {
       return { ok: false, reason: "trainingLevel invalid" };
     }
     const oldTrain = Number(existing.trainingLevel) || 1;
-    if (incoming.trainingLevel > oldTrain + ARMY_MAX_JUMP_PER_SAVE) {
-      return { ok: false, reason: "trainingLevel jump rejected" };
-    }
+    if (incoming.trainingLevel > oldTrain + ARMY_MAX_JUMP_PER_SAVE) incoming.trainingLevel = oldTrain + ARMY_MAX_JUMP_PER_SAVE;
   }
   return { ok: true };
 }
@@ -488,11 +488,14 @@ function validateEquippedWeapon(existing, incoming) {
 //  الحقلين عبر مسارات الحفظ العامة (/api/players و /api/upgrades) يُرفض.
 // ═══════════════════════════════════════════════════════════════════
 function validateProgressionChange(existing, incoming) {
+  // 🛡️ هذان يغيرهما الخادم وحده (upgrade_army_yard / upgrade_knowledge / مكافأة الفصل).
+  // الفرق يُتجاهل ولا يُرفض الحفظ كله: كان الرفض يوقف كل حفظات اللاعب للأبد بعد
+  // أن رفعت مكافأة الفصل مستوى المعرفة على الجهاز.
   if (incoming.armyYardLevel !== undefined && incoming.armyYardLevel !== (existing.armyYardLevel || 1)) {
-    return { ok: false, reason: "armyYardLevel change rejected — use upgrade_army_yard" };
+    delete incoming.armyYardLevel;
   }
   if (incoming.knowledgeLevel !== undefined && incoming.knowledgeLevel !== (existing.knowledgeLevel || 1)) {
-    return { ok: false, reason: "knowledgeLevel change rejected — use upgrade_knowledge" };
+    delete incoming.knowledgeLevel;
   }
   // 🛡️ Prestige (js/prestige.js) لا مسار WS له إطلاقاً — يُحسب ويُطبَّق بالكامل
   // محلياً (level→1، موارد ابتدائية، dmgMult/xpMult) ثم يُحفَظ مباشرة عبر

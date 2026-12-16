@@ -31,10 +31,10 @@ describe('gems are server-owned on client saves', () => {
   it('the allowance cannot be written by the client', () => {
     expect(SERVER_OWNED_SAVE_KEYS.has('gemAllowance')).toBe(true);
   });
-  it('cash/gold no longer get a 5x burst after 5 minutes', () => {
+  it('materials no longer get a 5x burst after 5 minutes', () => {
     const now = 600_001;
-    const existing = { gold: 0, updatedAt: 1 };
-    expect(validateResourceDelta(existing, { gold: 2000 * 600 * 1.5 }, now).ok).toBe(true);
-    expect(validateResourceDelta(existing, { gold: 2000 * 600 * 2 }, now).ok).toBe(false);
+    const existing = { hammers: 0, updatedAt: 1 };
+    expect(validateResourceDelta(existing, { hammers: 500 * 600 * 1.5 }, now).ok).toBe(true);
+    expect(validateResourceDelta(existing, { hammers: 500 * 600 * 2 }, now).ok).toBe(false);
   });
 });

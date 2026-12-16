@@ -1,0 +1,353 @@
+{
+  "chapters": [
+    {
+      "id": 1,
+      "village": "wadi",
+      "levelRequired": 1,
+      "isEpilogue": false,
+      "reward": {
+        "cash": 500,
+        "gold": 50,
+        "xp": 200,
+        "unitLevels": 2,
+        "trainingLevel": 1,
+        "knowledgeLevel": 1
+      },
+      "villageReward": {
+        "cash": 500,
+        "gold": 50,
+        "scrolls": 20,
+        "hammers": 30,
+        "xp": 200
+      },
+      "choices": {
+        "wadi_intro": [
+          {
+            "cash": 50
+          },
+          {
+            "gold": 10
+          }
+        ],
+        "wadi_danger": [
+          {
+            "xp": 50
+          },
+          {
+            "gold": 15
+          }
+        ],
+        "wadi_build": [
+          {
+            "cash": 100
+          },
+          {
+            "xp": 100
+          }
+        ],
+        "wadi_merchant": [
+          {
+            "gems": 5
+          },
+          {
+            "gold": 20
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "village": "palace_ruins",
+      "levelRequired": 15,
+      "isEpilogue": false,
+      "reward": {
+        "cash": 2000,
+        "gold": 200,
+        "gems": 50,
+        "xp": 1000,
+        "unitLevels": 3,
+        "trainingLevel": 1,
+        "knowledgeLevel": 2
+      },
+      "villageReward": {
+        "cash": 1500,
+        "gold": 150,
+        "gems": 10,
+        "scrolls": 40,
+        "hammers": 60,
+        "xp": 800
+      },
+      "choices": {
+        "palace_discover": [
+          {
+            "scrolls": 5
+          },
+          {
+            "cash": 200
+          }
+        ],
+        "palace_ghosts": [
+          {},
+          {
+            "xp": 200
+          }
+        ],
+        "palace_treasure": [
+          {
+            "gems": 5,
+            "scrolls": 10
+          },
+          {
+            "cash": 300,
+            "hammers": 10
+          }
+        ],
+        "palace_riddle": [
+          {
+            "gems": 10
+          },
+          {
+            "cash": 200,
+            "hammers": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "village": "mountain",
+      "levelRequired": 30,
+      "isEpilogue": false,
+      "reward": {
+        "cash": 10000,
+        "gold": 1000,
+        "gems": 150,
+        "xp": 5000,
+        "unitLevels": 4,
+        "trainingLevel": 2,
+        "knowledgeLevel": 3
+      },
+      "villageReward": {
+        "cash": 5000,
+        "gold": 500,
+        "gems": 25,
+        "scrolls": 60,
+        "hammers": 100,
+        "xp": 2500
+      },
+      "choices": {
+        "mountain_climb": [
+          {
+            "cash": 500
+          },
+          {
+            "gems": 10
+          }
+        ],
+        "mountain_siege": [
+          {
+            "xp": 500
+          },
+          {
+            "cash": 1000,
+            "gems": 15
+          }
+        ],
+        "mountain_victory": [
+          {
+            "gold": 200
+          },
+          {
+            "xp": 500,
+            "trainingLevel": 1
+          }
+        ],
+        "mountain_alliance": [
+          {
+            "gold": 500
+          },
+          {
+            "cash": 1500
+          }
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "village": "plains",
+      "levelRequired": 50,
+      "isEpilogue": false,
+      "reward": {
+        "cash": 50000,
+        "gold": 5000,
+        "gems": 500,
+        "xp": 25000,
+        "unitLevels": 5,
+        "trainingLevel": 2,
+        "knowledgeLevel": 4
+      },
+      "villageReward": {
+        "cash": 15000,
+        "gold": 1500,
+        "gems": 75,
+        "xp": 8000
+      },
+      "choices": {
+        "plains_expansion": [
+          {
+            "cash": 1000,
+            "food": 100
+          },
+          {
+            "gold": 500,
+            "gems": 25
+          }
+        ],
+        "plains_trade": [
+          {
+            "cash": 2000,
+            "gold": 1000
+          },
+          {
+            "gems": 30,
+            "xp": 2000
+          }
+        ],
+        "plains_power": [
+          {
+            "xp": 3000,
+            "unitLevels": 1
+          },
+          {
+            "gems": 50,
+            "trainingLevel": 1
+          }
+        ],
+        "plains_diplomacy": [
+          {
+            "gold": 2000
+          },
+          {
+            "cash": 10000,
+            "gems": 75
+          }
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "village": "throne",
+      "levelRequired": 75,
+      "isEpilogue": false,
+      "reward": {
+        "cash": 500000,
+        "gold": 50000,
+        "gems": 5000,
+        "xp": 100000,
+        "unitLevels": 5,
+        "trainingLevel": 3,
+        "knowledgeLevel": 5
+      },
+      "villageReward": {
+        "cash": 50000,
+        "gold": 5000,
+        "gems": 200,
+        "xp": 25000
+      },
+      "choices": {
+        "throne_arrival": [
+          {
+            "gold": 5000,
+            "gems": 100
+          },
+          {
+            "cash": 25000,
+            "xp": 10000
+          }
+        ],
+        "throne_battle": [
+          {
+            "xp": 15000,
+            "unitLevels": 2
+          },
+          {
+            "cash": 50000,
+            "gems": 200
+          }
+        ],
+        "throne_coronation": [
+          {
+            "gold": 10000,
+            "gems": 500
+          },
+          {
+            "cash": 100000,
+            "xp": 25000
+          }
+        ],
+        "throne_legacy": [
+          {
+            "gold": 25000,
+            "gems": 1000
+          },
+          {
+            "scrolls": 500,
+            "xp": 50000
+          }
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "village": "throne",
+      "levelRequired": 100,
+      "isEpilogue": true,
+      "reward": {
+        "cash": 1000000,
+        "gold": 100000,
+        "gems": 10000,
+        "xp": 200000,
+        "unitLevels": 10,
+        "trainingLevel": 5,
+        "knowledgeLevel": 5
+      },
+      "villageReward": {},
+      "choices": {
+        "epilogue_peace": [
+          {
+            "cash": 100000,
+            "gold": 10000,
+            "gems": 500
+          },
+          {
+            "xp": 50000,
+            "unitLevels": 5,
+            "trainingLevel": 2
+          }
+        ],
+        "epilogue_legacy": [
+          {
+            "gold": 20000,
+            "gems": 1000,
+            "scrolls": 1000
+          },
+          {
+            "cash": 500000,
+            "gems": 2000,
+            "hammers": 500
+          }
+        ],
+        "epilogue_coronation": [
+          {
+            "gold": 50000,
+            "gems": 5000
+          },
+          {
+            "cash": 1000000,
+            "xp": 100000
+          }
+        ]
+      }
+    }
+  ]
+}

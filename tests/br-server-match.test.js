@@ -83,7 +83,7 @@ function makeEnv() {
     received.length = 0;
     return { ws, send, received };
   }
-  return { connect, worldClients };
+  return { connect, worldClients, memStore };
 }
 
 describe("👑 المعركة الملكية عبر worldHandler الحقيقي", () => {
@@ -109,6 +109,22 @@ describe("👑 المعركة الملكية عبر worldHandler الحقيقي"
     const res = a.received.find((m) => m.type === "br_match_result");
     expect(res.winner).toBe("brc");
     expect(b.received.find((m) => m.type === "br_match_result").winner).toBe("brc");
+  });
+
+  it("الخادم يسجل الانتصار والقتلى في سجل اللاعب (لا يكتبها الحفظ)", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(7_000_000);
+    const env = makeEnv();
+    env.memStore.set("brg", { username: "brg", brWins: 2, brKills: 5 });
+    env.memStore.set("brh", { username: "brh", brWins: 0, brKills: 0 });
+    const a = env.connect("brg", 900000);
+    env.connect("brh", 1000);
+    env.worldClients.get("brg").army_power = 900000;
+    env.worldClients.get("brh").army_power = 500;
+    a.send({ type: "br_match_start", mapSize: 100, matchDuration: 600 });
+    a.send({ type: "resolve_pvp", target: "brh" });
+    expect(env.memStore.get("brg")).toMatchObject({ brWins: 3, brKills: 6 });
+    expect(env.memStore.get("brh")).toMatchObject({ brWins: 0, brKills: 0 });
   });
 
   it("المبارزة يحسمها الخادم، والقتيل يُحسب للفائز في المكافأة", () => {

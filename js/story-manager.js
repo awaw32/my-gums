@@ -5,9 +5,11 @@
  * يتحكم في عرض القصة والتقدم عبر الفصول
  */
 
-import { STORY_CHAPTERS, STORY_VILLAGES, STORY_REWARDS } from './story.js';
+import { STORY_CHAPTERS, STORY_VILLAGES } from './story.js';
 import { getBossForVillage } from './enemies.js';
 import { CinematicEngine } from './cinematic-engine.js';
+
+const STORY_CLAIM_KEY = "story_claims_pending_v1";
 
 export class StoryManager {
   constructor(economy, village, army, allianceManager, hero) {
@@ -170,32 +172,10 @@ export class StoryManager {
     this.completedChapters.push(chapter.id);
     this.bossDefeated[chapter.id] = true;
 
-    // منح مكافآت الفصل
-    const chapterReward = chapter.reward;
-    for (const [resource, amount] of Object.entries(chapterReward)) {
-      if (resource === 'title') {
-        // حفظ اللقب
-        this._playerTitle = amount;
-      } else if (resource === 'xp') {
-        this.economy.addXp(amount);
-      } else if (this.economy.resources[resource] !== undefined) {
-        this.economy.add(resource, amount);
-      }
-    }
-
-    // منح مكافآت إكمال القرية (لا تتكرر في فصل الخاتمة الذي يعيد استخدام قرية العرش)
-    const villageReward = !chapter.isEpilogue
-      ? STORY_REWARDS.village_complete[chapter.village]
-      : null;
-    if (villageReward) {
-      for (const [resource, amount] of Object.entries(villageReward)) {
-        if (resource === 'xp') {
-          this.economy.addXp(amount);
-        } else if (this.economy.resources[resource] !== undefined) {
-          this.economy.add(resource, amount);
-        }
-      }
-    }
+    // 📖 مكافآت الفصل وقريته يمنحها الخادم (story_claim) ويضيفها هنا applyServerClaim.
+    // اللقب فقط يبقى على الجهاز.
+    if (chapter.reward?.title) this._playerTitle = chapter.reward.title;
+    this._queueClaim({ type: "story_claim", chapterId: chapter.id });
 
     // فتح القرية التالية
     const nextVillage = this.village.nextVillage;
@@ -226,6 +206,64 @@ export class StoryManager {
     return true;
   }
 
+  // ─── 📖 مطالبات مكافآت القصة على الخادم ───
+  // تُحفظ في الجهاز حتى يرد الخادم، فلا تضيع مكافأة إن انقطع الاتصال أو سبق
+  // الفصلُ وصولَ حفظ المستوى إلى الخادم (level_required يُعاد لاحقًا).
+  _loadClaimQueue() {
+    if (this._claimQueue) return this._claimQueue;
+    try { this._claimQueue = JSON.parse(localStorage.getItem(STORY_CLAIM_KEY) || "[]"); } catch { this._claimQueue = []; }
+    if (!Array.isArray(this._claimQueue)) this._claimQueue = [];
+    return this._claimQueue;
+  }
+
+  _saveClaimQueue() {
+    try { localStorage.setItem(STORY_CLAIM_KEY, JSON.stringify(this._claimQueue || [])); } catch { /* تجاهل */ }
+  }
+
+  _queueClaim(msg) {
+    const q = this._loadClaimQueue();
+    const key = msg.type === "story_claim" ? `c${msg.chapterId}` : `s${msg.sceneId}`;
+    if (!q.some(m => m.key === key)) q.push({ ...msg, key });
+    this._saveClaimQueue();
+    this.flushClaims();
+  }
+
+  /** يرسل كل المطالبات المعلقة (عند الاتصال ودوريًا) */
+  flushClaims() {
+    const q = this._loadClaimQueue();
+    if (!q.length || typeof this._send !== "function") return;
+    for (const m of q) {
+      const { key: _key, ...msg } = m;
+      this._send(msg);
+    }
+  }
+
+  /** ردّ الخادم: يضيف ما منحه فعلًا ويزيل المطالبة إلا إن كان المستوى لم يصل بعد */
+  applyServerClaim(msg) {
+    const key = msg.kind === "chapter" || msg.chapterId !== undefined ? `c${msg.chapterId}` : `s${msg.sceneId}`;
+    if (!msg.ok && msg.reason === "level_required") return;
+    const q = this._loadClaimQueue();
+    const idx = q.findIndex(m => m.key === key);
+    if (idx >= 0) { q.splice(idx, 1); this._saveClaimQueue(); }
+    if (!msg.ok || !msg.granted) return;
+    const g = msg.granted;
+    const res = this.economy?.resources;
+    if (res) {
+      for (const k of ["cash", "gold", "gems", "scrolls", "hammers", "food", "water"]) {
+        if (g[k] > 0 && res[k] !== undefined) res[k] = (Number(res[k]) || 0) + g[k];
+      }
+    }
+    if (g.xp > 0 && this.economy?.addXpRaw) this.economy.addXpRaw(g.xp);
+    if (this.army) {
+      if (g.unitLevels > 0) this.army.unitLevel = Math.min(this.army.maxUnitLevel, this.army.unitLevel + g.unitLevels);
+      if (g.trainingLevel > 0) this.army.trainingLevel = Math.min(this.army.maxTrainingLevel, this.army.trainingLevel + g.trainingLevel);
+    }
+    if (msg.state && this.economy && msg.state.knowledgeLevel > (this.economy.knowledgeLevel || 1)) {
+      this.economy.knowledgeLevel = msg.state.knowledgeLevel;
+    }
+    if (this._onServerGrant) this._onServerGrant(msg);
+  }
+
   /**
    * اختيار خيار حواري وتطبيق المكافآت
    */
@@ -239,35 +277,21 @@ export class StoryManager {
     this.choicesMade[this.currentChapter][sceneId] = choiceIndex;
     
     const choice = scene.choices[choiceIndex];
-    // تطبيق المكافآت
+    // 📖 الموارد والخبرة ومستويات الجيش من الخادم (story_choice). الدفاع واللقب
+    // وقوة التحالف تبقى محلية.
     if (choice.reward && this.economy) {
       for (const [res, amt] of Object.entries(choice.reward)) {
-        if (res === 'xp') {
-          this.economy.addXp(amt);
-        } else if (res === 'alliancePower') {
+        if (res === 'alliancePower') {
           if (this.allianceManager) this.allianceManager.addPower(amt);
-        } else if (res === 'unitLevels') {
-          if (this.army) {
-            for (let i = 0; i < amt; i++) {
-              if (this.army.unitLevel < this.army.maxUnitLevel) this.army.unitLevel++;
-            }
-          }
-        } else if (res === 'trainingLevel') {
-          if (this.army) {
-            for (let i = 0; i < amt; i++) {
-              if (this.army.trainingLevel < this.army.maxTrainingLevel) this.army.trainingLevel++;
-            }
-          }
         } else if (res === 'defense') {
           if (this.hero) this.hero.baseDef += amt;
         } else if (res === 'title') {
           this._playerTitle = amt;
-        } else if (this.economy.resources[res] !== undefined) {
-          this.economy.add(res, amt);
         }
       }
+      this._queueClaim({ type: "story_choice", sceneId, index: choiceIndex });
     }
-    
+
     if (this._onSceneWatched) {
       this._onSceneWatched(sceneId);
     }
