@@ -1,8 +1,9 @@
-import { drawWeaponGlow, drawWeaponStarIcons, drawWeaponOnHero } from "./combat/weapon-visuals.js";
+import { drawWeaponGlow, drawWeaponStarIcons, drawWeaponOnHero, drawWeaponSpecialEffect } from "./combat/weapon-visuals.js";
 import { spriteFactory, SpriteFactory } from "./sprite-factory.js";
 import { auraColor, auraId, drawAura } from "./cosmetics-catalog.js";
 import { applyPose } from "./combat/entity-motion.js";
 import { drawSafeFort, drawSafeFortArt } from "./world-ground.js";
+import { stancePose, drawHeldWeapon, drawClassRing, drawSpeakingRing, isSpeaking } from "./combat/hero-weapon-look.js";
 
 export function injectRenderMethods(WorldMap) {
   WorldMap.prototype.syncWeaponVisuals = function () {
@@ -20,8 +21,12 @@ export function injectRenderMethods(WorldMap) {
   WorldMap.prototype.drawHero = function (ctx) {
     const l = this.leader;
     const useSprites = this._isometricEnabled && spriteFactory.isReady;
-    const pose = this._poseFor ? this._poseFor(l, l.radius, "leader-player") : null;
+    const weaponId = this._equippedWeapon || "";
+    // 🛡️ وقفة البطل حسب فئة سلاحه (js/combat/hero-weapon-look.js)
+    const pose = stancePose(this._poseFor ? this._poseFor(l, l.radius, "leader-player") : null, weaponId);
     const foot = l.radius * 0.6;
+    const swing = (l._mo?.atk || 0) > 0 ? 1 - l._mo.atk : null;
+    let heldOk = false;
 
     ctx.save();
     ctx.translate(l.x, l.y);
@@ -35,6 +40,7 @@ export function injectRenderMethods(WorldMap) {
     this._drawFootDust?.(ctx, l, l.radius * 0.6, 1.2);
     // 🎭 هالتي المجهزة من خزانة الأشكال
     drawAura(ctx, auraColor(this._myCosmetics), l.radius, performance.now(), auraId(this._myCosmetics));
+    drawClassRing(ctx, weaponId, l.radius, foot, this._glowTime || 0);
 
     // Glow للسلاح إذا كان 2★+
     if (this._weaponStarLevel >= 2) {
@@ -47,7 +53,10 @@ export function injectRenderMethods(WorldMap) {
       ctx.save();
       if (pose) applyPose(ctx, pose, foot);
       else ctx.scale(l.facing || 1, 1);
+      const held = { weaponId, starLevel: this._weaponStarLevel || 1, radius: l.radius, swing };
+      const backOk = drawHeldWeapon(ctx, { ...held, layer: "back" });
       const ok = this._drawMapSprite?.(ctx, "leader-player", 52, foot, pose?.flash || 0, l);
+      heldOk = !!ok && backOk && drawHeldWeapon(ctx, { ...held, layer: "front" });
       ctx.restore();
       return ok;
     })();
@@ -100,8 +109,15 @@ export function injectRenderMethods(WorldMap) {
 
     ctx.restore();
 
-    // 🗡️ رسم السلاح المجهز فوق القائد (مع حركة عائمة)
-    if (this._equippedWeapon) {
+    // 🎙️ يتكلم الآن في صوت الفريق
+    if (isSpeaking(typeof window !== "undefined" ? window._voiceChat : null, this.username, this.username)) {
+      drawSpeakingRing(ctx, l.x, l.y, l.radius, this._glowTime || 0);
+    }
+
+    // 🗡️ السلاح في اليد رُسم مع الجسد؛ إن لم تجهز صورته بعد: الأيقونة العائمة القديمة
+    if (this._equippedWeapon && heldOk) {
+      drawWeaponSpecialEffect(ctx, this._equippedWeapon, l.x, l.y, this._weaponStarLevel || 1, this._glowTime || 0);
+    } else if (this._equippedWeapon) {
       // السلاح يتبع جسد القائد ويتأرجح نحو الهدف لحظة الضربة
       const atk = l._mo?.atk || 0;
       drawWeaponOnHero(ctx, this._equippedWeapon, l.x + (pose?.ox || 0), l.y + (pose?.oy || 0), l.radius, this._weaponStarLevel || 1, this._glowTime || 0,

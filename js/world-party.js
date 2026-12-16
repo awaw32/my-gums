@@ -85,14 +85,17 @@ export function injectPartyExtras(WorldMap) {
     this._sendWS({ type: "party_state_req" });
   };
 
-  WorldMap.prototype._onPartyState = function (code, members) {
+  WorldMap.prototype._onPartyState = function (code, members, looks) {
     const prevCode = this.partyCode;
     this.partyCode = code || null;
     this.partyMembers = Array.isArray(members) ? members : [];
+    // 🛡️ سلاح كل عضو (لمظهره في لوبي الفريق)
+    this.partyLooks = code && looks && typeof looks === "object" ? looks : {};
     if (code) rememberMates(this.partyMembers, this.username);
     if (this.store) {
       if (prevCode !== this.partyCode) this.store.set("partyCode", this.partyCode);
       this.store.set("partyMembers", this.partyMembers.slice());
+      this.store.set("partyLooks", JSON.stringify(this.partyLooks));
     }
   };
 

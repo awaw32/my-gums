@@ -1,4 +1,6 @@
-import { drawWeaponGlow, drawWeaponStarIcons } from "./combat/weapon-visuals.js";
+import { drawWeaponGlow, drawWeaponStarIcons, drawWeaponSpecialEffect, WEAPON_ICONS } from "./combat/weapon-visuals.js";
+import { stancePose, drawHeldWeapon, drawClassRing, drawSpeakingRing, isSpeaking } from "./combat/hero-weapon-look.js";
+import { currentPerf } from "./perf-mode.js";
 import { monsterThreat, drawThreatBadge } from "./combat/monster-threat.js";
 import { spriteFactory, SpriteFactory } from "./sprite-factory.js";
 import { stepMotion, getPose, applyPose } from "./combat/entity-motion.js";
@@ -505,8 +507,11 @@ export function injectEntitiesMethods(WorldMap) {
     // حليف (حزب/غارة) بعباءة زرقاء، وغيره قائد عدو
     const isAllyLeader = (this.partyMembers || []).includes(p.username) || this._raidAllies?.has(p.username) || this._coopMates?.has?.(p.username);
     const leaderKey = isAllyLeader ? "leader-ally" : "leader-enemy";
-    const pose = this._poseFor(p, p.radius || 16, leaderKey);
+    // 🛡️ سلاحه المجهز يغيّر وقفته وما يحمله وحلقة لونه (يصل في world_players)
+    const weaponId = p.equippedWeapon || "";
+    const pose = stancePose(this._poseFor(p, p.radius || 16, leaderKey), weaponId);
     const foot = (p.radius || 16) * 0.6;
+    const swing = (p._mo?.atk || 0) > 0 ? 1 - p._mo.atk : null;
 
     ctx.save();
     ctx.translate(p.x, p.y);
@@ -518,10 +523,14 @@ export function injectEntitiesMethods(WorldMap) {
     ctx.fill();
 
     this._drawFootDust?.(ctx, p, foot, 1);
+    drawClassRing(ctx, weaponId, p.radius || 16, foot, this._glowTime || 0);
 
     ctx.save();
     applyPose(ctx, pose, foot);
+    const held = { weaponId, starLevel: p.weaponStarLevel || 1, radius: p.radius || 16, swing };
+    drawHeldWeapon(ctx, { ...held, layer: "back" });
     const drewLeader = this._drawMapSprite?.(ctx, leaderKey, 50, foot, pose.flash, p);
+    if (drewLeader) drawHeldWeapon(ctx, { ...held, layer: "front" });
     ctx.restore();
     if (drewLeader) {
       // رُسم القائد
@@ -551,7 +560,9 @@ export function injectEntitiesMethods(WorldMap) {
     ctx.textAlign = "center";
     ctx.strokeStyle = "rgba(0,0,0,0.7)";
     ctx.lineWidth = 3;
-    const label = !inRaid ? p.username : `${p.downed ? "💀" : ally ? "🤝" : "⚔️"} ${p.username}`;
+    // أيقونة فئة السلاح قبل الاسم: تعرف من بعيد من الرامي ومن المحطّم
+    const wIcon = WEAPON_ICONS[weaponId] ? WEAPON_ICONS[weaponId] + " " : "";
+    const label = !inRaid ? wIcon + p.username : `${p.downed ? "💀" : ally ? "🤝" : "⚔️"} ${wIcon}${p.username}`;
     if (inRaid) ctx.strokeText(label, 0, -p.radius - 10);
     ctx.fillText(label, 0, -p.radius - 10);
     ctx.restore();
@@ -580,6 +591,15 @@ export function injectEntitiesMethods(WorldMap) {
     ctx.textAlign = "center";
     ctx.fillText(effective.toLocaleString(), 0, 8);
     ctx.restore();
+
+    // ✨ أثر السلاح الخاص (بريق/رياح/لهب…) — يُترك في وضع الأداء الموفّر
+    if (weaponId && !currentPerf()?.low) {
+      drawWeaponSpecialEffect(ctx, weaponId, p.x, p.y, p.weaponStarLevel || 1, this._glowTime || 0);
+    }
+    // 🎙️ يتكلم الآن في صوت الفريق
+    if (isSpeaking(typeof window !== "undefined" ? window._voiceChat : null, p.username, this.username)) {
+      drawSpeakingRing(ctx, p.x, p.y, p.radius || 16, this._glowTime || 0);
+    }
 
     // Weapon glow
     const wStar = p.weaponStarLevel || 1;

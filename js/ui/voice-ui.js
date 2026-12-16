@@ -56,7 +56,22 @@ export function paintVoiceLive(st, me, doc = document) {
     if (ic) ic.textContent = st.transmitting ? "🎤" : ptt ? "✋" : "🔇";
     if (lbl) lbl.textContent = ptt ? (st.transmitting ? "تتحدث" : "اضغط") : (st.transmitting ? "مفتوح" : "مكتوم");
   }
-  for (const b of doc.querySelectorAll(".so-voice [data-ptt]")) b.classList.toggle("on", !!st.transmitting);
+  for (const b of doc.querySelectorAll(".so-voice [data-ptt]")) {
+    b.classList.toggle("on", !!st.transmitting);
+    const ic = b.querySelector(".so-ptt-ic");
+    const lbl = b.querySelector(".so-ptt-lbl");
+    if (ic) ic.textContent = st.transmitting ? "🎤" : "✋";
+    if (lbl) lbl.textContent = st.transmitting ? "تتحدث" : "اضغط";
+  }
+  for (const b of doc.querySelectorAll('.so-voice [data-act="voice-hush"]')) {
+    b.classList.toggle("muted", !!st.hushed);
+    b.classList.toggle("on", !!st.transmitting);
+    b.setAttribute("aria-pressed", String(!!st.hushed));
+    const ic = b.querySelector(".so-ptt-ic");
+    const lbl = b.querySelector(".so-ptt-lbl");
+    if (ic) ic.textContent = st.hushed ? "🔇" : "🎤";
+    if (lbl) lbl.textContent = st.hushed ? "مكتوم" : "اكتم";
+  }
   for (const el of doc.querySelectorAll(".so-voice .so-vstat")) {
     el.classList.toggle("live", !!st.transmitting);
     el.textContent = st.transmitting ? "● يسمعونك الآن" : "🔇 لا يُرسل صوتك";
@@ -84,9 +99,17 @@ export function voiceLobbyHtml(world, voice, roster = []) {
   }
   const mode = st.modes?.lobby || "muted";
   const seg = ["muted", "ptt", "open"].map((m) => `<button type="button" class="so-vseg${mode === m ? " on" : ""}" data-act="voice-mode" data-mode="${m}" aria-pressed="${mode === m}">${MODE_LABELS[m].icon} ${MODE_LABELS[m].label}</button>`).join("");
-  const talk = mode === "ptt"
-    ? `<button type="button" class="so-btn so-ptt${st.transmitting ? " on" : ""}" data-ptt>✋ اضغط مطولًا وتحدث</button>`
-    : "";
+  // زر كبير دائري للإبهام: «اضغط وتحدث» يُمسك، و«مفتوح» يُكتم ويُعاد بلمسة
+  let talk = "";
+  if (mode === "ptt") {
+    talk = `<div class="so-vtalk"><button type="button" class="so-ptt-big${st.transmitting ? " on" : ""}" data-ptt aria-label="اضغط مطولًا وتحدث"><span class="so-ptt-ic">${st.transmitting ? "🎤" : "✋"}</span><span class="so-ptt-lbl">${st.transmitting ? "تتحدث" : "اضغط"}</span></button>
+      <span class="so-vtalk-hint">أبقِ إصبعك على الزر وتحدث، وارفعه ليُكتم. تظهر حلقة خضراء حول بطلك وصورتك أثناء الكلام.</span></div>`;
+  } else if (mode === "open") {
+    talk = `<div class="so-vtalk"><button type="button" class="so-ptt-big so-mute-big${st.hushed ? " muted" : st.transmitting ? " on" : ""}" data-act="voice-hush" aria-pressed="${!!st.hushed}"><span class="so-ptt-ic">${st.hushed ? "🔇" : "🎤"}</span><span class="so-ptt-lbl">${st.hushed ? "مكتوم" : "اكتم"}</span></button>
+      <span class="so-vtalk-hint">الميكروفون مفتوح. لمسة واحدة على الزر تكتمه، ولمسة أخرى تعيده.</span></div>`;
+  } else {
+    talk = `<div class="so-sub">🔒 ميكروفونك مغلق. اختر «اضغط وتحدث» أو «مفتوح» حين تريد الكلام.</div>`;
+  }
   const status = st.transmitting ? `<span class="so-vstat live">● يسمعونك الآن</span>` : `<span class="so-vstat">🔇 لا يُرسل صوتك</span>`;
   return `<div class="so-voice" data-state="on">
     <div class="so-vhead"><span>🎧 أنت في صوت الفريق · ${st.peers.length + 1} متصل</span>${status}</div>
@@ -154,6 +177,7 @@ export function mountVoiceUI(voice, world, { notify = () => {} } = {}) {
     },
     pttDown: () => voice.pttDown().catch(micError),
     pttUp: () => voice.pttUp(),
+    hush: (ctx) => { if (ctx) voice.setContext(ctx); return voice.toggleHush(); },
   };
   world._voiceUI = api;
 

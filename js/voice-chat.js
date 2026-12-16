@@ -97,6 +97,8 @@ export class VoiceChat {
     this.context = "hidden";
     this.modes = readPrefs(this.storage);
     this.pttHeld = false;
+    /** «مفتوح» مع كتم سريع بلمسة: يبقى الوضع مفتوحًا لكن لا يخرج الصوت */
+    this.hushed = false;
     this.stream = null;
     this.micTrack = null;
     this._micPending = null;
@@ -121,7 +123,7 @@ export class VoiceChat {
   get transmitting() {
     if (!this.active || !this.micTrack || this.context === "hidden") return false;
     const m = this.modes[this.context];
-    return m === "open" || (m === "ptt" && this.pttHeld);
+    return (m === "open" && !this.hushed) || (m === "ptt" && this.pttHeld);
   }
 
   state() {
@@ -132,6 +134,7 @@ export class VoiceChat {
       modes: { ...this.modes },
       transmitting: this.transmitting,
       pttHeld: this.pttHeld,
+      hushed: this.hushed,
       micReady: !!this.micTrack,
       muted: !this.transmitting,
       peers: [...this.peers.keys()],
@@ -147,6 +150,7 @@ export class VoiceChat {
     if (!this.RTC) throw new Error("no_webrtc");
     this.active = true;
     this.pttHeld = false;
+    this.hushed = false;
     this.send({ type: "voice_join" });
     this._startMeters();
     this._emit();
@@ -181,6 +185,7 @@ export class VoiceChat {
       }
     }
     this.modes[ctx] = mode;
+    this.hushed = false;
     if (mode !== "ptt") this.pttHeld = false;
     this._savePrefs();
     this._apply();
@@ -193,6 +198,14 @@ export class VoiceChat {
     const m = this.modes[this.context];
     await this.setMode(m === "open" ? "muted" : "open");
     return !this.transmitting;
+  }
+
+  /** كتم/إعادة سريع بلمسة واحدة في وضع «مفتوح» (لا يغيّر الوضع المختار) */
+  toggleHush() {
+    if (!this.active || this.context === "hidden" || this.modes[this.context] !== "open") return false;
+    this.hushed = !this.hushed;
+    this._apply();
+    return this.hushed;
   }
 
   /** «اضغط وتحدث»: يبدأ عند الضغط ويتوقف عند الرفع */
@@ -217,6 +230,7 @@ export class VoiceChat {
     if (!VOICE_CONTEXTS.includes(ctx) || ctx === this.context) return;
     this.context = ctx;
     this.pttHeld = false;
+    // الكتم السريع يبقى عند تبديل الشاشة: لا يُفتح صوتك وحده بعد أن كتمته
     this._apply();
   }
 

@@ -82,4 +82,19 @@ function partyMembers(clients, code) {
   return out;
 }
 
-module.exports = { createPartyMatch, partyMembers, QUICK_MODES, MAX_PARTY };
+/**
+ * 🛡️ سلاح كل عضو ونجومه لعرض مظهره في لوبي الفريق: { اسم: { w, s } }.
+ * القيم من حالة الخادم الموثوقة (c.equippedWeapon يُتحقق من ملكيته عند التجهيز).
+ */
+function partyLooks(clients, members) {
+  const out = {};
+  for (const name of members || []) {
+    const c = clients.get(name);
+    if (!c) continue;
+    const w = typeof c.equippedWeapon === "string" && /^w[1-9]$/.test(c.equippedWeapon) ? c.equippedWeapon : "";
+    out[name] = { w, s: w ? Math.max(1, Math.min(5, Number(c.weaponStarLevel) || 1)) : 0 };
+  }
+  return out;
+}
+
+module.exports = { createPartyMatch, partyMembers, partyLooks, QUICK_MODES, MAX_PARTY };
