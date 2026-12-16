@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { createRequire } from "node:module";
 import {
-  pushSnap, sampleSnap, createClock, remoteToLocal, stepDelay, smoothToward, ADAPTIVE_EXTRAPOLATE,
+  pushSnap, sampleSnap, createClock, remoteToLocal, touchClock, renderTime, smoothToward,
 } from "../js/net-interp.js";
 import { applyMonsterRoster, applyMonsterPositions, SELF_HIT_HOLD_MS } from "../js/monster-sync.js";
 import { WorldMap } from "../js/world.js";
@@ -120,7 +120,7 @@ describe("🐺 العميل: الوحوش نفسها عند كل اللاعبي�
   });
 });
 
-/** محاكاة: لاعب يمشي 140px/s، يرسل كل 80ms، والخادم يبث كل 100ms، وشبكة الجوال متذبذبة */
+/** محاكاة: لاعب يمشي 140px/s، يرسل كل 50ms، والخادم يبث كل 50ms، وشبكة الجوال متذبذبة */
 function simulateRemoteWalk({ latency, jitter, seed = 1 }) {
   let s = seed;
   const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -128,15 +128,15 @@ function simulateRemoteWalk({ latency, jitter, seed = 1 }) {
   // ما يصل الجوال: [وقت الوصول بساعته, x, ct]
   const arrivals = [];
   let lastArrival = 0;
-  for (let ct = 0; ct <= 6000; ct += 80) {
+  for (let ct = 0; ct <= 6000; ct += 50) {
     const x = 100 + SPEED * ct / 1000;
-    const broadcastAt = Math.ceil((ct + 20) / 100) * 100; // الخادم يجمع كل 100ms
+    const broadcastAt = Math.ceil((ct + 10) / 50) * 50; // الخادم يجمع كل 50ms
     const arrive = Math.max(lastArrival, broadcastAt + latency + rand() * jitter); // ترتيب TCP
     lastArrival = arrive;
     arrivals.push([arrive + 50000, x, ct + 7000]); // ساعتا الجهازين مختلفتان
   }
   const ent = { x: 100, y: 0 };
-  const clock = createClock(100);
+  const clock = createClock(50);
   const speeds = [];
   let ai = 0;
   let prevX = null;
@@ -144,10 +144,13 @@ function simulateRemoteWalk({ latency, jitter, seed = 1 }) {
   for (let now = 50000; now < 50000 + 6000; now += FRAME) {
     while (ai < arrivals.length && arrivals[ai][0] <= now) {
       const [at, x, ct] = arrivals[ai++];
-      pushSnap(ent, x, 0, remoteToLocal(clock, ct, at));
+      remoteToLocal(clock, ct, at); // تحديث الإزاحة والاهتزاز عند الوصول
+      pushSnap(ent, x, 0, ct);       // اللقطة محفوظة بوقت أخذها (ساعة المصدر)
     }
     const dt = FRAME / 1000;
-    const p = sampleSnap(ent, now, stepDelay(clock, dt), ADAPTIVE_EXTRAPOLATE);
+    const snaps = ent._snaps;
+    const latest = snaps && snaps.length ? snaps[snaps.length - 1].t : undefined;
+    const p = sampleSnap(ent, renderTime(clock, now, FRAME, latest), 0, 0);
     if (p) smoothToward(ent, p.x, p.y, dt);
     if (prevX !== null && now > 51500 && now < 55000) speeds.push((ent.x - prevX) / dt);
     prevX = ent.x;
@@ -186,6 +189,71 @@ describe("🎞️ حركة اللاعب الآخر تحت شبكة جوال", ()
     expect(c.resets).toBe(1);
   });
 
+/** يشغّل خط الاستيفاء الكامل (وصول ← ساعة/لقطات ← مؤشر عرض ← رسم) على جدول وصولات */
+function runPipeline(clock, ent, arrivals, { from, to, frameMs = 1000 / 30 } = {}) {
+  let ai = 0, prevX = null, maxBack = 0, maxJump = 0;
+  const speeds = [];
+  for (let now = arrivals[0][0] - 100; now < to; now += frameMs) {
+    while (ai < arrivals.length && arrivals[ai][0] <= now) {
+      const [at, x, ct, beat] = arrivals[ai++];
+      if (beat) { touchClock(clock, at); continue; } // نبضة: الرسالة وصلت والموضع لم يتغير
+      const resets = clock.resets;
+      remoteToLocal(clock, ct, at);
+      if (clock.resets !== resets) ent._snaps = [];
+      if (clock.play === undefined || ct >= clock.play - 5) pushSnap(ent, x, 0, ct);
+    }
+    const dt = frameMs / 1000;
+    const snaps = ent._snaps;
+    const latest = snaps && snaps.length ? snaps[snaps.length - 1].t : undefined;
+    const p = sampleSnap(ent, renderTime(clock, now, frameMs, latest), 0, 0);
+    const px = ent.x;
+    if (p) smoothToward(ent, p.x, p.y, dt);
+    maxBack = Math.min(maxBack, ent.x - px);
+    maxJump = Math.max(maxJump, ent.x - px);
+    if (prevX !== null && from != null && now >= from && now <= to - 500) speeds.push((ent.x - prevX) / dt);
+    prevX = ent.x;
+  }
+  const mean = speeds.length ? speeds.reduce((a, b) => a + b, 0) / speeds.length : 0;
+  return { mean, maxBack, maxJump, x: ent.x };
+}
+
+describe("🎞️ حالات الشبكة الصعبة (الخط الزمني المضاد للاهتزاز)", () => {
+  it("الوقوف الطويل ثم المشي: ينطلق فورًا بلا زحف ولا قفزة", () => {
+    const OFF = 40000, SPEED = 140;
+    const arrivals = [[1000 + OFF, 100, 1000]];
+    for (let t = 1050; t < 3000; t += 50) arrivals.push([t + OFF, 0, 0, true]); // نبضات وقوف
+    for (let t = 3000; t <= 5000; t += 50) arrivals.push([t + OFF, 100 + (SPEED * (t - 3000)) / 1000, t]);
+    const clock = createClock(50);
+    const ent = { x: 100, y: 0 };
+    const startAt = 3000 + OFF;
+    const r = runPipeline(clock, ent, arrivals, { from: startAt + 300, to: startAt + 1800 });
+    expect(r.maxBack).toBeGreaterThan(-0.01); // لا يرجع للخلف
+    expect(r.maxJump).toBeLessThan(14);       // لا قفزات (المشي الطبيعي ~4.7px في الإطار)
+    expect(r.mean).toBeGreaterThan(125);      // يتحرك بسرعته فور بدء المشي
+    expect(r.mean).toBeLessThan(175);
+  });
+
+  it("انقطاع 400ms ثم وصول اللقطات متأخرة: لا رجوع للخلف ولا قفز", () => {
+    const OFF = 40000, SPEED = 140;
+    const arrivals = [];
+    let prevAt = 0;
+    for (let ct = 0; ct <= 3500; ct += 50) {
+      const x = 100 + (SPEED * ct) / 1000;
+      const b = Math.ceil((ct + 10) / 50) * 50;
+      let at = b + 50 + (b >= 1000 && b < 1400 ? 450 : 0);
+      at = Math.max(prevAt, at); prevAt = at; // ترتيب TCP
+      arrivals.push([at + OFF, x, ct + 1000]);
+    }
+    const clock = createClock(50);
+    const ent = { x: 100, y: 0 };
+    const r = runPipeline(clock, ent, arrivals, { from: OFF + 500, to: OFF + 3200 });
+    expect(r.maxBack).toBeGreaterThanOrEqual(0);
+    expect(r.maxJump).toBeLessThan(20); // لا قفزة أعنف من ~إطارين عاديين
+    expect(r.mean).toBeGreaterThan(105);
+  });
+});
+
+describe("🎞️ بداية المشي بعد الوقوف", () => {
   it("بداية المشي بعد وقوف طويل لا تزحف ثم تندفع", () => {
     const e = { _vEst: 140 };
     pushSnap(e, 100, 0, 0);       // آخر رسالة وهو واقف
@@ -196,6 +264,7 @@ describe("🎞️ حركة اللاعب الآخر تحت شبكة جوال", ()
     const a = sampleSnap(e, 250 + 140).x, b = sampleSnap(e, 290 + 140).x;
     expect((b - a) / 0.04).toBeGreaterThan(120);
   });
+});
 });
 
 describe("👆 بطاقة اللاعب ودعوة الفريق", () => {

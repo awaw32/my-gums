@@ -1,5 +1,5 @@
 import { GameEngine } from "./engine.js";
-import { pushSnap, sampleSnap, TELEPORT_DIST, SERVER_TIMED_DELAY, SERVER_TIMED_EXTRAPOLATE, stepDelay, smoothToward, ADAPTIVE_EXTRAPOLATE } from "./net-interp.js";
+import { sampleSnap, TELEPORT_DIST, renderTime, smoothToward } from "./net-interp.js";
 import { monsterClock } from "./monster-sync.js";
 import { updateRemoteTroops, updateMyUnitInPvP } from "./combat/remote-army.js";
 import {
@@ -509,12 +509,19 @@ export class WorldMap {
   _lerpMonsterPositions(dt) {
     const now = performance.now();
     // ⏱️ كل الجوالات ترسم الوحش عند الزمن نفسه من ساعة الخادم (js/monster-sync.js)،
-    // متأخرًا بما يكفي لاهتزاز هذه الشبكة، فيمشي بسرعته الحقيقية بلا وقوف وقفز
-    const delay = stepDelay(monsterClock(this), dt);
+    // متأخرًا بما يكفي لاهتزاز هذه الشبكة، فيمشي بسرعته الحقيقية بلا وقوف ولا قفز.
+    // مؤشر عرض واحد للوحوش كلها (ساعة الخادم واحدة)، ولا يتجاوز أحدث لقطة وصلت.
+    let latest = -Infinity;
+    for (const m of this.monsters) {
+      if (m._local || !m.alive || !m._snaps || !m._snaps.length) continue;
+      const t = m._snaps[m._snaps.length - 1].t;
+      if (t > latest) latest = t;
+    }
+    const at = renderTime(monsterClock(this), now, dt * 1000, latest === -Infinity ? undefined : latest);
     for (const m of this.monsters) {
       if (m._local || m._targetX == null || m._targetY == null) continue;
-      const at = m._snaps && m.alive ? sampleSnap(m, now, delay, ADAPTIVE_EXTRAPOLATE) : null;
-      if (at) { m._targetX = at.x; m._targetY = at.y; }
+      const p = m._snaps && m.alive ? sampleSnap(m, at, 0, 0) : null;
+      if (p) { m._targetX = p.x; m._targetY = p.y; }
       if (m.alive) smoothToward(m, m._targetX, m._targetY, dt);
     }
   }
@@ -833,23 +840,27 @@ export class WorldMap {
 
   updateOtherPlayers(dt) {
     const now = performance.now();
+    const dtMs = dt * 1000;
     for (const [, p] of this.otherPlayers) {
       // 🚪 قفزة بعيدة (إحياء/تبديل وضع): ننقله مباشرة بدل أن ينزلق عبر الخريطة
       if (Math.hypot(p.targetX - p.x, p.targetY - p.y) > TELEPORT_DIST) {
         p.x = p.targetX;
         p.y = p.targetY;
         if (p._snaps) p._snaps.length = 0;
-        pushSnap(p, p.x, p.y, now);
+        if (p._clock) p._clock.play = undefined;
         continue;
       }
       // 🎞️ استيفاء بين لقطات الخادم بسرعة ثابتة (net-interp.js) بدل الاندفاع نحو آخر موضع
-      // ⏱️ بوقت جوال صاحبه (ct): تأخير يتكيّف مع اهتزاز الشبكة + استقراء قصير عند تأخر
-      // رسالة، ثم تذويب أي تصحيح بدل القفز (smoothToward)
-      const at = p._adaptive && p._clock
-        ? sampleSnap(p, now, stepDelay(p._clock, dt), ADAPTIVE_EXTRAPOLATE)
-        : p._serverTimed
-          ? sampleSnap(p, now, SERVER_TIMED_DELAY, SERVER_TIMED_EXTRAPOLATE)
-          : sampleSnap(p, now);
+      // ⏱️ بوقت جوال صاحبه (ct) على خط زمني هادئ: مخزن يكفي اهتزاز الشبكة، بلا
+      // استقراء ولا قفزات، ثم تذويب أي تصحيح بدل القفز (smoothToward)
+      let at;
+      if (p._adaptive && p._clock) {
+        const snaps = p._snaps;
+        const latest = snaps && snaps.length ? snaps[snaps.length - 1].t : undefined;
+        at = sampleSnap(p, renderTime(p._clock, now, dtMs, latest), 0, 0);
+      } else {
+        at = sampleSnap(p, now);
+      }
       const tx = at ? at.x : p.targetX, ty = at ? at.y : p.targetY;
       const px = p.x;
       if (p._adaptive) smoothToward(p, tx, ty, dt);

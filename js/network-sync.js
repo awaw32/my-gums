@@ -1,11 +1,11 @@
 import { celebrate } from "./celebrations.js";
-import { pushSnap, serverTimeToLocal, createClock, remoteToLocal } from "./net-interp.js";
+import { pushSnap, createClock, remoteToLocal, touchClock } from "./net-interp.js";
 import { applyMonsterRoster, applyMonsterPositions } from "./monster-sync.js";
 
-/** فاصل إرسال موضعنا للخادم (ms) — وهو فاصل لقطات اللاعبين الآخرين عندنا */
-export const PLAYER_SEND_MS = 80;
-/** فاصل لقطات لاعب آخر عندنا: الخادم يجمع التحديثات ويبثها كل 100ms */
-const REMOTE_SNAP_MS = 100;
+/** فاصل إرسال موضعنا للخادم (ms) — 20 مرة/ث = لقطات أكثر للآخرين */
+export const PLAYER_SEND_MS = 50;
+/** فاصل لقطات لاعب آخر عندنا: الخادم يجمع التحديثات ويبثها كل 50ms */
+const REMOTE_SNAP_MS = 50;
 import { playChargeCry, _ENGAGE_MEMORY_MS } from "./combat/remote-army.js";
 import { raidCarryValue } from "./modes/raid-client.js";
 
@@ -25,6 +25,40 @@ export function sharesWorldWith(myMode, theirMode) {
 /** 🌊🤝 في الحشد التعاوني يرى اللاعب أعضاء فريقه فقط (js/modes/horde-coop.js) */
 export function isCoopMate(w, myMode, theirMode, name) {
   return myMode === "horde" && theirMode === "horde" && !!w?._coopMates?.has?.(name);
+}
+
+/**
+ * ⏱️ يضيف لقطة اللاعب بوقت أخذها عند مصدرها: ct = ساعة جواله، pt = ساعة الخادم،
+ * أو الساعة المحلية للتوافق. اللقطة تُحفظ بوقت المصدر كما هو، وساعة المصدر
+ * تتحدّث عند كل وصول (إزاحة + اهتزاز). هذا يمنع تذبذب الشبكة من تشويه المسافة
+ * الزمنية بين اللقطات، ويمنع الفجوات والقفزات في حركة اللاعب الآخر.
+ */
+function ingestPlayerSnap(ent, p, x, y, arrival) {
+  const clock = ent._clock || (ent._clock = createClock(REMOTE_SNAP_MS));
+  ent._adaptive = true;
+  const mode = p.ct > 0 ? "ct" : (p.pt > 0 ? "pt" : "local");
+  if (ent._timeMode && ent._timeMode !== mode) {
+    // تغيّر مصدر الوقت: الساعتان مختلفتان، ابدأ الخط الزمني من جديد
+    ent._snaps = [];
+    clock.off = undefined; clock.play = undefined; clock.jit = 0; clock.at = undefined;
+  }
+  ent._timeMode = mode;
+  if (mode === "ct" || mode === "pt") {
+    const raw = mode === "ct" ? p.ct : p.pt;
+    const key = mode === "ct" ? "_ct" : "_pt";
+    if (raw === ent[key]) { touchClock(clock, arrival); return; } // الموضع لم يتغير منذ آخر لقطة
+    ent[key] = raw;
+    const resets = clock.resets;
+    remoteToLocal(clock, raw, arrival);
+    if (clock.resets !== resets) ent._snaps = [];
+    // لقطة متأخرة جداً وقعت وراء ما يُعرض الآن: نتجاهلها بدل الرجوع للخلف؛
+    // مؤشر العرض ينتظر عند آخر لقطة ثم يلحق بهدوء عندما تصل لقطة حديثة
+    if (clock.play === undefined || raw >= clock.play - 5) pushSnap(ent, x, y, raw);
+  } else {
+    if (clock.off === undefined) clock.off = 0;
+    touchClock(clock, arrival);
+    pushSnap(ent, x, y, arrival);
+  }
 }
 
 export class NetworkSync {
@@ -258,28 +292,12 @@ export class NetworkSync {
       activeUsernames.add(name);
       const x = p.x_position ?? w.W / 2 + (Math.random() - 0.5) * 400;
       const y = p.y_position ?? w.H / 2 + (Math.random() - 0.5) * 400;
+      const arrival = performance.now();
       if (w.otherPlayers.has(name)) {
         const existing = w.otherPlayers.get(name);
         existing.targetX = x;
         existing.targetY = y;
-        // لقطة جديدة فقط حين يقبل الخادم موضعًا جديدًا، بوقت قبوله لا وقت وصول البث
-        if (p.ct > 0) {
-          // ⏱️ وقت أخذ الموضع بساعة جوال صاحبه: لا يظهر تذبذب شبكته ولا شبكتنا في السرعة
-          if (p.ct !== existing._ct) {
-            existing._ct = p.ct;
-            existing._adaptive = true;
-            const clock = existing._clock || (existing._clock = createClock(REMOTE_SNAP_MS));
-            pushSnap(existing, x, y, remoteToLocal(clock, p.ct));
-          }
-        } else if (p.pt > 0) {
-          if (p.pt !== existing._pt) {
-            existing._pt = p.pt;
-            existing._serverTimed = true;
-            pushSnap(existing, x, y, serverTimeToLocal(w._ptClock || (w._ptClock = {}), p.pt));
-          }
-        } else {
-          pushSnap(existing, x, y);
-        }
+        ingestPlayerSnap(existing, p, x, y, arrival);
         existing.army_power = p.army_power || 5000;
         existing.unitLevel = p.unitLevel || 1;
         existing.armyAlive = p.armyAlive ?? 8;
@@ -300,11 +318,13 @@ export class NetworkSync {
         existing.repIcon = p.repIcon ?? existing.repIcon ?? "😐";
         existing.downed = !!p.downed;
       } else {
-        w.otherPlayers.set(name, {
+        const ent = w.otherPlayers.set(name, {
           username: name,
           x, y,
           targetX: x, targetY: y,
           radius: 16,
+          _adaptive: true,
+          _clock: createClock(REMOTE_SNAP_MS),
           army_power: p.army_power || 5000,
           unitLevel: p.unitLevel || 1,
           armyAlive: p.armyAlive ?? 8,
@@ -327,7 +347,8 @@ export class NetworkSync {
           prestigeLevel: p.prestigeLevel || 0,
           cosmetics: p.cosmetics || null,
           downed: !!p.downed,
-        });
+        }).get(name);
+        ingestPlayerSnap(ent, p, x, y, arrival);
       }
     }
     for (const [name] of w.otherPlayers) {

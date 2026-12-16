@@ -10,7 +10,7 @@
 import { pushSnap, remoteToLocal, createClock, TELEPORT_DIST } from "./net-interp.js";
 
 /** فاصل لقطات الوحوش من الخادم (MONSTER_TICK_MS) */
-export const MONSTER_SNAP_MS = 100;
+export const MONSTER_SNAP_MS = 50;
 /** ضرباتك على وحش تبقى ظاهرة على صحته هذه المدة وإن لم يعرفها الخادم بعد */
 export const SELF_HIT_HOLD_MS = 6000;
 
@@ -20,8 +20,23 @@ function monClock(w) {
   return w._monClock || (w._monClock = createClock(MONSTER_SNAP_MS));
 }
 
-function serverSnapTime(w, t, now) {
-  return t > 0 ? remoteToLocal(monClock(w), t, now) : now;
+/**
+ * وقت اللقطة بساعة الخادم (يُحفظ كما هو) مع تحديث ساعة الوحوش (الإزاحة والاهتزاز).
+ * إن لم يرسل الخادم وقتًا نستخدم الساعة المحلية مباشرة.
+ */
+function sourceSnapTime(w, t, now) {
+  const clock = monClock(w);
+  if (!(t > 0)) { if (clock.off === undefined) clock.off = 0; return now; }
+  const resets = clock.resets;
+  remoteToLocal(clock, t, now);
+  // قفزة بساعة الخادم (إعادة تشغيل/تعديل وقت): تاريخ اللقطات القديم لم يعد صالحًا
+  if (clock.resets !== resets) {
+    for (const m of w.monsters) if (m._srv && m._snaps) m._snaps.length = 0;
+    return t;
+  }
+  // لقطة متأخرة جداً وقعت وراء مؤشر العرض: نتجاهلها بدل الرجوع للخلف
+  if (clock.play !== undefined && t < clock.play - 5) return -1;
+  return t;
 }
 
 function applyHp(m, hp, now) {
@@ -58,7 +73,7 @@ export function applyMonsterRoster(w, list, t = 0, now = performance.now()) {
   // 🧱 أنماط الحرب (استخراج/حشد/كهف) لها وحوشها المحلية الخاصة
   if (w._activeMode) return false;
   w._monstersSynced = true;
-  const at = serverSnapTime(w, t, now);
+  const at = sourceSnapTime(w, t, now);
   const byId = new Map();
   for (const m of w.monsters) if (!m._local) byId.set(m.id, m);
   const keep = new Set();
@@ -80,7 +95,7 @@ export function applyMonsterRoster(w, list, t = 0, now = performance.now()) {
         _targetX: sm.x, _targetY: sm.y,
         respawnTimer: sm.alive ? 0 : (sm.respawnTimer || 25),
       };
-      if (sm.alive) pushSnap(m, sm.x, sm.y, at);
+      if (sm.alive && at >= 0) pushSnap(m, sm.x, sm.y, at);
       w.monsters.push(m);
       continue;
     }
@@ -89,7 +104,7 @@ export function applyMonsterRoster(w, list, t = 0, now = performance.now()) {
     if (m.alive) {
       applyHp(m, sm.hp, now);
       m._targetX = sm.x; m._targetY = sm.y;
-      pushSnap(m, sm.x, sm.y, at);
+      if (at >= 0) pushSnap(m, sm.x, sm.y, at);
     }
   }
   for (let i = w.monsters.length - 1; i >= 0; i--) {
@@ -106,7 +121,7 @@ export function applyMonsterRoster(w, list, t = 0, now = performance.now()) {
  */
 export function applyMonsterPositions(w, p, t = 0, now = performance.now()) {
   if (!w || !Array.isArray(p) || w._activeMode) return false;
-  const at = serverSnapTime(w, t, now);
+  const at = sourceSnapTime(w, t, now);
   const byId = new Map();
   let foreign = false;
   for (const m of w.monsters) {
@@ -125,7 +140,7 @@ export function applyMonsterPositions(w, p, t = 0, now = performance.now()) {
     applyHp(m, hp, now);
     if (Math.hypot(x - m.x, y - m.y) > TELEPORT_DIST) { m.x = x; m.y = y; if (m._snaps) m._snaps.length = 0; }
     m._targetX = x; m._targetY = y;
-    pushSnap(m, x, y, at);
+    if (at >= 0) pushSnap(m, x, y, at);
   }
   return unknown || foreign || p.length !== byId.size;
 }

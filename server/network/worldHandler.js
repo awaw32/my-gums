@@ -222,7 +222,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   // 📡 بث مواقع اللاعبين: كان يُبث فوراً مع كل رسالة update من كل لاعب
   // (≈12 رسالة/ث لكل لاعب متحرك × قائمة كل اللاعبين = حمل تربيعي على نواة واحدة).
   // الآن تُعلَّم القائمة «متسخة» وتُبث مرة واحدة كل BROADCAST_MS للجميع.
-  const BROADCAST_MS = 100;
+  // 🎞️ 20 مرة/ث: فاصل البث الأقصر يقلل ما يجب أن يخزنه جوال المستقبِل،
+  // فتقل الفجوات والتقطيع في حركة اللاعبين الآخرين على شبكات الجوال
+  const BROADCAST_MS = 50;
   let _worldDirty = false;
   const _broadcastTimer = setInterval(() => {
     if (!_worldDirty) return;
