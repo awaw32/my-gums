@@ -807,3 +807,12 @@
 .pp-report.is-armed { border-color: #c0392b; color: #ffd2c9; background: rgba(192, 57, 43, 0.25); }
 .pp-report.is-done { cursor: default; border-color: rgba(46, 204, 113, 0.35); color: #bfe9cf; }
 .pp-report .emoji-icon, .pp-report img { width: 1em; height: 1em; vertical-align: -2px; }
+
+/* 🎨 الصور الرمزية المرسومة (لوحة 16 ديسمبر): وجه كامل داخل الدائرة بدل الإيموجي */
+.is-art img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: block; border-radius: inherit; }
+.rk-av.is-art, .pp-edit-av.is-art { background: radial-gradient(circle at 50% 35%, #fff1cf, #d8ac5e 70%, #a8742e); }
+.pp-emojis { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pp-emojis button { overflow: hidden; }
+.pp-av-pick { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: block; }
+.pp-emojis button.on .pp-av-pick { transform: scale(1.06); }
+.pp-g-ico { width: 1.6em; height: 1.6em; vertical-align: middle; object-fit: cover; border-radius: 50%; margin-inline-end: 4px; }

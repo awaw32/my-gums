@@ -193,6 +193,41 @@ const EMOJI_ICON = {
   '❔': ICONS + 'question.webp',
   '🕊': ICONS + 'dove.webp',
   '↩': ICONS + 'back_arrow.webp',
+
+  // ── لوحتا صاحب المشروع (16 ديسمبر): آخر الإيموجي الظاهرة في الواجهة ──
+  '⬆': ICONS + 'up_arrow.webp',
+  '⬇': ICONS + 'down_stairs.webp',
+  '➡': ICONS + 'right_arrow.webp',
+  '➕': ICONS + 'plus_green.webp',
+  '🔁': ICONS + 'retry.webp',
+  '🚫': ICONS + 'forbidden.webp',
+  '🔑': ICONS + 'key.webp',
+  '📷': ICONS + 'camera.webp',
+  '📬': ICONS + 'mailbox_full.webp',
+  '📭': ICONS + 'mailbox_empty.webp',
+  '📨': ICONS + 'envelope_in.webp',
+  '📉': ICONS + 'chart_down.webp',
+  '😐': ICONS + 'mask_neutral.webp',
+  '👍': ICONS + 'thumbs_up.webp',
+  '👎': ICONS + 'thumbs_down.webp',
+  '🏃': ICONS + 'runner.webp',
+  '🌱': ICONS + 'sprout.webp',
+  '🌳': ICONS + 'acacia.webp',
+  '🏘': ICONS + 'houses.webp',
+  '🛏': ICONS + 'bed.webp',
+  '👟': ICONS + 'winged_sandal.webp',
+  '🧊': ICONS + 'ice.webp',
+  '❄': ICONS + 'snowflake.webp',
+  '☀': ICONS + 'sun.webp',
+  '🌫': ICONS + 'sand_fog.webp',
+  '🐍': ICONS + 'cobra.webp',
+  '🐾': ICONS + 'paws.webp',
+  '🌵': ICONS + 'cactus.webp',
+  '🗣': ICONS + 'herald.webp',
+  '🤫': ICONS + 'whisper.webp',
+  '⚓': ICONS + 'anchor.webp',
+  '🚢': ICONS + 'dhow.webp',
+  '✔': BASE + 'check.png',
 };
 
 /** هل لهذا الإيموجي صورة؟ */
@@ -240,7 +275,7 @@ export function renderEmojiIcons(root, opts = {}) {
   let replaced = 0;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
-      if (!node.nodeValue || !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{231A}-\u{23FF}\u{21A9}]/u.test(node.nodeValue)) {
+      if (!node.nodeValue || !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{231A}-\u{23FF}\u{21A9}\u{2B05}-\u{2B07}]/u.test(node.nodeValue)) {
         return NodeFilter.FILTER_REJECT;
       }
       const p = node.parentElement;
@@ -259,7 +294,7 @@ export function renderEmojiIcons(root, opts = {}) {
   for (const node of targets) {
     // نطابق أزواج الإيموجي (بعض الرموز يحتاج \uFE0F)
     const text = node.nodeValue;
-    const re = /([\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{231A}-\u{23FF}\u{21A9}])\u{FE0F}?/gu;
+    const re = /([\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{231A}-\u{23FF}\u{21A9}\u{2B05}-\u{2B07}])\u{FE0F}?/gu;
     if (!re.test(text)) continue;
     re.lastIndex = 0;
 

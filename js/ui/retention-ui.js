@@ -7,7 +7,7 @@
 
 import { escapeHtml } from "../dom-utils.js";
 import { cosmeticImgSrc } from "../cosmetics-catalog.js";
-import { artImg, WORLD_BOSS_IMG, MENU_ICON_IMG, REWARD_IMG, albumEntryImg } from "./art-icons.js";
+import { artImg, WORLD_BOSS_IMG, MENU_ICON_IMG, REWARD_IMG, BANNER_IMG, albumEntryImg } from "./art-icons.js";
 
 const RES_ICONS = { gold: "🪙", cash: "💵", gems: "💎", food: "🌾", scrolls: "📜", hammers: "🔨", artifacts: "🏺", desertGem: "💠", water: "💧", salt: "🧂" };
 const ITEM_LABELS = { bandage: "🩹 باندج", heal_potion: "🧪 جرعة علاج" };
@@ -201,7 +201,7 @@ export class RetentionUI {
       </button>`;
     };
     return `
-      <div class="rt-hero rt-hero-season">
+      <div class="rt-hero rt-hero-season${BANNER_IMG["season_" + s.theme?.id] ? " has-art" : ""}"${BANNER_IMG["season_" + s.theme?.id] ? ` style="background-image:url('${BANNER_IMG["season_" + s.theme.id]}')"` : ""}>
         <div class="rt-hero-ic">${artImg(REWARD_IMG.season_ticket, s.theme.icon)}</div>
         <div class="rt-hero-main">
           <div class="rt-hero-title">${escapeHtml(s.theme.name)}</div>

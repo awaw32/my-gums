@@ -17,6 +17,8 @@ import { ENEMY_TYPES } from "../enemies.js";
 import { STORY_REWARDS } from "../story.js";
 import { formatEventRemaining } from "../events.js";
 import { computeToday } from "./today-panel.js";
+import { playGateReveal } from "./screen-transition.js";
+import { STORY_SCENE_ART } from "./art-icons.js";
 
 export class GameUI {
   constructor(village, army, economy, world, oasisManager, upgradeTree, researchTree, allianceManager, achievements, dailyLogin, prestige, inventory, events, tutorial, store, quests, warManager, notificationManager, reputation) {
@@ -334,7 +336,9 @@ export class GameUI {
     overlay.innerHTML = `
       <div class="story-bg" style="background: ${scene.bg || 'linear-gradient(135deg, #1a0a00 0%, #3d1f00 50%, #5a2d00 100%)'}"></div>
       <div class="story-content">
-        <div class="story-icon">${scene.icon}</div>
+        ${STORY_SCENE_ART[scene.id]
+          ? `<div class="story-art"><img src="${STORY_SCENE_ART[scene.id]}" alt="" draggable="false"></div>`
+          : `<div class="story-icon">${scene.icon}</div>`}
         <h2 class="story-title">${scene.title}</h2>
         <p class="story-text">${scene.text}</p>
         ${choicesHtml}
@@ -2219,6 +2223,8 @@ export class GameUI {
     if (this._playerPanel) this._playerPanel.classList.add("hidden");
     if (this._chatPanel) this._chatPanel.classList.add("hidden");
     if (this.currentScreen) this.showScreen(this.currentScreen);
+    // 🚪 الرجوع من الخريطة: الباب ينفتح على القرية (بلا لوحة)
+    if (this.world?._exitFromMap) playGateReveal({ hold: 280 });
   }
 
   setShopBuyCallback(fn) {
