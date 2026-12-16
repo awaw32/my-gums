@@ -130,6 +130,9 @@ export function remoteToLocal(clock, ts, localNow = performance.now()) {
   if (clock.srcLast !== undefined && ts < clock.srcLast - CLOCK_BACK_MS) {
     clock.off = off; clock.jit = 0; clock.play = undefined; clock.at = undefined;
     clock.resets = (clock.resets || 0) + 1;
+    // الساعة الجديدة هي المرجع من الآن؛ وإلا بقيت القيمة القديمة الكبيرة فأعادت
+    // كل رسالة تالية المزامنة ومسحت اللقطات (تقطيع دائم لمن أعاد تحميل الصفحة)
+    clock.srcLast = ts;
   } else if (clock.off === undefined || off < clock.off) clock.off = off;
   else clock.off = Math.min(off, clock.off + CLOCK_RELAX_MS);
   if (clock.srcLast === undefined || ts > clock.srcLast) clock.srcLast = ts;

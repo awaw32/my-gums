@@ -187,6 +187,23 @@ describe("🎞️ حركة اللاعب الآخر تحت شبكة جوال", ()
     // ساعة المرسل بدأت من الصفر
     expect(remoteToLocal(c, 20, 9000)).toBe(9000);
     expect(c.resets).toBe(1);
+    // بعد إعادة التحميل تتقدم الساعة الجديدة من الصفر: لا مزامنة جديدة مع كل رسالة
+    remoteToLocal(c, 70, 9050);
+    remoteToLocal(c, 120, 9100);
+    expect(c.resets).toBe(1);
+  });
+
+  it("بعد إعادة تحميل المرسل تتراكم اللقطات من جديد ويمشي بسلاسة", () => {
+    const c = createClock(50);
+    const ent = { x: 0, y: 0 };
+    // جلسة قديمة طويلة (ct ≈ 600000) ثم جوال أعاد التحميل (ct يبدأ من 100)
+    const arrivals = [[1000, 0, 600000]];
+    for (let i = 0; i < 80; i++) arrivals.push([2000 + i * 50 + 60, i * 7, 100 + i * 50]);
+    const r = runPipeline(c, ent, arrivals, { from: 2800, to: 2000 + 80 * 50 });
+    expect(c.resets).toBe(1);
+    expect(ent._snaps.length).toBeGreaterThan(10);
+    expect(r.mean).toBeGreaterThan(120);
+    expect(r.mean).toBeLessThan(160);
   });
 
 /** يشغّل خط الاستيفاء الكامل (وصول ← ساعة/لقطات ← مؤشر عرض ← رسم) على جدول وصولات */

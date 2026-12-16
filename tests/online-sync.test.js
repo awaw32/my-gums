@@ -198,3 +198,74 @@ describe('🗺️ ظهور اللاعبين عند العميل', () => {
   });
 });
 
+
+describe('📦 بث المواضع المختصر وحد رسائل الموضع', () => {
+  it('القائمة الكاملة 4 مرات/ث، وبينها wpos بالمواضع فقط', () => {
+    vi.useFakeTimers();
+    const { handle } = makeEnv();
+    const a = join(handle, 'a', 500, 500);
+    const b = join(handle, 'b', 520, 500);
+    vi.advanceTimersByTime(60); // أول بث بعد الدخول: قائمة كاملة
+    a.received.length = 0;
+    for (let i = 1; i <= 20; i++) {
+      b.send({ type: 'update', x_position: 520 + i, y_position: 500, ct: 1000 + i * 50 });
+      vi.advanceTimersByTime(50);
+    }
+    const full = a.received.filter(m => m.type === 'world_players');
+    const pos = a.received.filter(m => m.type === 'wpos');
+    expect(full.length).toBeGreaterThanOrEqual(3);
+    expect(full.length).toBeLessThanOrEqual(5);
+    expect(pos.length).toBeGreaterThan(10);
+    const row = pos.at(-1).p.find(r => r[0] === 'b');
+    expect(row.slice(0, 2)).toEqual(['b', 'campaign']);
+    expect(row[2]).toBeGreaterThanOrEqual(539);
+    expect(row[2]).toBe(520 + (row[4] - 1000) / 50); // الموضع ووقت أخذه من الرسالة نفسها
+  });
+
+  it('دخول لاعب جديد يرسل القائمة الكاملة فورًا', () => {
+    vi.useFakeTimers();
+    const { handle } = makeEnv();
+    const a = join(handle, 'a', 500, 500);
+    vi.advanceTimersByTime(60);
+    a.send({ type: 'update', x_position: 501, y_position: 500 });
+    vi.advanceTimersByTime(60);
+    a.received.length = 0;
+    join(handle, 'late', 600, 500);
+    vi.advanceTimersByTime(60);
+    expect(a.received.find(m => m.type === 'world_players')?.list.map(p => p.username)).toContain('late');
+  });
+
+  it('تكدّس رسائل الموضع بعد تعليق الشبكة لا يقطع الاتصال', () => {
+    const { handle } = makeEnv();
+    const p = join(handle, 'stall', 500, 500);
+    let closed = null;
+    p.ws.close = (code) => { closed = code; };
+    for (let i = 1; i <= 70; i++) p.send({ type: 'update', x_position: 500 + i, y_position: 500 });
+    p.send({ type: 'chat', text: 'hi' });
+    expect(closed).toBeNull();
+  });
+
+  it('سيل الرسائل الأخرى ما زال يقطع الاتصال', () => {
+    const { handle } = makeEnv();
+    const p = join(handle, 'flood', 500, 500);
+    let closed = null;
+    p.ws.close = (code) => { closed = code; };
+    for (let i = 0; i < 70; i++) p.send({ type: 'monsters_req' });
+    expect(closed).toBe(1008);
+  });
+
+  it('العميل: wpos يحرّك اللاعب المعروف فقط ولا يضيف ولا يحذف', () => {
+    const world = { otherPlayers: new Map(), mode: 'campaign', W: 2400, H: 2400 };
+    const ns = Object.create(NetworkSync.prototype);
+    ns.world = world;
+    ns.username = 'me';
+    ns.syncOtherPlayers([{ username: 'b', x_position: 10, y_position: 10, mode: 'campaign', ct: 100 }]);
+    ns.syncPlayerPositions([['b', 'campaign', 20, 15, 150, 0, 77], ['ghost', 'campaign', 5, 5, 1, 0, 1]]);
+    const b = world.otherPlayers.get('b');
+    expect(b).toMatchObject({ targetX: 20, targetY: 15, hp: 77 });
+    expect(b._snaps.at(-1)).toMatchObject({ x: 20, y: 15, t: 150 });
+    expect(world.otherPlayers.has('ghost')).toBe(false);
+    ns.syncPlayerPositions([['b', 'cave', 900, 900, 200, 0, 77]]);
+    expect(b.targetX).toBe(20);
+  });
+});
