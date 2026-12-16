@@ -1,5 +1,5 @@
 // ⚖️ سلّم الواحات يغطي منحنى القوة كله (حرس القرى: الوادي 5K-14K، الأطلال
-// 20K-80K، الجبل 90K-230K، السهول 300K-640K، العرش 750K-1.25M): واحة أو اثنتان
+// 20K-80K، الجبل 90K-230K، السهول 240K-400K، العرش 450K-680K): واحة أو اثنتان
 // لكل مرحلة، ودخلها ≈ نصف ذهب قرى تلك المرحلة فلا تطغى عليها.
 // 💰 income = ذهب كل دورة 15 ثانية (كان يُدفع كل ثانية خطأً فيعطي 15 ضعفًا:
 // 1.2 مليون ذهب/ساعة بخمس واحات). goldCost وcaptureWater كلفة الاحتلال.
@@ -11,7 +11,7 @@ export const OASIS_DATA = [
   { id: 4, name: "واحة الأساطير", icon: "🏺", status: "hostile", capturePower: 70000, captureWater: 80, goldCost: 3000, income: 60 },
   { id: 5, name: "واحة الفراعنة", icon: "👑", status: "hostile", capturePower: 160000, captureWater: 100, goldCost: 8000, income: 100 },
   { id: 6, name: "واحة القوافل", icon: "🐪", status: "hostile", capturePower: 350000, captureWater: 150, goldCost: 25000, income: 250 },
-  { id: 7, name: "واحة الهلال", icon: "🌙", status: "hostile", capturePower: 750000, captureWater: 200, goldCost: 80000, income: 600 },
+  { id: 7, name: "واحة الهلال", icon: "🌙", status: "hostile", capturePower: 600000, captureWater: 200, goldCost: 80000, income: 600 },
   { id: 8, name: "واحة العرش", icon: "🏆", status: "hostile", capturePower: 1200000, captureWater: 300, goldCost: 200000, income: 1200 },
 ];
 

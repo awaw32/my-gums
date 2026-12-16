@@ -793,7 +793,7 @@ export const STORY_VILLAGES = [
         maxLevel: 25,
         power: 120,
         monsterName: "قطاع طرق",
-        monsterPower: 300000
+        monsterPower: 240000
       },
       {
         id: "b2",
@@ -809,7 +809,7 @@ export const STORY_VILLAGES = [
         maxLevel: 25,
         power: 140,
         monsterName: "فارس مدرع",
-        monsterPower: 380000
+        monsterPower: 280000
       },
       {
         id: "b3",
@@ -825,7 +825,7 @@ export const STORY_VILLAGES = [
         maxLevel: 25,
         power: 160,
         monsterName: "ساحر حرب",
-        monsterPower: 460000
+        monsterPower: 320000
       },
       {
         id: "b4",
@@ -841,7 +841,7 @@ export const STORY_VILLAGES = [
         maxLevel: 25,
         power: 180,
         monsterName: "جيش الغزاة",
-        monsterPower: 560000
+        monsterPower: 360000
       },
       {
         id: "b5",
@@ -857,7 +857,7 @@ export const STORY_VILLAGES = [
         maxLevel: 25,
         power: 150,
         monsterName: "قائد الغزاة",
-        monsterPower: 640000
+        monsterPower: 400000
       }
     ]
   },
@@ -886,7 +886,7 @@ export const STORY_VILLAGES = [
         maxLevel: 30,
         power: 250,
         monsterName: "متمرد ملكي",
-        monsterPower: 750000
+        monsterPower: 450000
       },
       {
         id: "b2",
@@ -902,7 +902,7 @@ export const STORY_VILLAGES = [
         maxLevel: 30,
         power: 200,
         monsterName: "فارس الأسطول",
-        monsterPower: 880000
+        monsterPower: 500000
       },
       {
         id: "b3",
@@ -918,7 +918,7 @@ export const STORY_VILLAGES = [
         maxLevel: 30,
         power: 300,
         monsterName: "ساحر الظلام",
-        monsterPower: 1000000
+        monsterPower: 550000
       },
       {
         id: "b4",
@@ -934,7 +934,7 @@ export const STORY_VILLAGES = [
         maxLevel: 30,
         power: 220,
         monsterName: "صقر الصحراء",
-        monsterPower: 1120000
+        monsterPower: 620000
       },
       {
         id: "b5",
@@ -950,7 +950,7 @@ export const STORY_VILLAGES = [
         maxLevel: 30,
         power: 280,
         monsterName: "حارس العرش",
-        monsterPower: 1250000
+        monsterPower: 680000
       }
     ]
   }
