@@ -349,5 +349,380 @@
         ]
       }
     }
+  ],
+  "villages": [
+    {
+      "id": "wadi",
+      "levelRequired": 1,
+      "moveCost": {},
+      "buildings": [
+        {
+          "id": "b1",
+          "cost": {
+            "cash": 200,
+            "gold": 50
+          },
+          "upgradeCost": {
+            "cash": 100,
+            "gold": 25
+          },
+          "maxLevel": 10
+        },
+        {
+          "id": "b2",
+          "cost": {
+            "cash": 400,
+            "gold": 100
+          },
+          "upgradeCost": {
+            "cash": 200,
+            "gold": 50
+          },
+          "maxLevel": 10
+        },
+        {
+          "id": "b3",
+          "cost": {
+            "cash": 300,
+            "gold": 75
+          },
+          "upgradeCost": {
+            "cash": 150,
+            "gold": 37
+          },
+          "maxLevel": 10
+        },
+        {
+          "id": "b4",
+          "cost": {
+            "cash": 800,
+            "gold": 200
+          },
+          "upgradeCost": {
+            "cash": 400,
+            "gold": 100
+          },
+          "maxLevel": 10
+        },
+        {
+          "id": "b5",
+          "cost": {
+            "cash": 600,
+            "gold": 150
+          },
+          "upgradeCost": {
+            "cash": 300,
+            "gold": 75
+          },
+          "maxLevel": 10
+        }
+      ]
+    },
+    {
+      "id": "palace_ruins",
+      "levelRequired": 2,
+      "moveCost": {
+        "gold": 500,
+        "gems": 5
+      },
+      "buildings": [
+        {
+          "id": "b1",
+          "cost": {
+            "cash": 2000,
+            "gold": 500
+          },
+          "upgradeCost": {
+            "cash": 1000,
+            "gold": 250,
+            "scrolls": 5
+          },
+          "maxLevel": 15
+        },
+        {
+          "id": "b2",
+          "cost": {
+            "cash": 3000,
+            "gold": 800
+          },
+          "upgradeCost": {
+            "cash": 1500,
+            "gold": 400,
+            "hammers": 10
+          },
+          "maxLevel": 15
+        },
+        {
+          "id": "b3",
+          "cost": {
+            "cash": 2500,
+            "gold": 600,
+            "scrolls": 15
+          },
+          "upgradeCost": {
+            "cash": 1250,
+            "gold": 300,
+            "scrolls": 7
+          },
+          "maxLevel": 15
+        },
+        {
+          "id": "b4",
+          "cost": {
+            "cash": 5000,
+            "gold": 1000
+          },
+          "upgradeCost": {
+            "cash": 2500,
+            "gold": 500
+          },
+          "maxLevel": 15
+        },
+        {
+          "id": "b5",
+          "cost": {
+            "cash": 3500,
+            "gold": 900,
+            "hammers": 25
+          },
+          "upgradeCost": {
+            "cash": 1750,
+            "gold": 450,
+            "hammers": 12
+          },
+          "maxLevel": 15
+        }
+      ]
+    },
+    {
+      "id": "mountain",
+      "levelRequired": 15,
+      "moveCost": {
+        "gold": 2000,
+        "gems": 15
+      },
+      "buildings": [
+        {
+          "id": "b1",
+          "cost": {
+            "cash": 15000,
+            "gold": 3000,
+            "hammers": 50
+          },
+          "upgradeCost": {
+            "cash": 7500,
+            "gold": 1500,
+            "hammers": 25
+          },
+          "maxLevel": 20
+        },
+        {
+          "id": "b2",
+          "cost": {
+            "cash": 20000,
+            "gold": 4000,
+            "hammers": 80
+          },
+          "upgradeCost": {
+            "cash": 10000,
+            "gold": 2000,
+            "hammers": 40
+          },
+          "maxLevel": 20
+        },
+        {
+          "id": "b3",
+          "cost": {
+            "cash": 25000,
+            "gold": 5000
+          },
+          "upgradeCost": {
+            "cash": 12500,
+            "gold": 2500
+          },
+          "maxLevel": 20
+        },
+        {
+          "id": "b4",
+          "cost": {
+            "cash": 18000,
+            "gold": 3500,
+            "scrolls": 30
+          },
+          "upgradeCost": {
+            "cash": 9000,
+            "gold": 1750,
+            "scrolls": 15
+          },
+          "maxLevel": 20
+        },
+        {
+          "id": "b5",
+          "cost": {
+            "cash": 22000,
+            "gold": 4500,
+            "hammers": 60
+          },
+          "upgradeCost": {
+            "cash": 11000,
+            "gold": 2250,
+            "hammers": 30
+          },
+          "maxLevel": 20
+        }
+      ]
+    },
+    {
+      "id": "plains",
+      "levelRequired": 30,
+      "moveCost": {
+        "gold": 5000,
+        "gems": 30
+      },
+      "buildings": [
+        {
+          "id": "b1",
+          "cost": {
+            "cash": 50000,
+            "gold": 10000
+          },
+          "upgradeCost": {
+            "cash": 25000,
+            "gold": 5000
+          },
+          "maxLevel": 25
+        },
+        {
+          "id": "b2",
+          "cost": {
+            "cash": 75000,
+            "gold": 15000,
+            "scrolls": 50
+          },
+          "upgradeCost": {
+            "cash": 37500,
+            "gold": 7500,
+            "scrolls": 25
+          },
+          "maxLevel": 25
+        },
+        {
+          "id": "b3",
+          "cost": {
+            "cash": 100000,
+            "gold": 20000,
+            "hammers": 100
+          },
+          "upgradeCost": {
+            "cash": 50000,
+            "gold": 10000,
+            "hammers": 50
+          },
+          "maxLevel": 25
+        },
+        {
+          "id": "b4",
+          "cost": {
+            "cash": 125000,
+            "gold": 25000
+          },
+          "upgradeCost": {
+            "cash": 62500,
+            "gold": 12500
+          },
+          "maxLevel": 25
+        },
+        {
+          "id": "b5",
+          "cost": {
+            "cash": 110000,
+            "gold": 22000,
+            "hammers": 120
+          },
+          "upgradeCost": {
+            "cash": 55000,
+            "gold": 11000,
+            "hammers": 60
+          },
+          "maxLevel": 25
+        }
+      ]
+    },
+    {
+      "id": "throne",
+      "levelRequired": 50,
+      "moveCost": {
+        "gold": 10000,
+        "gems": 50
+      },
+      "buildings": [
+        {
+          "id": "b1",
+          "cost": {
+            "cash": 250000,
+            "gold": 50000,
+            "scrolls": 100
+          },
+          "upgradeCost": {
+            "cash": 125000,
+            "gold": 25000,
+            "scrolls": 50
+          },
+          "maxLevel": 30
+        },
+        {
+          "id": "b2",
+          "cost": {
+            "cash": 300000,
+            "gold": 60000
+          },
+          "upgradeCost": {
+            "cash": 150000,
+            "gold": 30000
+          },
+          "maxLevel": 30
+        },
+        {
+          "id": "b3",
+          "cost": {
+            "cash": 350000,
+            "gold": 70000,
+            "hammers": 200
+          },
+          "upgradeCost": {
+            "cash": 175000,
+            "gold": 35000,
+            "hammers": 100
+          },
+          "maxLevel": 30
+        },
+        {
+          "id": "b4",
+          "cost": {
+            "cash": 400000,
+            "gold": 80000
+          },
+          "upgradeCost": {
+            "cash": 200000,
+            "gold": 40000
+          },
+          "maxLevel": 30
+        },
+        {
+          "id": "b5",
+          "cost": {
+            "cash": 450000,
+            "gold": 90000,
+            "hammers": 250
+          },
+          "upgradeCost": {
+            "cash": 225000,
+            "gold": 45000,
+            "hammers": 125
+          },
+          "maxLevel": 30
+        }
+      ]
+    }
   ]
 }

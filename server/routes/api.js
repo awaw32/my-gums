@@ -11,7 +11,7 @@ const { sanitizePlayerData } = require("../validation/player");
  * فتح المسار المميز وامتلاك أشكال لم تُفتح.
  */
 const WELCOME_GEMS = 20;
-const SERVER_OWNED_SAVE_KEYS = new Set(["dailyLogin", "seasonPass", "cosmetics", "pid", "friends", "friendIn", "friendOut", "goldExchange", "allianceRaidLastAt", "gemAllowance", "mail", "mailBcastAt", "arena", "allianceHelp", "newbie", "weeklyEvent", "firstSteps", "modeKillsDaily", "storyClaims", "econAt", "xpAt", "killsAt", "brWins", "brKills"]);
+const SERVER_OWNED_SAVE_KEYS = new Set(["dailyLogin", "seasonPass", "cosmetics", "pid", "friends", "friendIn", "friendOut", "goldExchange", "allianceRaidLastAt", "gemAllowance", "mail", "mailBcastAt", "arena", "allianceHelp", "newbie", "weeklyEvent", "firstSteps", "modeKillsDaily", "storyClaims", "econAt", "xpAt", "killsAt", "brWins", "brKills", "villageSrv"]);
 const { recordEconomyEvent, getIdempotentResult, saveIdempotentResult } = require("../logic/economyAudit");
 const { computeServerOfflineRewards } = require("../logic/offlineRewards");
 const { buyInvestment, collectInvestments, upgradeTreeTrack } = require("../logic/investmentServer");
@@ -841,9 +841,17 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             if (analytics && existing.isNewPlayer !== false && data.isNewPlayer === false) {
               analytics.track("ftue_completed");
             }
+            // 🏗️ سجل القرى على الخادم: يُبنى من الحفظ الحالي قبل الدمج (مرة واحدة للحسابات القديمة)
+            const villageServer = require("../logic/villageServer");
+            villageServer.stateOf(existing);
             const merged = { ...existing };
             for (const [k, v] of Object.entries(data)) {
               if (v !== undefined && !SERVER_OWNED_SAVE_KEYS.has(k)) merged[k] = v;
+            }
+            // إعادة ميلاد مقبولة (تحقق منها validateProgressionChange) تبدأ القرى من الوادي
+            if ((Number(data.prestigeLevel) || 0) > (Number(existing.prestigeLevel) || 0)) villageServer.resetVillages(merged);
+            if (villageServer.enforceSave(merged)) {
+              logger.warn({ username }, "AntiCheat: village levels from save replaced by server record");
             }
             merged.last_active = lastActive;
             merged.gemAllowance = gemCheck.allowance;

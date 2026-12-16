@@ -645,6 +645,9 @@ export class NetworkSync {
         w._handleModeKillsAck?.(msg);
         break;
       // 🧭 مكافأة «خطواتك الأولى» من الخادم
+      case "village_action_response":
+        if (typeof window !== "undefined") window._villageSync?.onResponse(msg);
+        break;
       case "story_claim_response":
         if (typeof window !== "undefined") window._storyManager?.applyServerClaim(msg);
         break;

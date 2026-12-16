@@ -15,7 +15,7 @@
 |---|---|---|
 | الموارد والمستوى | `js/economy.js` | المحفظة، الخبرة، مضاعفات الدخل، الفساد، التحلية |
 | القوة | `js/power-score.js` | معادلة القوة الموحّدة (UPS) وتفصيل مكوّناتها |
-| القرى والمباني | `js/village.js` + `js/story.js` | بناء/ترقية/إنتاج/قتال وحوش المباني |
+| القرى والمباني | `js/village.js` + `js/story.js` + `server/logic/villageServer.js` | بناء/ترقية/إنتاج/قتال وحوش المباني. البناء والترقية والانتقال يخصمها الخادم (`village_action`) والحفظ لا يرفع المستويات؛ بعد تعديل تكاليف `js/story.js` شغّل `node scripts/gen-story-rewards.mjs` |
 | الجيش والأسلحة | `js/army.js` + `js/combat/weapon-system.js` | الوحدات، نجوم الأسلحة، التكاليف |
 | شجرة الترقيات | `js/upgrade-tree.js` | 4 مسارات × 5 مستويات بالذهب |
 | البحوث | `js/research-tree.js` (+ `server/db/research.js`) | 3 فئات، آثار، تكلفة متزايدة |

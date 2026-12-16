@@ -53,6 +53,7 @@ import { KingdomBuildings, KINGDOM_BUILDING_DEFS } from "./kingdom-buildings.js"
 import { Investments } from "./investments.js";
 import { rollHuntLoot, applyLootToEconomy } from "./loot.js";
 import { VoiceChat } from "./voice-chat.js";
+import { VillageSync } from "./village-sync.js";
 
 const API_BASE = ""; // سيرفر اللعبة يخدم الـ API والواجهة من نفس المنفذ
 
@@ -734,6 +735,12 @@ async function init() {
   firstSteps._send = (obj) => world._sendWS?.(obj);
   // 📖 مطالبات مكافآت القصة: تُرسل الآن ثم كل 45 ثانية حتى يرد الخادم
   storyManager._send = (obj) => world._sendWS?.(obj);
+  // 🏗️ مباني القرية تُطلب من الخادم (js/village-sync.js)
+  window._villageSync = new VillageSync({
+    send: (obj) => world.netSync?.send(obj, { queueable: false }),
+    isOnline: () => world.netSync?._ws?.readyState === 1,
+    save: () => { markDirty(); saveToDB(); },
+  });
   setTimeout(() => storyManager.flushClaims(), 5000);
   setInterval(() => storyManager.flushClaims(), 45000);
   firstSteps._onGoto = (stepId) => {
