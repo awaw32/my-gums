@@ -1,20 +1,8 @@
 "use strict";
 
-const mongoose = require("mongoose");
 const logger = require("../logger");
-mongoose.set("bufferCommands", false);
 
-const MONGO_URL = process.env.MONGO_URL || process.env.MONGO_URI;
-let mongoConnected = false;
-
-if (!MONGO_URL) {
-  logger.warn("MONGO_URL/MONGO_URI not set — running in-memory only");
-} else {
-  mongoose.connect(MONGO_URL, { serverSelectionTimeoutMS: 3000 })
-    .then(() => { mongoConnected = true; logger.info("MongoDB connected"); })
-    .catch(err => { mongoConnected = false; logger.warn({ err: err.message }, "MongoDB unavailable — running in-memory"); });
-  mongoose.connection.on("disconnected", () => { mongoConnected = false; });
-}
+// التخزين: SQLite محلية + memStore في الذاكرة (أزيلت طبقة MongoDB: الإنتاج لم يستخدمها قط)
 
 const WEAPON_DEFS = [
   { id: "w1", name: "سيف بدوي",       baseDamage: 4,  damagePerLevel: 3,  range: "melee",  critChance: 0.05, critMultiplier: 1.5, cashPrice: 100,  requireLevel: 1 },
@@ -25,88 +13,30 @@ const WEAPON_DEFS = [
   { id: "w6", name: "فأس معركة",      baseDamage: 24, damagePerLevel: 14, range: "melee",  critChance: 0.18, critMultiplier: 3.0, cashPrice: 90000, requireLevel: 20 },
 ];
 
-const playerSchema = new mongoose.Schema({
-  username:       { type: String, required: true, unique: true, index: true },
-  password:       { type: String, default: "" },
-  _legacyEmpty:   { type: Boolean, default: false },
-  cash:           { type: Number, default: 0 },
-  gems:           { type: Number, default: 0 },
-  gold:           { type: Number, default: 0 },
-  hammers:        { type: Number, default: 0 },
-  scrolls:        { type: Number, default: 0 },
-  food:           { type: Number, default: 50 },
-  army_power:     { type: Number, default: 5000 },
-  x_position:     { type: Number, default: 1200 },
-  y_position:     { type: Number, default: 1200 },
-  last_active:    { type: Number, default: 0 },
-  unitLevel:      { type: Number, default: 1 },
-  trainingLevel:  { type: Number, default: 1 },
-  weapons:        { type: Array, default: [] },
-  equippedWeapon: { type: String, default: "" },
-  armyYardLevel:  { type: Number, default: 1 },
-  knowledgeLevel: { type: Number, default: 1 },
-  knowledgeType:  { type: String, default: "economic" },
-  lastGiftClaimedTimestamp: { type: Number, default: 0 },
-  landsState:     { type: Object, default: {} },
-  xp:            { type: Number, default: 0 },
-  level:         { type: Number, default: 1 },
-  allianceLevel:  { type: Number, default: 0 }, // legacy — المستوى الحقيقي أصبح على سجل Alliance المشترك
-  allianceId:     { type: String, default: "" },
-  upgrades:       { type: Object, default: {} },
-  oases:          { type: Array, default: [] },
-  prestigeLevel:  { type: Number, default: 0 },
-  achievements:   { type: Array, default: [] },
-  dailyLogin:     { type: Object, default: {} },
-  inventory:      { type: Object, default: {} },
-  // events.js يحفظ الآن {events:[...], weekKey} (دوران أسبوعي) بدل مصفوفة
-  // مسطّحة قديماً — Mixed يقبل الشكلين دون رفض من Mongoose
-  events:         { type: mongoose.Schema.Types.Mixed, default: [] },
-  tutorial:       { type: Object, default: {} },
-  story:          { type: Object, default: {} },
-  brWins:         { type: Number, default: 0 },
-  brKills:        { type: Number, default: 0 },
-  buildings:      { type: Object, default: {} },
-  research:       { type: Object, default: {} },
-  armyFormation:  { type: [String], default: undefined },
-  // ⏳ البحث الجاري بساعة الخادم ({cat, skill, endsAt, total}) + علامة ترحيل المستويات
-  researchActive: { type: mongoose.Schema.Types.Mixed, default: null },
-  researchServer: { type: Boolean, default: false },
-  hero:           { type: Object, default: {} },
-  artifacts:      { type: Number, default: 0 },
-  desertGem:      { type: Number, default: 0 },
-  water:          { type: Number, default: 0 },
-  salt:           { type: Number, default: 0 },
-  leather:        { type: Number, default: 0 },
-  copper:         { type: Number, default: 0 },
-  herbs:          { type: Number, default: 0 },
-  multiplier:     { type: Number, default: 1 },
-  researchTree:   { type: Object, default: {} },
-  completedVillages: { type: Array, default: [] },
-  currentChapter: { type: Number, default: 1 },
-  isGuest:        { type: Boolean, default: false },
-  pushSubscription: { type: Object, default: null },
-  weeklyKills:    { type: Number, default: 0 },
-  weekKey:        { type: Number, default: 0 },
-  modeBests:      { type: Object, default: {} },
-  warSeason:      { type: Object, default: null }, // نقاط موسم الحرب وجوائزه المستلمة (pveModeRewards) // أفضل رقم في أنماط الحرب يسجله الخادم (pveModeRewards)
-  playMates:      { type: [String], default: undefined }, // 🎁 رفاق الحزب (friendGifts) يسجلهم الخادم
-  friendGifts:    { type: mongoose.Schema.Types.Mixed, default: null }, // هدايا اليوم المرسلة/المستلمة
-  merchantSales:  { type: mongoose.Schema.Types.Mixed, default: null }, // 🐪 ما باعه للتاجر اليوم
-  legendaryItems: { type: Array, default: [] }, // عناصر فاز بها اللاعب من مزاد الجمعة الأسطوري
-  lastFoodDecayCheck: { type: Number, default: 0 },
-  isNewPlayer: { type: Boolean, default: true }, // يُصبح false بعد إكمال قصة البداية FTUE
-  // 🎨 مظاهر بصرية بحتة — لا تؤثر على القوة إطلاقاً، تُشترى بالجواهر فقط
-  cosmetics: { type: Object, default: { swordSkin: "", camelSkin: "", titleColor: "", owned: [] } },
-  // 🏛️ رحلة الشيخ — حالة فتح المسار المميز الموسمي (لا قوة، فقط علم فتح)
-  seasonPass: { type: Object, default: { seasonKey: 0, premiumUnlocked: false } },
-  // 👤 الملف العام: صورة رمزية/جنس/نبذة + نسخة صورة البروفايل (playerProfile.js)
-  profile: { type: Object, default: {} },
-  avatarV: { type: Number, default: 0 },
-}, { collection: "players_data", timestamps: false });
+/**
+ * 🧠 memStore: اللاعبون في الذاكرة، ومن أُخلي منهم (خامل 30 يومًا) يُقرأ من SQLite
+ * تلقائيًا عند أول طلب. كان الإخلاء يحذفه من الذاكرة ولا شيء يعيده: يفشل دخوله،
+ * وتسجيل نفس الاسم كان ينشئ حسابًا جديدًا يُكتب فوق بياناته المحفوظة.
+ */
+class PlayerStore extends Map {
+  constructor() {
+    super();
+    this.loader = null; // (username) => playerData | null
+  }
+  get(key) {
+    let v = super.get(key);
+    if (v === undefined && this.loader && typeof key === "string" && key) {
+      v = this.loader(key) || undefined;
+      if (v !== undefined) super.set(key, v);
+    }
+    return v;
+  }
+  has(key) {
+    return super.has(key) || this.get(key) !== undefined;
+  }
+}
 
-const Player = mongoose.model("Player", playerSchema);
-
-const memStore = new Map();
+const memStore = new PlayerStore();
 
 function getDefaultPlayer(username) {
   return {
@@ -155,7 +85,7 @@ function ensureMinPower(playerData) {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-//  SQLite — تخزين دائم بدون MongoDB (essential للـ VPS)
+//  SQLite — التخزين الدائم الوحيد
 // ═══════════════════════════════════════════════════════════════════
 let sqliteDb = null;
 let sqliteAvailable = false;
@@ -210,6 +140,19 @@ try {
     }
   }
   logger.info({ count: rows.length }, "Loaded players from SQLite");
+  const _loadOneStmt = sqliteDb.prepare("SELECT data, last_active FROM players WHERE username = ?");
+  memStore.loader = (username) => {
+    try {
+      const row = _loadOneStmt.get(username);
+      if (!row) return null;
+      const playerData = JSON.parse(row.data);
+      playerData.last_active = row.last_active;
+      return playerData;
+    } catch (e) {
+      logger.warn({ err: e.message, username }, "Failed to reload evicted player from SQLite");
+      return null;
+    }
+  };
 
   // حفظ دوري للبيانات المتسخة كل 30 ثانية
   _dirtyUsernames = new Set();
@@ -314,7 +257,7 @@ try {
 //  🧹 إخلاء ذاكرة اللاعبين غير النشطين من memStore
 //  memStore ينمو دون حد أقصى طوال عمر العملية — كل لاعب سجّل دخوله ولو مرة
 //  واحدة يبقى في الذاكرة للأبد. بيانات كل لاعب موجودة أيضاً بشكل دائم في
-//  SQLite (وMongo إن وُجد)، فحذفها من الذاكرة فقط لا يفقد شيئاً — تُعاد
+//  SQLite، فحذفها من الذاكرة فقط لا يفقد شيئاً — تُعاد
 //  قراءتها تلقائياً من القرص عند أي طلب لاحق (loadPlayer/getDefaultPlayer
 //  fallback). نشترط عدم الحذف إلا بعد التأكد أن البيانات مكتوبة فعلاً على
 //  القرص (غير موجودة في _dirtyUsernames) لتفادي أي فقدان بيانات، ونشترط عتبة
@@ -338,8 +281,7 @@ function evictInactivePlayers(store, dirtyUsernames, now = Date.now(), maxAgeMs 
 
 // ═══════════════════════════════════════════════════════════════════
 //  💾 نسخ احتياطي دوري لقاعدة SQLite
-//  desert-kingdom.db هي المصدر الوحيد للبيانات الدائمة عند عدم توفر MongoDB
-//  (وهي الحالة الافتراضية فعلياً — MONGO_URL غير مضبوط في أغلب النشرات).
+//  desert-kingdom.db هي المصدر الوحيد للبيانات الدائمة
 //  بلا نسخ احتياطي، أي تلف في ملف القرص الوحيد (قرص فاسد، خطأ بشري، حذف
 //  عرضي) يعني فقدان كامل ونهائي لكل بيانات كل اللاعبين. نستخدم واجهة backup()
 //  الرسمية لـ better-sqlite3 (نسخ متسق حتى أثناء كتابة متزامنة، بلا قفل).
@@ -389,66 +331,34 @@ async function savePlayer(username, data) {
   // 🛡️ last_active: 0 صراحة (حساب جديد لم يُسجَّل له أي نشاط بعد) يجب أن
   // يبقى 0 — وليس Date.now() — لأن validateResourceDelta تتخطّى التحقق
   // بالكامل لأول حفظ فقط عندما تكون last_active المخزَّنة صفراً (falsy).
-  // كتابتها كطابع زمني حقيقي هنا كانت تُبطل شبكة الأمان هذه لكل حساب جديد
-  // فوراً عند التسجيل، فيُرفض أول منح موارد شرعي (كبونص الترحيب).
   const lastActive = data.last_active === 0 ? 0 : (data.last_active || Date.now());
   const merged = { ...existing, ...data, last_active: lastActive };
   memStore.set(username, merged);
-  markDirty(username); // الآن markDirty في أعلى النطاق (متاحة دائماً)
-  if (mongoConnected) {
-    await Player.updateOne(
-      { username },
-      { $set: { ...data, last_active: lastActive } },
-      { upsert: true }
-    );
-  }
+  markDirty(username);
 }
 
 async function loadPlayer(username) {
-  if (!mongoConnected) {
-    return ensureMinPower(memStore.get(username) || getDefaultPlayer(username));
-  }
-  try {
-    const data = await Player.findOne({ username }).lean();
-    return ensureMinPower(data || getDefaultPlayer(username));
-  } catch {
-    return ensureMinPower(memStore.get(username) || getDefaultPlayer(username));
-  }
+  return ensureMinPower(memStore.get(username) || getDefaultPlayer(username));
 }
 
 async function listPlayers() {
-  if (!mongoConnected) {
-    return Array.from(memStore.values());
-  }
-  const players = await Player.find({}, { _id: 0, __v: 0 }).lean();
-  return players;
+  return Array.from(memStore.values());
 }
 
 async function getLeaderboard(sortBy = "power") {
   const sortField = sortBy === "kills" ? "kills" : sortBy === "level" ? "level" : sortBy === "oases" ? "oases" : "army_power";
-  if (!mongoConnected) {
-    const sorted = Array.from(memStore.values())
-      .sort((a, b) => (b[sortField] || 0) - (a[sortField] || 0))
-      .slice(0, 50)
-      .map(p => ({ username: p.username, [sortField === 'army_power' ? 'power' : sortField]: p[sortField] || 0 }));
-    return sorted;
-  }
-  const projection = { username: 1, _id: 0 };
-  projection[sortField] = 1;
-  const entries = await Player.find({}, projection)
-    .sort({ [sortField]: -1 })
-    .limit(50)
-    .lean();
-  return entries;
+  return Array.from(memStore.values())
+    .sort((a, b) => (b[sortField] || 0) - (a[sortField] || 0))
+    .slice(0, 50)
+    .map(p => ({ username: p.username, [sortField === 'army_power' ? 'power' : sortField]: p[sortField] || 0 }));
 }
 
 // ═══════════════════════════════════════════════════════════════════
 //  التصدير — دائماً في نهاية الملف
 // ═══════════════════════════════════════════════════════════════════
 module.exports = {
-  get mongoConnected() { return mongoConnected; },
   memStore,
-  Player,
+  PlayerStore,
   getDefaultPlayer,
   savePlayer,
   loadPlayer,

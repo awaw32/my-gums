@@ -471,6 +471,16 @@ M   = min(1, pvpPenalty) × مضاعف حدث القوة
 - `villageLevels` أُضيف إلى الحفظ **محليًا** (سكيما الخادم صارمة ولا تقبله).
 - `army_power` يُحدَّث من `memStore` عند كل رسالة `update` (تصحيح لانحراف
   العميل/الخادم).
+- **ما يملكه الخادم ولا يقبله من الحفظ** (`SERVER_OWNED_SAVE_KEYS` في
+  `server/routes/api.js`): الجواهر، القتلى، القرى، المخزون (الشنطة)، إحصاءات
+  الإنجازات `achStats`، والمطالبات. أي مكافأة من هذه تُمنح على الخادم ثم يعكسها
+  العميل (مثل `window._applyServerItems` لإسقاط العناصر).
+- **`army_power` في الحفظ مقيّد**: يزيد بمعدّل محدود مع الوقت وتحت سقف حسب
+  المستوى (`clampArmyPower` و`powerCeiling` في `server/validation/saveClamps.js`).
+  إن رفعت توازن القوة فارفع `POWER_CEILING_POINTS` معه.
+- **الإنجازات**: الخادم يتحقق من الشرط قبل منح الجواهر
+  (`server/logic/achievementStats.js`). إنجاز جديد = أضفه هناك أيضًا وإلا فشل
+  اختبار التطابق.
 - **مباني المملكة**: الترقية تُخصم على العميل فورًا وتُرسل `upgrade_building`؛
   الخادم يخصم من نسخته ويجيب `upgrade_building_ack`. عند الرفض تُسترد التكلفة
   المحلية. لا تُضف خصمًا ثانيًا في العميل.
@@ -494,7 +504,8 @@ M   = min(1, pvpPenalty) × مضاعف حدث القوة
   لمورد يذهب إلى المحفظة مباشرة (مثل تدبير الجلود).
 
 **إنجاز:**
-- أضف `{ id, target, type }` في `js/achievements.js`، ثم اربط المُغذّي في
+- أضف `{ id, target, type }` في `js/achievements.js` **و** `ACHIEVEMENT_RULES` في
+  `server/logic/achievementStats.js`، ثم اربط المُغذّي في
   `main.js`. أنواع المستويات تُغذّى بـ`setProgress` (قيمة مطلقة)، والعدّادات
   التراكمية بـ`updateProgress`.
 

@@ -1,7 +1,6 @@
 "use strict";
 
 const logger = require("../logger");
-const { captureException } = require("../sentry");
 const { sanitizePlayerData } = require("../validation/player");
 
 /**
@@ -99,7 +98,7 @@ setInterval(() => {
 
 const PROFILE_ROUTE_RE = /^\/api\/(?:profile|avatar)\/[^/]+$|^\/api\/avatar\/[^/]+\/report$|^\/api\/players\/[^/]+\/(?:avatar|profile)$|^\/api\/admin\/avatar(?:-reports)?(?:\/[^/]+)?$|^\/admin\/photos$/;
 
-function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, markDirty, BUILDING_DEFS, TICK_MS, claimReward, analytics, achievementRewards, onSessionRevoked, worldClients, allianceMemStore, avatarStore, playerIds }) {
+function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty, BUILDING_DEFS, TICK_MS, claimReward, analytics, achievementRewards, onSessionRevoked, worldClients, allianceMemStore, avatarStore, playerIds }) {
   // 👤 ملف اللاعب العام + صورة البروفايل (server/logic/playerProfile.js)
   const { createProfileRoutes, createAvatarStore, avatarFields } = require("../logic/playerProfile");
   const { verifyToken: _verifyToken, isTokenCurrent: _isTokenCurrent } = require("../network/auth");
@@ -313,9 +312,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             pData.isGuest = !!isGuest;
             // 💎 جواهر الترحيب يمنحها الخادم (كانت تُضاف على العميل في js/main.js)
             pData.gems = WELCOME_GEMS;
-            // 🛡️ savePlayer تُزامن مع MongoDB أيضاً إن كان متصلاً (وليس فقط الذاكرة/SQLite) —
-            // بدونها كانت كلمة المرور تُفقد نهائياً عند أي إعادة نشر إن كانت MONGO_URL مضبوطة
-            // ولم تكن SQLite على قرص دائم.
+            // 🛡️ حفظ فوري في SQLite حتى لا تُفقد كلمة المرور عند إعادة التشغيل.
             await require("../db/databaseHelper").savePlayer(sanitized, pData);
             const token = generateToken(sanitized, 1);
             const refreshTok = generateRefreshToken(sanitized, 1);
@@ -461,9 +458,6 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
         playerRecord.tokenVersion = (playerRecord.tokenVersion || 1) + 1;
         memStore.set(result.username, playerRecord);
         markDirty(result.username);
-        if (databaseHelper.mongoConnected) {
-          await Player.updateOne({ username: result.username }, { $set: { tokenVersion: playerRecord.tokenVersion } });
-        }
       }
       // 🛡️ إبطال الجلسة يشمل الاتصالات الحية: إغلاق مقاعد WebSocket لنفس المستخدم
       // (كانToken الملغى يبقى صالحاً داخل اتصال قائم لأن الفحص عند الاتصال فقط).
@@ -560,9 +554,6 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           player.updatedAt = Date.now();
           memStore.set(username, player);
           markDirty(username);
-          if (databaseHelper.mongoConnected) {
-            await Player.updateOne({ username }, { $set: player }, { upsert: true });
-          }
           const resp = { ...result, saveVersion: player.saveVersion };
           if (requestId) saveIdempotentResult(username, `${actionKind}:${requestId}`, resp);
           res.writeHead(200, { "Content-Type": "application/json" });
@@ -646,9 +637,6 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           player.updatedAt = now;
           memStore.set(username, player);
           markDirty(username);
-          if (databaseHelper.mongoConnected) {
-            await Player.updateOne({ username }, { $set: player }, { upsert: true });
-          }
           recordEconomyEvent({
             username,
             action: "claim_offline",
@@ -720,52 +708,24 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             if (!needsPassword) recForPw._legacyEmpty = false;
           }
         }
-        if (!databaseHelper.mongoConnected) {
-          let data = { ...(memStore.get(username) || getDefaultPlayer(username)) };
-          data.needsPassword = needsPassword;
-          delete data.password;
-          delete data.token;
-          delete data.tokenVersion;
-          delete data._heroAbilityLastUsed;
-          delete data.brDailyRewards;
-          if (data.weapons) {
-            data.weapons = data.weapons.map(w => ({
-              id: w.id,
-              starLevel: w.starLevel || 1,
-              gemLevel: w.gemLevel || 1,
-              level: w.level || 0,
-              upgradeLevel: w.upgradeLevel || 0,
-            }));
-          }
-          res.writeHead(200, { "Content-Type": "application/json" });
-          res.end(JSON.stringify(data));
-          return true;
+        let data = { ...(memStore.get(username) || getDefaultPlayer(username)) };
+        data.needsPassword = needsPassword;
+        delete data.password;
+        delete data.token;
+        delete data.tokenVersion;
+        delete data._heroAbilityLastUsed;
+        delete data.brDailyRewards;
+        if (data.weapons) {
+          data.weapons = data.weapons.map(w => ({
+            id: w.id,
+            starLevel: w.starLevel || 1,
+            gemLevel: w.gemLevel || 1,
+            level: w.level || 0,
+            upgradeLevel: w.upgradeLevel || 0,
+          }));
         }
-        try {
-          let data = await Player.findOne({ username }).lean();
-          if (!data) data = getDefaultPlayer(username);
-          delete data.password;
-          delete data.token;
-          delete data.tokenVersion;
-          delete data._heroAbilityLastUsed;
-          delete data.brDailyRewards;
-          if (data.weapons) {
-            data.weapons = data.weapons.map(w => ({
-              id: w.id,
-              starLevel: w.starLevel || 1,
-              gemLevel: w.gemLevel || 1,
-              level: w.level || 0,
-              upgradeLevel: w.upgradeLevel || 0,
-            }));
-          }
-          res.writeHead(200, { "Content-Type": "application/json" });
-          res.end(JSON.stringify(data));
-        } catch (err) {
-          logger.error({ err: err.message }, "API /api/players/:username GET query failed");
-          captureException(err, { tags: { where: "api.players.get" } });
-          res.writeHead(500, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ error: err.message }));
-        }
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(data));
         return true;
       }
 
@@ -837,68 +797,25 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
               res.end(JSON.stringify({ error: deltaCheck.reason }));
               return;
             }
-            const weaponsCheck = validateWeaponsChange(existing, data);
-            if (!weaponsCheck.ok) {
-              logger.warn({ username, reason: weaponsCheck.reason }, "AntiCheat rejection (weapons)");
-              res.writeHead(409, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: weaponsCheck.reason }));
-              return;
-            }
-            const equipCheck = validateEquippedWeapon(existing, data);
-            if (!equipCheck.ok) {
-              logger.warn({ username, reason: equipCheck.reason }, "AntiCheat rejection (equip)");
-              res.writeHead(409, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: equipCheck.reason }));
-              return;
-            }
-            const progressionCheck = validateProgressionChange(existing, data);
-            if (!progressionCheck.ok) {
-              logger.warn({ username, reason: progressionCheck.reason }, "AntiCheat rejection (progression)");
-              res.writeHead(409, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: progressionCheck.reason }));
-              return;
-            }
-            const oasesCheck = validateOasesChange(existing, data);
-            if (!oasesCheck.ok) {
-              logger.warn({ username, reason: oasesCheck.reason }, "AntiCheat rejection (oases)");
-              res.writeHead(409, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: oasesCheck.reason }));
-              return;
-            }
-            const landsCheck = validateLandsStateChange(existing, data);
-            if (!landsCheck.ok) {
-              logger.warn({ username, reason: landsCheck.reason }, "AntiCheat rejection (landsState)");
-              res.writeHead(409, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: landsCheck.reason }));
-              return;
-            }
-            const heroCheck = validateHeroChange(existing, data);
-            if (!heroCheck.ok) {
-              logger.warn({ username, reason: heroCheck.reason }, "AntiCheat rejection (hero)");
-              res.writeHead(409, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: heroCheck.reason }));
-              return;
-            }
-            const armyCheck = validateArmyChange(existing, data);
-            if (!armyCheck.ok) {
-              logger.warn({ username, reason: armyCheck.reason }, "AntiCheat rejection (army)");
-              res.writeHead(409, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: armyCheck.reason }));
-              return;
-            }
-            const investCheck = validateInvestmentsChange(existing, data);
-            if (!investCheck.ok) {
-              logger.warn({ username, reason: investCheck.reason }, "AntiCheat rejection (investments)");
-              res.writeHead(409, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: investCheck.reason }));
-              return;
-            }
-            const upgResCheck = validateUpgradesAndResearchChange(existing, data);
-            if (!upgResCheck.ok) {
-              logger.warn({ username, reason: upgResCheck.reason }, "AntiCheat rejection (upgrades/research)");
-              res.writeHead(409, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: upgResCheck.reason }));
-              return;
+            const saveChecks = [
+              ["weapons", validateWeaponsChange],
+              ["equip", validateEquippedWeapon],
+              ["progression", validateProgressionChange],
+              ["oases", validateOasesChange],
+              ["landsState", validateLandsStateChange],
+              ["hero", validateHeroChange],
+              ["army", validateArmyChange],
+              ["investments", validateInvestmentsChange],
+              ["upgrades/research", validateUpgradesAndResearchChange],
+            ];
+            for (const [label, check] of saveChecks) {
+              const result = check(existing, data);
+              if (!result.ok) {
+                logger.warn({ username, reason: result.reason }, `AntiCheat rejection (${label})`);
+                res.writeHead(409, { "Content-Type": "application/json" });
+                res.end(JSON.stringify({ error: result.reason }));
+                return;
+              }
             }
             // 📊 تحليل مجهول: انتقال isNewPlayer من true إلى false = أكمل FTUE فعلاً لأول مرة
             if (analytics && existing.isNewPlayer !== false && data.isNewPlayer === false) {
@@ -965,13 +882,6 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             }
             memStore.set(username, merged);
             markDirty(username);
-            if (databaseHelper.mongoConnected) {
-              await Player.updateOne(
-                { username },
-                { $set: merged },
-                { upsert: true }
-              );
-            }
             res.writeHead(200, { "Content-Type": "application/json" });
             res.end(JSON.stringify({ ok: true, ...(gemCheck.clamped > 0 ? { gems: merged.gems } : {}), ...(incomeCheck.clamped.cash ? { cash: merged.cash } : {}), ...(incomeCheck.clamped.gold ? { gold: merged.gold } : {}), ...(matCheck.clamped.scrolls ? { scrolls: merged.scrolls } : {}), ...(invClamped ? { inventory: merged.inventory } : {}), ...(matCheck.clamped.hammers ? { hammers: merged.hammers } : {}), ...(xpCheck.clamped ? { level: merged.level, xp: merged.xp } : {}), saveVersion: merged.saveVersion, updatedAt: merged.updatedAt }));
         } catch (err) {
@@ -1006,9 +916,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       // 🏆 ترتيب موسم الحرب الحالي (نقاط يحسبها الخادم من جولات الأنماط)
       if (sortBy === "season") {
         const key = Math.floor(Date.now() / (30 * 24 * 60 * 60 * 1000));
-        const source = databaseHelper.mongoConnected
-          ? await Player.find({}, { username: 1, warSeason: 1, isGuest: 1, level: 1, profile: 1, avatarV: 1, _id: 0 }).lean().catch(() => [])
-          : Array.from(memStore.values());
+        const source = Array.from(memStore.values());
         const sorted = source
           .filter(rankable)
           .map(p => ({ username: p.username, level: p.level || 1, value: p.warSeason?.key === key ? Math.floor(Number(p.warSeason.points) || 0) : 0, ...avatarFields(p) }))
@@ -1022,9 +930,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
 
       // ⚔️ أبطال أنماط الحرب: أفضل رقم يسجله الخادم (pveModeRewards → modeBests)
       if (sortBy === "horde" || sortBy === "cave" || sortBy === "extraction") {
-        const source = databaseHelper.mongoConnected
-          ? await Player.find({}, { username: 1, modeBests: 1, isGuest: 1, level: 1, profile: 1, avatarV: 1, _id: 0 }).lean().catch(() => [])
-          : Array.from(memStore.values());
+        const source = Array.from(memStore.values());
         const sorted = source
           .filter(rankable)
           .map(p => ({ username: p.username, level: p.level || 1, value: Math.floor(Number(p.modeBests?.[sortBy]) || 0), ...avatarFields(p) }))
@@ -1040,9 +946,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       if (sortBy === "weekly") {
         const nowWeek = Math.floor(Date.now() / (7 * 24 * 3600 * 1000));
         const weeklyValue = (p) => (p.weekKey === nowWeek ? (p.weeklyKills || 0) : 0);
-        const source = databaseHelper.mongoConnected
-          ? await Player.find({}, { username: 1, weeklyKills: 1, weekKey: 1, army_power: 1, isGuest: 1, level: 1, profile: 1, avatarV: 1, _id: 0 }).lean().catch(() => [])
-          : Array.from(memStore.values());
+        const source = Array.from(memStore.values());
         const sorted = source
           .filter(rankable)
           .map(p => ({ username: p.username, level: p.level || 1, weeklyKills: weeklyValue(p), army_power: p.army_power || 0, ...avatarFields(p) }))
@@ -1054,30 +958,13 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       }
 
       const sortField = sortBy === "kills" ? "kills" : sortBy === "level" ? "level" : sortBy === "oases" ? "oases" : "army_power";
-      if (!databaseHelper.mongoConnected) {
-        const sorted = Array.from(memStore.values())
-          .filter(rankable)
-          .sort((a, b) => (b[sortField] || 0) - (a[sortField] || 0))
-          .slice(0, 50)
-          .map(toLeaderboardEntry);
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(sorted));
-        return true;
-      }
-      try {
-        const projection = { username: 1, _id: 0, army_power: 1, cash: 1, kills: 1, level: 1, oases: 1, isGuest: 1, profile: 1, avatarV: 1 };
-        const entries = await Player.find({}, projection)
-          .sort({ [sortField]: -1 })
-          .limit(150)
-          .lean();
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(entries.filter(rankable).slice(0, 50).map(toLeaderboardEntry)));
-      } catch (err) {
-        logger.error({ err: err.message }, "API /api/leaderboard query failed");
-        captureException(err, { tags: { where: "api.leaderboard" } });
-        res.writeHead(500, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: err.message }));
-      }
+      const sorted = Array.from(memStore.values())
+        .filter(rankable)
+        .sort((a, b) => (b[sortField] || 0) - (a[sortField] || 0))
+        .slice(0, 50)
+        .map(toLeaderboardEntry);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(sorted));
       return true;
     }
 
@@ -1113,9 +1000,6 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       const result = claimReward(pData);
       memStore.set(uname, pData);
       markDirty(uname);
-      if (result.claimed && databaseHelper.mongoConnected) {
-        await Player.updateOne({ username: uname }, { $set: pData }, { upsert: true });
-      }
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify(result));
       return true;
@@ -1237,9 +1121,6 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           existing.pushSubscription = subscription;
           memStore.set(username, existing);
           markDirty(username);
-          if (databaseHelper.mongoConnected) {
-            await Player.updateOne({ username }, { $set: { pushSubscription: subscription } }, { upsert: true });
-          }
           res.writeHead(200, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ ok: true }));
         } catch {
@@ -1285,7 +1166,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       const buildInfo = getBuildInfo();
       const healthData = {
         status: "ok",
-        mongo: databaseHelper.mongoConnected ? "connected" : "unavailable",
+        storage: databaseHelper.sqliteAvailable ? "sqlite" : "memory",
         uptime: process.uptime(),
         tickRate: 1000 / TICK_MS,
         build: buildInfo.commit || "unknown",

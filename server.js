@@ -46,11 +46,8 @@ try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (e) { logger.warn({ e
 
 const databaseHelper = require("./server/db/databaseHelper");
 const {
-  memStore, Player, getDefaultPlayer, markDirty,
+  memStore, getDefaultPlayer, markDirty,
 } = databaseHelper;
-// 🛡️ mongoConnected مُصدَّرة كـ getter لأن الاتصال يكتمل بشكل غير متزامن بعد
-// التحميل — فك تفكيكها هنا كان يجمّد قيمتها الأولية (false) للأبد.
-// اقرأها دائماً كـ databaseHelper.mongoConnected مباشرة، وليس كمتغير مُفكَّك.
 
 const {
   computeArmyYardUpgradeCost, computeArmyYardStats,
@@ -367,7 +364,7 @@ function revokeUserWorldSockets(username) {
 }
 const { createApiRoutes } = require("./server/routes/api");
 const handleApiRequest = createApiRoutes({
-  databaseHelper, memStore, Player, getDefaultPlayer, markDirty,
+  databaseHelper, memStore, getDefaultPlayer, markDirty,
   BUILDING_DEFS, TICK_MS, claimReward, analytics, achievementRewards,
   onSessionRevoked: revokeUserWorldSockets,
   worldClients, allianceMemStore, playerIds,

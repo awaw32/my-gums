@@ -82,7 +82,7 @@
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/health` | Server health (JSON: `status`, `mongo`, `rooms`, `uptime`) |
+| GET | `/health` | Server health (JSON: `status`, `storage`, `rooms`, `uptime`) |
 | GET | `/version` | Build ID (`buildId`) |
 | GET | `/api/players` | All players (query `?all=true` for raw) |
 | GET | `/api/players/:username` | Single player data |

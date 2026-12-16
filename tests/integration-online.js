@@ -91,7 +91,6 @@ async function main() {
       JWT_SECRET: "integration-secret-key-test",
       PORT: String(PORT),
       DATA_DIR: DATA_DIR,
-      MONGO_URL: "",
       CORS_ORIGIN: "*"
     },
     stdio: ["pipe", "pipe", "pipe"]

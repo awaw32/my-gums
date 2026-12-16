@@ -2272,7 +2272,7 @@ async function init() {
 
   // تحقق من حالة قاعدة البيانات
   networkManager.checkHealth().then(h => {
-    if (h?.mongo === "connected") {
+    if (h?.storage === "sqlite") {
       if (import.meta.env?.DEV) { console.log("💾 [DB] قاعدة البيانات متصلة ✅"); }
       ui.setDbStatus(true);
     } else {

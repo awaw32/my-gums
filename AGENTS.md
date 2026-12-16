@@ -9,7 +9,7 @@
 
 - **الدومين الرسمي:** `https://d-king.online` و `https://www.d-king.online` (`wss://d-king.online` للـ WebSocket). `www` يحوّل **301** إلى النطاق الأساسي.
 - **الخادم (VPS):** Hostinger `KVM 1` (`1 vCPU`, `4 GB RAM`, Ubuntu 24.04.5 LTS, IP `187.7.25.233`, مضيف `srv2210628.hstgr.cloud`).
-- **التشغيل:** مباشر بدون Docker أو MongoDB؛ `Caddy` كوكيل عكسي مع HTTPS تلقائي يوجّه إلى `localhost:3000` (`Node.js v22`, `PM2` باسم عملية `my-gums`).
+- **التشغيل:** مباشر بدون Docker؛ التخزين SQLite فقط؛ `Caddy` كوكيل عكسي مع HTTPS تلقائي يوجّه إلى `localhost:3000` (`Node.js v22`, `PM2` باسم عملية `my-gums`).
 - **مسار الإنتاج:** `/var/www/my-gums` (ملف `.env` السري موجود على الخادم فقط — **ممنوع** رفعه لـ Git أو حذفه، ويجب أن يحتوي `NODE_ENV=production` و`JWT_SECRET` و`TRUST_PROXY=true`، و`ADMIN_KEY` لفتح صفحة مراجعة الصور المُبلَّغ عنها `/admin/photos`؛ بلاه تبقى الصفحة مغلقة).
 - **قاعدة البيانات:** SQLite محلية (`data/desert-kingdom.db`) بوضع `WAL` + `synchronous=NORMAL` + `busy_timeout=5000` + `foreign_keys=ON` ونسخ احتياطي تلقائي في `data/backups/`.
 - **الضغط:** `gzip`/`brotli` يُنفَّذ داخل Node (`server/network/staticServer.js`) بتخزين مؤقت. **لا تُضف `encode` في Caddy** فوقه — ضغط مزدوج.
@@ -142,5 +142,5 @@ crontab -l | tail -1
 - **فحص الصحة:** `curl -fsS https://d-king.online/health | grep -q '"status":"ok"'`
 - **السجلات بلا توقيت افتراضيًا** — عند إعادة تعريف العملية أضف `--time` (مثال: `pm2 delete my-gums && pm2 start server.js --name my-gums --cwd /var/www/my-gums --update-env --time && pm2 save`).
 - **سبب أعطال إقلاع سابقة:** `JWT_SECRET is REQUIRED in production` عند غياب `.env` — أُصلح بجعل `dotenv` يقرأ من `__dirname`.
-- **النسخ الاحتياطي:** تلقائي عند تشغيل الخادم إلى `data/backups/`، مع سكربتات `scripts/backup-mongo.sh` و`scripts/restore-mongo.sh` و`scripts/setup-auto-backup.sh`.
+- **النسخ الاحتياطي:** تلقائي عند تشغيل الخادم إلى `data/backups/`.
 - **سكربتات مساعدة:** `scripts/health-check.sh` (فحص من الخارج) و`scripts/deploy.sh` (النشر بأمر واحد).

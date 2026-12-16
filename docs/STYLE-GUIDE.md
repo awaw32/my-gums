@@ -11,7 +11,7 @@
 
 ليس:
 - ❌ cartoon بخطوط سوداء بارزة (نمط Clash of Clans)
-- ❌ pixel art (مثل `mockups/characters/index.html` — نموذج قديم مهجور)
+- ❌ pixel art
 - ❌ أيقونات مسطّحة flat/solid
 
 ---
