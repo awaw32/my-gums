@@ -783,15 +783,18 @@ function renderLandsBuildings(ui) {
           ui.showNotification(blockMsg);
           return;
         }
-        if (storyManager && storyManager.canCompleteChapter()) storyManager.completeChapter();
-        if (ui.village.moveToNext()) {
-          ui._landsInitialized = false;
-          ui._initLandsPage();
-          ui._markDirty?.();
-          ui._onSave?.();
-          window._onScreenSave?.(true);
-          ui.showNotification(`🎉 تم الانتقال إلى ${ui.village.currentVillage.name}!`);
-        }
+        // 🏗️ الخادم يخصم تكلفة الانتقال أولًا (villageServer.moveNext)
+        ui._villageAction("move", { villageId: ui.village.currentVillageId }, () => {
+          if (storyManager && storyManager.canCompleteChapter()) storyManager.completeChapter();
+          if (ui.village.moveToNext()) {
+            ui._landsInitialized = false;
+            ui._initLandsPage();
+            ui._markDirty?.();
+            ui._onSave?.();
+            window._onScreenSave?.(true);
+            ui.showNotification(`🎉 تم الانتقال إلى ${ui.village.currentVillage.name}!`);
+          }
+        });
       };
     }
   }
@@ -971,13 +974,11 @@ function openBuildingSheet(ui, id) {
     }
   };
 
-  const doUpgrade = () => {
-    let done = 0;
-    for (let i = 0; i < qty; i++) {
-      if (b.level >= b.maxLevel) break;
-      if (!b.upgrade(ui.economy)) break;
-      done++;
-    }
+  // 🏗️ كل مستوى يطلبه الجوال من الخادم (villageServer.upgrade) الذي يخصم تكلفته،
+  // ثم تُطبق الترقية نفسها هنا. الكمية ×N = N طلبات متتالية.
+  let busy = false;
+  const finishUpgrades = (done) => {
+    busy = false;
     if (done > 0) {
       if (st) st.level = b.level;
       if (ui.village && typeof ui.village.snapshotVillageLevels === "function") {
@@ -999,6 +1000,21 @@ function openBuildingSheet(ui, id) {
         note.classList.toggle("dk-hidden", !note.textContent);
       }
     }
+  };
+  const doUpgrade = () => {
+    if (busy) return;
+    busy = true;
+    let done = 0;
+    const step = (i) => {
+      if (i >= qty || b.level >= b.maxLevel || !b.canUpgrade(ui.economy)) { finishUpgrades(done); return; }
+      ui._villageAction("upgrade", { villageId: b.villageId, buildingId: b.id, toLevel: b.level + 1 }, (msg) => {
+        if (!msg.already) b.upgrade(ui.economy);
+        if (Number(msg.level) > 0 && b.level !== msg.level) b.level = msg.level;
+        done++;
+        step(i + 1);
+      }, () => finishUpgrades(done));
+    };
+    step(0);
   };
 
   document.getElementById("dk-up-btn").addEventListener("click", doUpgrade);

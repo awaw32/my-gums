@@ -4,6 +4,7 @@ import { ITEM_DEFS } from "../inventory.js";
 import { escapeHtml } from "../dom-utils.js";
 import { MODE_GUIDES, EXTRACTION_UPGRADES } from "../mode-progress.js";
 import { showResourceSources, showPowerSources } from "./resource-sources.js";
+import { VILLAGE_FAIL_TEXT } from "../village-sync.js";
 
 export function injectGameplayMethods(GameUI) {
 
@@ -330,15 +331,18 @@ GameUI.prototype._renderLandsBuildings = function() {
     const canMove = this.village.canMoveToNext();
     nextBtn.classList.toggle('hidden', !canMove);
     nextBtn.onclick = () => {
-      const storyManager = window._storyManager;
-      if (storyManager && storyManager.canCompleteChapter()) {
-        storyManager.completeChapter();
-      }
-      if (this.village.moveToNext()) {
-        this._landsInitialized = false;
-        this._initLandsPage();
-        this.showNotification(`🎉 تم الانتقال إلى ${this.village.currentVillage.name}!`);
-      }
+      // 🏗️ الخادم يخصم تكلفة الانتقال أولًا (villageServer.moveNext)
+      this._villageAction("move", { villageId: this.village.currentVillageId }, () => {
+        const storyManager = window._storyManager;
+        if (storyManager && storyManager.canCompleteChapter()) {
+          storyManager.completeChapter();
+        }
+        if (this.village.moveToNext()) {
+          this._landsInitialized = false;
+          this._initLandsPage();
+          this.showNotification(`🎉 تم الانتقال إلى ${this.village.currentVillage.name}!`);
+        }
+      });
     };
   }
   for (const b of this.village.buildings) {
@@ -457,8 +461,14 @@ GameUI.prototype._openLandsUpgradeModal = function(id) {
     upgradeBtn.onclick = null;
     upgradeBtn.onclick = () => {
       if (b.canUpgrade(this.economy)) {
-        b.upgrade(this.economy);
-        st.level = b.level;
+        if (upgradeBtn.disabled) return;
+        upgradeBtn.disabled = true;
+        // 🏗️ الخادم يخصم التكلفة ويرفع المستوى، ثم نطبق نفس الترقية هنا
+        this._villageAction("upgrade", { villageId: b.villageId, buildingId: b.id, toLevel: b.level + 1 }, (msg) => {
+          upgradeBtn.disabled = false;
+          if (!msg.already) b.upgrade(this.economy);
+          if (Number(msg.level) > 0 && b.level !== msg.level) b.level = msg.level;
+          st.level = b.level;
         this._landsToast('تمت الترقية إلى المستوى ' + b.level);
         if (levelEl) levelEl.textContent = 'المستوى ' + b.level;
         const newCost = b.currentUpgradeCost;
@@ -466,8 +476,9 @@ GameUI.prototype._openLandsUpgradeModal = function(id) {
           const icons = { gold: '🪙', cash: '💵', gems: '💎', hammers: '🔨', scrolls: '📜', food: '🌾' };
           return `${icons[res] || '•'} ${amt}`;
         }).join(' + ');
-        if (costEl) costEl.textContent = 'تكلفة الترقية: ' + newCostText;
-        this.updateTopBar();
+          if (costEl) costEl.textContent = 'تكلفة الترقية: ' + newCostText;
+          this.updateTopBar();
+        }, () => { upgradeBtn.disabled = false; });
       } else {
         showResourceSources(this, b.currentUpgradeCost, { title: `ترقية ${b.name}` });
       }
@@ -1872,6 +1883,26 @@ GameUI.prototype.doFight = function(b, card) {
     return;
   }
   const enemyPower = b.currentMonsterPower;
+  // 🏗️ فوز على الحارس: الخادم يخصم تكلفة البناء أولًا، ثم يبدأ البناء هنا
+  if (playerPower >= enemyPower && b.state === "locked" && !b._serverBuildOk) {
+    if (b._buildPending) return;
+    b._buildPending = true;
+    this._villageAction("build", { villageId: b.villageId, buildingId: b.id }, (msg) => {
+      b._buildPending = false;
+      if (msg.already) {
+        // الخادم بناه سابقًا (طلب مكرر): نتبنى حالته بلا دفع مرة ثانية
+        b.state = "ready";
+        b.level = Math.max(1, Number(msg.level) || 1);
+        if (this._landsState?.[b.id]) Object.assign(this._landsState[b.id], { state: "built", level: b.level, unlocked: true });
+        this._renderLandsBuildings?.();
+        return;
+      }
+      b._serverBuildOk = true;
+      this.doFight(b, card);
+    }, () => { b._buildPending = false; });
+    return;
+  }
+  b._serverBuildOk = false;
   const won = b.fight(playerPower, this.economy);
   const refresh = () => {
     this.renderPromotion();
@@ -1905,6 +1936,18 @@ GameUI.prototype.showFloatingText = function(parent, text, color) {
   el.style.color = color;
   parent.appendChild(el);
   setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 1500);
+};
+
+
+/** 🏗️ طلب مبنى إلى الخادم مع رسالة واضحة عند الرفض (js/village-sync.js) */
+GameUI.prototype._villageAction = function(action, payload, onOk, onFail) {
+  const sync = window._villageSync;
+  if (!sync) { onOk({ ok: true, offlineDev: true }); return; }
+  sync.request(action, payload, onOk, (reason) => {
+    const text = VILLAGE_FAIL_TEXT[reason] || `تعذّر: ${reason}`;
+    this.showNotification(text);
+    onFail?.(reason);
+  });
 };
 
 }

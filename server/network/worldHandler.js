@@ -61,6 +61,7 @@ const { createVoiceRooms } = require("../logic/voiceSignal");
 const { startResearch, finishResearchNow, settleResearch, researchState } = require("../db/research");
 const { rollKillDrops, claimFirstStep } = require("../logic/serverGems");
 const { claimChapter, claimChoice } = require("../logic/storyRewards");
+const villageServer = require("../logic/villageServer");
 
 function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null, allianceHelp = null, modeKills = null }) {
 
@@ -1448,6 +1449,26 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const r = claimFirstStep(pData, typeof msg.id === "string" ? msg.id.slice(0, 12) : "");
         if (r.ok) { memStore.set(username, pData); markDirty(username); recordEconomyEvent({ username, action: "first_step", deltas: r.granted, requestId: null }); }
         if (ws.readyState === 1) ws.send(JSON.stringify({ type: "first_step_claim_response", ...r }));
+      } else if (msg.type === "village_action" && username) {
+        // 🏗️ بناء/ترقية مباني القرية والانتقال: الخادم يخصم التكلفة ويرفع المستوى
+        const pData = memStore.get(username);
+        const action = String(msg.action || "");
+        const vid = String(msg.villageId || "").slice(0, 30);
+        const bid = String(msg.buildingId || "").slice(0, 10);
+        let r;
+        if (action === "build") r = villageServer.build(pData, vid, bid);
+        else if (action === "upgrade") r = villageServer.upgrade(pData, vid, bid, msg.toLevel);
+        else if (action === "move") r = villageServer.moveNext(pData, vid);
+        else r = { ok: false, reason: "bad_action" };
+        if (r.ok && !r.already) {
+          villageServer.enforceSave(pData);
+          memStore.set(username, pData); markDirty(username);
+          const deltas = {};
+          for (const [k, v] of Object.entries(r.paid || {})) deltas[k] = -v;
+          recordEconomyEvent({ username, action: `village_${action}`, deltas, requestId: null });
+        }
+        const reqId = typeof msg.reqId === "string" ? msg.reqId.slice(0, 24) : undefined;
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: "village_action_response", action, reqId, ...r }));
       } else if ((msg.type === "story_claim" || msg.type === "story_choice") && username) {
         // 📖 مكافآت القصة من الخادم: مرة لكل فصل ولكل مشهد، وبشرط مستوى الفصل
         const pData = memStore.get(username);

@@ -1,4 +1,4 @@
-import { STORY_CHAPTERS, STORY_REWARDS } from "../js/story.js";
+import { STORY_CHAPTERS, STORY_REWARDS, STORY_VILLAGES } from "../js/story.js";
 
 // ما يمنحه الخادم فقط (اللقب والدفاع وقوة التحالف تبقى على الجهاز)
 export const SERVER_KEYS = ["cash", "gold", "gems", "scrolls", "hammers", "food", "water", "xp", "unitLevels", "trainingLevel", "knowledgeLevel"];
@@ -25,5 +25,14 @@ export async function buildStoryRewardsData() {
       choices,
     };
   });
-  return { chapters };
+  // 🏗️ تكاليف مباني القرى (server/logic/villageServer.js)
+  const villages = STORY_VILLAGES.map((v) => ({
+    id: v.id,
+    levelRequired: v.levelRequired || 1,
+    moveCost: { ...(v.moveCost || {}) },
+    buildings: v.buildings.map((b) => ({
+      id: b.id, cost: { ...(b.cost || {}) }, upgradeCost: { ...(b.upgradeCost || {}) }, maxLevel: b.maxLevel || 1,
+    })),
+  }));
+  return { chapters, villages };
 }
