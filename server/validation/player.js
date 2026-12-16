@@ -305,7 +305,7 @@ const OASIS_CAPTURE_DATA = {
   4: { status: "hostile", capturePower: 70000, cost: 3000, water: 80, income: 60 },
   5: { status: "hostile", capturePower: 160000, cost: 8000, water: 100, income: 100 },
   6: { status: "hostile", capturePower: 350000, cost: 25000, water: 150, income: 250 },
-  7: { status: "hostile", capturePower: 750000, cost: 80000, water: 200, income: 600 },
+  7: { status: "hostile", capturePower: 600000, cost: 80000, water: 200, income: 600 },
   8: { status: "hostile", capturePower: 1200000, cost: 200000, water: 300, income: 1200 },
 };
 

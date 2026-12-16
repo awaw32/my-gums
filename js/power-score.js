@@ -147,8 +147,8 @@ export const CHAPTER_POWER_TARGETS = Object.freeze({
   1: 5700,
   2: 20000,
   3: 90000,
-  4: 300000,
-  5: 750000,
+  4: 240000,
+  5: 450000,
 });
 
 export default {
