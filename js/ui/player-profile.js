@@ -12,6 +12,7 @@
  */
 import { formatNumber, formatCompact } from "../economy.js";
 import { networkManager } from "../network-manager.js";
+import { avatarArtSrc } from "./art-icons.js";
 
 // مطابقة لـ AVATAR_EMOJIS في server/logic/playerProfile.js (اختبار تطابق)
 export const AVATAR_OPTIONS = {
@@ -44,6 +45,12 @@ export const PROFILE_ART = {
   hero: ART + "profile_hero.webp",
 };
 
+/** أيقونة صغيرة لزر الجنس من رسومات الصور الرمزية */
+function genderIcon(g) {
+  const src = avatarArtSrc(g === "female" ? "🧕" : "🧔");
+  return src ? `<img class="pp-g-ico" src="${src}" alt="" draggable="false">` : (g === "female" ? "🧕" : "🧔");
+}
+
 /** صورة افتراضية لمن لم يرفع صورة ولم يختر رمزًا: محارب بدوي أو امرأة بحجاب */
 export function defaultAvatarSrc(gender) {
   return gender === "female" ? PROFILE_ART.avatarFemale : PROFILE_ART.avatarMale;
@@ -69,6 +76,11 @@ export function avatarMarkup(p, { cls = "pp-av", fallback = "" } = {}) {
     return `<span class="${cls} has-photo is-default"><img src="${defaultAvatarSrc(p?.gender)}" alt="" loading="lazy"></span>`;
   }
   const emoji = esc(p?.avatarEmoji || fallback);
+  // 🎨 الرمز المختار له رسمة بطابع اللعبة (لوحة 16 ديسمبر) بدل الإيموجي
+  const art = avatarArtSrc(p?.avatarEmoji || fallback);
+  if (!url && art) {
+    return `<span class="${cls} has-photo is-art"><img src="${art}" alt="${emoji}" loading="lazy" decoding="async"></span>`;
+  }
   if (url) {
     return `<span class="${cls} has-photo"><img src="${esc(url)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.remove('has-photo');this.replaceWith(document.createTextNode('${emoji}'))"></span>`;
   }
@@ -119,6 +131,9 @@ export function paintTopAvatar() {
   if (url) {
     el.classList.add("has-photo");
     el.innerHTML = `<img src="${esc(url)}" alt="">`;
+  } else if (avatarArtSrc(prefs.avatar)) {
+    el.classList.add("has-photo");
+    el.innerHTML = `<img src="${avatarArtSrc(prefs.avatar)}" alt="">`;
   } else {
     el.classList.remove("has-photo");
     el.textContent = prefs.avatar;
@@ -246,7 +261,10 @@ function renderProfile(ui, p, { isSelf, loading, powerHtml }) {
   const total = defs.length || unlocked.length;
   const pct = total ? Math.round((unlocked.length / total) * 100) : 0;
   const photo = avatarUrl(p.username, p.avatarV);
-  const emoji = p.avatarEmoji ? esc(p.avatarEmoji) : `<img class="pp-hero-default" src="${defaultAvatarSrc(p.gender)}" alt="">`;
+  const heroArt = avatarArtSrc(p.avatarEmoji);
+  const emoji = heroArt
+    ? `<img class="pp-hero-default" src="${heroArt}" alt="">`
+    : p.avatarEmoji ? esc(p.avatarEmoji) : `<img class="pp-hero-default" src="${defaultAvatarSrc(p.gender)}" alt="">`;
 
   const badges = unlocked.length
     ? unlocked.slice(-12).reverse().map((a) => `
@@ -505,12 +523,12 @@ function openEditSheet(ui, onSaved) {
         </div>
         <div class="pp-edit-sec">الجنس</div>
         <div class="pp-seg">
-          <button type="button" data-g="male" class="${draft.gender === "male" ? "on" : ""}">🧔 ذكر</button>
-          <button type="button" data-g="female" class="${draft.gender === "female" ? "on" : ""}">🧕 أنثى</button>
+          <button type="button" data-g="male" class="${draft.gender === "male" ? "on" : ""}">${genderIcon("male")} ذكر</button>
+          <button type="button" data-g="female" class="${draft.gender === "female" ? "on" : ""}">${genderIcon("female")} أنثى</button>
         </div>
         <div class="pp-edit-sec">الصورة الرمزية <small>(تظهر إن لم ترفع صورة)</small></div>
         <div class="pp-emojis">
-          ${opts.map((a) => `<button type="button" data-av="${a}" class="${a === draft.avatar ? "on" : ""}">${a}</button>`).join("")}
+          ${opts.map((a) => `<button type="button" data-av="${a}" class="${a === draft.avatar ? "on" : ""}">${avatarArtSrc(a) ? `<img class="pp-av-pick" src="${avatarArtSrc(a)}" alt="${a}" draggable="false">` : a}</button>`).join("")}
         </div>
         <div class="pp-edit-sec">النبذة</div>
         <input class="pp-bio-input" type="text" maxlength="${BIO_MAX}" placeholder="جملة قصيرة تعرّف بك" value="${esc(draft.bio)}">

@@ -21,7 +21,7 @@ import { weaponTier, weaponTierName } from "../combat/weapon-art.js";
 import { WEAPON_COMBAT_STATS } from "../combat-engine.js";
 import { computeLandsGuide } from "./lands-guide.js";
 import { computeToday } from "./today-panel.js";
-import { MENU_ICON_IMG } from "./art-icons.js";
+import { MENU_ICON_IMG, BANNER_IMG } from "./art-icons.js";
 import { needAttr, setNeed } from "./resource-sources.js";
 import { SOLDIER_ROLES, UNIT_UNLOCKS, sanitizeFormation } from "../army.js";
 import { mountAvatarProfile, closeProfileModal } from "./player-profile.js";
@@ -1674,6 +1674,7 @@ export function injectDesertKingdomUI(GameUI) {
     // ↩️ شاشات القائمة (المهام، السوق، الدليل...) لم يكن لها زر رجوع في رأسها
     if (NAV_SCREENS.has(name)) this._lastNavScreen = name;
     updatePageHead(this, name);
+    mountPageBanner(this, name);
     if (name === "territories") {
       renderChatStrip(this);
       requestAnimationFrame(() => layoutLandsCanvas());
@@ -1734,6 +1735,31 @@ const PAGE_TITLES = {
   settings: "الإعدادات", market: "السوق", cosmetics_shop: "متجر المظاهر", progression_guide: "دليل التقدم",
   challenges: "التحديات",
 };
+
+/**
+ * 🖼️ لافتة مرسومة أعلى الصفحات التي لا رسمة لها (لوحة 16 ديسمبر، BANNER_IMG)،
+ * وحركة دخول خفيفة لكل صفحة بدل ظهورها فجأة. اللافتة شقيقة لعنصر الشاشة داخل
+ * #screen-content فلا يمحوها إعادة رسم الشاشة نفسها.
+ */
+function mountPageBanner(ui, name) {
+  const content = ui.els?.content;
+  if (!content) return;
+  content.querySelector(":scope > .dk-page-banner")?.remove();
+  const root = content.firstElementChild;
+  if (!root) return;
+  if (name !== "territories") {
+    root.classList.remove("dk-enter");
+    void root.offsetWidth; // إعادة تشغيل الحركة عند كل انتقال
+    root.classList.add("dk-enter");
+  }
+  const src = BANNER_IMG[name];
+  if (!src || root.querySelector(".s10-hero")) return;
+  const banner = document.createElement("div");
+  banner.className = "dk-page-banner dk-enter";
+  banner.setAttribute("aria-hidden", "true");
+  banner.style.backgroundImage = `url('${src}')`;
+  content.insertBefore(banner, root);
+}
 
 function updatePageHead(ui, name) {
   let head = document.getElementById("dk-page-head");

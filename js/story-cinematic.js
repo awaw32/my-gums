@@ -10,6 +10,7 @@ export const CINEMATIC_INTRO = {
     {
       duration: 4000,
       text: "في زمنٍ بعيد... كانت الصحراء تحكمها ممالك عظيمة",
+      art: "intro1",
       icon: "🏜️",
       bg: "linear-gradient(135deg, #0a0a2a 0%, #1a1a4a 50%, #2a2a6a 100%)",
       effect: "stars"
@@ -17,6 +18,7 @@ export const CINEMATIC_INTRO = {
     {
       duration: 4000,
       text: "لكن الزمن جرف كل شيء تحت الرمال... ونسي الناس أسماء الملوك",
+      art: "intro2",
       icon: "💨",
       bg: "linear-gradient(135deg, #2a1a0a 0%, #4a2a0a 50%, #6a3a0a 100%)",
       effect: "sand"
@@ -24,6 +26,7 @@ export const CINEMATIC_INTRO = {
     {
       duration: 4000,
       text: "حتى جاء أنت... فلاح بسيط لا يملك شيئاً",
+      art: "intro3",
       icon: "‍🌾",
       bg: "linear-gradient(135deg, #1a0a00 0%, #3a1a00 50%, #5a2a00 100%)",
       effect: "dust"
@@ -31,6 +34,7 @@ export const CINEMATIC_INTRO = {
     {
       duration: 4000,
       text: "لكن في عينيك... كانت نار الملوك القدماء ",
+      art: "intro4",
       icon: "👑",
       bg: "linear-gradient(135deg, #4a0000 0%, #8a0000 50%, #cc0000 100%)",
       effect: "fire"
@@ -38,6 +42,7 @@ export const CINEMATIC_INTRO = {
     {
       duration: 5000,
       text: "هذه قصتك... قصة ملك الصحراء",
+      art: "title",
       icon: "⚔️",
       bg: "linear-gradient(135deg, #1a002a 0%, #3a004a 50%, #6a008a 100%)",
       effect: "crown",
@@ -153,36 +158,42 @@ export const STORY_DIALOGUES_EPILOGUE = {
 
 export const VICTORY_MESSAGES = {
   wadi: {
+    art: "win_wadi",
     title: "🎉 نجوت من الواحة!",
     text: "هزمت ذئب الواحة! الواحة الآن ملكك. لكن هذه مجرد البداية...",
     icon: "🎉",
     effect: "confetti"
   },
   palace_ruins: {
+    art: "win_palace_ruins",
     title: "🏛️ اكتشفت أسرار القصر!",
     text: "ساحر الرمال سقط! كنوز الحضارة القديمة أصبحت ملكك!",
     icon: "🏆",
     effect: "confetti"
   },
   mountain: {
+    art: "win_mountain",
     title: "🏰 صمدت قلعة الجبل!",
     text: "التنين الأسطوري هُزم! اسمك يُكتب في تاريخ الجبال!",
     icon: "🏆",
     effect: "confetti"
   },
   plains: {
+    art: "win_plains",
     title: "⚔️ سيطرت على السهول!",
     text: "جيش الغزاة انهار! أنت الآن أقوى قوة في الصحراء!",
     icon: "🏆",
     effect: "confetti"
   },
   throne: {
+    art: "win_throne",
     title: "👑 ملك الصحراء!",
     text: "صقر الصحراء سقط! العرش ملكك! اسمك سيُخلد للأبد في تاريخ الصحراء!",
     icon: "👑",
     effect: "fireworks"
   },
   epilogue: {
+    art: "win_epilogue",
     title: "👑 السلطان الأعظم!",
     text: "اكتملت قصتك! من فلاح فقير إلى سلطان أعظم للصحراء. اسمك خالد للأبد!",
     icon: "🌟",
@@ -202,6 +213,16 @@ export const STORY_EFFECTS = {
   stars: { type: "particles", color: "#ffffff", count: 40, duration: 2000 },
   dust: { type: "particles", color: "#8b7355", count: 15, duration: 1000 }
 };
+
+/**
+ * 🖼️ لوحة القصة المرسومة خلف الحوار (assets/images/story عبر STORY_ART):
+ * بداية كل فصل = لوحة منطقته، ليلة الذئاب = night_wolves، حوار الشيخ = الواحة المحترقة.
+ */
+export function dialogueArtKey(villageId, sceneType) {
+  if (sceneType === "ftueSheikh") return "ftue";
+  if (sceneType === "danger") return "night_wolves";
+  return STORY_DIALOGUES[villageId] ? villageId : null;
+}
 
 export function getStoryDialogue(villageId, sceneType) {
   const village = STORY_DIALOGUES[villageId];

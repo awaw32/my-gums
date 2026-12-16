@@ -605,7 +605,16 @@ export function injectEntitiesMethods(WorldMap) {
     ctx.ellipse(0, 12, 16, 5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if (useSprites) {
+    // 🎞️ لوحة حركة قاطع الطريق (مشي/ضربة/تألم) من لوحة صاحب المشروع، ثم البدائل القديمة
+    ctx.save();
+    const pose = this._poseFor(b, 14, "bandit-br");
+    applyPose(ctx, pose, 14);
+    const drewSheet = this._drawMapSprite?.(ctx, "bandit-br", 42, 14, pose.flash, b);
+    ctx.restore();
+
+    if (drewSheet) {
+      // رُسم من اللوحة
+    } else if (useSprites) {
       const animState = this._getAnimState(b, false);
       spriteFactory.draw(ctx, "bandit", 0, 0, "S", animState, this._spriteFrame, 1, b.facing < 0);
     } else {

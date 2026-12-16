@@ -4,7 +4,16 @@
  * محرك السينماتيك والحوارات الدرامية
  */
 
-import { CINEMATIC_INTRO, VICTORY_MESSAGES, STORY_EFFECTS, getStoryDialogue } from './story-cinematic.js';
+import { CINEMATIC_INTRO, VICTORY_MESSAGES, STORY_EFFECTS, getStoryDialogue, dialogueArtKey } from './story-cinematic.js';
+import { STORY_ART, SPEAKER_ART } from './ui/art-icons.js';
+
+/** 🖼️ لوحة قصة مرسومة بإطار ذهبي (أو "" إن لم توجد) */
+function storyPanel(key, extra = "") {
+  const src = key && STORY_ART[key];
+  if (!src) return "";
+  return `<div class="cin-panel${extra ? " " + extra : ""}"><img src="${src}" alt="" draggable="false"></div>`;
+}
+
 
 export class CinematicEngine {
   constructor(container) {
@@ -35,7 +44,7 @@ export class CinematicEngine {
    */
   async playFTUEBlackScreen(text) {
     this.isPlaying = true;
-    await this._showScene({ duration: 3500, text, icon: "🔥", bg: "#000000", effect: "dark" });
+    await this._showScene({ duration: 3500, text, icon: "🔥", art: "ftue", bg: "#000000", effect: "dark" });
     await this._wait(3500);
     await this._fadeOut(600);
     this.isPlaying = false;
@@ -46,8 +55,9 @@ export class CinematicEngine {
     if (dialogues.length === 0) return;
 
     this.isPlaying = true;
+    const art = dialogueArtKey(villageId, sceneType);
     for (const line of dialogues) {
-      await this._showDialogue(line);
+      await this._showDialogue(line, art);
       await this._wait(Math.max(2500, line.text.length * 50));
       await this._fadeOutDialogue(300);
     }
@@ -76,11 +86,17 @@ export class CinematicEngine {
       overlay.style.cssText = `
         position: fixed; inset: 0; z-index: 10001;
         display: flex; flex-direction: column; align-items: center; justify-content: center;
-        background: ${scene.bg || "linear-gradient(135deg, #0a0a2a 0%, #1a1a4a 50%, #2a2a6a 100%)"};
+        background: ${scene.art && STORY_ART[scene.art] ? "radial-gradient(circle at 50% 40%, #3a2210 0%, #120802 75%)" : (scene.bg || "linear-gradient(135deg, #0a0a2a 0%, #1a1a4a 50%, #2a2a6a 100%)")};
         opacity: 0; transition: opacity 0.8s ease;
         font-family: 'Cairo', sans-serif;
       `;
-      const icon = scene.isTitle ? `
+      const panel = storyPanel(scene.art, scene.isTitle ? "cin-panel-title" : "");
+      const icon = panel ? `
+        ${panel}
+        ${scene.isTitle
+          ? `<h1 class="cin-title">${scene.text}</h1>`
+          : `<p class="cin-caption">${scene.text}</p>`}
+      ` : scene.isTitle ? `
         <div style="font-size: 5em; margin-bottom: 20px; animation: cinematic-float 2s ease-in-out infinite;">${scene.icon}</div>
         <h1 style="color: #ffd700; font-size: 2.2em; text-shadow: 0 0 30px rgba(255,215,0,0.5); margin: 0;">${scene.text}</h1>
       ` : `
@@ -96,7 +112,7 @@ export class CinematicEngine {
     });
   }
 
-  _showDialogue(line) {
+  _showDialogue(line, artKey = null) {
     return new Promise((resolve) => {
       this._removeOverlay();
       const overlay = document.createElement("div");
@@ -107,7 +123,9 @@ export class CinematicEngine {
         background: rgba(0,0,0,0.7); opacity: 0; transition: opacity 0.3s ease;
         font-family: 'Cairo', sans-serif; padding-bottom: 60px;
       `;
+      const face = SPEAKER_ART[line.speaker];
       overlay.innerHTML = `
+        ${storyPanel(artKey, "cin-panel-dialogue")}
         <div class="dialogue-box" style="
           background: linear-gradient(135deg, #1a1a2e 0%, #2a2a4e 100%);
           border: 2px solid #ffd700; border-radius: 16px;
@@ -116,7 +134,7 @@ export class CinematicEngine {
           transform: translateY(20px); transition: transform 0.3s ease;
         ">
           <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 15px;">
-            <span style="font-size: 2.5em;">${line.icon}</span>
+            ${face ? `<img class="cin-face" src="${face}" alt="">` : `<span style="font-size: 2.5em;">${line.icon}</span>`}
             <span style="color: #ffd700; font-size: 1.2em; font-weight: bold;">${line.speaker}</span>
           </div>
           <p style="color: #e4e4e4; font-size: 1.1em; line-height: 1.8; margin: 0;">${line.text}</p>
@@ -152,7 +170,7 @@ export class CinematicEngine {
         font-family: 'Cairo', sans-serif;
       `;
       overlay.innerHTML = `
-        <div style="font-size: 5em; margin-bottom: 20px; animation: cinematic-float 2s ease-in-out infinite;">${msg.icon}</div>
+        ${storyPanel(msg.art, "cin-panel-win") || `<div style="font-size: 5em; margin-bottom: 20px; animation: cinematic-float 2s ease-in-out infinite;">${msg.icon}</div>`}
         <h1 style="color: #ffd700; font-size: 2em; text-shadow: 0 0 30px rgba(255,215,0,0.5); margin: 0;">${msg.title}</h1>
         <p style="color: #e4e4e4; font-size: 1.2em; text-align: center; max-width: 500px; margin-top: 15px; line-height: 1.6;">${msg.text}</p>
       `;
