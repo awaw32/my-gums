@@ -532,17 +532,30 @@ export class WorldMap {
    * ونوسّع الهدف عند التصغير كي يبقى بحجم إصبع (~44px) على الشاشة.
    */
   findOtherPlayerAt(wx, wy) {
+    return WorldMap.prototype.findOtherPlayerHit.call(this, wx, wy)?.player || null;
+  }
+
+  /**
+   * مثل findOtherPlayerAt مع بُعد اللمسة عنه، ليقارن onTap بينه وبين وحش قريب.
+   * لمس أحد جنوده يختار اللاعب نفسه: جيشه يمشي خلفه ويغطي مساحة أكبر من قائده،
+   * وكان لمسه يحرّك جيشك إلى هناك بدل أن يفتح بطاقة صاحبه.
+   * @returns {{player: object, dist: number} | null}
+   */
+  findOtherPlayerHit(wx, wy) {
     const zoom = this.engine?.camera?.zoom || 1;
-    let closest = null;
-    let minDist = Math.max(56, 44 / zoom);
+    const leaderReach = Math.max(56, 44 / zoom);
+    const troopReach = Math.max(30, 36 / zoom);
+    let best = null;
     for (const [, p] of this.otherPlayers) {
       const d = Math.min(Math.hypot(p.x - wx, p.y - wy), Math.hypot(p.x - wx, p.y - 22 - wy));
-      if (d < minDist) {
-        minDist = d;
-        closest = p;
+      if (d < leaderReach && (!best || d < best.dist)) best = { player: p, dist: d };
+      for (const t of p._troops || []) {
+        if (!Number.isFinite(t?.x) || !Number.isFinite(t?.y)) continue;
+        const td = Math.min(Math.hypot(t.x - wx, t.y - wy), Math.hypot(t.x - wx, t.y - 12 - wy));
+        if (td < troopReach && (!best || td < best.dist)) best = { player: p, dist: td };
       }
     }
-    return closest;
+    return best;
   }
 
   resolvePvP(target, iWon, serverResult = null) {

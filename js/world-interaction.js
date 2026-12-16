@@ -114,14 +114,18 @@ export function injectInteractionMethods(WorldMap) {
       return;
     }
 
+    // 👆 لاعب يقاتل وحشًا يقف ملاصقًا له، فكانت لمسته تذهب للوحش دائمًا ولا تظهر
+    // بطاقة اللاعب: الأقرب إلى الإصبع هو المقصود
     const monster = this.findMonsterAt(wx, wy);
-    if (monster && monster.alive) {
+    const playerHit = this.findOtherPlayerHit ? this.findOtherPlayerHit(wx, wy) : null;
+    const playerCloser = playerHit && (!monster || playerHit.dist < Math.hypot(monster.x - wx, monster.y - wy));
+    if (monster && monster.alive && !playerCloser) {
       this.engageMonster(monster);
       this._hidePvPMenu();
       return;
     }
 
-    const otherPlayer = this.findOtherPlayerAt(wx, wy);
+    const otherPlayer = playerHit ? playerHit.player : this.findOtherPlayerAt(wx, wy);
     if (otherPlayer) {
       if (this._pvpFledTarget && this._pvpFledTarget.username === otherPlayer.username) {
         this._hidePvPMenu();

@@ -569,6 +569,8 @@
   color: #2B1D0E !important;
 }
 .player-item:last-child { border-bottom: none; }
+.player-item-tap { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.player-item-tap:active { background: rgba(200, 162, 90, 0.25); }
 .player-item-name {
   font-weight: 700;
   color: #2B1D0E !important;

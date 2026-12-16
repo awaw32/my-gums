@@ -548,6 +548,15 @@ export class GameUI {
         if (data && data.text) this.notifier.show(data.text);
       });
     }
+    // 👆 لمس لاعب في القائمة يفتح بطاقته (هجوم · صديق · فريق · مراسلة). مستمع
+    // واحد على القائمة لأن صفوفها تُبنى من جديد مع كل تحديث للاعبين
+    this._playerListEl?.addEventListener("click", (e) => {
+      const row = e.target.closest?.(".player-item[data-name]");
+      if (!row || !this.world?.openPlayerCardByName) return;
+      const name = row.dataset.name;
+      const info = (this._lastPlayerList || []).find(p => p && p.username === name);
+      this.world.openPlayerCardByName(name, info);
+    });
     if (this.world) {
       this.world._onSelfStatsChanged = () => {
         this.updatePlayerPanel(this._lastPlayerList);
@@ -641,6 +650,16 @@ export class GameUI {
     if (!this._playerListEl) return;
     const filtered = players.filter(p => p && p.username !== this.world?.username);
     this._playerCountEl.textContent = filtered.length + 1;
+    // لا نعيد البناء إن لم يتغير شيء: إعادة البناء بين لمس الصف ورفع الإصبع
+    // تُضيّع النقرة (القائمة تصل عدة مرات في الثانية)
+    const w = this.world, am = w?._activeMode;
+    const key = JSON.stringify([
+      w?.username, this.economy?.power || 0, am?.modeName, am?._extractionKills, am?._totalDeposited,
+      w?.sessionStats?.kills, w?.sessionStats?.coinsEarned,
+      filtered.map(p => [p.username, p.kills || 0, p.coinsEarned || 0, p.army_power || 0]),
+    ]);
+    if (key === this._playerListKey && this._playerListEl.childElementCount) return;
+    this._playerListKey = key;
     this._playerListEl.innerHTML = "";
     if (this.world) {
       const myItem = document.createElement("div");
@@ -670,7 +689,9 @@ export class GameUI {
     }
     for (const p of filtered) {
       const item = document.createElement("div");
-      item.className = "player-item";
+      item.className = "player-item player-item-tap";
+      item.dataset.name = p.username || "";
+      item.setAttribute("role", "button");
       const nameEl = document.createElement("div");
       nameEl.className = "player-item-name";
       nameEl.title = p.username || "";

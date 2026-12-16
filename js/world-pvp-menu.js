@@ -12,6 +12,7 @@ export function injectPvPMenuMethods(WorldMap) {
    */
   WorldMap.prototype._pvpBlockReason = function (target) {
     if (this._pvpDisabled) return "❌ الهجوم معطّل في هذا النمط";
+    if (target?._offMap) return "📍 ليس على خريطتك الآن";
     if (this._pvpProtectionTimer > 0) {
       const secs = Math.ceil(this._pvpProtectionTimer);
       return `🛡️ أنت محمي لمدة ${secs}ث — لا هجوم الآن`;
@@ -61,6 +62,25 @@ export function injectPvPMenuMethods(WorldMap) {
     }
     // حتى حيث الهجوم معطّل تُفتح البطاقة (إضافة صديق/الملف) وزر الهجوم معطّل فيها
     showPvPMenu(this, otherPlayer);
+  };
+
+  /**
+   * 👥 لمس اسم في قائمة «المتصلون» يفتح بطاقته (كانت الصفوف لا تستجيب للمس).
+   * إن لم يكن على خريطتك الآن تُفتح البطاقة نفسها وزر الهجوم معطّل.
+   * @param {string} name
+   * @param {object} [info] صف القائمة (قوة، قتلات) لمن ليس على الخريطة
+   */
+  WorldMap.prototype.openPlayerCardByName = function (name, info) {
+    if (!name || name === this.username) return;
+    const live = this.otherPlayers?.get(name);
+    if (live) { this._showPvPMenu(live); return; }
+    showPvPMenu(this, {
+      username: name,
+      army_power: info?.army_power || 0,
+      kills: info?.kills || 0,
+      level: info?.level,
+      _offMap: true,
+    });
   };
 
   WorldMap.prototype._hidePvPMenu = function () {
