@@ -13,6 +13,8 @@ import { GameArmy, sanitizeFormation } from "./army.js";
 import { GameUI } from "./ui.js";
 import { WorldMap } from "./world.js";
 import { spawnLevelUp, spawnGoldBurst, spawnXpGain } from "./particles.js";
+import { applyPerf, watchFrameRate } from "./perf-mode.js";
+import { captureInviteFromUrl, pendingInvite, clearInvite } from "./share.js";
 import { celebrate } from "./celebrations.js";
 import { AssetManager } from "./asset-manager.js";
 import { AudioManager } from "./audio.js";
@@ -75,11 +77,15 @@ function sanitizePassword(pw) {
 async function tryLogin(username, password, isGuest = false, mode = null) {
   try {
     const payload = { username, password, isGuest };
+    // 👥 رابط دعوة صديق (يُستخدم عند إنشاء الحساب فقط)
+    const invite = pendingInvite();
+    if (invite) payload.invite = invite;
     // mode: "login" | "register" — يمنع إنشاء حساب صامت عند خطأ إملائي في الاسم
     if (mode) payload.mode = mode;
     const data = await networkManager.post('/api/auth/login', payload, { timeout: 8000 });
     networkManager.setAccessToken(data.token);
     localStorage.removeItem("player_token");
+    if (data.isNew) clearInvite();
     return { ok: true, isNew: !!data.isNew, username: data.username };
   } catch (err) {
     if (err?.name === 'AbortError') return { ok: false, error: 'تعذر الاتصال بالخادم', status: 0 };
@@ -88,6 +94,7 @@ async function tryLogin(username, password, isGuest = false, mode = null) {
 }
 
 async function getOrPromptUsername() {
+  captureInviteFromUrl();
   localStorage.removeItem("player_token");
   window.dkLogout = async () => {
     try { await networkManager.post('/api/auth/logout', {}, { timeout: 4000 }); } catch { /* ignore */ }
@@ -272,6 +279,7 @@ async function loadFromDatabase(economy, army, village, username) {
   if (!data) return;
   window._playerSaveVersion = data.saveVersion || 0;
   window._needsPassword = !!data.needsPassword;
+  window._invites = data.invites && typeof data.invites === "object" ? data.invites : { n: 0, rewarded: 0 };
   const srvNum = (v, dflt = 0) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : dflt; };
   try {
     if (data && data.cash !== undefined) {
@@ -379,8 +387,47 @@ async function loadFromDatabase(economy, army, village, username) {
 function showLoadingError() {
   const loadingPct = document.getElementById("loading-pct");
   const loadingError = document.getElementById("loading-error");
-  if (loadingPct) loadingPct.textContent = "❌ فشل";
+  if (loadingPct) loadingPct.textContent = "";
+  stopLoadingTips();
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    const t = document.getElementById("loading-error-title");
+    const d = document.getElementById("loading-error-desc");
+    if (t) t.textContent = "📡 لا يوجد اتصال بالإنترنت";
+    if (d) d.textContent = "تأكد من الشبكة ثم اضغط «حاول مجددًا». تقدّمك محفوظ على الخادم.";
+  }
   if (loadingError) loadingError.classList.remove("hidden");
+}
+
+// 💡 نصائح شاشة التحميل: تتبدل كل 3.5 ثانية
+const LOADING_TIPS = [
+  "💡 كل مبنى في قريتك يحرسه وحش: ارفع قوتك ثم اهزمه لتبني",
+  "💡 القوة تأتي من الجيش والأسلحة والمعرفة والبطل معًا",
+  "💡 ادخل يوميًا: مكافأة اليوم السابع صندوق أسطوري",
+  "💡 الواحات تعطيك ذهبًا كل 15 ثانية ما دامت لك",
+  "💡 في نمط الاستخراج: اخرج من البوابة لتحفظ غنائمك",
+  "💡 القبيلة تساعدك: طلبات المساعدة تسرّع البناء والبحث",
+  "💡 ضع كلمة مرور من الإعدادات حتى لا يضيع حسابك",
+];
+let _tipTimer = null;
+function startLoadingTips() {
+  const el = document.getElementById("loading-tip");
+  if (!el || _tipTimer) return;
+  let i = Math.floor(Math.random() * LOADING_TIPS.length);
+  el.textContent = LOADING_TIPS[i];
+  _tipTimer = setInterval(() => {
+    el.classList.add("fade");
+    setTimeout(() => {
+      i = (i + 1) % LOADING_TIPS.length;
+      el.textContent = LOADING_TIPS[i];
+      el.classList.remove("fade");
+    }, 300);
+  }, 3500);
+}
+function stopLoadingTips() {
+  clearInterval(_tipTimer);
+  _tipTimer = null;
+  const el = document.getElementById("loading-tip");
+  if (el) el.textContent = "";
 }
 
 async function init() {
@@ -395,6 +442,7 @@ async function init() {
   }
 
   setProgress(10);
+  startLoadingTips();
   const PLAYER_USERNAME = await getOrPromptUsername();
   setProgress(15);
 
@@ -442,6 +490,7 @@ async function init() {
   netSync.world = world;
   window._netSync = netSync; // 🛡️ يتيح زر "إعادة المحاولة" في مؤشر الانقطاع استدعاء retryConnection()
   world.store = store;
+  window._storeRef = store;
   allianceManager.netSync = netSync;
   allianceManager.attachToWorld(world);
   // 🌐 اتصال WebSocket الحي يبدأ فور تسجيل الدخول (وليس فقط عند دخول شاشة
@@ -469,6 +518,11 @@ async function init() {
       audio.setMusicEnabled(saved.music !== false);
     }
   } catch { /* إعدادات تالفة: نتجاهلها */ }
+  // ⚡ وضع الأداء: يُطبَّق قبل أول دخول للخريطة، والتلقائي يراقب سرعة الإطارات
+  applyPerf(world.settings.quality);
+  watchFrameRate(() => world.engine, {
+    onDowngrade: () => world.store?.set?.('notification', { text: '⚡ فعّلنا وضع الأداء الموفّر لتكون اللعبة أنعم على جهازك', t: Date.now() }),
+  });
   const hero = new GameHero();
   const achievements = new AchievementManager(economy, netSync);
   window._achievements = achievements; // 🛡️ يتيح توجيه رد الخادم achievement_claim_reward_response إليها
@@ -700,6 +754,7 @@ async function init() {
   setProgress(100);
 
   if (loadingScreen) loadingScreen.classList.add("fade-out");
+  stopLoadingTips();
   if (appShell) appShell.classList.remove("hidden");
 
   // 🏜️ الدخول المباشر إلى صفحة «أراضي» بدون شاشة فارغة أو قفز تلقائي لخريطة الوحوش
@@ -1734,6 +1789,12 @@ async function init() {
     if (!tutorial.dismissed) ui.showNotification('🎉 أكملت البرنامج التعليمي!');
     const tutEl = document.getElementById('tutorial-overlay');
     if (tutEl) tutEl.style.display = 'none';
+    // 🎁 هدية الترحيب مرة واحدة: تريه ما وصله ومكافآت خطواته الأولى وأول هدف
+    setTimeout(() => {
+      import('./ui/welcome-gift.js').then(({ showWelcomeGift }) => {
+        if (ui.currentScreen === 'territories' && !world._activeMode) showWelcomeGift(ui, { username: PLAYER_USERNAME });
+      }).catch(() => {});
+    }, 900);
   };
 
   // زر كتم الصوت
@@ -2266,7 +2327,7 @@ async function init() {
     if (document.hidden && world?.engine) {
       world.engine.setTargetFPS(4);
     } else if (world?.engine) {
-      world.engine.setTargetFPS(60);
+      world.engine.setTargetFPS(window.__dkTargetFps || 60);
     }
   });
 

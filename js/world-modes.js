@@ -38,6 +38,7 @@ export function injectModesMethods(WorldMap) {
       this._modeInitializing = true; // وحوش البداية تُضبط صحتها كوحوش نمط
       try { mode.init(); } finally { this._modeInitializing = false; }
       this._activeMode = mode;
+      this._activeModeName = modeName;
       // واجهة مخصصة للأنماط (إخفاء «المتصلون» وأزرار PvP، ونقل الإشعارات): css/style-06-misc.css
       if (typeof document !== "undefined") document.body?.classList.add("dk-war-mode");
       this.enterWorldMap();
@@ -108,6 +109,7 @@ export function injectModesMethods(WorldMap) {
     if (this._activeMode) {
       if (typeof this._activeMode.exit === 'function') this._activeMode.exit();
       this._activeMode = null;
+      this._activeModeName = null;
       unmountModeHud();
       this._restoreAfterMode();
       if (typeof document !== "undefined") document.body?.classList.remove("dk-war-mode");

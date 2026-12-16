@@ -1,0 +1,68 @@
+/* ═══════════════════════════════════════════════════════════════════
+   ✨ لمسات الإحساس: النوافذ، نبضة الموارد، هدية الترحيب، وضع الأداء
+   (js/ui/juice.js و js/perf-mode.js)
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── النوافذ المنبثقة: البطاقة تكبر بلطف ── */
+.rt-overlay > .rt-card,
+.kb-sheet { animation: dk-card-pop 0.24s cubic-bezier(.2, 1.3, .4, 1) backwards; }
+@keyframes dk-card-pop { from { opacity: 0; transform: scale(0.92) translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* ── ضغط الأزرار ── */
+.action-btn, .name-submit-btn { transition: transform 0.08s ease, filter 0.12s ease; }
+.action-btn:active:not(:disabled), .name-submit-btn:active:not(:disabled) { transform: scale(0.96); filter: brightness(1.08); }
+
+/* ── نبضة عدّاد المورد عند الزيادة ── */
+.res-bump { animation: dk-res-bump 0.6s ease-out; }
+.res-bump .res-val { color: #ffe27a; text-shadow: 0 0 8px rgba(255, 215, 90, 0.9); }
+@keyframes dk-res-bump { 0% { transform: scale(1); } 30% { transform: scale(1.16); } 100% { transform: scale(1); } }
+.res-gain-float {
+  position: fixed; z-index: 10050; transform: translateX(-50%); pointer-events: none;
+  font: 900 0.8rem/1 inherit; color: #ffe27a; text-shadow: 0 1px 3px #000, 0 0 6px rgba(0, 0, 0, 0.6);
+  animation: dk-gain-float 1.05s ease-out forwards;
+}
+@keyframes dk-gain-float { from { opacity: 0; margin-top: 0; } 15% { opacity: 1; } to { opacity: 0; margin-top: 22px; } }
+
+/* ── شاشة التحميل: نصيحة متغيرة وبطاقة خطأ مرتبة ── */
+.loading-tip { min-height: 2.6em; max-width: 340px; margin: 2px auto 0; text-align: center; font-size: 0.78rem; line-height: 1.4;
+  color: #f7e3b5; text-shadow: 0 1px 4px #000; transition: opacity 0.3s ease; }
+.loading-tip.fade { opacity: 0; }
+.loading-error { background: rgba(30, 16, 6, 0.88); border: 2px solid #c9a24a; border-radius: 16px; padding: 16px 18px; text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); animation: dk-card-pop 0.24s ease-out backwards; }
+.loading-error .le-icon { font-size: 2rem; margin-bottom: 8px; }
+.loading-error .le-title { font-weight: 800; font-size: 0.95rem; color: #ffb4a8; }
+.loading-error .le-desc { font-size: 0.78rem; color: #f1d9a6; margin: 8px 0 14px; line-height: 1.5; }
+.loading-error .le-btn { padding: 12px 32px; min-height: 44px; background: linear-gradient(135deg, #d97706, #f59e0b); color: #fff; border: none;
+  border-radius: 12px; font-size: 0.9rem; font-weight: 800; cursor: pointer; font-family: inherit; }
+
+/* ── هدية الترحيب ── */
+.welcome-gift .wg-icon { font-size: 3.4rem; text-align: center; margin-top: 18px; animation: dk-gift-wobble 1.4s ease-in-out infinite; }
+.welcome-gift .wg-title { text-align: center; font-size: 1.25rem; font-weight: 900; margin: 6px 12px 2px; }
+.welcome-gift .wg-sub { text-align: center; font-size: 0.85rem; margin: 0 16px 10px; color: #6b4520; }
+.welcome-gift .wg-rewards { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 0 12px 10px; }
+.welcome-gift .wg-reward { background: #fff; border: 2px solid #e0c27e; border-radius: 14px; padding: 8px 14px; font-weight: 900; font-size: 1rem; }
+.welcome-gift .wg-next { margin: 0 14px 10px; padding: 10px 12px; border-radius: 12px; background: rgba(201, 162, 74, 0.18); font-size: 0.85rem; line-height: 1.5; }
+.welcome-gift .wg-go { margin: 0 14px 16px; width: calc(100% - 28px); box-sizing: border-box; min-height: 48px; font-size: 1rem; }
+@keyframes dk-gift-wobble { 0%, 100% { transform: rotate(0) scale(1); } 20% { transform: rotate(-8deg) scale(1.06); } 40% { transform: rotate(7deg) scale(1.06); } 60% { transform: rotate(0) scale(1); } }
+
+/* ── وضع الأداء الموفّر: بلا ضبابية خلفيات ولا زخارف متحركة مكلفة ── */
+body.low-perf *, body.low-perf *::before, body.low-perf *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+body.low-perf .welcome-gift .wg-icon,
+body.low-perf .res-bump { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-overlay > .rt-card, .kb-sheet,
+  .res-bump, .welcome-gift .wg-icon, .loading-error { animation: none !important; }
+}
+
+/* ── إبراز أول هدف بعد هدية الترحيب ── */
+.dk-guide-card.dk-guide-pulse { animation: dk-guide-pulse 1s ease-in-out 4; box-shadow: 0 0 0 3px #ffd34d, 0 0 18px rgba(255, 200, 60, 0.8); }
+@keyframes dk-guide-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .dk-guide-card.dk-guide-pulse { animation: none; } }
+
+/* ── دعوة الأصدقاء ومشاركة النتيجة ── */
+.so-invite .so-invite-txt { font-size: 0.82rem; line-height: 1.5; margin: 2px 0 8px; }
+.so-invite .so-invite-btn { width: 100%; min-height: 42px; }
+.me-share { margin-top: 8px; width: min(380px, 94vw); min-height: 40px; border-radius: 20px; border: 1.5px solid rgba(255, 224, 102, 0.7);
+  background: rgba(0, 0, 0, 0.35); color: #ffe066; font: 800 0.88rem Cairo, sans-serif; cursor: pointer; flex-shrink: 0; }
+.me-share:active { transform: scale(0.97); }

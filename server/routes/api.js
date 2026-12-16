@@ -10,7 +10,7 @@ const { sanitizePlayerData } = require("../validation/player");
  * فتح المسار المميز وامتلاك أشكال لم تُفتح.
  */
 const WELCOME_GEMS = 20;
-const SERVER_OWNED_SAVE_KEYS = new Set(["dailyLogin", "seasonPass", "cosmetics", "pid", "friends", "friendIn", "friendOut", "goldExchange", "allianceRaidLastAt", "gemAllowance", "mail", "mailBcastAt", "arena", "allianceHelp", "newbie", "weeklyEvent", "firstSteps", "modeKillsDaily", "storyClaims", "econAt", "xpAt", "killsAt", "kills", "weeklyKills", "weekKey", "brWins", "brKills", "villageSrv", "achStats", "powerAllow", "matAt", "claimedAchievements", "achievementRewardTotals"]);
+const SERVER_OWNED_SAVE_KEYS = new Set(["dailyLogin", "seasonPass", "cosmetics", "pid", "friends", "friendIn", "friendOut", "goldExchange", "allianceRaidLastAt", "gemAllowance", "mail", "mailBcastAt", "arena", "allianceHelp", "newbie", "weeklyEvent", "firstSteps", "modeKillsDaily", "storyClaims", "econAt", "xpAt", "killsAt", "kills", "weeklyKills", "weekKey", "brWins", "brKills", "villageSrv", "achStats", "powerAllow", "matAt", "claimedAchievements", "achievementRewardTotals", "createdAt", "invitedBy", "inviteRewarded", "invites"]);
 const { recordEconomyEvent, getIdempotentResult, saveIdempotentResult } = require("../logic/economyAudit");
 const { computeServerOfflineRewards } = require("../logic/offlineRewards");
 const { buyInvestment, collectInvestments, upgradeTreeTrack } = require("../logic/investmentServer");
@@ -98,7 +98,7 @@ setInterval(() => {
 
 const PROFILE_ROUTE_RE = /^\/api\/(?:profile|avatar)\/[^/]+$|^\/api\/avatar\/[^/]+\/report$|^\/api\/players\/[^/]+\/(?:avatar|profile)$|^\/api\/admin\/avatar(?:-reports)?(?:\/[^/]+)?$|^\/admin\/photos$/;
 
-function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty, BUILDING_DEFS, TICK_MS, claimReward, analytics, achievementRewards, onSessionRevoked, worldClients, allianceMemStore, avatarStore, playerIds }) {
+function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty, BUILDING_DEFS, TICK_MS, claimReward, analytics, achievementRewards, onSessionRevoked, worldClients, allianceMemStore, avatarStore, playerIds, opsMonitor = null, invites = null }) {
   // 👤 ملف اللاعب العام + صورة البروفايل (server/logic/playerProfile.js)
   const { createProfileRoutes, createAvatarStore, avatarFields } = require("../logic/playerProfile");
   const { verifyToken: _verifyToken, isTokenCurrent: _isTokenCurrent } = require("../network/auth");
@@ -194,7 +194,7 @@ function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty
       });
       req.on("end", async () => {
         try {
-          const { username, password, isGuest, mode } = JSON.parse(body);
+          const { username, password, isGuest, mode, invite } = JSON.parse(body);
           if (!username || typeof username !== "string" || username.length < 2 || username.length > 30 || /[\/:;<>"']/.test(username)) {
             res.writeHead(400, { "Content-Type": "application/json" });
             res.end(JSON.stringify({ error: "invalid username" }));
@@ -312,8 +312,15 @@ function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty
             pData.isGuest = !!isGuest;
             // 💎 جواهر الترحيب يمنحها الخادم (كانت تُضاف على العميل في js/main.js)
             pData.gems = WELCOME_GEMS;
+            pData.createdAt = Date.now();
+            analytics?.track?.(isGuest ? "guest_registered" : "player_registered");
             // 🛡️ حفظ فوري في SQLite حتى لا تُفقد كلمة المرور عند إعادة التشغيل.
             await require("../db/databaseHelper").savePlayer(sanitized, pData);
+            // 👥 رابط دعوة: صداقة وهدية بداية، وجائزة الداعي لاحقًا (server/logic/invites.js)
+            if (invites && invite) {
+              const rec = memStore.get(sanitized);
+              if (rec && invites.onRegister(sanitized, rec, invite)) markDirty(sanitized);
+            }
             const token = generateToken(sanitized, 1);
             const refreshTok = generateRefreshToken(sanitized, 1);
             setRefreshCookie(refreshTok);
@@ -880,6 +887,7 @@ function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty
               const tree = (data.researchTree && typeof data.researchTree === "object") ? data.researchTree : (existing.researchTree || {});
               merged.researchTree = { ...tree, research: { ...srv.research }, active: srv.researchActive };
             }
+            invites?.checkMilestone(username, merged);
             memStore.set(username, merged);
             markDirty(username);
             res.writeHead(200, { "Content-Type": "application/json" });
@@ -1155,6 +1163,7 @@ function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty
         try {
           const payload = JSON.parse(body);
           logger.warn({ clientError: payload.error, sessionId: payload.sessionId }, "Client-reported error");
+          opsMonitor?.recordClientError(payload.error);
         } catch { /* تجاهل حمولة غير صالحة */ }
         res.writeHead(204);
         res.end();
@@ -1172,6 +1181,9 @@ function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty
         build: buildInfo.commit || "unknown",
         builtAt: buildInfo.builtAt || null,
       };
+      // 💾 حالة آخر نسخة احتياطية (بلا مسارات): ok / failed / pending
+      const bk = databaseHelper.getBackupStatus?.();
+      if (bk) healthData.backup = bk.lastOk === true ? "ok" : bk.lastOk === false ? "failed" : "pending";
       if (metrics.enabled) {
         healthData.p95_latency_ms = metrics.getP95Latency();
         healthData.tick_drift_ms = metrics.getTickDrift();
@@ -1222,4 +1234,4 @@ function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty
 }
 
 module.exports = {
-  SERVER_OWNED_SAVE_KEYS, createApiRoutes };
+  SERVER_OWNED_SAVE_KEYS, createApiRoutes, getBuildInfo };

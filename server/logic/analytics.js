@@ -18,6 +18,9 @@ const KNOWN_EVENTS = new Set([
   "caravan_killed",
   "auction_won",
   "ftue_completed",
+  "player_registered",
+  "guest_registered",
+  "invite_joined",
 ]);
 
 function createAnalytics() {

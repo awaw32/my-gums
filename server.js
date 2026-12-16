@@ -362,12 +362,29 @@ function revokeUserWorldSockets(username) {
   }
   return closed;
 }
-const { createApiRoutes } = require("./server/routes/api");
+// 👥 دعوة الأصدقاء برابط
+const { createInvites } = require("./server/logic/invites");
+const invites = createInvites({ memStore, markDirty, mailbox, friends, playerIds, analytics });
+
+// 📈 مراقبة التشغيل: أخطاء الأجهزة، تنبيه فشل النسخ الاحتياطي (ALERT_WEBHOOK_URL اختياري)
+const { createOpsMonitor } = require("./server/logic/opsMonitor");
+const opsMonitor = createOpsMonitor();
+databaseHelper.onBackupFailed?.((err) => opsMonitor.alert("backup", `فشل النسخ الاحتياطي: ${err}`));
+
+const { createApiRoutes, getBuildInfo } = require("./server/routes/api");
 const handleApiRequest = createApiRoutes({
   databaseHelper, memStore, getDefaultPlayer, markDirty,
   BUILDING_DEFS, TICK_MS, claimReward, analytics, achievementRewards,
   onSessionRevoked: revokeUserWorldSockets,
-  worldClients, allianceMemStore, playerIds,
+  worldClients, allianceMemStore, playerIds, opsMonitor, invites,
+});
+
+const { createAdminStatsRoutes } = require("./server/routes/adminStats");
+const handleAdminStats = createAdminStatsRoutes({
+  memStore, databaseHelper, opsMonitor, analytics,
+  getOnline: () => worldClients.size,
+  getBuild: getBuildInfo,
+  getLatency: () => (metrics.enabled ? metrics.getP95Latency() : null),
 });
 
 server.on("request", async (req, res) => {
@@ -386,6 +403,7 @@ server.on("request", async (req, res) => {
   }
 
   if (/\/admin\/mail|\/api\/admin\/reset-password/.test(String(req.url || "")) && await handleAdminMail(req, res)) return;
+  if (/\/admin\/stats|\/api\/admin\/(?:stats|backup)/.test(String(req.url || "")) && await handleAdminStats(req, res)) return;
   const handled = await handleApiRequest(req, res);
   if (handled) return;
 

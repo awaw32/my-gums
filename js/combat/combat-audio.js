@@ -40,7 +40,7 @@ export function updateCombatAudio(world, dt) {
   let h = Math.max(0, (world._combatHeat || 0) - dt * 0.09);
   if (bossNear) h = Math.max(h, 0.85);
   world._combatHeat = h;
-  audio()?.musicTick?.(h);
+  audio()?.musicTick?.(h, world._activeModeName || "map");
   updateGallop(world, dt);
 }
 

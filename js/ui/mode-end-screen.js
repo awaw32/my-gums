@@ -11,6 +11,7 @@
  * =============================================================================
  */
 
+import { shareText, resultMessage } from "../share.js";
 import { goTo, DESTINATIONS } from "./goto.js";
 
 export const RES_IMG = {
@@ -59,6 +60,14 @@ function tile(it, cls = "") {
  *   rewards?:Array<{img?:string, icon?:string, n:number, label?:string, rarity?:string}>,
  *   lost?:Array, stats?:Array<{label:string, value:any}>, retry?:boolean}} opts
  */
+/** سطر المشاركة: النمط والعنوان وأهم الأرقام */
+export function shareLine(opts = {}) {
+  const mode = MODE_NAMES[opts.mode] || "ملك الصحراء";
+  const stats = (opts.stats || []).slice(0, 3).map((s) => `${s.label}: ${s.value}`).join(" · ");
+  const head = opts.won ? `🏆 فزت في «${mode}»` : `⚔️ لعبت «${mode}»`;
+  return [head + (opts.title ? ` — ${opts.title}` : ""), stats].filter(Boolean).join("\n");
+}
+
 export function showModeEndScreen(world, opts) {
   if (typeof document === "undefined") return null;
   document.getElementById("mode-end-overlay")?.remove();
@@ -101,9 +110,16 @@ export function showModeEndScreen(world, opts) {
     <div class="me-actions">
         <button type="button" class="me-btn me-home" data-go="territories">🏜️ العودة للأراضي</button>
         ${opts.retry === false ? "" : `<button type="button" class="me-btn me-retry" data-go="${esc(opts.mode)}">🔁 العب مجددًا</button>`}
-    </div>`;
+    </div>
+    ${won || stats ? `<button type="button" class="me-share" data-share>📤 شارك نتيجتك</button>` : ""}`;
   document.body.appendChild(el);
   el.addEventListener("click", (e) => {
+    if (e.target.closest("[data-share]")) {
+      shareText(resultMessage(shareLine(opts), world?.myPid)).then((r) => {
+        if (r === "copied") ui?.showNotification?.("📋 نُسخت نتيجتك: الصقها لأصدقائك");
+      });
+      return;
+    }
     const b = e.target.closest("[data-go]");
     if (!b) return;
     el.remove();
