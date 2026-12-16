@@ -98,7 +98,8 @@ describe('🎮 End-to-End Playtesting & System Coherence', () => {
 
   it('3. تجربة استلام الإنجازات ومنع التكرار (Idempotency)', () => {
     const memStore = new Map();
-    const getDefaultPlayer = (u) => ({ username: u, gold: 0, cash: 0, gems: 0 });
+    // قتل وحشًا واحدًا على الخادم (الإنجاز يتحقق من سجله)
+    const getDefaultPlayer = (u) => ({ username: u, gold: 0, cash: 0, gems: 0, kills: 1 });
     const markDirty = () => {};
     const achRewards = createAchievementRewards({ memStore, getDefaultPlayer, markDirty });
 

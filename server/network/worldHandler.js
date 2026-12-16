@@ -59,9 +59,11 @@ const { pvpReport } = require("../logic/mailbox");
 const { createBrMatches } = require("../logic/brMatch");
 const { createVoiceRooms } = require("../logic/voiceSignal");
 const { startResearch, finishResearchNow, settleResearch, researchState } = require("../db/research");
-const { rollKillDrops, claimFirstStep } = require("../logic/serverGems");
+const { rollKillDrops, addServerKills, claimFirstStep } = require("../logic/serverGems");
 const { claimChapter, claimChoice } = require("../logic/storyRewards");
 const villageServer = require("../logic/villageServer");
+const achievementStats = require("../logic/achievementStats");
+const itemDrops = require("../logic/itemDrops");
 
 function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null, allianceHelp = null, modeKills = null }) {
 
@@ -311,7 +313,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       if (now - worldLastReset > 1000) { worldMsgCount = 0; worldLastReset = now; }
       if (++worldMsgCount > 60) { ws.close(1008, "Rate limit"); return; }
 
-      if (raw.length > 10240) { ws.close(1009, "Message too large"); return; }
+      // 20KB: إشارة الصوت تصل إلى 16KB (VOICE_MAX_SIGNAL_BYTES)، وكان حد 10KB يقطع اتصال من يرسل عرض صوت كبيرًا
+      if (raw.length > 20480) { ws.close(1009, "Message too large"); return; }
       let msg;
       try { msg = JSON.parse(raw); } catch { return; }
 
@@ -706,6 +709,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             const drop = rollKillDrops(memStore.get(username));
             loot.gems = (loot.gems || 0) + drop.gems;
             loot.scrolls = (loot.scrolls || 0) + drop.scrolls;
+            // 🎁 إسقاط العنصر يرميه الخادم ويضيفه لمخزونه (server/logic/itemDrops.js)
+            { const pd = memStore.get(username); const items = pd ? itemDrops.rollAndGrant(pd, 1) : null; if (items) loot.items = items; }
             // 🛡️ تطبيق مكافآت القتل على الخادم — بدون هذا لا توجد مكافآت حقيقية
             const pData = memStore.get(username);
             if (pData) {
@@ -716,13 +721,16 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
               if (loot.cashBonus) pData.cash = (pData.cash || 0) + loot.cashBonus;
               if (loot.scrolls) pData.scrolls = (pData.scrolls || 0) + loot.scrolls;
               if (loot.gems) pData.gems = (pData.gems || 0) + loot.gems;
+              addServerKills(pData, 1);
+              achievementStats.bump(pData, "cashEarned", (loot.cash || 0) + (loot.cashBonus || 0));
+              achievementStats.bump(pData, "goldEarned", loot.gold || 0);
               memStore.set(username, pData);
               markDirty(username);
             }
             retention?.onEvent(username, "monster_kill", { enemyId: mon.enemyId });
             const killMsg = JSON.stringify({
               type: "monster_killed", id: msg.id, killedBy: esc(username),
-              loot: { cash: loot.cash, gold: loot.gold, gems: loot.gems || 0, scrolls: loot.scrolls || 0 },
+              loot: { cash: loot.cash, gold: loot.gold, gems: loot.gems || 0, scrolls: loot.scrolls || 0, ...(loot.items ? { items: loot.items } : {}) },
               bossLoot: mon.isBoss ? { artifacts: loot.artifacts, desertGem: loot.desertGem, cashBonus: loot.cashBonus } : null,
             });
             worldClients.forEach((cl) => { if (cl.ws.readyState === 1) cl.ws.send(killMsg); });
@@ -972,6 +980,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         // 🗨️ دردشة 3 قنوات: عام (الجميع)، قبلي (أعضاء التحالف فقط)، همس (مستلم واحد)
         const channel = ["general", "alliance", "whisper"].includes(msg.channel) ? msg.channel : "general";
         const cleanMessage = filterChatMessage(String(msg.message || "").slice(0, 200));
+        if (!cleanMessage.trim()) return;
+        // 🛡️ رسالة واحدة كل ثانية لكل لاعب — حد 60 رسالة/ث العام كان يسمح بإغراق الشات
+        const chatClient = worldClients.get(username);
+        if (chatClient) {
+          if (now - (chatClient._lastChatAt || 0) < 1000) return;
+          chatClient._lastChatAt = now;
+        }
+        { const pd = memStore.get(username); if (pd) { achievementStats.bump(pd, "chat"); markDirty(username); } }
         const chatPayload = { username: esc(username), message: esc(cleanMessage), channel };
 
         if (channel === "whisper") {
@@ -1461,6 +1477,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         else if (action === "move") r = villageServer.moveNext(pData, vid);
         else r = { ok: false, reason: "bad_action" };
         if (r.ok && !r.already) {
+          if (action === "build") achievementStats.bump(pData, "builds");
+          else if (action === "upgrade") achievementStats.bump(pData, "upgrades");
           villageServer.enforceSave(pData);
           memStore.set(username, pData); markDirty(username);
           const deltas = {};

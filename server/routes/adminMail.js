@@ -11,6 +11,8 @@ const crypto = require("crypto");
 
 const ADMIN_MAIL_PAGE = "/admin/mail";
 const ADMIN_MAIL_API = "/api/admin/mail";
+// 🔑 كلمة مرور جديدة لحساب قديم بلا كلمة مرور (أو لاعب نسيها) بعد التأكد منه خارج اللعبة
+const ADMIN_PW_API = "/api/admin/reset-password";
 
 function sendJson(res, code, obj) {
   res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" });
@@ -33,7 +35,7 @@ function readBody(req, limit) {
   });
 }
 
-function createAdminMailRoutes({ mailbox, memStore, resolveName = (n) => n, adminKey = () => process.env.ADMIN_KEY || "" }) {
+function createAdminMailRoutes({ mailbox, memStore, resolveName = (n) => n, adminKey = () => process.env.ADMIN_KEY || "", resetPassword = null }) {
   function adminAuth(req) {
     const key = String(adminKey() || "");
     if (!key) return 404;
@@ -82,6 +84,21 @@ function createAdminMailRoutes({ mailbox, memStore, resolveName = (n) => n, admi
       sendJson(res, 200, { ok: !!m, to: name, id: m?.id, reward: m?.reward || null });
       return true;
     }
+    if (url === ADMIN_PW_API && req.method === "POST") {
+      const code = adminAuth(req);
+      if (code) { sendJson(res, code, { error: code === 404 ? "admin_disabled" : "admin_key_required" }); return true; }
+      const raw = await readBody(req, 2048);
+      let body;
+      try { body = JSON.parse(raw || "{}"); } catch { body = null; }
+      const name = body && resolveName(String(body.to || "").trim());
+      const pw = body && typeof body.password === "string" ? body.password : "";
+      if (!name || !memStore.has(name)) { sendJson(res, 404, { error: "player_not_found" }); return true; }
+      if (pw.length < 4 || pw.length > 128) { sendJson(res, 400, { error: "password_4_chars" }); return true; }
+      if (typeof resetPassword !== "function") { sendJson(res, 500, { error: "unavailable" }); return true; }
+      await resetPassword(name, pw);
+      sendJson(res, 200, { ok: true, to: name });
+      return true;
+    }
     return false;
   };
 }
@@ -119,6 +136,11 @@ button{background:#c9a14a;color:#1d140b;font-weight:700;cursor:pointer}
 <label>تبقى الرسالة الجماعية متاحة (أيام)<input id="days" type="number" min="1" max="60" value="14"></label>
 <button id="send">إرسال</button>
 <div id="msg" class="msg"></div>
+<h1>🔑 كلمة مرور جديدة لحساب</h1>
+<label>اسم اللاعب أو رقمه<input id="pwto"></label>
+<label>كلمة المرور الجديدة (4 أحرف على الأقل)<input id="pw" autocomplete="new-password"></label>
+<button id="pwsend">تعيين وإخراج كل أجهزته</button>
+<div id="pwmsg" class="msg"></div>
 </main>
 <script>
 (function(){
@@ -137,7 +159,17 @@ button{background:#c9a14a;color:#1d140b;font-weight:700;cursor:pointer}
     .catch(function(){$("msg").textContent="❌ تعذر الاتصال";})
     .then(function(){$("send").disabled=false;});
   };
+  $("pwsend").onclick=function(){
+    var key=$("k").value.trim();sessionStorage.setItem(K,key);
+    $("pwsend").disabled=true;$("pwmsg").textContent="...";
+    fetch("${ADMIN_PW_API}",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+key},
+      body:JSON.stringify({to:$("pwto").value.trim(),password:$("pw").value})})
+    .then(function(r){return r.json().then(function(j){return{s:r.status,j:j}})})
+    .then(function(x){$("pwmsg").textContent=x.j.ok?("✅ تم لـ "+x.j.to):("❌ "+(x.j.error||x.s));})
+    .catch(function(){$("pwmsg").textContent="❌ تعذر الاتصال";})
+    .then(function(){$("pwsend").disabled=false;});
+  };
 })();
 </script></body></html>`;
 
-module.exports = { createAdminMailRoutes, ADMIN_MAIL_PAGE, ADMIN_MAIL_API };
+module.exports = { createAdminMailRoutes, ADMIN_MAIL_PAGE, ADMIN_MAIL_API, ADMIN_PW_API };

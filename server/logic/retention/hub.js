@@ -1,5 +1,7 @@
 "use strict";
 
+const achievementStats = require("../achievementStats");
+
 /**
  * server/logic/retention/hub.js
  * ============================================================================
@@ -62,6 +64,9 @@ function createRetentionHub(deps) {
   /** حدث موثوق من الخادم ← نقاط الموسم + نقاط القبيلة + الألبوم + الأشكال */
   function onEvent(username, source, data = {}) {
     if (!username || !memStore.get(username)) return;
+    // 🏆 عدّادات الإنجازات الموثوقة (server/logic/achievementStats.js)
+    const statKey = { pvp_win: "pvp", daily_login: "logins" }[source];
+    if (statKey) { achievementStats.bump(memStore.get(username), statKey); markDirty?.(username); }
     try {
       const xp = seasonPass?.addXp?.(username, source, data.times || 1);
       if (xp && xp.tierUp) sendTo(username, { type: "season_pass_tier_up", tier: xp.tier });

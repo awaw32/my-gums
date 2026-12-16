@@ -1,7 +1,6 @@
 "use strict";
 
 const logger = require("../logger");
-const { captureException } = require("../sentry");
 const { sanitizePlayerData } = require("../validation/player");
 
 /**
@@ -11,13 +10,14 @@ const { sanitizePlayerData } = require("../validation/player");
  * فتح المسار المميز وامتلاك أشكال لم تُفتح.
  */
 const WELCOME_GEMS = 20;
-const SERVER_OWNED_SAVE_KEYS = new Set(["dailyLogin", "seasonPass", "cosmetics", "pid", "friends", "friendIn", "friendOut", "goldExchange", "allianceRaidLastAt", "gemAllowance", "mail", "mailBcastAt", "arena", "allianceHelp", "newbie", "weeklyEvent", "firstSteps", "modeKillsDaily", "storyClaims", "econAt", "xpAt", "killsAt", "brWins", "brKills", "villageSrv"]);
+const SERVER_OWNED_SAVE_KEYS = new Set(["dailyLogin", "seasonPass", "cosmetics", "pid", "friends", "friendIn", "friendOut", "goldExchange", "allianceRaidLastAt", "gemAllowance", "mail", "mailBcastAt", "arena", "allianceHelp", "newbie", "weeklyEvent", "firstSteps", "modeKillsDaily", "storyClaims", "econAt", "xpAt", "killsAt", "kills", "weeklyKills", "weekKey", "brWins", "brKills", "villageSrv", "achStats", "powerAllow", "matAt", "claimedAchievements", "achievementRewardTotals"]);
 const { recordEconomyEvent, getIdempotentResult, saveIdempotentResult } = require("../logic/economyAudit");
 const { computeServerOfflineRewards } = require("../logic/offlineRewards");
 const { buyInvestment, collectInvestments, upgradeTreeTrack } = require("../logic/investmentServer");
 const { upgradeArmyUnits, upgradeArmyTraining, useHeroAbilityServer } = require("../logic/armyHeroServer");
 const { applyShopExchange, applyCraftRecipe, applyBuyWeapon } = require("../logic/shopCraftServer");
 const metrics = require("../metrics");
+const achievementStats = require("../logic/achievementStats");
 const { makeRateLimiter } = require("../network/rateLimiter");
 const { TRUST_PROXY, BUILD_DIR } = require("../config");
 const path = require("path");
@@ -98,7 +98,7 @@ setInterval(() => {
 
 const PROFILE_ROUTE_RE = /^\/api\/(?:profile|avatar)\/[^/]+$|^\/api\/avatar\/[^/]+\/report$|^\/api\/players\/[^/]+\/(?:avatar|profile)$|^\/api\/admin\/avatar(?:-reports)?(?:\/[^/]+)?$|^\/admin\/photos$/;
 
-function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, markDirty, BUILDING_DEFS, TICK_MS, claimReward, analytics, achievementRewards, onSessionRevoked, worldClients, allianceMemStore, avatarStore, playerIds }) {
+function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty, BUILDING_DEFS, TICK_MS, claimReward, analytics, achievementRewards, onSessionRevoked, worldClients, allianceMemStore, avatarStore, playerIds }) {
   // 👤 ملف اللاعب العام + صورة البروفايل (server/logic/playerProfile.js)
   const { createProfileRoutes, createAvatarStore, avatarFields } = require("../logic/playerProfile");
   const { verifyToken: _verifyToken, isTokenCurrent: _isTokenCurrent } = require("../network/auth");
@@ -218,6 +218,28 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           }
           const existing = memStore.get(sanitized);
 
+          // 🔒 حساب قديم بلا كلمة مرور (فارغة نصًا أو bcrypt("") أو بلا حقل): كان أي
+          // شخص يعرف الاسم يدخل بأي كلمة مرور فتصبح كلمته هو. الآن لا دخول له بكلمة
+          // مرور إطلاقًا: صاحبه يدخل بجلسته المحفوظة ويضع كلمة من «حماية الحساب»،
+          // أو يعيّنها له صاحب اللعبة من /admin/mail.
+          const isLegacyEmptyAccount = async (rec) => {
+            if (!rec.password) return true;
+            if (rec._legacyEmpty === false || !rec.password.startsWith("$2")) return false;
+            const empty = await comparePassword("", rec.password);
+            if (!empty) rec._legacyEmpty = false; // لا نعيد مقارنة bcrypt مكلفة في كل دخول
+            return empty;
+          };
+          if (existing && await isLegacyEmptyAccount(existing)) {
+            if (mode === "register") {
+              res.writeHead(409, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "هذا الاسم مستخدم بالفعل" }));
+              return;
+            }
+            res.writeHead(401, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: "حساب قديم بلا كلمة مرور: افتح اللعبة من جهازك المعتاد وضع كلمة مرور من الإعدادات، أو راسل صاحب اللعبة", legacyNoPassword: true }));
+            return;
+          }
+
           if (existing && existing.password) {
             // طلب إنشاء حساب باسم موجود مسبقاً → رفض صريح بدل الدخول الصامت
             if (mode === "register") {
@@ -227,33 +249,15 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             }
             // ── حساب موجود — تحقق من كلمة المرور ──
             let pwOk = false;
-            let isLegacyEmpty = false;
-
-            if (existing.password.startsWith("$2")) {
-              // كلمة المرور بصيغة bcrypt → تحقق عادي
+            let needsRehash = false;
+            if (typeof password !== "string" || !password) {
+              pwOk = false;
+            } else if (existing.password.startsWith("$2")) {
               pwOk = await comparePassword(password, existing.password);
-
-              // إذا لم تطابق كلمة المرور، تحقق إذا كان هذا حساباً قديماً (كلمة مرور فارغة)
-              if (!pwOk && password && password.length > 0) {
-                // هل كلمة المرور المخزنة هي bcrypt("")؟
-                const emptyMatch = await comparePassword("", existing.password);
-                if (emptyMatch) {
-                  // حساب قديم بكلمة مرور فارغة → ترقية
-                  isLegacyEmpty = true;
-                  pwOk = true;
-                }
-              }
             } else {
-              // هجرة من plaintext → bcrypt (للحسابات القديمة جداً)
-              const isPlainMatch = password === existing.password;
-              const isEmptyPlain = existing.password === "";
-              if (isPlainMatch) {
-                pwOk = true;
-              } else if (isEmptyPlain && password && password.length > 0) {
-                // حساب قديم بكلمة مرور فارغة (plaintext) → ترقية
-                isLegacyEmpty = true;
-                pwOk = true;
-              }
+              // كلمة مرور نصية قديمة جدًا: تُقبل مرة ثم تُشفَّر فورًا
+              pwOk = password === existing.password;
+              needsRehash = pwOk;
             }
 
             if (!pwOk) {
@@ -274,10 +278,8 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
 
             usernameFailLimiters.delete(pairKey);
 
-            // ترقية كلمة المرور للحسابات القديمة
-            if (isLegacyEmpty && password && password.length > 0) {
+            if (needsRehash) {
               existing.password = await hashPassword(password);
-              // 🛡️ savePlayer تُزامن مع MongoDB أيضاً إن كان متصلاً (وليس فقط الذاكرة/SQLite)
               await require("../db/databaseHelper").savePlayer(sanitized, existing);
             }
 
@@ -286,9 +288,6 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             const refreshTok = generateRefreshToken(sanitized, tv);
             setRefreshCookie(refreshTok);
             const response = { token, username: sanitized };
-            if (isLegacyEmpty) {
-              response.passwordUpgraded = true;
-            }
             res.writeHead(200, { "Content-Type": "application/json" });
             res.end(JSON.stringify(response));
             return;
@@ -313,9 +312,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             pData.isGuest = !!isGuest;
             // 💎 جواهر الترحيب يمنحها الخادم (كانت تُضاف على العميل في js/main.js)
             pData.gems = WELCOME_GEMS;
-            // 🛡️ savePlayer تُزامن مع MongoDB أيضاً إن كان متصلاً (وليس فقط الذاكرة/SQLite) —
-            // بدونها كانت كلمة المرور تُفقد نهائياً عند أي إعادة نشر إن كانت MONGO_URL مضبوطة
-            // ولم تكن SQLite على قرص دائم.
+            // 🛡️ حفظ فوري في SQLite حتى لا تُفقد كلمة المرور عند إعادة التشغيل.
             await require("../db/databaseHelper").savePlayer(sanitized, pData);
             const token = generateToken(sanitized, 1);
             const refreshTok = generateRefreshToken(sanitized, 1);
@@ -381,6 +378,64 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       return true;
     }
 
+    // 🔑 حماية الحساب: كلمة مرور جديدة. الضيف والحساب القديم بلا كلمة مرور لا يُطلب
+    // منهما القديمة (لا يعرفانها)، وغيرهما يُطلب منه إثباتها.
+    if (req.url.split("?")[0] === "/api/auth/change-password" && req.method === "POST") {
+      if (!isSameOriginCsrfSafe()) {
+        res.writeHead(403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "csrf rejected" }));
+        return true;
+      }
+      const { verifyToken, isTokenCurrent, hashPassword, comparePassword } = require("../network/auth");
+      const authHeader = req.headers["authorization"];
+      const auth = authHeader && authHeader.startsWith("Bearer ") ? verifyToken(authHeader.slice(7)) : { valid: false };
+      const rec = auth.valid ? memStore.get(auth.username) : null;
+      if (!rec || !isTokenCurrent(auth, rec)) {
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "auth required" }));
+        return true;
+      }
+      let body = "";
+      let size = 0;
+      req.on("data", chunk => {
+        size += chunk.length;
+        if (size > 2048) { req.destroy(); return; }
+        body += chunk;
+      });
+      req.on("end", async () => {
+        try {
+          const parsed = JSON.parse(body || "{}");
+          const newPw = typeof parsed.newPassword === "string" ? parsed.newPassword : "";
+          const oldPw = typeof parsed.oldPassword === "string" ? parsed.oldPassword : "";
+          if (newPw.length < 4 || newPw.length > 128) {
+            res.writeHead(400, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: "كلمة المرور يجب أن تكون 4 أحرف على الأقل" }));
+            return;
+          }
+          const legacyEmpty = !rec.password || (rec._legacyEmpty !== false && rec.password.startsWith("$2") && await comparePassword("", rec.password));
+          const freeChange = !!rec.isGuest || legacyEmpty;
+          if (!freeChange) {
+            const ok = rec.password.startsWith("$2") ? await comparePassword(oldPw, rec.password) : oldPw === rec.password;
+            if (!ok) {
+              res.writeHead(401, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "كلمة المرور الحالية غير صحيحة" }));
+              return;
+            }
+          }
+          rec.password = await hashPassword(newPw);
+          rec._legacyEmpty = false;
+          rec.isGuest = false;
+          await require("../db/databaseHelper").savePlayer(auth.username, rec);
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, username: auth.username }));
+        } catch {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "invalid json" }));
+        }
+      });
+      return true;
+    }
+
     // 🚪 تسجيل الخروج — إبطال جميع التوكنات السابقة برفع tokenVersion
     if (req.url.split("?")[0] === "/api/auth/logout" && req.method === "POST") {
       const authHeader = req.headers["authorization"];
@@ -403,9 +458,6 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
         playerRecord.tokenVersion = (playerRecord.tokenVersion || 1) + 1;
         memStore.set(result.username, playerRecord);
         markDirty(result.username);
-        if (databaseHelper.mongoConnected) {
-          await Player.updateOne({ username: result.username }, { $set: { tokenVersion: playerRecord.tokenVersion } });
-        }
       }
       // 🛡️ إبطال الجلسة يشمل الاتصالات الحية: إغلاق مقاعد WebSocket لنفس المستخدم
       // (كانToken الملغى يبقى صالحاً داخل اتصال قائم لأن الفحص عند الاتصال فقط).
@@ -497,13 +549,11 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             res.end(JSON.stringify(result));
             return;
           }
+          if (actionKind === "craft") achievementStats.bump(player, "crafts");
           player.saveVersion = (player.saveVersion || 0) + 1;
           player.updatedAt = Date.now();
           memStore.set(username, player);
           markDirty(username);
-          if (databaseHelper.mongoConnected) {
-            await Player.updateOne({ username }, { $set: player }, { upsert: true });
-          }
           const resp = { ...result, saveVersion: player.saveVersion };
           if (requestId) saveIdempotentResult(username, `${actionKind}:${requestId}`, resp);
           res.writeHead(200, { "Content-Type": "application/json" });
@@ -587,9 +637,6 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           player.updatedAt = now;
           memStore.set(username, player);
           markDirty(username);
-          if (databaseHelper.mongoConnected) {
-            await Player.updateOne({ username }, { $set: player }, { upsert: true });
-          }
           recordEconomyEvent({
             username,
             action: "claim_offline",
@@ -650,51 +697,35 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           res.end(JSON.stringify({ error: "forbidden" }));
           return true;
         }
-        if (!databaseHelper.mongoConnected) {
-          let data = { ...(memStore.get(username) || getDefaultPlayer(username)) };
-          delete data.password;
-          delete data.token;
-          delete data.tokenVersion;
-          delete data._heroAbilityLastUsed;
-          delete data.brDailyRewards;
-          if (data.weapons) {
-            data.weapons = data.weapons.map(w => ({
-              id: w.id,
-              starLevel: w.starLevel || 1,
-              gemLevel: w.gemLevel || 1,
-              level: w.level || 0,
-              upgradeLevel: w.upgradeLevel || 0,
-            }));
+        // 🔑 هل يحتاج الحساب كلمة مرور؟ (ضيف أو حساب قديم بلا كلمة) — لتذكير «احمِ حسابك»
+        const recForPw = memStore.get(username);
+        let needsPassword = false;
+        if (recForPw) {
+          if (recForPw.isGuest || !recForPw.password) needsPassword = true;
+          else if (recForPw._legacyEmpty !== false && recForPw.password.startsWith("$2")) {
+            const { comparePassword } = require("../network/auth");
+            needsPassword = await comparePassword("", recForPw.password);
+            if (!needsPassword) recForPw._legacyEmpty = false;
           }
-          res.writeHead(200, { "Content-Type": "application/json" });
-          res.end(JSON.stringify(data));
-          return true;
         }
-        try {
-          let data = await Player.findOne({ username }).lean();
-          if (!data) data = getDefaultPlayer(username);
-          delete data.password;
-          delete data.token;
-          delete data.tokenVersion;
-          delete data._heroAbilityLastUsed;
-          delete data.brDailyRewards;
-          if (data.weapons) {
-            data.weapons = data.weapons.map(w => ({
-              id: w.id,
-              starLevel: w.starLevel || 1,
-              gemLevel: w.gemLevel || 1,
-              level: w.level || 0,
-              upgradeLevel: w.upgradeLevel || 0,
-            }));
-          }
-          res.writeHead(200, { "Content-Type": "application/json" });
-          res.end(JSON.stringify(data));
-        } catch (err) {
-          logger.error({ err: err.message }, "API /api/players/:username GET query failed");
-          captureException(err, { tags: { where: "api.players.get" } });
-          res.writeHead(500, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ error: err.message }));
+        let data = { ...(memStore.get(username) || getDefaultPlayer(username)) };
+        data.needsPassword = needsPassword;
+        delete data.password;
+        delete data.token;
+        delete data.tokenVersion;
+        delete data._heroAbilityLastUsed;
+        delete data.brDailyRewards;
+        if (data.weapons) {
+          data.weapons = data.weapons.map(w => ({
+            id: w.id,
+            starLevel: w.starLevel || 1,
+            gemLevel: w.gemLevel || 1,
+            level: w.level || 0,
+            upgradeLevel: w.upgradeLevel || 0,
+          }));
         }
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(data));
         return true;
       }
 
@@ -732,8 +763,6 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             const existing = memStore.get(username) || getDefaultPlayer(username);
             // 🛡️ ساعة الخادم هي المرجع الزمني — لا نثق بـlast_active القادم من العميل
             const serverNow = Date.now();
-            const lastTrusted = Number(existing.updatedAt) || Number(existing.last_active) || 0;
-            const elapsedSec = lastTrusted > 0 ? Math.min(86400, Math.max(1, (serverNow - lastTrusted) / 1000)) : 1;
             const lastActive = serverNow;
             if (
               data.saveVersion !== undefined &&
@@ -745,7 +774,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
               return;
             }
             // مكافحة الغش — تحقق من معدل تغير الموارد
-            const { validateResourceDelta, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange, validateArmyChange, validateArmyPowerChange, validateInvestmentsChange, validateUpgradesAndResearchChange } = require("../validation/player");
+            const { validateResourceDelta, validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange, validateArmyChange, validateInvestmentsChange, validateUpgradesAndResearchChange } = require("../validation/player");
             const deltaCheck = validateResourceDelta(existing, data, serverNow);
             const { applyGemAllowance } = require("../validation/player");
             const gemCheck = applyGemAllowance(existing, data, serverNow);
@@ -754,12 +783,13 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             }
             if (gemCheck.gems !== undefined) data.gems = gemCheck.gems;
             // 🛡️ النقد والذهب والمستوى والقتلى: قصّ ما فوق الممكن بدل رفض الحفظ كله
-            const { clampIncome, clampLevelXp, clampKills } = require("../validation/saveClamps");
+            const { clampIncome, clampLevelXp, clampMaterials, clampArmyPower } = require("../validation/saveClamps");
             const incomeCheck = clampIncome(existing, data, serverNow);
+            const matCheck = clampMaterials(existing, data, serverNow);
             const xpCheck = clampLevelXp(existing, data, serverNow);
-            const killsClamped = clampKills(existing, data, serverNow);
-            if (Object.keys(incomeCheck.clamped).length || xpCheck.clamped || killsClamped) {
-              logger.warn({ username, income: incomeCheck.clamped, xp: xpCheck.clamped, kills: killsClamped }, "AntiCheat: save gain clamped");
+            const powerCheck = clampArmyPower(existing, data, serverNow);
+            if (Object.keys(incomeCheck.clamped).length || Object.keys(matCheck.clamped).length || xpCheck.clamped || powerCheck.clamped) {
+              logger.warn({ username, income: incomeCheck.clamped, materials: matCheck.clamped, xp: xpCheck.clamped, power: powerCheck.clamped }, "AntiCheat: save gain clamped");
             }
             if (!deltaCheck.ok) {
               logger.warn({ username, reason: deltaCheck.reason }, "AntiCheat rejection");
@@ -767,75 +797,25 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
               res.end(JSON.stringify({ error: deltaCheck.reason }));
               return;
             }
-            const weaponsCheck = validateWeaponsChange(existing, data);
-            if (!weaponsCheck.ok) {
-              logger.warn({ username, reason: weaponsCheck.reason }, "AntiCheat rejection (weapons)");
-              res.writeHead(409, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: weaponsCheck.reason }));
-              return;
-            }
-            const equipCheck = validateEquippedWeapon(existing, data);
-            if (!equipCheck.ok) {
-              logger.warn({ username, reason: equipCheck.reason }, "AntiCheat rejection (equip)");
-              res.writeHead(409, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: equipCheck.reason }));
-              return;
-            }
-            const progressionCheck = validateProgressionChange(existing, data);
-            if (!progressionCheck.ok) {
-              logger.warn({ username, reason: progressionCheck.reason }, "AntiCheat rejection (progression)");
-              res.writeHead(409, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: progressionCheck.reason }));
-              return;
-            }
-            const oasesCheck = validateOasesChange(existing, data);
-            if (!oasesCheck.ok) {
-              logger.warn({ username, reason: oasesCheck.reason }, "AntiCheat rejection (oases)");
-              res.writeHead(409, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: oasesCheck.reason }));
-              return;
-            }
-            const landsCheck = validateLandsStateChange(existing, data);
-            if (!landsCheck.ok) {
-              logger.warn({ username, reason: landsCheck.reason }, "AntiCheat rejection (landsState)");
-              res.writeHead(409, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: landsCheck.reason }));
-              return;
-            }
-            const heroCheck = validateHeroChange(existing, data);
-            if (!heroCheck.ok) {
-              logger.warn({ username, reason: heroCheck.reason }, "AntiCheat rejection (hero)");
-              res.writeHead(409, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: heroCheck.reason }));
-              return;
-            }
-            const armyCheck = validateArmyChange(existing, data);
-            if (!armyCheck.ok) {
-              logger.warn({ username, reason: armyCheck.reason }, "AntiCheat rejection (army)");
-              res.writeHead(409, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: armyCheck.reason }));
-              return;
-            }
-            const powerCheck = validateArmyPowerChange(existing, data, elapsedSec);
-            if (!powerCheck.ok) {
-              logger.warn({ username, reason: powerCheck.reason }, "AntiCheat rejection (army_power)");
-              res.writeHead(409, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: powerCheck.reason }));
-              return;
-            }
-            const investCheck = validateInvestmentsChange(existing, data);
-            if (!investCheck.ok) {
-              logger.warn({ username, reason: investCheck.reason }, "AntiCheat rejection (investments)");
-              res.writeHead(409, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: investCheck.reason }));
-              return;
-            }
-            const upgResCheck = validateUpgradesAndResearchChange(existing, data);
-            if (!upgResCheck.ok) {
-              logger.warn({ username, reason: upgResCheck.reason }, "AntiCheat rejection (upgrades/research)");
-              res.writeHead(409, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ error: upgResCheck.reason }));
-              return;
+            const saveChecks = [
+              ["weapons", validateWeaponsChange],
+              ["equip", validateEquippedWeapon],
+              ["progression", validateProgressionChange],
+              ["oases", validateOasesChange],
+              ["landsState", validateLandsStateChange],
+              ["hero", validateHeroChange],
+              ["army", validateArmyChange],
+              ["investments", validateInvestmentsChange],
+              ["upgrades/research", validateUpgradesAndResearchChange],
+            ];
+            for (const [label, check] of saveChecks) {
+              const result = check(existing, data);
+              if (!result.ok) {
+                logger.warn({ username, reason: result.reason }, `AntiCheat rejection (${label})`);
+                res.writeHead(409, { "Content-Type": "application/json" });
+                res.end(JSON.stringify({ error: result.reason }));
+                return;
+              }
             }
             // 📊 تحليل مجهول: انتقال isNewPlayer من true إلى false = أكمل FTUE فعلاً لأول مرة
             if (analytics && existing.isNewPlayer !== false && data.isNewPlayer === false) {
@@ -844,6 +824,11 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             // 🏗️ سجل القرى على الخادم: يُبنى من الحفظ الحالي قبل الدمج (مرة واحدة للحسابات القديمة)
             const villageServer = require("../logic/villageServer");
             villageServer.stateOf(existing);
+            // 🎁 المخزون: الحفظ لا يرفع العدد ولا يضيف عناصر (server/logic/itemDrops.js)
+            const invClamped = require("../logic/itemDrops").enforceSaveInventory(existing, data);
+            if (invClamped) {
+              logger.warn({ username }, "AntiCheat: inventory from save clamped to server record");
+            }
             const merged = { ...existing };
             for (const [k, v] of Object.entries(data)) {
               if (v !== undefined && !SERVER_OWNED_SAVE_KEYS.has(k)) merged[k] = v;
@@ -855,9 +840,13 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             }
             merged.last_active = lastActive;
             merged.gemAllowance = gemCheck.allowance;
+            // 🏆 ما اكتسبه من نقد وذهب (بعد القص) لإنجازات «اجمع»
+            achievementStats.bump(merged, "cashEarned", (Number(merged.cash) || 0) - (Number(existing.cash) || 0));
+            achievementStats.bump(merged, "goldEarned", (Number(merged.gold) || 0) - (Number(existing.gold) || 0));
             if (incomeCheck.touched) merged.econAt = serverNow;
+            if (matCheck.touched) merged.matAt = serverNow;
+            merged.powerAllow = powerCheck.allow;
             if (xpCheck.touched) merged.xpAt = serverNow;
-            if (data.kills !== undefined) merged.killsAt = serverNow;
             merged.lastOfflineClaimAt = Math.max(existing.lastOfflineClaimAt || 0, data.lastOfflineClaimAt || 0);
             // نرفع saveVersion فقط في الحفظات المُعنونة بـ saveVersion (مثل saveToDB) —
             // التحديثات الجزئية السريعة مثل الموقع (sendPositionUpdate) لا ترفع الإصدار
@@ -874,14 +863,6 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
               if (Object.keys(deltas).length > 0) {
                 recordEconomyEvent({ username, action: "player_save", deltas });
               }
-            }
-            // 🔥 تتبع قتلات الأسبوع (للترتيب الأسبوعي) — يُصفَّر تلقائياً عند أسبوع جديد
-            {
-              const nowWeek = Math.floor(Date.now() / (7 * 24 * 3600 * 1000));
-              const prevWeekly = (existing.weekKey === nowWeek) ? (existing.weeklyKills || 0) : 0;
-              const killsDelta = Math.max(0, (data.kills || 0) - (existing.kills || 0));
-              merged.weekKey = nowWeek;
-              merged.weeklyKills = prevWeekly + killsDelta;
             }
             // ⏳ البحث ملك الخادم: مستوياته والبحث الجاري لا تُقبل من الحفظ،
             // بل تُعاد من الحالة الموثوقة (research_start/finish_now على WS).
@@ -901,15 +882,8 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
             }
             memStore.set(username, merged);
             markDirty(username);
-            if (databaseHelper.mongoConnected) {
-              await Player.updateOne(
-                { username },
-                { $set: merged },
-                { upsert: true }
-              );
-            }
             res.writeHead(200, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ ok: true, ...(gemCheck.clamped > 0 ? { gems: merged.gems } : {}), ...(incomeCheck.clamped.cash ? { cash: merged.cash } : {}), ...(incomeCheck.clamped.gold ? { gold: merged.gold } : {}), ...(xpCheck.clamped ? { level: merged.level, xp: merged.xp } : {}), saveVersion: merged.saveVersion, updatedAt: merged.updatedAt }));
+            res.end(JSON.stringify({ ok: true, ...(gemCheck.clamped > 0 ? { gems: merged.gems } : {}), ...(incomeCheck.clamped.cash ? { cash: merged.cash } : {}), ...(incomeCheck.clamped.gold ? { gold: merged.gold } : {}), ...(matCheck.clamped.scrolls ? { scrolls: merged.scrolls } : {}), ...(invClamped ? { inventory: merged.inventory } : {}), ...(matCheck.clamped.hammers ? { hammers: merged.hammers } : {}), ...(xpCheck.clamped ? { level: merged.level, xp: merged.xp } : {}), saveVersion: merged.saveVersion, updatedAt: merged.updatedAt }));
         } catch (err) {
             logger.warn({ err: err.message }, "API save validation error");
             res.writeHead(400, { "Content-Type": "application/json" });
@@ -942,9 +916,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       // 🏆 ترتيب موسم الحرب الحالي (نقاط يحسبها الخادم من جولات الأنماط)
       if (sortBy === "season") {
         const key = Math.floor(Date.now() / (30 * 24 * 60 * 60 * 1000));
-        const source = databaseHelper.mongoConnected
-          ? await Player.find({}, { username: 1, warSeason: 1, isGuest: 1, level: 1, profile: 1, avatarV: 1, _id: 0 }).lean().catch(() => [])
-          : Array.from(memStore.values());
+        const source = Array.from(memStore.values());
         const sorted = source
           .filter(rankable)
           .map(p => ({ username: p.username, level: p.level || 1, value: p.warSeason?.key === key ? Math.floor(Number(p.warSeason.points) || 0) : 0, ...avatarFields(p) }))
@@ -958,9 +930,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
 
       // ⚔️ أبطال أنماط الحرب: أفضل رقم يسجله الخادم (pveModeRewards → modeBests)
       if (sortBy === "horde" || sortBy === "cave" || sortBy === "extraction") {
-        const source = databaseHelper.mongoConnected
-          ? await Player.find({}, { username: 1, modeBests: 1, isGuest: 1, level: 1, profile: 1, avatarV: 1, _id: 0 }).lean().catch(() => [])
-          : Array.from(memStore.values());
+        const source = Array.from(memStore.values());
         const sorted = source
           .filter(rankable)
           .map(p => ({ username: p.username, level: p.level || 1, value: Math.floor(Number(p.modeBests?.[sortBy]) || 0), ...avatarFields(p) }))
@@ -976,9 +946,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       if (sortBy === "weekly") {
         const nowWeek = Math.floor(Date.now() / (7 * 24 * 3600 * 1000));
         const weeklyValue = (p) => (p.weekKey === nowWeek ? (p.weeklyKills || 0) : 0);
-        const source = databaseHelper.mongoConnected
-          ? await Player.find({}, { username: 1, weeklyKills: 1, weekKey: 1, army_power: 1, isGuest: 1, level: 1, profile: 1, avatarV: 1, _id: 0 }).lean().catch(() => [])
-          : Array.from(memStore.values());
+        const source = Array.from(memStore.values());
         const sorted = source
           .filter(rankable)
           .map(p => ({ username: p.username, level: p.level || 1, weeklyKills: weeklyValue(p), army_power: p.army_power || 0, ...avatarFields(p) }))
@@ -990,137 +958,13 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       }
 
       const sortField = sortBy === "kills" ? "kills" : sortBy === "level" ? "level" : sortBy === "oases" ? "oases" : "army_power";
-      if (!databaseHelper.mongoConnected) {
-        const sorted = Array.from(memStore.values())
-          .filter(rankable)
-          .sort((a, b) => (b[sortField] || 0) - (a[sortField] || 0))
-          .slice(0, 50)
-          .map(toLeaderboardEntry);
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(sorted));
-        return true;
-      }
-      try {
-        const projection = { username: 1, _id: 0, army_power: 1, cash: 1, kills: 1, level: 1, oases: 1, isGuest: 1, profile: 1, avatarV: 1 };
-        const entries = await Player.find({}, projection)
-          .sort({ [sortField]: -1 })
-          .limit(150)
-          .lean();
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(entries.filter(rankable).slice(0, 50).map(toLeaderboardEntry)));
-      } catch (err) {
-        logger.error({ err: err.message }, "API /api/leaderboard query failed");
-        captureException(err, { tags: { where: "api.leaderboard" } });
-        res.writeHead(500, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: err.message }));
-      }
-      return true;
-    }
-
-    const upgradeMatch = req.url.match(/^\/api\/upgrades\/([a-zA-Z0-9_\-\.%\u0600-\u06FF]+)$/);
-    if (upgradeMatch && req.method === "POST") {
-      const uname = decodeURIComponent(upgradeMatch[1]);
-      const authHeader = req.headers["authorization"];
-      if (!authHeader || !authHeader.startsWith("Bearer ")) {
-        res.writeHead(401, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: "Authentication required" }));
-        return true;
-      }
-      const { verifyToken } = require("../network/auth");
-      const tokenResult = verifyToken(authHeader.slice(7));
-      if (!tokenResult.valid || tokenResult.username !== uname) {
-        res.writeHead(403, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: "Forbidden" }));
-        return true;
-      }
-      let body = "";
-      let size = 0;
-      req.on("data", chunk => {
-        size += chunk.length;
-        if (size > 65_536) { req.destroy(); return; }
-        body += chunk;
-      });
-      req.on("end", async () => {
-        try {
-          const data = JSON.parse(body);
-          const existing = memStore.get(uname) || getDefaultPlayer(uname);
-          const { validateWeaponsChange, validateEquippedWeapon, validateProgressionChange, validateOasesChange, validateLandsStateChange, validateHeroChange } = require("../validation/player");
-          const weaponsCheck = validateWeaponsChange(existing, data);
-          if (!weaponsCheck.ok) {
-            logger.warn({ uname, reason: weaponsCheck.reason }, "AntiCheat rejection (weapons/upgrades)");
-            res.writeHead(409, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ error: weaponsCheck.reason }));
-            return;
-          }
-          const equipCheck = validateEquippedWeapon(existing, data);
-          if (!equipCheck.ok) {
-            logger.warn({ uname, reason: equipCheck.reason }, "AntiCheat rejection (equip/upgrades)");
-            res.writeHead(409, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ error: equipCheck.reason }));
-            return;
-          }
-          const progressionCheck = validateProgressionChange(existing, data);
-          if (!progressionCheck.ok) {
-            logger.warn({ uname, reason: progressionCheck.reason }, "AntiCheat rejection (progression/upgrades)");
-            res.writeHead(409, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ error: progressionCheck.reason }));
-            return;
-          }
-          const oasesCheck = validateOasesChange(existing, data);
-          if (!oasesCheck.ok) {
-            logger.warn({ uname, reason: oasesCheck.reason }, "AntiCheat rejection (oases/upgrades)");
-            res.writeHead(409, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ error: oasesCheck.reason }));
-            return;
-          }
-          const landsCheck = validateLandsStateChange(existing, data);
-          if (!landsCheck.ok) {
-            logger.warn({ uname, reason: landsCheck.reason }, "AntiCheat rejection (landsState/upgrades)");
-            res.writeHead(409, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ error: landsCheck.reason }));
-            return;
-          }
-          const heroCheck = validateHeroChange(existing, data);
-          if (!heroCheck.ok) {
-            logger.warn({ uname, reason: heroCheck.reason }, "AntiCheat rejection (hero/upgrades)");
-            res.writeHead(409, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ error: heroCheck.reason }));
-            return;
-          }
-          const updated = { ...existing };
-          if (data.knowledgeType !== undefined) updated.knowledgeType = data.knowledgeType;
-          if (data.equippedWeapon !== undefined) updated.equippedWeapon = data.equippedWeapon;
-          if (data.weapons !== undefined) {
-            updated.weapons = data.weapons;
-            const newWeapon = data.weapons.find(w => !(existing.weapons || []).some(e => e.id === w.id));
-            if (newWeapon) {
-              const { WEAPON_DEFS } = require("../db/databaseHelper");
-              const def = WEAPON_DEFS.find(d => d.id === newWeapon.id);
-              if (def) {
-                // 🛡️ تحقق من توفر الكاش الكافي قبل شراء السلاح
-                const currentCash = existing.cash || 0;
-                if (currentCash < def.cashPrice) {
-                  logger.warn({ uname, cash: currentCash, price: def.cashPrice }, "AntiCheat rejection (insufficient cash for weapon)");
-                  res.writeHead(409, { "Content-Type": "application/json" });
-                  res.end(JSON.stringify({ error: `لا تملك ما يكفي من الكاش. تحتاج ${def.cashPrice}، لديك ${currentCash}` }));
-                  return;
-                }
-                updated.cash = currentCash - def.cashPrice;
-              }
-            }
-          }
-          memStore.set(uname, updated);
-          markDirty(uname);
-          if (databaseHelper.mongoConnected) {
-            await Player.updateOne({ username: uname }, { $set: updated }, { upsert: true });
-          }
-          res.writeHead(200, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: true }));
-        } catch {
-          res.writeHead(400, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ error: "invalid json" }));
-        }
-      });
+      const sorted = Array.from(memStore.values())
+        .filter(rankable)
+        .sort((a, b) => (b[sortField] || 0) - (a[sortField] || 0))
+        .slice(0, 50)
+        .map(toLeaderboardEntry);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(sorted));
       return true;
     }
 
@@ -1156,9 +1000,6 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       const result = claimReward(pData);
       memStore.set(uname, pData);
       markDirty(uname);
-      if (result.claimed && databaseHelper.mongoConnected) {
-        await Player.updateOne({ username: uname }, { $set: pData }, { upsert: true });
-      }
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify(result));
       return true;
@@ -1280,9 +1121,6 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
           existing.pushSubscription = subscription;
           memStore.set(username, existing);
           markDirty(username);
-          if (databaseHelper.mongoConnected) {
-            await Player.updateOne({ username }, { $set: { pushSubscription: subscription } }, { upsert: true });
-          }
           res.writeHead(200, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ ok: true }));
         } catch {
@@ -1328,7 +1166,7 @@ function createApiRoutes({ databaseHelper, memStore, Player, getDefaultPlayer, m
       const buildInfo = getBuildInfo();
       const healthData = {
         status: "ok",
-        mongo: databaseHelper.mongoConnected ? "connected" : "unavailable",
+        storage: databaseHelper.sqliteAvailable ? "sqlite" : "memory",
         uptime: process.uptime(),
         tickRate: 1000 / TICK_MS,
         build: buildInfo.commit || "unknown",

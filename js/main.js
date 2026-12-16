@@ -26,7 +26,7 @@ import { NotificationManager } from "./notification-manager.js";
 import { AchievementManager } from "./achievements.js";
 import { DailyLoginManager } from "./daily-login.js";
 import { PrestigeManager } from "./prestige.js";
-import { InventoryManager } from "./inventory.js";
+import { InventoryManager, ITEM_DEFS } from "./inventory.js";
 import { DroppedItemsManager } from "./dropped-items.js";
 import { EventManager } from "./events.js";
 import { TutorialManager } from "./tutorial.js";
@@ -79,7 +79,7 @@ async function tryLogin(username, password, isGuest = false, mode = null) {
     const data = await networkManager.post('/api/auth/login', payload, { timeout: 8000 });
     networkManager.setAccessToken(data.token);
     localStorage.removeItem("player_token");
-    return { ok: true, isNew: !!data.isNew, passwordUpgraded: !!data.passwordUpgraded, username: data.username };
+    return { ok: true, isNew: !!data.isNew, username: data.username };
   } catch (err) {
     if (err?.name === 'AbortError') return { ok: false, error: 'تعذر الاتصال بالخادم', status: 0 };
     return { ok: false, error: err?.message || 'خطأ في الشبكة', status: err?.status || 0 };
@@ -187,19 +187,6 @@ async function getOrPromptUsername() {
     if (result.ok) {
       localStorage.setItem("player_username", name);
       overlay.remove();
-      // إذا تم ترقية حساب قديم، نعرض رسالة تأكيد
-      if (result.passwordUpgraded) {
-        setTimeout(() => {
-          const toast = document.getElementById('notification-container');
-          if (toast) {
-            const el = document.createElement('div');
-            el.className = 'notification-toast notif-success';
-            el.textContent = '✅ تم ترقية حسابك القديم! يمكنك الآن تسجيل الدخول بكلمة المرور الجديدة 🔐';
-            toast.appendChild(el);
-            setTimeout(() => { el.classList.add('notif-dismiss'); setTimeout(() => el.remove(), 300); }, 4000);
-          }
-        }, 500);
-      }
       return name;
     }
 
@@ -278,34 +265,29 @@ async function loadFromDatabase(economy, army, village, username) {
   try {
     data = await networkManager.loadFromDatabase(username);
   } catch (err) {
-    if (err?.status === 401 || err?.status === 403) {
-      networkManager.clearAccessToken();
-      try {
-        const loginData = await networkManager.post('/api/auth/login', { username, password: '' }, { timeout: 8000 });
-        if (loginData?.token) {
-          networkManager.setAccessToken(loginData.token);
-          data = await networkManager.loadFromDatabase(username);
-        }
-      } catch { /* old account fallback failed */ }
-    }
+    // 🔒 لا دخول بكلمة مرور فارغة بعد الآن (كان مدخلًا لسرقة الحسابات القديمة)
+    if (err?.status === 401 || err?.status === 403) networkManager.clearAccessToken();
   }
   if (!data) return;
   window._playerSaveVersion = data.saveVersion || 0;
+  window._needsPassword = !!data.needsPassword;
+  const srvNum = (v, dflt = 0) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : dflt; };
   try {
     if (data && data.cash !== undefined) {
-      economy.cash = Math.max(economy.cash, data.cash);
-      economy.gems = Math.max(economy.gems, data.gems || 0);
-      economy.gold = Math.max(economy.gold, data.gold || 0);
-      economy.hammers = Math.max(economy.hammers, data.hammers || 0);
-      economy.scrolls = Math.max(economy.scrolls, data.scrolls || 0);
-      economy.resources.food = Math.max(economy.resources.food, data.food ?? 50);
-      economy.resources.artifacts = Math.max(economy.resources.artifacts, data.artifacts ?? 0);
-      economy.resources.desertGem = Math.max(economy.resources.desertGem, data.desertGem ?? 0);
-      economy.resources.water = Math.max(economy.resources.water, data.water ?? 0);
-      economy.resources.salt = Math.max(economy.resources.salt, data.salt ?? 0);
-      economy.resources.leather = Math.max(economy.resources.leather, data.leather ?? 0);
-      economy.resources.copper = Math.max(economy.resources.copper, data.copper ?? 0);
-      economy.resources.herbs = Math.max(economy.resources.herbs, data.herbs ?? 0);
+      // 🛡️ الخادم هو المرجع: أخذ الأكبر كان يعيد محليًا ما أُنفق أو خُسر على الخادم
+      economy.cash = srvNum(data.cash);
+      economy.gems = srvNum(data.gems);
+      economy.gold = srvNum(data.gold);
+      economy.hammers = srvNum(data.hammers);
+      economy.scrolls = srvNum(data.scrolls);
+      economy.resources.food = srvNum(data.food, 50);
+      economy.resources.artifacts = srvNum(data.artifacts, 0);
+      economy.resources.desertGem = srvNum(data.desertGem, 0);
+      economy.resources.water = srvNum(data.water, 0);
+      economy.resources.salt = srvNum(data.salt, 0);
+      economy.resources.leather = srvNum(data.leather, 0);
+      economy.resources.copper = srvNum(data.copper, 0);
+      economy.resources.herbs = srvNum(data.herbs, 0);
       if (data.lastFoodDecayCheck) economy.lastFoodDecayCheck = data.lastFoodDecayCheck;
       economy.level = data.level || 1;
       economy.xp = data.xp || 0;
@@ -505,6 +487,18 @@ async function init() {
     researchTree.prestigeLevel = level;
   })(prestige._onPrestige);
   const inventory = new InventoryManager(economy);
+  // 🎁 عناصر منحها الخادم (إسقاط وحش أو قتلى الأنماط): نضيفها بالأرقام نفسها
+  window._applyServerItems = (items) => {
+    if (!items || typeof items !== 'object') return;
+    for (const [id, n] of Object.entries(items)) {
+      const cnt = Math.max(0, Math.floor(Number(n) || 0));
+      if (!cnt || !ITEM_DEFS[id]) continue;
+      inventory._addItem(id, cnt);
+      ui?.showNotification?.(`🎁 حصلت على ${ITEM_DEFS[id].name}${cnt > 1 ? ` ×${cnt}` : ''}!`);
+    }
+    audio?.playSound?.('collect');
+    markDirty();
+  };
   const droppedItems = new DroppedItemsManager();
   window._inventory = inventory;
 
@@ -1224,6 +1218,10 @@ async function init() {
       // 🛡️ الخادم قصّ زيادة فوق الممكن: نتبنى أرقامه
       if (res && typeof res.cash === 'number') economy.resources.cash = res.cash;
       if (res && typeof res.gold === 'number') economy.resources.gold = res.gold;
+      if (res && typeof res.scrolls === 'number') economy.scrolls = res.scrolls;
+      if (res && typeof res.hammers === 'number') economy.hammers = res.hammers;
+      // 🎁 المخزون ملك الخادم: عند الاختلاف نتبنى سجله
+      if (res && res.inventory && typeof res.inventory === 'object') inventory.loadState(res.inventory);
       if (res && typeof res.level === 'number') {
         economy.level = res.level;
         economy.xp = Number(res.xp) || 0;
@@ -1418,7 +1416,16 @@ async function init() {
   });
 
   // ربط أحداث الإنجازات الأخرى
+  // 🔑 تذكير «احمِ حسابك» للضيف أو الحساب بلا كلمة مرور (مرة في الجلسة، ثم عند 5 و10)
+  const nudgeAccount = (force = false) => {
+    if (!window._needsPassword || (economy.level || 1) < 3) return;
+    if (!force && sessionStorage.getItem('dk_pw_nudge')) return;
+    sessionStorage.setItem('dk_pw_nudge', '1');
+    ui?.showNotification?.('🔑 احمِ حسابك: ضع كلمة مرور من ⚙️ الإعدادات حتى لا يضيع تقدمك');
+  };
+  setTimeout(() => nudgeAccount(), 90000);
   economy._onLevelUp = (lvl) => {
+    if (lvl === 5 || lvl === 10) nudgeAccount(true);
     ui.maybeShowStoryBeat?.(2500, { bossOnly: true });
     ui.showNotification(`🎉 ترقيت إلى المستوى ${lvl}!`);
     celebrate('level_up', `المستوى ${lvl} 🏅`);
@@ -1465,31 +1472,8 @@ async function init() {
       ui.showNotification('💠 جوهرة صحراوية!');
     }
 
-    // 🎁 إسقاط عناصر عشوائية من الوحوش (فرصة 15%)
-    if (Math.random() < 0.15) {
-      const dropTable = [
-        { id: "bandage", chance: 0.40, name: "باندج" },
-        { id: "heal_potion", chance: 0.25, name: "جرعة علاج" },
-        { id: "xp_scroll", chance: 0.15, name: "لفافة خبرة" },
-        { id: "fire_sword", chance: 0.08, name: "سيف ناري" },
-        { id: "desert_shield", chance: 0.06, name: "درع صحراوي" },
-        { id: "arena_ticket", chance: 0.04, name: "تذكرة ساحة" },
-        { id: "iron_sword", chance: 0.02, name: "سيف حديدي" },
-      ];
-      const roll = Math.random();
-      let cumulative = 0;
-      for (const item of dropTable) {
-        cumulative += item.chance;
-        if (roll <= cumulative) {
-          if (inventory.canCarry(item.id, 1)) {
-            inventory._addItem(item.id, 1);
-            ui.showNotification(`🎁 حصلت على ${item.name}!`);
-            audio.playSound('collect');
-          }
-          break;
-        }
-      }
-    }
+    // 🎁 إسقاطات العناصر يرميها الخادم الآن (server/logic/itemDrops.js) وتصل مع
+    // monster_killed / pve_kills_ack فتُضاف عبر window._applyServerItems
   };
   // 🌐 قتل وحش على الخادم: خبرة + إنجازات + تسجيل زعيم الفصل.
   // الغنائم المادية يحسمها الخادم (network-sync)، أما الخبرة والزعيم فمحليان —
@@ -2288,7 +2272,7 @@ async function init() {
 
   // تحقق من حالة قاعدة البيانات
   networkManager.checkHealth().then(h => {
-    if (h?.mongo === "connected") {
+    if (h?.storage === "sqlite") {
       if (import.meta.env?.DEV) { console.log("💾 [DB] قاعدة البيانات متصلة ✅"); }
       ui.setDbStatus(true);
     } else {

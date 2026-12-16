@@ -604,7 +604,7 @@ export class RetentionUI {
       <div class="rt-card dp-card">
         <button class="rt-close" type="button" aria-label="إغلاق">✕</button>
         <div class="dp-title">${artImg(MENU_ICON_IMG.daily, "🏛️", "art-ic art-inline")} مكافأة اليوم ${idx + 1}</div>
-        <div class="dp-sub">🔥 سلسلتك ${st.streak} يوم${st.streakBonusPercent ? ` · مكافآتك +${st.streakBonusPercent}%` : ""} — الجائزة الكبرى في اليوم السابع</div>
+        <div class="dp-sub">🔥 ${st.streak > 0 ? `سلسلتك ${st.streak} يوم` : "ابدأ سلسلتك اليوم"}${st.streakBonusPercent ? ` · مكافآتك +${st.streakBonusPercent}%` : ""} — الجائزة الكبرى في اليوم السابع</div>
         <div class="dp-days">${st.rewards.map((r, i) => `
           <div class="dp-day${i < idx ? " done" : ""}${i === idx ? " today" : ""}${r.isLegendaryChest ? " big" : ""}">
             <small>اليوم ${r.day}</small><span>${i < idx ? "✅" : r.isLegendaryChest ? artImg(REWARD_IMG.chest_legendary, r.icon, "dp-chest") : r.icon}</span><em>${escapeHtml(r.label.replace(/\s*\(.*\)/, ""))}</em>

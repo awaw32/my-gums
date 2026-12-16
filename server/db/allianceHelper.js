@@ -1,15 +1,11 @@
 "use strict";
 
-const mongoose = require("mongoose");
 const { nanoid } = require("nanoid");
 const logger = require("../logger");
-const databaseHelper = require("./databaseHelper");
-// 🛡️ mongoConnected getter — لا تفكّكها هنا، الاتصال يكتمل بعد التحميل بشكل
-// غير متزامن فتتجمّد القيمة المفكَّكة على false للأبد (نفس علة api.js).
 
 // ═══════════════════════════════════════════════════════════════════
 //  🏜️ التحالفات (Alliances) — كيان مستقل عن اللاعبين، بنفس نمط
-//  databaseHelper.js تماماً (memStore + Mongo + SQLite)، في ملف شقيق
+//  databaseHelper.js تماماً (memStore + SQLite)، في ملف شقيق
 //  بدل إقحامه داخل databaseHelper.js (نفس فلسفة buildings.js/research.js).
 // ═══════════════════════════════════════════════════════════════════
 
@@ -23,20 +19,6 @@ const TRIBAL_RANKS = [
 function getRank(rankId) {
   return TRIBAL_RANKS.find(r => r.id === rankId) || TRIBAL_RANKS[3];
 }
-
-const allianceSchema = new mongoose.Schema({
-  id:        { type: String, required: true, unique: true, index: true },
-  name:      { type: String, required: true },
-  banner:    { type: String, default: "🏕️" },
-  level:     { type: Number, default: 0 },
-  treasury:  { type: Number, default: 0 },
-  createdAt: { type: Number, default: 0 },
-  createdBy: { type: String, default: "" },
-  members:   { type: Array, default: [] },        // [{username, rank, contribution, joinedAt}]
-  pendingRequests: { type: Array, default: [] },   // [{username, requestedAt}]
-}, { collection: "alliances_data", timestamps: false });
-
-const Alliance = mongoose.model("Alliance", allianceSchema);
 
 const allianceMemStore = new Map();       // id -> alliance record
 const allianceNameIndex = new Map();      // اسم مُطبَّع (lowercase/trim) -> id، لمنع تكرار الأسماء
@@ -192,9 +174,6 @@ async function saveAlliance(record) {
   allianceMemStore.set(record.id, record);
   allianceNameIndex.set(normalizeName(record.name), record.id);
   markAllianceDirty(record.id);
-  if (databaseHelper.mongoConnected) {
-    await Alliance.updateOne({ id: record.id }, { $set: record }, { upsert: true });
-  }
 }
 
 function getAlliance(id) {
@@ -229,16 +208,12 @@ async function deleteAlliance(id) {
   if (sqliteAvailable) {
     try { sqliteDb.prepare("DELETE FROM alliances WHERE id = ?").run(id); } catch {}
   }
-  if (databaseHelper.mongoConnected) {
-    await Alliance.deleteOne({ id });
-  }
 }
 
 module.exports = {
   TRIBAL_RANKS,
   getRank,
   allianceMemStore,
-  Alliance,
   escapeHtml,
   createAllianceRecord,
   saveAlliance,

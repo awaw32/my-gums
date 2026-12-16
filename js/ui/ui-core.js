@@ -11,6 +11,8 @@ import { injectKingdomScreens } from "./ui-kingdom-screens.js";
 import { ALLIANCE_RAIDS } from "../alliance-manager.js";
 import { isPushAvailable, enablePushNotifications } from "../push-subscribe.js";
 import { shouldOfferInstall, promptInstall } from "../pwa-install.js";
+import { networkManager } from "../network-manager.js";
+import { escapeHtml } from "../dom-utils.js";
 import { ENEMY_TYPES } from "../enemies.js";
 import { STORY_REWARDS } from "../story.js";
 import { formatEventRemaining } from "../events.js";
@@ -886,8 +888,19 @@ export class GameUI {
     const container = document.getElementById("settings-content");
     if (!container) return;
     const settings = this.world?.settings || {};
+    const needsPw = !!window._needsPassword;
+    const loginName = this.world?.username || localStorage.getItem('player_username') || '';
     container.innerHTML = `
       <div class="settings-grid">
+        <div class="setting-account${needsPw ? ' needs-pw' : ''}" id="account-box">
+          <div class="setting-account-title">🔑 حماية الحساب</div>
+          <div class="setting-account-name">اسم الدخول: <b data-no-tr>${escapeHtml(loginName)}</b></div>
+          ${needsPw ? '<div class="setting-account-warn">⚠️ حسابك بلا كلمة مرور تعرفها: إن مسحت المتصفح أو غيّرت الجهاز يضيع تقدمك. ضع كلمة مرور الآن.</div>' : ''}
+          ${needsPw ? '' : '<input type="password" id="acc-old-pw" class="name-input" placeholder="كلمة المرور الحالية" maxlength="128" autocomplete="current-password">'}
+          <input type="password" id="acc-new-pw" class="name-input" placeholder="كلمة المرور الجديدة (4 أحرف على الأقل)" maxlength="128" autocomplete="new-password">
+          <button class="action-btn" id="acc-save-pw">${needsPw ? '🔒 احفظ حسابي' : 'تغيير كلمة المرور'}</button>
+          <div class="setting-account-msg" id="acc-pw-msg"></div>
+        </div>
         <div class="setting-row">
           <span>🌐 اللغة / Language</span>
           <select id="lang-select" class="setting-select" data-no-tr>
@@ -975,6 +988,24 @@ export class GameUI {
       </div>
     `;
     // ربط الأحداث
+    container.querySelector('#acc-save-pw')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const msgEl = container.querySelector('#acc-pw-msg');
+      const newPassword = container.querySelector('#acc-new-pw')?.value || '';
+      const oldPassword = container.querySelector('#acc-old-pw')?.value || '';
+      if (newPassword.length < 4) { msgEl.textContent = '⚠️ كلمة المرور يجب أن تكون 4 أحرف على الأقل'; return; }
+      btn.disabled = true;
+      msgEl.textContent = '⏳ جاري الحفظ...';
+      try {
+        await networkManager.post('/api/auth/change-password', { oldPassword, newPassword }, { timeout: 10000, retries: 0 });
+        window._needsPassword = false;
+        this.showNotification('✅ حُفظت كلمة المرور — ادخل بها من أي جهاز');
+        this.renderSettings();
+      } catch (err) {
+        msgEl.textContent = '❌ ' + (err?.body?.error || 'تعذّر الحفظ، حاول مجددًا');
+        btn.disabled = false;
+      }
+    });
     container.querySelector('#lang-select')?.addEventListener('change', e => setLang(e.target.value));
     container.querySelector('#sfx-toggle')?.addEventListener('change', e => {
       if (this.world) this.world.settings.sfx = e.target.checked;
@@ -1614,6 +1645,9 @@ export class GameUI {
                   .catch(() => this.showNotification(`🏆 حصلت على ${got || rewardTxt}`));
               } else if (msg.reason === 'already_claimed') {
                 this.showNotification('✅ هذه الجائزة وصلتك من قبل');
+              } else if (msg.reason === 'not_completed') {
+                const prog = Number.isFinite(msg.have) && Number.isFinite(msg.need) ? ` (${Number(msg.have).toLocaleString()}/${Number(msg.need).toLocaleString()})` : '';
+                this.showNotification(`⏳ الخادم لم يسجّل اكتمال هذا الهدف بعد${prog} — أكمله ثم استلم`);
               } else {
                 const why = { timeout: 'الخادم لم يرد — تحقق من الاتصال وحاول مجددًا', offline: 'لا يوجد اتصال بالخادم', lifetime_cap_reached: 'بلغت الحد الأقصى لجوائز الإنجازات' }[msg.reason];
                 this.showNotification(`❌ تعذّر الاستلام${why ? ': ' + why : ''}`);
@@ -1830,8 +1864,8 @@ export class GameUI {
     const todayIdx = state.canClaim ? state.currentDay % 7 : -1;
     container.innerHTML = `
       <div class="daily-council-intro">🏛️ يرحب بك مجلس الشيوخ يا بطل — احضر يومياً واكسب حكمة الصحراء ومكافآتها</div>
-      <div class="daily-streak${state.streak >= 3 ? ' daily-streak-hot' : ''}">🔥 سلسلتك: <b>${state.streak}</b> يوم متتالٍ${state.streakBonusPercent > 0 ? ` — مكافآتك أقوى بـ <b>+${state.streakBonusPercent}%</b>` : ''}</div>
-      <div class="daily-streak-warn">⚠️ يوم غياب واحد يعيد سلسلتك ليوم واحد ويُفقدك لقب "${state.loyalTitle}"!</div>
+      <div class="daily-streak${state.streak >= 3 ? ' daily-streak-hot' : ''}">🔥 ${state.streak > 0 ? `سلسلتك: <b>${state.streak}</b> يوم متتالٍ` : 'ابدأ سلسلتك اليوم'}${state.streakBonusPercent > 0 ? ` — مكافآتك أقوى بـ <b>+${state.streakBonusPercent}%</b>` : ''}</div>
+      ${state.streak > 0 ? `<div class="daily-streak-warn">⚠️ يوم غياب واحد يعيد سلسلتك ليوم واحد${state.loyalTitleEarned ? ` ويُفقدك لقب "${state.loyalTitle}"` : ''}!</div>` : ''}
       ${titleHtml}
       ${milestoneHtml}
       <div class="daily-wisdom">📜 حكمة اليوم: «${todayReward.wisdom}»</div>

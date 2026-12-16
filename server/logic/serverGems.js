@@ -1,5 +1,7 @@
 "use strict";
 
+const { rollAndGrant } = require("./itemDrops");
+
 /**
  * 💎 الجواهر ملك الخادم: كل ما كان العميل يمنحه محليًا صار يُمنح هنا.
  * ----------------------------------------------------------------------------
@@ -29,6 +31,19 @@ function dropChances(pData) {
 }
 
 /** فرص إسقاط وحش واحد (أو n وحوش) — أعداد صحيحة */
+/**
+ * ⚔️ عدد القتلى ملك الخادم: يزيد هنا عند كل قتلة تحقق منها (وحش الخريطة أو
+ * قتلى الأنماط)، ومعه قتلى الأسبوع للترتيب. الحفظ لا يرفعه.
+ */
+function addServerKills(pData, n = 1, now = Date.now()) {
+  const add = Math.max(0, Math.floor(Number(n) || 0));
+  if (!pData || !add) return;
+  const week = Math.floor(now / (7 * 24 * 3600 * 1000));
+  pData.kills = (Math.floor(Number(pData.kills) || 0)) + add;
+  pData.weeklyKills = (pData.weekKey === week ? Math.floor(Number(pData.weeklyKills) || 0) : 0) + add;
+  pData.weekKey = week;
+}
+
 function rollKillDrops(pData, n = 1, rand = Math.random) {
   const c = dropChances(pData);
   let gems = 0, scrolls = 0;
@@ -98,9 +113,11 @@ function createModeKills({ memStore, markDirty = () => {}, rand = Math.random, n
     d.scrolls += scrolls;
     if (gems) pData.gems = (Number(pData.gems) || 0) + gems;
     if (scrolls) pData.scrolls = (Number(pData.scrolls) || 0) + scrolls;
+    const items = rollAndGrant(pData, accepted, rand);
+    addServerKills(pData, accepted, t);
     memStore.set(username, pData);
     markDirty(username);
-    return { ok: true, accepted, total: run.kills, granted: gems || scrolls ? { gems, scrolls } : null };
+    return { ok: true, accepted, total: run.kills, granted: gems || scrolls || items ? { gems, scrolls, ...(items ? { items } : {}) } : null };
   }
 
   /** قتلى نمط اليوم كما عدّها الخادم (لتحديات القتل) */
@@ -115,6 +132,6 @@ function createModeKills({ memStore, markDirty = () => {}, rand = Math.random, n
 }
 
 module.exports = {
-  rollKillDrops, dropChances, claimFirstStep, createModeKills, FIRST_STEP_REWARDS,
+  rollKillDrops, addServerKills, dropChances, claimFirstStep, createModeKills, FIRST_STEP_REWARDS,
   MODE_KILL_BURST, MODE_KILL_PER_SEC, MODE_DROP_GEMS_PER_DAY,
 };

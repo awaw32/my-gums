@@ -138,6 +138,7 @@ export function injectModesMethods(WorldMap) {
     if (!g || !this.economy) return;
     if (g.gems > 0) this.economy.addRaw("gems", g.gems);
     if (g.scrolls > 0) this.economy.addRaw("scrolls", g.scrolls);
+    if (g.items && typeof window !== "undefined") window._applyServerItems?.(g.items);
     const parts = [g.gems > 0 ? `+${g.gems} 💎` : "", g.scrolls > 0 ? `+${g.scrolls} 📜` : ""].filter(Boolean).join(" ");
     if (parts && this.leader) this.worldFx.push({ x: this.leader.x, y: this.leader.y - 50, text: `🎁 ${parts}`, color: "#7fd8ff", life: 1.8, maxLife: 1.8 });
   };

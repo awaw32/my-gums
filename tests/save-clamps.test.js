@@ -3,7 +3,8 @@ import { createRequire } from 'module';
 import { getXpForLevel as clientXpFor } from '../js/economy.js';
 const require = createRequire(import.meta.url);
 const { getXpForLevel, totalXp, fromTotalXp, addXp } = require('../server/logic/xpCurve.js');
-const { clampIncome, clampLevelXp, clampKills, incomePerSec } = require('../server/validation/saveClamps.js');
+const { clampIncome, clampLevelXp, clampMaterials, clampArmyPower, powerCeiling, incomePerSec } = require('../server/validation/saveClamps.js');
+const { addServerKills } = require('../server/logic/serverGems.js');
 const { SERVER_OWNED_SAVE_KEYS } = require('../server/routes/api.js');
 
 describe('📈 منحنى الخبرة على الخادم يطابق العميل', () => {
@@ -76,13 +77,62 @@ describe('⭐ المستوى والخبرة لا يقفزان', () => {
 });
 
 describe('⚔️ القتلى وأرقام الترتيب', () => {
-  it('قفزة قتلى مزيفة تُقص', () => {
-    const now = 1_000_000;
-    const incoming = { kills: 1_000_000 };
-    expect(clampKills({ kills: 10, killsAt: now - 10_000 }, incoming, now)).toBe(true);
-    expect(incoming.kills).toBe(10 + 50 + 20);
+  it('عدد القتلى ملك الخادم: الحفظ لا يرفعه، والقتلة الموثوقة تزيده مع قتلى الأسبوع', () => {
+    for (const k of ['kills', 'weeklyKills', 'weekKey']) expect(SERVER_OWNED_SAVE_KEYS.has(k)).toBe(true);
+    const p = { kills: 10, weeklyKills: 3, weekKey: 0 };
+    const now = 8 * 24 * 3600 * 1000; // أسبوع جديد
+    addServerKills(p, 2, now);
+    expect(p).toMatchObject({ kills: 12, weeklyKills: 2, weekKey: 1 });
+    addServerKills(p, 1, now);
+    expect(p.weeklyKills).toBe(3);
   });
   it('انتصارات المعركة الملكية وقتلاها وسجل القصة ملك الخادم', () => {
     for (const k of ['brWins', 'brKills', 'storyClaims', 'econAt', 'xpAt', 'killsAt']) expect(SERVER_OWNED_SAVE_KEYS.has(k)).toBe(true);
   });
 });
+
+describe('💪 القوة من الحفظ: سقف بالمستوى ورصيد زمني', () => {
+  const now = 10_000_000;
+  it('60 حفظة متتالية لا تضاعف القوة (كانت +50% لكل حفظة)', () => {
+    let e = { army_power: 5000, level: 1, updatedAt: now - 1000 };
+    for (let i = 0; i < 60; i++) {
+      const inc = { army_power: 1e12 };
+      const r = clampArmyPower(e, inc, e.updatedAt + 1000);
+      e = { ...e, army_power: inc.army_power, powerAllow: r.allow, updatedAt: e.updatedAt + 1000 };
+    }
+    expect(e.army_power).toBeLessThanOrEqual(powerCeiling(1));
+  });
+  it('قفزة ترقية معقولة تُقبل كاملة', () => {
+    const inc = { army_power: 45000 };
+    const r = clampArmyPower({ army_power: 5000, level: 10, updatedAt: now - 5000 }, inc, now);
+    expect(r.clamped).toBe(0);
+    expect(inc.army_power).toBe(45000);
+  });
+  it('الانخفاض مقبول دائمًا (عقوبة PvP)', () => {
+    const inc = { army_power: 1000 };
+    expect(clampArmyPower({ army_power: 90000, level: 20, updatedAt: now }, inc, now).clamped).toBe(0);
+    expect(inc.army_power).toBe(1000);
+  });
+  it('لا تُخفَّض قوة قديمة فوق السقف، فقط لا تزيد', () => {
+    const inc = { army_power: 600000 };
+    clampArmyPower({ army_power: 500000, level: 1, updatedAt: now - 3600_000 }, inc, now);
+    expect(inc.army_power).toBe(500000);
+  });
+  it('السقف يرتفع مع المستوى وإعادة الميلاد', () => {
+    expect(powerCeiling(1)).toBeLessThan(powerCeiling(25));
+    expect(powerCeiling(25)).toBeLessThan(powerCeiling(110));
+    expect(powerCeiling(1, 1)).toBeGreaterThan(powerCeiling(110));
+  });
+});
+
+describe('📜🔨 المخطوطات والمطارق حسب المستوى', () => {
+  it('قفزة كبيرة تُقص بدل 500 في الثانية للجميع', () => {
+    const now = 1_000_000;
+    const inc = { scrolls: 1_000_000, hammers: 5 };
+    const r = clampMaterials({ scrolls: 0, hammers: 0, level: 1, matAt: now - 60_000 }, inc, now);
+    expect(r.clamped.scrolls).toBeGreaterThan(0);
+    expect(inc.scrolls).toBe(Math.floor(6 * 60 * 1.5 + 6 * 120));
+    expect(inc.hammers).toBe(5);
+  });
+});
+

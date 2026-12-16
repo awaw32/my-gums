@@ -35,14 +35,13 @@
 ### 🌐 الملتيكاملة
 - **WebSocket** للمزامنة الفورية
 - **API** للمصادقة والحفظ
-- **MongoDB + SQLite** للبيانات
+- **SQLite** للبيانات
 - **PWA** مع Service Worker
 
 ## المتطلبات
 
 - **Node.js** >= 18.17 < 23
 - **npm**
-- **MongoDB** (اختياري — يعمل بـ in-memory fallback)
 
 ## التشغيل السريع
 

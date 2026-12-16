@@ -33,7 +33,10 @@ if (USE_HTTPS) {
   server = require("http").createServer();
 }
 
-const wss = new WebSocketServer({ server });
+// 🛡️ الافتراضي في مكتبة ws هو 100MB: كانت الرسالة تُستلم كاملة في الذاكرة قبل
+// فحص الحجم في worldHandler. 20KB تكفي أكبر رسالة شرعية (إشارة الصوت حتى 16KB).
+const WS_MAX_PAYLOAD = 20 * 1024;
+const wss = new WebSocketServer({ server, maxPayload: WS_MAX_PAYLOAD });
 
 // 🛡️ حد أقصى لعدد اتصالات WebSocket المتزامنة من نفس IP — انظر التعليق في الملف
 const { createConnectionLimiter } = require("./server/network/connectionLimiter");
@@ -43,11 +46,8 @@ try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (e) { logger.warn({ e
 
 const databaseHelper = require("./server/db/databaseHelper");
 const {
-  memStore, Player, getDefaultPlayer, markDirty,
+  memStore, getDefaultPlayer, markDirty,
 } = databaseHelper;
-// 🛡️ mongoConnected مُصدَّرة كـ getter لأن الاتصال يكتمل بشكل غير متزامن بعد
-// التحميل — فك تفكيكها هنا كان يجمّد قيمتها الأولية (false) للأبد.
-// اقرأها دائماً كـ databaseHelper.mongoConnected مباشرة، وليس كمتغير مُفكَّك.
 
 const {
   computeArmyYardUpgradeCost, computeArmyYardStats,
@@ -170,7 +170,10 @@ const pveModeRewards = createPveModeRewards({ memStore, getDefaultPlayer, markDi
 // 🛡️ مكافآت الإنجازات (59 إنجازاً) — استلام واحد لكل id + سقف كلي مطابق لأقصى
 // ما هو ممكن فعلياً (شروط الإنجاز نفسها تبقى محسوبة على العميل)
 const { createAchievementRewards } = require("./server/logic/achievementRewards");
-const achievementRewards = createAchievementRewards({ memStore, getDefaultPlayer, markDirty });
+const achievementRewards = createAchievementRewards({
+  memStore, getDefaultPlayer, markDirty,
+  getAllianceLevel: (p) => (p && p.allianceId && getAlliance(p.allianceId)?.level) || 0,
+});
 
 const { createRetentionHub } = require("./server/logic/retention/hub");
 const { getGlobalStateStore } = require("./server/db/globalState");
@@ -216,6 +219,16 @@ const { createAdminMailRoutes } = require("./server/routes/adminMail");
 const handleAdminMail = createAdminMailRoutes({
   mailbox, memStore,
   resolveName: (n) => (memStore.has(n) ? n : (playerIds.usernameOf(n) || n)),
+  resetPassword: async (name, pw) => {
+    const { hashPassword } = require("./server/network/auth");
+    const p = memStore.get(name);
+    if (!p) return;
+    p.password = await hashPassword(pw);
+    p.tokenVersion = (Number(p.tokenVersion) || 1) + 1;
+    p.isGuest = false;
+    await databaseHelper.savePlayer(name, p);
+    try { revokeUserWorldSockets(name); } catch { /* الاتصال سيغلق عند أول فحص */ }
+  },
 });
 
 const { createWorldHandler } = require("./server/network/worldHandler");
@@ -351,7 +364,7 @@ function revokeUserWorldSockets(username) {
 }
 const { createApiRoutes } = require("./server/routes/api");
 const handleApiRequest = createApiRoutes({
-  databaseHelper, memStore, Player, getDefaultPlayer, markDirty,
+  databaseHelper, memStore, getDefaultPlayer, markDirty,
   BUILDING_DEFS, TICK_MS, claimReward, analytics, achievementRewards,
   onSessionRevoked: revokeUserWorldSockets,
   worldClients, allianceMemStore, playerIds,
@@ -372,7 +385,7 @@ server.on("request", async (req, res) => {
     return;
   }
 
-  if (String(req.url || "").includes("/admin/mail") && await handleAdminMail(req, res)) return;
+  if (/\/admin\/mail|\/api\/admin\/reset-password/.test(String(req.url || "")) && await handleAdminMail(req, res)) return;
   const handled = await handleApiRequest(req, res);
   if (handled) return;
 
