@@ -8,6 +8,7 @@
  *
  * كل الحالات من الخادم (js/world-social.js ← server/logic/friends.js).
  */
+import { shareText, inviteMessage } from "../share.js";
 import { formatNumber, formatCompact } from "../economy.js";
 import { avatarMarkup, esc, openPlayerProfile } from "./player-profile.js";
 import { formatPid, PARTY_MODES } from "../world-social.js";
@@ -35,7 +36,25 @@ function statusHtml(p) {
   return `<span class="so-off">${lastSeen(p.lastActive)}</span>`;
 }
 
+// يطابق server/logic/invites.js
+const MAX_REWARDED_INVITES = 20;
+const INVITER_GEMS = 30;
+const INVITE_LEVEL = 5;
+
 function uiOf(world) { return world?._ui || null; }
+
+/** 👥 ادعُ صديقًا: رابط دعوة وجائزة لكل صديق يصل المستوى 5 */
+function inviteBoxHtml() {
+  const inv = (typeof window !== "undefined" && window._invites) || {};
+  const joined = Number(inv.n) || 0;
+  const rewarded = Number(inv.rewarded) || 0;
+  return `
+      <section class="so-box so-invite">
+        <div class="so-head"><span class="so-title">👥 ادعُ أصدقاءك</span><span class="so-count">${rewarded}/${MAX_REWARDED_INVITES}</span></div>
+        <div class="so-invite-txt">صديقك تصله هدية بداية ويصير صديقك تلقائيًا، وأنت تأخذ <b>${INVITER_GEMS} 💎</b> حين يصل المستوى ${INVITE_LEVEL}.${joined ? ` انضم برابطك: <b>${joined}</b>` : ""}</div>
+        <button type="button" class="so-btn so-btn-gold so-invite-btn" data-act="invite-link">🔗 أرسل رابط الدعوة</button>
+      </section>`;
+}
 
 function copyText(text, ui, label) {
   const done = () => ui?.showNotification?.(`📋 ${label}`);
@@ -100,6 +119,8 @@ function friendsPanelHtml(world, st) {
           <button type="button" class="so-btn" data-act="share-id" ${pid ? "" : "disabled"}>💬 شارك</button>
         </div>
       </section>
+
+      ${pid ? inviteBoxHtml() : ""}
 
       ${data.incoming.length ? `
       <section class="so-box so-box-hot">
@@ -273,11 +294,12 @@ function bindFriendsPanel(el, world, st) {
     const name = b.dataset.name;
     switch (b.dataset.act) {
       case "copy-id": copyText(world?.myPid || "", ui(), `نُسخ رقمك: ${formatPid(world?.myPid)}`); break;
-      case "share-id": {
-        const text = encodeURIComponent(`🏜️ أضفني في «ملك الصحراء»! رقمي: ${world?.myPid}\n🎮 ${location.origin}`);
-        window.open(`https://wa.me/?text=${text}`, "_blank");
+      case "share-id":
+      case "invite-link":
+        shareText(inviteMessage(world?.myPid)).then((r) => {
+          if (r === "copied") ui()?.showNotification?.("📋 نُسخ رابط الدعوة: أرسله لصديقك");
+        });
         break;
-      }
       case "profile": openPlayerProfile(ui(), name); break;
       case "add": world?.friendAction?.("friend_request", name); b.disabled = true; break;
       case "accept": world?.friendAction?.("friend_accept", name); b.disabled = true; break;

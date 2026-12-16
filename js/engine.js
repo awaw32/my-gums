@@ -180,7 +180,8 @@ class GameEngine {
 
   resize() {
     if (!this.canvas) return;
-    this.pixelRatio = Math.max(1, window.devicePixelRatio || 1);
+    // ⚡ سقف دقة الشاشة من وضع الأداء (js/perf-mode.js): شاشة ×3 تعني رسم 9 أضعاف البكسلات
+    this.pixelRatio = Math.max(1, Math.min(window.__dkMaxDpr || 2.5, window.devicePixelRatio || 1));
     this.width  = window.innerWidth;
     this.height = window.innerHeight;
     this.canvas.width  = Math.floor(this.width  * this.pixelRatio);
@@ -195,6 +196,7 @@ class GameEngine {
   start(updateFn) {
     if (this.running) return;
     this._onUpdate = updateFn;
+    if (!this._targetFPS && typeof window !== "undefined" && window.__dkTargetFps) this._targetFPS = window.__dkTargetFps;
     this.running   = true;
     this.lastTime  = performance.now();
     this._loop(performance.now());
@@ -214,6 +216,14 @@ class GameEngine {
 
   _loop(now) {
     if (!this.running) return;
+    // ⚡ سقف الإطارات (وضع الأداء الموفّر = 30): نتخطى الإطار ونترك dt يتراكم
+    if (this._targetFPS && this._targetFPS < 55) {
+      if (now - (this._lastFrameAt || 0) < 1000 / this._targetFPS - 2) {
+        this.animId = requestAnimationFrame((t) => this._loop(t));
+        return;
+      }
+      this._lastFrameAt = now;
+    }
     const _pf = performanceMonitor.startFrame();
     this.deltaTime = Math.min((now - this.lastTime) / 1000, 0.05);
     this.lastTime = now;

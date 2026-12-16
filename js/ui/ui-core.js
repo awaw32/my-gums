@@ -1,4 +1,5 @@
 import { formatNumber, formatCompact } from "../economy.js";
+import { applyPerf, normalizePerfMode } from "../perf-mode.js";
 import { getLang, setLang } from "../i18n.js";
 import { injectPromotionMethods } from "./ui-promotion.js";
 import { injectGameplayMethods } from "./ui-gameplay.js";
@@ -6,6 +7,7 @@ import { injectMarketMethods } from "./ui-market.js";
 import { injectShopMethods } from "./ui-shop.js";
 import { injectInvestMethods } from "./ui-invest.js";
 import { injectDesertKingdomUI } from "./desert-kingdom-ui.js";
+import { injectJuice } from "./juice.js";
 import { injectProgressionGuideMethods } from "./ui-progression-guide.js";
 import { injectKingdomScreens } from "./ui-kingdom-screens.js";
 import { ALLIANCE_RAIDS } from "../alliance-manager.js";
@@ -937,11 +939,11 @@ export class GameUI {
           <span class="slider-val" id="music-vol-label">${Math.round((settings.musicVolume ?? 0.3) * 100)}</span>
         </div>
         <div class="setting-row">
-          <span>✨ جودة الرسوم (FPS)</span>
+          <span>⚡ جودة الرسوم</span>
           <select id="quality-select" class="setting-select">
-            <option value="60" ${settings.quality === '60' || !settings.quality ? 'selected' : ''}>60 FPS (عالي)</option>
-            <option value="30" ${settings.quality === '30' ? 'selected' : ''}>30 FPS (متوسط)</option>
-            <option value="15" ${settings.quality === '15' ? 'selected' : ''}>15 FPS (موفر للبطارية)</option>
+            <option value="auto" ${normalizePerfMode(settings.quality) === 'auto' ? 'selected' : ''}>تلقائي (حسب جهازك)</option>
+            <option value="high" ${normalizePerfMode(settings.quality) === 'high' ? 'selected' : ''}>عالية</option>
+            <option value="low" ${normalizePerfMode(settings.quality) === 'low' ? 'selected' : ''}>موفّرة (للجوالات الضعيفة والبطارية)</option>
           </select>
         </div>
         <div class="setting-row">
@@ -1043,6 +1045,7 @@ export class GameUI {
     });
     container.querySelector('#quality-select')?.addEventListener('change', e => {
       if (this.world) this.world.settings.quality = e.target.value;
+      applyPerf(e.target.value, { engine: this.world?.engine });
       localStorage.setItem('desert_settings', JSON.stringify(this.world?.settings || {}));
     });
     container.querySelector('#confirm-toggle')?.addEventListener('change', e => {
@@ -2417,5 +2420,6 @@ injectShopMethods(GameUI);
 injectInvestMethods(GameUI);
 // 🏛️ طبقة واجهات ملك الصحراء الكبرى — تُحقن أخيراً فتفوز في ترتيب prototype
 injectDesertKingdomUI(GameUI);
+injectJuice(GameUI);
 injectProgressionGuideMethods(GameUI);
 injectKingdomScreens(GameUI);

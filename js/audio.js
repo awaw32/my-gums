@@ -169,7 +169,7 @@ export class AudioManager {
    * 🎵 نبضة الموسيقى من حلقة الخريطة: تبدأ الموسيقى إن لزم وتضبط حرارة القتال.
    * إن توقفت النبضات (خروج من الخريطة) تتوقف الموسيقى وحدها.
    */
-  musicTick(heat = 0) {
+  musicTick(heat = 0, mood = "map") {
     if (this.musicEnabled === false) return;
     const c = this.ctx;
     if (!c || c.state !== "running" || !this.musicGain) return;
@@ -185,6 +185,7 @@ export class AudioManager {
         }
       }, 500);
     }
+    this._music.setMood?.(mood);
     this._music.setHeat(heat);
   }
 
