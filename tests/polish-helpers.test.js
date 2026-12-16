@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { normalizePerfMode, resolvePerf, isWeakDevice } from "../js/perf-mode.js";
-import { screenDirection, isNotableGain } from "../js/ui/juice.js";
+import { isNotableGain } from "../js/ui/juice.js";
 import { MUSIC_MOODS, moodOf } from "../js/audio/desert-music.js";
 import { shouldShowWelcomeGift } from "../js/ui/welcome-gift.js";
 
@@ -21,11 +21,6 @@ describe("⚡ وضع الأداء", () => {
 });
 
 describe("✨ لمسات الواجهة", () => {
-  it("اتجاه الانتقال يتبع ترتيب الشريط السفلي", () => {
-    expect(screenDirection("territories", "promotion")).toBe(1);
-    expect(screenDirection("territories", "war")).toBe(-1);
-    expect(screenDirection("market", "war")).toBe(0);
-  });
   it("الدخل الصغير الدوري لا يُبرز والجواهر تُبرز دائمًا", () => {
     expect(isNotableGain("gold", 100000, 100010)).toBe(false);
     expect(isNotableGain("gold", 1000, 1500)).toBe(true);

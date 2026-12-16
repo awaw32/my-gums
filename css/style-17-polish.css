@@ -1,19 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════
-   ✨ لمسات الإحساس: انتقالات الشاشات، نبضة الموارد، النوافذ، وضع الأداء
+   ✨ لمسات الإحساس: النوافذ، نبضة الموارد، هدية الترحيب، وضع الأداء
    (js/ui/juice.js و js/perf-mode.js)
    ═══════════════════════════════════════════════════════════════════ */
-
-/* ── انتقال الشاشات ── */
-#screen-content.screen-enter { animation: dk-screen-fade 0.26s ease-out backwards; }
-#screen-content.screen-enter-left { animation-name: dk-screen-from-left; }
-#screen-content.screen-enter-right { animation-name: dk-screen-from-right; }
-@keyframes dk-screen-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@keyframes dk-screen-from-left { from { opacity: 0; transform: translateX(-22px); } to { opacity: 1; transform: none; } }
-@keyframes dk-screen-from-right { from { opacity: 0; transform: translateX(22px); } to { opacity: 1; transform: none; } }
-
-/* ── دخول الخريطة من ظلام قصير ── */
-#gameCanvas.canvas-enter { animation: dk-canvas-in 0.45s ease-out backwards; }
-@keyframes dk-canvas-in { from { filter: brightness(0); } to { filter: brightness(1); } }
 
 /* ── النوافذ المنبثقة: البطاقة تكبر بلطف ── */
 .rt-overlay > .rt-card,
@@ -63,7 +51,7 @@ body.low-perf .welcome-gift .wg-icon,
 body.low-perf .res-bump { animation: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  #screen-content.screen-enter, #gameCanvas.canvas-enter, .rt-overlay > .rt-card, .kb-sheet,
+  .rt-overlay > .rt-card, .kb-sheet,
   .res-bump, .welcome-gift .wg-icon, .loading-error { animation: none !important; }
 }
 

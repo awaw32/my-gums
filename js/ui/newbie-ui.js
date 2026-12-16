@@ -5,7 +5,7 @@
 // ═══════════════════════════════════════════════════════════════════
 
 import { bundleText, timeLeft } from "./retention-ui.js";
-import { artImg, REWARD_IMG } from "./art-icons.js";
+import { artImg, REWARD_IMG, BANNER_IMG } from "./art-icons.js";
 
 const REASONS = {
   locked: "يُفتح هذا اليوم لاحقًا",
@@ -44,6 +44,7 @@ export class NewbieUI {
           <span class="rt-title">بداية قوية: أسبوعك الأول</span>
           <button class="rt-close" type="button" data-act="close" aria-label="إغلاق">✕</button>
         </div>
+        <div class="dk-page-banner rt-banner" style="background-image:url('${BANNER_IMG.newbie}')" aria-hidden="true"></div>
         <div class="rt-body" id="nb-body"><div class="rt-loading">⏳ جارٍ التحميل…</div></div>
       </div>`;
     document.body.appendChild(el);

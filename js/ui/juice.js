@@ -2,23 +2,12 @@
 
 /**
  * ✨ لمسات الإحساس (game feel) فوق الواجهة الحالية، بلا تغيير في المنطق:
- *  - انتقال سلس بين الشاشات (انزلاق خفيف باتجاه الزر المضغوط) ودخول الخريطة.
+ *  (حركة دخول الصفحات وباب القصر عند الخريطة في desert-kingdom-ui.js و screen-transition.js)
  *  - نبضة على عدّاد المورد حين يزيد فعلًا، مع «+N» طافٍ.
  *  - اهتزاز خفيف للجوال عند الجوائز (يتبع إعداد المؤثرات).
  *  - صوت نقرة خفيف لأزرار التنقل.
  * كلها تحترم «تقليل الحركة» في النظام ووضع الأداء الموفّر.
  */
-
-/** ترتيب أزرار الشريط السفلي من اليمين (RTL) — يحدد اتجاه الانزلاق */
-export const NAV_ORDER = ["alliance", "war", "territories", "promotion", "ranking"];
-
-/** اتجاه الانتقال: 1 = الشاشة الجديدة يسار القديمة، -1 = يمينها، 0 = بلا اتجاه */
-export function screenDirection(from, to) {
-  const a = NAV_ORDER.indexOf(from);
-  const b = NAV_ORDER.indexOf(to);
-  if (a < 0 || b < 0 || a === b) return 0;
-  return b > a ? 1 : -1;
-}
 
 /** الموارد التي تُبرز زيادتها في الشريط العلوي */
 export const BUMP_RESOURCES = {
@@ -82,36 +71,6 @@ function bumpPill(displayEl, gain) {
   setTimeout(() => tag.remove(), 1100);
 }
 
-function animateScreen(content, dir) {
-  if (!content || reducedMotion()) return;
-  content.classList.remove("screen-enter", "screen-enter-left", "screen-enter-right");
-  void content.offsetWidth;
-  content.classList.add("screen-enter");
-  if (dir > 0) content.classList.add("screen-enter-left");
-  else if (dir < 0) content.classList.add("screen-enter-right");
-  clearTimeout(content._enterTimer);
-  content._enterTimer = setTimeout(() => {
-    content.classList.remove("screen-enter", "screen-enter-left", "screen-enter-right");
-  }, 400);
-}
-
-/** يُبرز دخول الخريطة: تظهر اللوحة من ظلام قصير */
-function watchCanvasEnter() {
-  const canvas = document.getElementById("gameCanvas");
-  if (!canvas || typeof MutationObserver === "undefined") return;
-  let wasHidden = canvas.classList.contains("hidden");
-  new MutationObserver(() => {
-    const hidden = canvas.classList.contains("hidden");
-    if (wasHidden && !hidden && !reducedMotion()) {
-      canvas.classList.remove("canvas-enter");
-      void canvas.offsetWidth;
-      canvas.classList.add("canvas-enter");
-      setTimeout(() => canvas.classList.remove("canvas-enter"), 500);
-    }
-    wasHidden = hidden;
-  }).observe(canvas, { attributes: true, attributeFilter: ["class"] });
-}
-
 function wireNavSound() {
   let last = 0;
   document.addEventListener("pointerdown", (e) => {
@@ -140,16 +99,6 @@ function wireMenuMusic() {
 export function injectJuice(GameUI) {
   const proto = GameUI.prototype;
 
-  const originalShowScreen = proto.showScreen;
-  proto.showScreen = function (name) {
-    const from = this.currentScreen;
-    const out = originalShowScreen.call(this, name);
-    if (this.currentScreen === name && from !== name) {
-      animateScreen(this.els?.content || document.getElementById("screen-content"), screenDirection(from, name));
-    }
-    return out;
-  };
-
   const originalUpdateTopBar = proto.updateTopBar;
   proto.updateTopBar = function () {
     const out = originalUpdateTopBar.call(this);
@@ -173,7 +122,7 @@ export function injectJuice(GameUI) {
   };
 
   if (typeof document !== "undefined") {
-    const start = () => { watchCanvasEnter(); wireNavSound(); wireMenuMusic(); };
+    const start = () => { wireNavSound(); wireMenuMusic(); };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
     else start();
   }

@@ -39,11 +39,14 @@ import { injectWipeHudMethods } from "./world-wipe-hud.js";
 import { injectEntitiesMethods } from "./world-entities.js";
 import { injectUpdateMethods } from "./world-update.js";
 import { injectPvPCombatMethods } from "./world-pvp-combat.js";
+import { playGateReveal, gateModeFor } from "./ui/screen-transition.js";
 
 // 🎞️ لوحات حركة (8 إطارات أفقية تواجه اليمين: 0-3 مشي، 4 وقوف، 5 تحضير، 6 ضربة، 7 تألم).
 // foot = موضع القدمين من ارتفاع الإطار. إن لم تُحمَّل تُرسم الصورة الثابتة مع الحركة الإجرائية.
 export const ANIM_SHEETS = {
   "armored-knight": { frames: 8, foot: 1.0 },
+  "bandit-br": { frames: 8, foot: 1.0 },
+  "cave-magma-golem": { frames: 8, foot: 0.99 },
   "cave-dark-spirit": { frames: 8, foot: 0.98 },
   "cave-fire-drake": { frames: 8, foot: 0.865 },
   "cave-fire-wolf": { frames: 8, foot: 0.94 },
@@ -1997,10 +2000,16 @@ export class WorldMap {
   enterWorldMap() {
     const canvas = document.getElementById("gameCanvas");
     if (canvas) canvas.classList.remove("hidden");
-    if (!this.running) this.start();
+    if (!this.running) {
+      // 🚪 باب القصر ينفتح على الخريطة/النمط بدل القفز المفاجئ (js/ui/screen-transition.js)
+      playGateReveal({ mode: gateModeFor(this) });
+      this.start();
+    }
   }
 
   async exitWorldMap() {
+    // 🚪 الباب يظهر عند الرجوع فقط إن كانت الخريطة مفتوحة فعلًا (لا عند Escape في القرية)
+    this._exitFromMap = !!this.running;
     this.exitCurrentMode();
     if (this._onBeforeExit) { try { this._onBeforeExit(); } catch {} }
     const pvpModal = document.getElementById("pvp-defeat-modal");

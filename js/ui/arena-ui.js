@@ -6,6 +6,7 @@
 import { escapeHtml } from "../dom-utils.js";
 import { bundleText, timeLeft } from "./retention-ui.js";
 import { openPlayerProfile } from "./player-profile.js";
+import { MODE_LOADING_ART } from "./art-icons.js";
 
 export const LEAGUE_LOOK = {
   bronze: { icon: "🥉", name: "برونزي", color: "#b87333" },
@@ -202,7 +203,7 @@ export class ArenaUI {
     const f = document.createElement("div");
     f.id = "ar-fight";
     f.className = "ar-fight";
-    f.innerHTML = `<div class="ar-fight-card"><div class="ar-vs"><span>أنت</span><i>⚔️</i><span data-no-tr>${escapeHtml(name)}</span></div><div class="ar-fight-msg">المعركة جارية…</div></div>`;
+    f.innerHTML = `<div class="ar-fight-card"><img class="ar-fight-art" src="${MODE_LOADING_ART.arena}" alt="" draggable="false"><div class="ar-vs"><span>أنت</span><i>⚔️</i><span data-no-tr>${escapeHtml(name)}</span></div><div class="ar-fight-msg">المعركة جارية…</div></div>`;
     document.body.appendChild(f);
     f.addEventListener("click", () => { if (f.dataset.done) f.remove(); });
     try { window._audio?.playCombat?.("army-charge", { vol: 0.8 }); } catch { /* بلا صوت */ }

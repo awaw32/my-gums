@@ -1,0 +1,179 @@
+/* ═══════════════════════════════════════════════════════════════════
+   🎨 style-17-art.css — رسومات صاحب المشروع (16 ديسمبر)
+   باب القصر بين الشاشات، لافتات الصفحات، لوحات القصة وصور المتكلمين.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── 🚪 باب القصر (js/ui/screen-transition.js) ── */
+.dk-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  pointer-events: none;
+  overflow: hidden;
+  animation: dk-gate-in 0.14s ease-out both;
+}
+.dk-gate-door {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50.5%;
+  background-color: #3a1f0c;
+  background-repeat: no-repeat;
+  background-size: cover;
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.55);
+  transition: transform 0.56s cubic-bezier(0.55, 0, 0.3, 1);
+}
+/* حافة الالتقاء في المنتصف دائمًا، والطرف الخارجي يُقص على الشاشات الضيقة */
+.dk-gate-left { left: 0; background-position: right center; }
+.dk-gate-right { right: 0; background-position: left center; }
+.dk-gate.is-open .dk-gate-left { transform: translateX(-102%); }
+.dk-gate.is-open .dk-gate-right { transform: translateX(102%); }
+
+.dk-gate-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  transition: opacity 0.22s ease, transform 0.3s ease;
+}
+.dk-gate.is-open .dk-gate-center { opacity: 0; transform: scale(1.08); }
+
+.dk-gate-card {
+  width: min(250px, 62vw);
+  border-radius: 14px;
+  overflow: hidden;
+  border: 3px solid #d6994b;
+  background: #2a170a;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 0 2px #4b2c13;
+  animation: dk-gate-card 0.38s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.dk-gate-art { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; }
+.dk-gate-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px 10px;
+  text-align: center;
+  font-family: "Cairo", sans-serif;
+  background: linear-gradient(180deg, #4b2c13, #2a170a);
+}
+.dk-gate-copy b { color: #ffd77a; font-size: 1.05rem; font-weight: 900; text-shadow: 0 2px 4px #000; }
+.dk-gate-copy small { color: #f5d7aa; font-size: 0.72rem; }
+
+.dk-gate-seal { position: relative; width: 92px; height: 92px; }
+.dk-gate.has-card .dk-gate-seal { width: 64px; height: 64px; }
+.dk-gate-ring, .dk-gate-crest { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.dk-gate-ring { animation: dk-gate-spin 1.1s linear infinite; filter: drop-shadow(0 0 8px rgba(255, 200, 90, 0.6)); }
+.dk-gate-crest { inset: 14%; width: 72%; height: 72%; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6)); }
+
+@keyframes dk-gate-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dk-gate-spin { to { transform: rotate(360deg); } }
+@keyframes dk-gate-card { from { opacity: 0; transform: translateY(14px) scale(0.92); } to { opacity: 1; transform: none; } }
+
+/* ── ✨ دخول الصفحات: انزلاق خفيف بدل الظهور المفاجئ ── */
+.dk-enter { animation: dk-page-enter 0.24s ease-out both; }
+@keyframes dk-page-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* ── 🖼️ لافتات رؤوس الصفحات ── */
+.dk-page-banner {
+  position: relative;
+  flex: 0 0 auto;
+  height: 118px;
+  margin: 6px 10px 10px;
+  border-radius: 16px;
+  border: 2.5px solid #c8a25a;
+  background: #3a1f0c center / cover no-repeat;
+  box-shadow: 0 4px 12px rgba(43, 29, 14, 0.25), inset 0 0 0 2px rgba(255, 240, 200, 0.25);
+}
+.dk-page-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 55%, rgba(30, 15, 5, 0.35));
+}
+@media (max-width: 380px) { .dk-page-banner { height: 98px; } }
+.hero-banner { height: 104px; margin: 0 0 8px; border-radius: 12px; }
+.rt-banner { height: 112px; margin: 0 12px 6px; }
+
+/* لافتة الموسم خلف بطاقة «الموسم» */
+.rt-hero-season.has-art {
+  position: relative;
+  min-height: 108px;
+  background-size: cover;
+  background-position: center;
+  border-color: #c8a25a;
+  overflow: hidden;
+  isolation: isolate;
+}
+.rt-hero-season.has-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(270deg, rgba(20, 10, 3, 0.78) 0%, rgba(20, 10, 3, 0.35) 60%, rgba(20, 10, 3, 0.1));
+}
+.rt-hero-season.has-art .rt-hero-title { color: #ffd77a; text-shadow: 0 2px 4px #000; }
+.rt-hero-season.has-art .rt-hero-sub { color: #fff3dc; opacity: 1; text-shadow: 0 1px 3px #000; }
+
+/* ── 📜 لوحات القصة (js/cinematic-engine.js) ── */
+.cin-panel {
+  width: min(560px, 88vw);
+  border-radius: 14px;
+  overflow: hidden;
+  border: 3px solid #d6994b;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65), 0 0 0 2px #4b2c13, 0 0 60px rgba(214, 153, 75, 0.25);
+  animation: cin-panel-in 0.7s ease-out both;
+}
+.cin-panel img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; animation: cin-kenburns 6s ease-out both; }
+.cin-panel-title { border-color: #ffd700; }
+.cin-panel-dialogue { width: min(700px, 90vw); margin-bottom: 14px; }
+.cin-panel-dialogue img { aspect-ratio: 16 / 9; }
+.cin-panel-win { margin-bottom: 18px; border-color: #ffd700; }
+.cin-caption {
+  color: #f5e6c8;
+  font-size: 1.25em;
+  text-align: center;
+  max-width: min(600px, 88vw);
+  line-height: 1.8;
+  margin: 20px 0 0;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+}
+.cin-title { color: #ffd700; font-size: 2em; text-shadow: 0 0 30px rgba(255, 215, 0, 0.5); margin: 18px 0 0; text-align: center; }
+.cin-face {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  object-fit: cover;
+  object-position: center 20%;
+  border-radius: 50%;
+  border: 2px solid #ffd700;
+  background: radial-gradient(circle at 50% 35%, #fff1cf, #d8ac5e 70%, #a8742e);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+}
+@keyframes cin-panel-in { from { opacity: 0; transform: translateY(16px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes cin-kenburns { from { transform: scale(1.08); } to { transform: scale(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dk-enter, .cin-panel, .cin-panel img { animation: none; }
+}
+/* كل سطر حوار يعيد رسم الطبقة: اللوحة ثابتة بلا حركة كي لا ترمش */
+.cin-panel-dialogue, .cin-panel-dialogue img { animation: none; }
+
+/* 🏟️ لوحة الساحة أعلى بطاقة الالتحام */
+.ar-fight-art { display: block; width: 100%; max-height: 38vh; object-fit: cover; object-position: center 30%; border-radius: 12px; margin-bottom: 10px; }
+
+/* 📖 لوحة المشهد في نافذة فصول القصة */
+.story-art {
+  width: 100%;
+  margin: 0 auto 12px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2.5px solid #d6994b;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+  animation: cin-panel-in 0.5s ease-out both;
+}
+.story-art img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
