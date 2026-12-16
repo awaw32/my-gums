@@ -14,10 +14,14 @@ export class NotificationManager {
     this._maxHistory = 50;
   }
 
-  show(text, type = "info", duration = 3000) {
+  /**
+   * @param {object} [opts] scope: "map" = إشعار من الخريطة يُزال عند الخروج منها
+   */
+  show(text, type = "info", duration = 3000, opts = null) {
     if (!text) return;
     const toast = document.createElement("div");
     toast.className = `notification-toast notif-${type}`;
+    if (opts?.scope) toast.dataset.scope = opts.scope;
     toast.textContent = text;
     toast.addEventListener("click", () => this._dismiss(toast));
     this.container.appendChild(toast);
@@ -38,6 +42,14 @@ export class NotificationManager {
   clear() {
     this.container.querySelectorAll(".notification-toast").forEach(t => t.remove());
     this._visible = 0;
+  }
+
+  /** يزيل الإشعارات الظاهرة من نطاق واحد (مثل الخريطة عند العودة للأراضي) */
+  clearScope(scope) {
+    this.container.querySelectorAll(`.notification-toast[data-scope="${scope}"]`).forEach((t) => {
+      t.remove();
+      this._visible = Math.max(0, this._visible - 1);
+    });
   }
 
   getHistory() { return [...this._history]; }

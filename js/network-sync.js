@@ -1,7 +1,16 @@
+import { onTeamDownAck, onAllyDowned, onAllyUp, onTeamRevived, onReviveOk } from "./team-revive.js";
 import { celebrate } from "./celebrations.js";
 import { pushSnap, createClock, remoteToLocal, touchClock } from "./net-interp.js";
 import { MAP_EVENT_TYPES, handleMapEventMessage } from "./map-events.js";
 import { applyMonsterRoster, applyMonsterPositions } from "./monster-sync.js";
+
+/**
+ * 💰 طلبات مكافآت ينتظر العميل ردها ليضيفها لرصيده (ثم يحفظها). الخروج من
+ * الخريطة يقطع الاتصال، فينتظر ردها أولًا (awaitRewardReplies) وإلا ضاع الرد
+ * وأعاد الحفظ التالي الرصيد بدونها.
+ */
+export const REWARD_REPLIES = { pve_claim_reward: "pve_claim_reward_response", pve_kills: "pve_kills_ack", mode_challenge_claim: "mode_challenge_claim_response" };
+const REWARD_REPLY_TYPES = new Set(Object.values(REWARD_REPLIES));
 
 /** فاصل إرسال موضعنا للخادم (ms) — 20 مرة/ث = لقطات أكثر للآخرين */
 export const PLAYER_SEND_MS = 50;
@@ -120,6 +129,23 @@ export class NetworkSync {
     }
   }
 
+  /**
+   * ينتظر ردود المكافآت المرسلة (حتى timeoutMs) قبل قطع الاتصال.
+   * @returns {Promise<boolean>} true = وصلت كلها
+   */
+  awaitRewardReplies(timeoutMs = 2500) {
+    if (!this._rewardWaits || !this.isConnected) { this._rewardWaits = 0; return Promise.resolve(true); }
+    return new Promise((resolve) => {
+      const t = setTimeout(() => {
+        this._rewardWaiters = (this._rewardWaiters || []).filter((f) => f !== done);
+        this._rewardWaits = 0;
+        resolve(false);
+      }, timeoutMs);
+      const done = (ok) => { clearTimeout(t); resolve(ok); };
+      (this._rewardWaiters = this._rewardWaiters || []).push(done);
+    });
+  }
+
   get isConnected() {
     return !!(this._ws && this._ws.readyState === WebSocket.OPEN);
   }
@@ -130,6 +156,8 @@ export class NetworkSync {
   send(data, { queueable = true } = {}) {
     if (this._ws && this._ws.readyState === WebSocket.OPEN) {
       this._ws.send(JSON.stringify(data));
+      // pve_kills لا يُرد عليه إلا إن منح الخادم إسقاطًا: لا ننتظره
+      if (data && REWARD_REPLIES[data.type] && data.type !== "pve_kills") this._rewardWaits = (this._rewardWaits || 0) + 1;
       return;
     }
     if (queueable) {
@@ -486,6 +514,10 @@ export class NetworkSync {
   _handleMessage(msg) {
     const w = this.world;
     if (!w) return;
+    if (REWARD_REPLY_TYPES.has(msg.type) && msg.type !== "pve_kills_ack" && this._rewardWaits > 0) {
+      this._rewardWaits--;
+      if (!this._rewardWaits) for (const fn of this._rewardWaiters?.splice(0) || []) fn(true);
+    }
     // 🗺️ أحداث الخريطة المشتركة (هجمات الوحوش، الصناديق، الزعيم الجماعي، القافلة)
     if (MAP_EVENT_TYPES.has(msg.type)) { handleMapEventMessage(w, msg); return; }
     switch (msg.type) {
@@ -651,20 +683,28 @@ export class NetworkSync {
       case "raid_gift":
         w._activeMode?.onRaidGift?.(msg);
         break;
+      // 💚 السقوط والإنعاش لكل فريق (js/team-revive.js)
       case "raid_down_ack":
-        w._activeMode?.onRaidDownAck?.(msg);
+        onTeamDownAck(w, msg);
         break;
       case "raid_ally_downed":
-        w._activeMode?.onRaidAllyDowned?.(msg);
+        onAllyDowned(w, msg);
+        break;
+      case "raid_ally_up":
+        onAllyUp(w, msg);
         break;
       case "raid_revived":
-        w._activeMode?.onRaidRevived?.(msg);
+        onTeamRevived(w, msg);
         break;
       case "raid_revive_ok":
-        w._activeMode?.onRaidReviveOk?.(msg);
+        onReviveOk(w, msg);
         break;
       case "raid_revive_failed":
-        if (w.store) w.store.set('notification', { text: `❌ ${msg.reason}`, t: Date.now() });
+        // الإنعاش التلقائي يعيد المحاولة: الرسالة مرة كل 3 ثوانٍ على الأكثر
+        if (w.store && Date.now() - (w._reviveFailAt || 0) > 3000) {
+          w._reviveFailAt = Date.now();
+          w.store.set('notification', { text: `❌ ${msg.reason}`, t: Date.now(), scope: "map" });
+        }
         break;
       case "raid_give_ok":
         w._activeMode?.onRaidGiveOk?.(msg);

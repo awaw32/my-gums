@@ -544,9 +544,8 @@ export class GameUI {
         this._lastPlayerList = list;
         this.updatePlayerPanel(list);
       });
-      this.store.on('notification', (data) => {
-        if (data && data.text) this.notifier.show(data.text);
-      });
+      // 🔔 إشعارات المتجر يعرضها مستمع واحد في js/main.js (كان هنا مستمع ثانٍ
+      // فيظهر كل إشعار مرتين، ولا يعرف إشعارات الخريطة من غيرها)
     }
     // 👆 لمس لاعب في القائمة يفتح بطاقته (هجوم · صديق · فريق · مراسلة). مستمع
     // واحد على القائمة لأن صفوفها تُبنى من جديد مع كل تحديث للاعبين

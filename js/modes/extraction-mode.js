@@ -2,8 +2,7 @@ import { showModeEndScreen, RES_IMG } from "../ui/mode-end-screen.js";
 import { updateModeHud, showModeBanner, formatClock, drawPointer, renderLootBar } from "../ui/mode-hud.js";
 import { RelicBag } from "./relic-loot.js";
 import {
-  onRaidPlayerTap, tickRaid, onRaidResult, onRaidGift, onRaidGiveOk, raidSurroundings, RAID_WARN_RANGE,
-  interceptRaidDeath, tickDowned, onRaidDownAck, onRaidRevived, onRaidAllyDowned, onRaidReviveOk,
+  raidCardActions, tickRaid, onRaidResult, onRaidGift, onRaidGiveOk, raidSurroundings, RAID_WARN_RANGE,
 } from "./raid-client.js";
 
 /** 📍 نقاط تسليم ثابتة يعرفها الجميع: اللاعبون يلتقون عندها (الغارة المشتركة) */
@@ -246,15 +245,11 @@ export class ExtractionMode {
   }
 
   // 🏴 الغارة المشتركة (js/modes/raid-client.js)
-  onPlayerTap(p) { onRaidPlayerTap(this, p); }
+  // السقوط والإنعاش صارا لكل فريق في js/team-revive.js
+  playerCardActions(p) { return raidCardActions(this, p); }
   onRaidResult(msg) { onRaidResult(this, msg); }
   onRaidGift(msg) { onRaidGift(this, msg); }
   onRaidGiveOk(msg) { onRaidGiveOk(this, msg); }
-  interceptDeath() { return interceptRaidDeath(this); }
-  onRaidDownAck(msg) { onRaidDownAck(this, msg); }
-  onRaidRevived(msg) { onRaidRevived(this, msg); }
-  onRaidAllyDowned(msg) { onRaidAllyDowned(this, msg); }
-  onRaidReviveOk(msg) { onRaidReviveOk(this, msg); }
 
   update(dt) {
     if (!this._extractionActive) return;
@@ -286,8 +281,8 @@ export class ExtractionMode {
       return;
     }
 
-    // 💀 ساقط ينتظر الإنعاش: لا حركة ولا التقاط ولا تسليم
-    if (tickDowned(this)) return;
+    // 💀 ساقط ينتظر إنعاش فريقه (js/team-revive.js): لا حركة ولا التقاط ولا تسليم
+    if (w._teamDown) return;
 
     // تقليل السرعة حسب الوزن — مع تعويض جزئي من ترقية السرعة المشتراة
     const weight = this._carryingGold / this._getMaxBag();

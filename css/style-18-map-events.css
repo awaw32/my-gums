@@ -55,3 +55,43 @@ body.dk-war-mode #dk-map-event { display: none; }
 .dk-loot-card span { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; font-size: 15px; margin-top: 4px; }
 .dk-loot-card span i { font-style: normal; direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
 .dk-loot-card small { display: block; font-size: 12px; margin-top: 3px; color: #f0d6a0; }
+
+/* 🧱 واجهة الخريطة لا تظهر خارجها (الأراضي وباقي الشاشات): الصنف يضعه WorldMap.start */
+body:not(.dk-on-map) #dk-map-event,
+body:not(.dk-on-map) .dk-loot-card,
+body:not(.dk-on-map) #team-down,
+body:not(.dk-on-map) #raid-sheet { display: none !important; }
+
+/* 💀 بطاقة السقوط: تنتظر إنعاش فريقك — js/team-revive.js */
+#team-down {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 120px);
+  transform: translateX(-50%);
+  z-index: 85;
+  width: min(88vw, 340px);
+  padding: 12px 14px 12px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(70, 14, 10, 0.95), rgba(34, 8, 6, 0.95));
+  border: 1.5px solid rgba(255, 110, 90, 0.75);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55), 0 0 18px rgba(255, 60, 40, 0.25);
+  color: #ffe6dc;
+  font-family: Cairo, sans-serif;
+  text-align: center;
+  animation: td-pulse 1.4s ease-in-out infinite;
+}
+#team-down b { display: block; font-size: 1.15rem; font-weight: 900; color: #fff; }
+#team-down .td-sub { display: block; margin-top: 4px; font-size: 0.82rem; font-weight: 700; line-height: 1.45; }
+#team-down .td-bar { height: 7px; margin: 8px 0 10px; border-radius: 4px; background: rgba(0, 0, 0, 0.5); overflow: hidden; }
+#team-down .td-bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #ff5a3c, #ffb347); transition: width 0.9s linear; }
+#team-down .td-give {
+  min-height: 40px;
+  padding: 6px 22px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 210, 190, 0.6);
+  background: rgba(0, 0, 0, 0.35);
+  color: #ffd9cc;
+  font: 800 0.9rem Cairo, sans-serif;
+  cursor: pointer;
+}
+@keyframes td-pulse { 0%, 100% { box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55), 0 0 10px rgba(255, 60, 40, 0.2); } 50% { box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55), 0 0 26px rgba(255, 60, 40, 0.5); } }

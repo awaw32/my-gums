@@ -154,6 +154,7 @@ function eligiblePlayers(worldClients, safeZone) {
   worldClients.forEach((c, name) => {
     if (!c || c._disconnectedAt) return;
     if ((c.mode || "campaign") !== "campaign") return;
+    if (Number(c.downedUntil) > Date.now()) return; // 💀 الساقط ينتظر فريقه: الوحوش تتركه
     if (!Number.isFinite(c.x) || !Number.isFinite(c.y)) return;
     if (pointInSafeZone(safeZone, c.x, c.y)) return;
     out.push({ name, x: c.x, y: c.y });

@@ -2059,7 +2059,11 @@ async function init() {
 
   store.on('notification', (data) => {
     if (!data || !data.text) return;
-    ui.notifier.show(data.text);
+    // 🧱 إشعارات الخريطة تبقى فيها: ما يصل منها والخريطة مغلقة لا يظهر فوق الأراضي،
+    // وما ظهر على الخريطة يُزال عند الخروج منها (WorldMap.stop)
+    const onMapNow = !!world.running;
+    if (data.scope === 'map' && !onMapNow) return;
+    ui.notifier.show(data.text, undefined, undefined, onMapNow ? { scope: 'map' } : null);
     if (data.text.includes('المنطقة تتصغر') && brZoneWarningEl) {
       brZoneWarningEl.classList.remove('hidden');
       clearTimeout(brZoneWarningEl._hideTimer);

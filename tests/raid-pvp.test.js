@@ -190,3 +190,72 @@ describe('💚 السقوط والإنعاش في الغارة', () => {
     expect(s.received.find(m => m.type === 'raid_attack_failed')?.reason).toMatch(/ساقط/);
   });
 });
+
+describe('💚 إنعاش الفريق في العالم المفتوح والحشد', () => {
+  function team(env, mode, names = ['t1', 't2']) {
+    const out = names.map((n, i) => {
+      const p = join(env.handle, n, 1000 + i * 40, 1000);
+      if (mode !== 'campaign') p.send({ type: 'update', mode, x_position: 1000 + i * 40, y_position: 1000 });
+      env.worldClients.get(n).partyCode = 'TEAM';
+      return p;
+    });
+    return out;
+  }
+
+  it('العالم المفتوح: عضو الفريق يُبلَّغ وينعش، والساقط لا يتحرك ولا يُهاجَم', () => {
+    const env = makeEnv();
+    const [a, b] = team(env, 'campaign');
+    a.send({ type: 'raid_down' });
+    expect(a.received.find(m => m.type === 'raid_down_ack')?.ok).toBe(true);
+    expect(b.received.find(m => m.type === 'raid_ally_downed')).toMatchObject({ name: 't1' });
+    // الخادم يُبقي الساقط في مكانه
+    a.send({ type: 'update', x_position: 1100, y_position: 1000 });
+    expect(env.worldClients.get('t1').x).toBe(1000);
+    b.send({ type: 'raid_revive', target: 't1' });
+    expect(a.received.find(m => m.type === 'raid_revived')?.from).toBe('t2');
+    expect(b.received.find(m => m.type === 'raid_ally_up')).toMatchObject({ name: 't1', revived: true, by: 't2' });
+    expect(env.worldClients.get('t1').downedUntil).toBe(0);
+  });
+
+  it('بلا فريق في العالم المفتوح: موت عادي، والغريب لا ينعش', () => {
+    const env = makeEnv();
+    const a = join(env.handle, 'lone', 1000, 1000);
+    join(env.handle, 'other', 1040, 1000);
+    a.send({ type: 'raid_down' });
+    expect(a.received.find(m => m.type === 'raid_down_ack')?.ok).toBe(false);
+  });
+
+  it('الحشد التعاوني: إنعاش بين أعضاء الفريق، والاستسلام يُبلغ الفريق', () => {
+    const env = makeEnv();
+    const [a, b, c] = team(env, 'horde', ['h1', 'h2', 'h3']);
+    a.send({ type: 'raid_down' });
+    expect(a.received.find(m => m.type === 'raid_down_ack')?.ok).toBe(true);
+    expect(c.received.find(m => m.type === 'raid_ally_downed')?.name).toBe('h1');
+    a.send({ type: 'raid_down_end' });
+    expect(b.received.find(m => m.type === 'raid_ally_up')).toMatchObject({ name: 'h1', revived: false });
+    expect(env.worldClients.get('h1').downedUntil).toBe(0);
+  });
+
+  it('الكهف فردي: لا سقوط ينتظر إنعاشًا', () => {
+    const env = makeEnv();
+    const [a] = team(env, 'cave', ['c1', 'c2']);
+    a.send({ type: 'raid_down' });
+    expect(a.received.find(m => m.type === 'raid_down_ack')?.ok).toBe(false);
+  });
+
+  it('لا قتال داخل الفريق ولا مع ساقط', () => {
+    const env = makeEnv();
+    const [a] = team(env, 'campaign');
+    a.send({ type: 'resolve_pvp', target: 't2' });
+    expect(a.received.find(m => m.type === 'error')?.message).toMatch(/فريقك/);
+  });
+
+  it('الخروج من النمط وأنت ساقط يُنهي السقوط ويُبلغ الفريق', () => {
+    const env = makeEnv();
+    const [a, b] = team(env, 'extraction', ['e1', 'e2']);
+    a.send({ type: 'raid_down' });
+    a.send({ type: 'update', mode: 'campaign', x_position: 1200, y_position: 1200 });
+    expect(env.worldClients.get('e1').downedUntil).toBe(0);
+    expect(b.received.find(m => m.type === 'raid_ally_up')?.name).toBe('e1');
+  });
+});

@@ -13,6 +13,7 @@ import { formatNumber, formatCompact } from "../economy.js";
 import { avatarMarkup, esc, openPlayerProfile } from "./player-profile.js";
 import { formatPid, PARTY_MODES } from "../world-social.js";
 import { voiceLobbyHtml, paintVoiceLive } from "./voice-ui.js";
+import { isTeammate, startRevive } from "../team-revive.js";
 
 const compact = (n) => formatCompact(Math.floor(Number(n) || 0));
 const FRAME_IRON = "assets/images/ui/profile/frame_iron.webp";
@@ -409,11 +410,13 @@ export function openPlayerCard(world, target) {
   el.className = "so-card-wrap";
   document.body.appendChild(el);
 
+  let acts = cardActions(world, target);
   const paint = () => {
     if (!el.isConnected) return;
     const info = world.store?.get?.("playerCard");
     const card = info && info.username === target.username ? info : null;
-    el.innerHTML = playerCardHtml(world, target, card);
+    acts = cardActions(world, target);
+    el.innerHTML = playerCardHtml(world, target, card, acts);
   };
   _cardUnsub = world.store?.on?.("playerCard", paint) || null;
   // 📱 على الجوال تتبع لمسةَ الخريطة نقرةٌ (click) تصل بعد رفع الإصبع إلى ما تحته
@@ -426,6 +429,13 @@ export function openPlayerCard(world, target) {
     const b = e.target.closest("[data-act]");
     if (!b || b.disabled) return;
     const name = target.username;
+    // 🎮 أزرار النمط والفريق (هاجم في الغارة، أعطِ باندج، أنعِش)
+    if (b.dataset.act === "mode-attack" || b.dataset.act.startsWith("x")) {
+      const a = b.dataset.act === "mode-attack" ? acts.attack : acts.extra[Number(b.dataset.act.slice(1))];
+      closePlayerCard(world);
+      a?.onClick?.();
+      return;
+    }
     switch (b.dataset.act) {
       case "close": closePlayerCard(world); break;
       case "attack": {
@@ -447,11 +457,30 @@ export function openPlayerCard(world, target) {
   world.requestPlayerCard?.(target.username);
 }
 
-function playerCardHtml(world, target, card) {
+/**
+ * أزرار البطاقة الخاصة بالنمط والفريق.
+ * @returns {{modeOwned: boolean, attack: object|null, extra: Array<object>, note: string}}
+ */
+export function cardActions(world, target) {
+  const m = world?._activeMode?.playerCardActions?.(target) || null;
+  const acts = { modeOwned: !!m, attack: m?.attack || null, extra: [...(m?.extra || [])], note: m?.note || "" };
+  // 💚 حليف ساقط من فريقك: إنعاشه أول زر (js/team-revive.js)
+  if (target?.downed && isTeammate(world, target.username) && !world._teamDown) {
+    acts.extra.unshift({ label: "💚 أنعِش حليفك", tone: "green", onClick: () => startRevive(world, target) });
+    if (!acts.note) acts.note = "🆘 ساقط ينتظر إنعاشك · اقترب منه ثانية واحدة";
+  }
+  return acts;
+}
+
+function playerCardHtml(world, target, card, acts = cardActions(world, target)) {
   const p = { ...target, ...(card || {}) };
   const power = Number(card?.power ?? target.army_power) || 0;
   const myPower = Number(world.economy?.power) || 0;
-  const block = world._pvpDisabled ? "الهجوم غير متاح هنا" : (world._pvpBlockReason?.(target) || "");
+  const teamMate = (world.partyMembers || []).includes(target.username);
+  const block = world._pvpDisabled ? "الهجوم غير متاح هنا"
+    : teamMate ? "👥 في فريقك — لا هجوم على فريقك"
+    : target.downed ? "💀 ساقط — لا هجوم الآن"
+    : (world._pvpBlockReason?.(target) || "");
   const ratio = myPower > 0 ? power / myPower : 1;
   const threat = ratio > 1.3 ? { cls: "hi", txt: "أقوى منك" } : ratio < 0.77 ? { cls: "lo", txt: "أضعف منك" } : { cls: "eq", txt: "قوة متقاربة" };
   const inMyParty = (world.partyMembers || []).includes(p.username);
@@ -474,12 +503,15 @@ function playerCardHtml(world, target, card) {
         <div class="so-threat ${threat.cls}"><b>${threat.txt}</b><span>مقارنة بك</span></div>
       </div>
       <div class="so-card-acts">
-        <button type="button" class="so-btn so-btn-red so-btn-big" data-act="attack" ${block ? "disabled" : ""}>⚔️ هجوم</button>
+        ${acts.extra.map((a, i) => `<button type="button" class="so-btn so-btn-big ${a.tone === "green" ? "so-btn-green" : a.tone === "red" ? "so-btn-red" : ""}" data-act="x${i}" ${a.disabled ? "disabled" : ""}>${esc(a.label)}</button>`).join("")}
+        ${acts.modeOwned
+    ? (acts.attack ? `<button type="button" class="so-btn so-btn-red so-btn-big" data-act="mode-attack" ${acts.attack.disabled ? "disabled" : ""}>${esc(acts.attack.label)}</button>` : "")
+    : `<button type="button" class="so-btn so-btn-red so-btn-big" data-act="attack" ${block ? "disabled" : ""}>⚔️ هجوم</button>`}
         ${rel}
         ${inMyParty ? `<span class="so-tag so-btn-big">👥 في فريقك</span>` : `<button type="button" class="so-btn so-btn-big" data-act="invite">👥 أضف للفريق</button>`}
         <button type="button" class="so-btn so-btn-big" data-act="chat">💬 راسله</button>
         <button type="button" class="so-btn so-btn-big" data-act="profile">👤 الملف</button>
       </div>
-      ${block ? `<div class="so-card-note">${esc(block)}</div>` : ""}
+      ${acts.note || (!acts.modeOwned && block) ? `<div class="so-card-note">${esc(acts.note || block)}</div>` : ""}
     </div>`;
 }

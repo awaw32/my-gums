@@ -162,7 +162,7 @@ function onChestResponse(w, msg) {
   if (!msg.ok) {
     if (chest) chest._pendingAt = 0;
     if (msg.reason === "gone") removeChest(w, msg.id);
-    else if (msg.reason === "daily_cap_reached") w.store?.set("notification", { text: "⚠️ فتحت كل صناديق اليوم. تعود الصناديق غدًا", t: Date.now() });
+    else if (msg.reason === "daily_cap_reached") w.store?.set("notification", { text: "⚠️ فتحت كل صناديق اليوم. تعود الصناديق غدًا", t: Date.now(), scope: "map" });
     else if (chest && (msg.reason === "too_far" || msg.reason === "too_frequent")) chest._retryAfter = performance.now() + 1500;
     return;
   }
@@ -372,22 +372,22 @@ export function handleMapEventMessage(w, msg) {
       if (msg.phase === "defeated" || msg.phase === "escaped") {
         w._mapBoss = { phase: "idle", nextAt: msg.nextAt };
         const text = msg.phase === "defeated" ? `🏆 سقط ${msg.name}!` : `💨 هرب ${msg.name}… يعود بعد نصف ساعة`;
-        w.store?.set("notification", { text, t: Date.now() });
+        w.store?.set("notification", { text, t: Date.now(), scope: "map" });
       } else {
         w._mapBoss = msg;
         if (msg.phase === "soon" && prev?.phase !== "soon") {
-          w.store?.set("notification", { text: `👹 ${msg.name} يظهر قريبًا! اجمع فريقك عند العلامة`, t: Date.now() });
+          w.store?.set("notification", { text: `👹 ${msg.name} يظهر قريبًا! اجمع فريقك عند العلامة`, t: Date.now(), scope: "map" });
         } else if (msg.phase === "active" && prev?.phase !== "active") {
-          w.store?.set("notification", { text: `👹 ${msg.name} ظهر! لا يُهزم وحده — قاتلوه معًا`, t: Date.now() });
+          w.store?.set("notification", { text: `👹 ${msg.name} ظهر! لا يُهزم وحده — قاتلوه معًا`, t: Date.now(), scope: "map" });
           w.engine?.shake?.(8, 0.4);
         }
       }
       return true;
     }
     case "map_boss_reward":
-      if (msg.capped) { w.store?.set("notification", { text: "👹 أخذت كل جوائز الزعيم اليوم", t: Date.now() }); return true; }
+      if (msg.capped) { w.store?.set("notification", { text: "👹 أخذت كل جوائز الزعيم اليوم", t: Date.now(), scope: "map" }); return true; }
       applyBundle(w, msg.reward);
-      showLootCard(`🏆 ${msg.name}`, msg.reward, `ضررك ${msg.share}% · المركز ${msg.rank}${msg.team ? " · مكافأة الفريق ×1.2" : ""}`);
+      mapLootCard(w, `🏆 ${msg.name}`, msg.reward, `ضررك ${msg.share}% · المركز ${msg.rank}${msg.team ? " · مكافأة الفريق ×1.2" : ""}`);
       return true;
     case "caravan_state":
       if (!msg.active) { w._activeCaravan = null; return true; }
@@ -395,16 +395,54 @@ export function handleMapEventMessage(w, msg) {
       return true;
     case "caravan_raid":
       if (w.leader && Math.hypot(msg.x - w.leader.x, msg.y - w.leader.y) < 700) {
-        w.store?.set("notification", { text: `🗡️ ${msg.count} من قطاع الطرق يهاجمون القافلة!`, t: Date.now() });
+        w.store?.set("notification", { text: `🗡️ ${msg.count} من قطاع الطرق يهاجمون القافلة!`, t: Date.now(), scope: "map" });
       }
       return true;
     case "caravan_reward":
-      if (msg.capped) { w.store?.set("notification", { text: "🐫 أخذت كل جوائز المرافقة اليوم", t: Date.now() }); return true; }
+      if (msg.capped) { w.store?.set("notification", { text: "🐫 أخذت كل جوائز المرافقة اليوم", t: Date.now(), scope: "map" }); return true; }
       applyBundle(w, msg.reward);
-      showLootCard("🐫 وصلت القافلة سالمة!", msg.reward, msg.team ? "مكافأة الفريق ×1.25" : "شكرًا على المرافقة");
+      mapLootCard(w, "🐫 وصلت القافلة سالمة!", msg.reward, msg.team ? "مكافأة الفريق ×1.25" : "شكرًا على المرافقة");
       return true;
   }
   return false;
+}
+
+// ───────────────────── 🧱 واجهة الخريطة لا تخرج منها ─────────────────────
+//  الاتصال يبقى مفتوحًا في الأراضي (مهام اليوم، الأصدقاء، الدردشة)، فرسائل
+//  الخريطة تصل هناك أيضًا. المكافأة تُطبَّق وتُحفظ فورًا أينما كنت، لكن بطاقتها
+//  وإشعاراتها ولوحة الحدث للخريطة فقط: كانت «🐫 قافلة الذهب» بشريطها الممتلئ
+//  تبقى فوق الأراضي بعد الخروج.
+
+/** على الخريطة الآن؟ (لا في الأراضي ولا في شاشة أخرى) */
+export function onMap(w) {
+  return !!w && w.running !== false;
+}
+
+const PENDING_CARD_MS = 10 * 60 * 1000;
+
+/** بطاقة الغنيمة على الخريطة فقط؛ إن وصلت والخريطة مغلقة تظهر عند العودة إليها */
+export function mapLootCard(w, title, reward, sub = "") {
+  if (onMap(w)) return showLootCard(title, reward, sub);
+  w._pendingLootCards = (w._pendingLootCards || []).filter((c) => Date.now() - c.at < PENDING_CARD_MS).slice(-2);
+  w._pendingLootCards.push({ title, reward, sub, at: Date.now() });
+  return null;
+}
+
+/** عند دخول الخريطة: بطاقات مكافآت وصلت وأنت خارجها */
+export function flushPendingLootCards(w) {
+  const list = (w?._pendingLootCards || []).filter((c) => Date.now() - c.at < PENDING_CARD_MS);
+  if (w) w._pendingLootCards = [];
+  list.forEach((c, i) => setTimeout(() => { if (onMap(w)) showLootCard(c.title, c.reward, c.sub); }, 1200 + i * 2900));
+  return list.length;
+}
+
+/** مغادرة الخريطة: إخفاء لوحة الحدث وبطاقات الغنيمة الظاهرة */
+export function clearMapEventUi(w) {
+  const d = doc();
+  if (w) w._hudAt = 0;
+  if (!d) return;
+  d.getElementById("dk-map-event")?.classList.remove("show");
+  d.querySelectorAll(".dk-loot-card").forEach((el) => el.remove());
 }
 
 function applyBundle(w, reward) {
