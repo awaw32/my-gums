@@ -378,6 +378,11 @@ function createPveModeRewards(deps) {
       return { ok: false, reason: "daily_cap_reached" };
     }
     const { reward, rareItem } = rollChestReward(context, pData.level, payload.depth, rand);
+    // 🌟 صندوق الخريطة الذهبي (server/logic/mapChests.js): ضعف المال والآثار وجوهرة مضمونة
+    if (context === "world" && payload.tier === "rare") {
+      for (const k of ["artifacts", "cash", "gold"]) reward[k] = Math.floor((reward[k] || 0) * 2);
+      reward.desertGem = Math.max(1, reward.desertGem || 0);
+    }
     for (const [res, amt] of Object.entries(reward)) {
       if (amt > 0) pData[res] = (pData[res] || 0) + amt;
     }
@@ -386,7 +391,7 @@ function createPveModeRewards(deps) {
     pData.pveDailyRewards = state;
     memStore.set(username, pData);
     markDirty(username);
-    return { ok: true, context, reward, rareItem };
+    return { ok: true, context, reward, rareItem, ...(payload.tier === "rare" && context === "world" ? { tier: "rare" } : {}) };
   }
 
   /** استلام مكافأة تحدٍّ يومي من جدول ثابت */

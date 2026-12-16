@@ -11,10 +11,10 @@ import { pushSnap, remoteToLocal, createClock, TELEPORT_DIST } from "./net-inter
 
 /** فاصل لقطات الوحوش من الخادم (MONSTER_TICK_MS) */
 export const MONSTER_SNAP_MS = 50;
-/** ضرباتك على وحش تبقى ظاهرة على صحته هذه المدة وإن لم يعرفها الخادم بعد */
-export const SELF_HIT_HOLD_MS = 6000;
+/** ضرباتك على وحش تبقى ظاهرة على صحته حتى يصل ضررك للخادم ويعود مع المواضع */
+export const SELF_HIT_HOLD_MS = 900;
 
-const IDENTITY = ["enemyId", "name", "color", "radius", "maxHp", "damage", "rewardMoney", "rewardGold", "isBoss", "isCaravanGuard", "caravanId", "spawnX", "spawnY"];
+const IDENTITY = ["enemyId", "name", "color", "radius", "maxHp", "damage", "rewardMoney", "rewardGold", "isBoss", "isCaravanGuard", "isRaider", "isMapBoss", "caravanId", "spawnX", "spawnY"];
 
 function monClock(w) {
   return w._monClock || (w._monClock = createClock(MONSTER_SNAP_MS));
@@ -40,8 +40,9 @@ function sourceSnapTime(w, t, now) {
 }
 
 function applyHp(m, hp, now) {
-  // ضرباتي المحلية لم تصل الخادم كصحة (يحسم القتل فقط): لا نعيد شريط الصحة ممتلئًا وسط القتال
-  if (m._selfHitAt && now - m._selfHitAt < SELF_HIT_HOLD_MS && m.hp < hp && m.alive) return;
+  // الصحة مشتركة من الخادم (ضرر الجميع). ضرباتي الأخيرة قد لا تكون وصلته بعد:
+  // نُبقي الأقل حتى تصل، فلا يقفز الشريط للأعلى وسط ضربتي
+  if (m._selfHitAt && now - m._selfHitAt < SELF_HIT_HOLD_MS && m.alive) { m.hp = Math.min(m.hp, hp); return; }
   m.hp = hp;
 }
 

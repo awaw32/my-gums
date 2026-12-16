@@ -26,6 +26,7 @@ import { spriteFactory } from "./sprite-factory.js";
 import { IsometricSystem, DepthSorter } from "./isometric.js";
 import { SOLDIER_ROLES, sanitizeFormation, roleHitMultiplier, roleDodges } from "./army.js";
 import { getBossPhaseConfig, triggerBossPhase } from "./combat/epic-bosses.js";
+import { installMapEvents, queueMonsterDamage, flushMonsterDamage } from "./map-events.js";
 import { injectPartyMethods, injectPartyExtras } from "./world-party.js";
 import { injectSocialMethods } from "./world-social.js";
 import { injectModesMethods } from "./world-modes.js";
@@ -1928,13 +1929,15 @@ export class WorldMap {
       this.worldFx.push({ x: monster.x, y: monster.y, text: "🌪️ عاصفة!", color: "#f39c12", life: 0.4, maxLife: 0.4 });
     }
 
+    // ⚔️ وحش العالم: الضرر يُرسل للخادم دفعات فيطرحه من الصحة المشتركة (js/map-events.js)
+    queueMonsterDamage(this, monster, Math.min(dmg, Math.max(0, monster.hp)));
     monster.hp -= dmg;
     monster._aggroTimer = 10; // رد فعل هجومي فوري للوحوش الدفاعية
     monster._selfHitAt = performance.now(); // صحته المحلية تبقى ظاهرة رغم مزامنة الخادم
     const finalDmg = dmg;
 
-    // تحقق من مراحل الزعيم (Phases)
-    this._checkBossPhase(monster);
+    // تحقق من مراحل الزعيم (Phases) — زعيم الخريطة الجماعي مراحله على الخادم (لا أتباع محليين)
+    if (!monster.isMapBoss) this._checkBossPhase(monster);
 
     // تأثيرات ضرب: لكل سلاح شكله، والوحش يرتد بعيدًا عن الضارب ويومض
     const style = hit?.style || hitStyleFor(this._equippedWeapon);
@@ -1978,7 +1981,10 @@ export class WorldMap {
       this.sessionStats.kills++;
       // وحوش أنماط الحرب محلية: إرسالها كان يُظهر «المنطقة الآمنة — اخرج منها للقتال»
       // (القائد في وسط خريطة النمط = واحة العالم عند الخادم)، وقد يضرب وحش العالم ذا الرقم نفسه
-      if (!this._activeMode && !monster._local) this._sendWS({ type: "monster_killed", id: monster.id });
+      if (!this._activeMode && !monster._local) {
+        flushMonsterDamage(this, true);
+        this._sendWS({ type: "monster_killed", id: monster.id });
+      }
 
       spawnMonsterDeathEffect(this, monster);
       this._spawnDeathAnim?.(monster);
@@ -2127,4 +2133,6 @@ injectPvPMenuMethods(WorldMap);
 injectWipeHudMethods(WorldMap);
 injectEntitiesMethods(WorldMap);
 injectUpdateMethods(WorldMap);
+// 🗺️ أحداث الخريطة المشتركة من الخادم: صناديق، زعيم جماعي، قافلة، هجمات الوحوش
+installMapEvents(WorldMap);
 injectPvPCombatMethods(WorldMap);
