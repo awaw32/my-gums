@@ -12,7 +12,7 @@
  */
 
 const MONSTER_TICK_MS = 50;
-const FULL_ROSTER_EVERY_MS = 5000;
+const FULL_ROSTER_EVERY_MS = 10000;
 
 const r1 = (v) => Math.round(v * 10) / 10;
 
@@ -40,10 +40,14 @@ function publicMonster(m) {
   };
 }
 
-/** بصمة التشكيلة: تتغير عند ظهور/اختفاء/موت/إحياء أي وحش */
+/**
+ * بصمة التشكيلة: تتغير عند ظهور/اختفاء وحش أو تغيّر نوعه فقط. الموت والإحياء يصلان
+ * في mon_pos نفسها (الحقل الخامس) ويطبّقهما العميل فورًا (js/monster-sync.js)، فلا
+ * داعي لقائمة كاملة (~3KB) مع كل قتل.
+ */
 function rosterSignature(list) {
   let s = "";
-  for (const m of list) s += `${m.id}:${m.enemyId}:${m.alive ? 1 : 0}|`;
+  for (const m of list) s += `${m.id}:${m.enemyId}|`;
   return s;
 }
 
@@ -76,7 +80,17 @@ function createMonsterBroadcaster() {
   };
 }
 
+/**
+ * من يستلم وحوش العالم المفتوح: المتصلون فيه فقط. الكهف/الحشد/الاستخراج/المعركة
+ * الملكية لها وحوشها المحلية والعميل يتجاهل هذه الرسائل هناك (js/monster-sync.js)،
+ * فكانت ~20KB/ث مهدرة على جوالات تلك الأنماط.
+ */
+function wantsWorldMonsters(c) {
+  return !!c && !c._disconnectedAt && (c.mode || "campaign") === "campaign";
+}
+
 module.exports = {
+  wantsWorldMonsters,
   MONSTER_TICK_MS,
   FULL_ROSTER_EVERY_MS,
   publicMonster,

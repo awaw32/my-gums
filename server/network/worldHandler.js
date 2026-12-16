@@ -49,6 +49,9 @@ function isRespawnPoint(x, y) {
 // 🚪 العودة من نمط حرب للعالم المفتوح تُقبل فقط قرب موقع الخروج منه
 const CAMPAIGN_RETURN_TOLERANCE = 80;
 
+// 📶 من انقطع اتصاله يبقى ظاهرًا (واقفًا) عند الآخرين هذه المدة قبل أن يختفي
+const DISCONNECT_GRACE_MS = 4000;
+
 // ⏳ تبريد PvP لكل اسم مستخدم (كان لكل اتصال، فإعادة الاتصال تصفّره)
 const _pvpCooldownByUser = new Map();
 
@@ -56,6 +59,7 @@ let _dropIdCounter = 0;
 const DROP_CLEANUP_MS = 60000;
 
 const proximity = require("../logic/proximity");
+const playerSync = require("../logic/playerSync");
 const { createCoopHorde, COOP_MODE } = require("../logic/coopHorde");
 const { pvpReport } = require("../logic/mailbox");
 const { createBrMatches } = require("../logic/brMatch");
@@ -348,37 +352,46 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   // الآن تُعلَّم القائمة «متسخة» وتُبث مرة واحدة كل BROADCAST_MS للجميع.
   // 🎞️ 20 مرة/ث: فاصل البث الأقصر يقلل ما يجب أن يخزنه جوال المستقبِل،
   // فتقل الفجوات والتقطيع في حركة اللاعبين الآخرين على شبكات الجوال
-  const BROADCAST_MS = 50;
-  // 📦 القائمة الكاملة (~500 بايت للاعب) 4 مرات/ث أو فور دخول/خروج/تبديل وضع؛
-  // وبينها رسالة wpos بالمواضع فقط (~50 بايت للاعب). بث القائمة الكاملة 20 مرة/ث
-  // كان يستهلك ~0.8 ميغابت/ث لكل جوال مع 10 لاعبين، وامتلاء الشبكة نفسه يسبب التقطيع.
-  const FULL_LIST_MS = 250;
-  let _lastFullAt = 0;
-  let _rosterSig = "";
+  const BROADCAST_MS = 45;
+  // 📦 القائمة الكاملة فقط عند تغيّر من في الخريطة أو معلوماتهم (وكل 2ث للأمان)،
+  // وبينها wpos بمن تحرك فقط ولمن يشاركه خريطته (server/logic/playerSync.js)
+  const planPlayers = playerSync.createPlayerBroadcaster();
+  // ⚡ بث «الحافة الأمامية»: أول تحديث بعد هدوء ≥ BROADCAST_MS يُبث فورًا (في الدورة
+  // نفسها، فيجتمع ما وصل معه)، وما يصل أسرع من ذلك ينتظر حتى يكتمل الفاصل. كان مؤقت
+  // ثابت يؤخر كل موضع 0–50ms عشوائيًا (متوسط 25ms) فيزيد التأخير والاهتزاز معًا.
   let _worldDirty = false;
-  const _broadcastTimer = setInterval(() => {
+  let _lastFlushAt = 0;
+  let _flushTimer = null;
+  function runFlush() {
+    _flushTimer = null;
     if (!_worldDirty) return;
     _worldDirty = false;
+    _lastFlushAt = Date.now();
     flushWorld();
-  }, BROADCAST_MS);
-  if (_broadcastTimer.unref) _broadcastTimer.unref();
-
-  /** موضع لاعب مختصر لرسالة wpos: [الاسم، الوضع، x، y، ct، pt، hp] */
-  function compactPlayer(e) {
-    return [e.username, e.mode, e.x_position, e.y_position, e.ct, e.pt, e.hp];
+  }
+  function scheduleFlush() {
+    if (_flushTimer) return;
+    const wait = Math.max(0, _lastFlushAt + BROADCAST_MS - Date.now());
+    _flushTimer = wait > 0 ? setTimeout(runFlush, wait) : setImmediate(runFlush);
+    if (wait > 0 && _flushTimer.unref) _flushTimer.unref();
   }
 
   function broadcastWorld() {
     _worldDirty = true;
+    scheduleFlush();
   }
 
   function flushWorld() {
     for (const room of coopHorde.tick()) sendCoopState(room);
     for (const m of brMatches.tick()) endBrMatch(m);
     const list = [];
+    const listClients = [];
+    const nowFlush = Date.now();
     worldClients.forEach((c) => {
-      // 👻 المنقطع تُحفظ حالته 30ث لإعادة الاتصال، لكنه لا يُعرض كشبح متجمّد
-      if (c._disconnectedAt) return;
+      // 👻 المنقطع تُحفظ حالته 30ث لإعادة الاتصال، ويبقى ظاهرًا واقفًا أول ثوانٍ فقط:
+      // انقطاع شبكة الجوال القصير لا يُخفيه ثم يُظهره فجأة عند الآخرين
+      if (c._disconnectedAt && nowFlush - c._disconnectedAt > DISCONNECT_GRACE_MS) return;
+      listClients.push(c);
       list.push({
         mode: c.mode || "campaign",
         username: c.username, x_position: c.x, y_position: c.y, pt: c._posAt || 0, ct: c._ct || 0,
@@ -406,28 +419,26 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         last_active: Date.now()
       });
     });
-    const nowMs = Date.now();
-    const sig = list.map((e) => `${e.username}:${e.mode}`).join("|");
-    const full = sig !== _rosterSig || nowMs - _lastFullAt >= FULL_LIST_MS;
-    if (full) { _rosterSig = sig; _lastFullAt = nowMs; }
-    const compact = (arr) => JSON.stringify({ type: "wpos", p: arr.map(compactPlayer) });
-    // 📡 بث حسب القرب عند كثرة اللاعبين (server/logic/proximity.js)
-    if (list.length < proximity.PROX_MIN_CLIENTS) {
-      const msg = full ? JSON.stringify({ type: "world_players", list, online: list.length }) : compact(list);
-      worldClients.forEach((c) => {
-        if (!c._disconnectedAt && c.ws.readyState === 1) c.ws.send(msg);
-      });
-    } else {
-      const entries = [];
-      let i = 0;
-      worldClients.forEach((c) => { if (!c._disconnectedAt) entries.push(Object.assign({}, list[i++], { _c: c })); });
-      const allianceOf = (c) => memStore?.get?.(c.username)?.allianceId || c.allianceId || "";
-      const strip = ({ _c, ...rest }) => rest;
-      worldClients.forEach((c) => {
-        if (c._disconnectedAt || c.ws.readyState !== 1) return;
-        const vis = proximity.visibleFor(c, entries, allianceOf).map(strip);
-        c.ws.send(full ? JSON.stringify({ type: "world_players", list: vis, online: list.length }) : compact(vis));
-      });
+    const { full, moved } = planPlayers(list, Date.now());
+    const viewers = [];
+    const entries = [];
+    listClients.forEach((c, i) => {
+      entries.push(Object.assign({}, list[i], { _c: c }));
+      if (!c._disconnectedAt && c.ws.readyState === 1) viewers.push(c);
+    });
+    const crowded = list.length >= proximity.PROX_MIN_CLIENTS;
+    const allianceOf = (c) => memStore?.get?.(c.username)?.allianceId || c.allianceId || "";
+    const strip = ({ _c, ...rest }) => rest;
+    if (full) {
+      // 📡 بث حسب القرب عند كثرة اللاعبين (server/logic/proximity.js)
+      const msg = crowded ? null : JSON.stringify({ type: "world_players", list, online: list.length });
+      for (const c of viewers) {
+        c.ws.send(msg || JSON.stringify({ type: "world_players", list: proximity.visibleFor(c, entries, allianceOf).map(strip), online: list.length }));
+      }
+    } else if (moved.size) {
+      const byViewer = playerSync.positionMessages(viewers, entries, moved,
+        crowded ? (v, es) => proximity.visibleFor(v, es, allianceOf) : null);
+      for (const [c, msg] of byViewer) if (msg) c.ws.send(msg);
     }
     // 🏴 الغارة: كل لاعب يعرف من حلفاؤه فيها (بلا كشف أكواد الفرق للآخرين)،
     // ويُرسل فقط عند التغيّر
@@ -750,6 +761,16 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
                 c.ws.send(JSON.stringify({ type: "pos_correction", x: result.clamped.x, y: result.clamped.y }));
               }
             }
+          }
+          // ❤️ صحة القائد للعرض فقط (شريط الصحة عند الآخرين): لا يستعملها الخادم في
+          // أي حسم. كانت تُقرأ عند الدخول فقط فيبقى شريطه عند الآخرين ثابتًا طوال الجلسة.
+          if (msg.maxHp !== undefined) {
+            const mh = Math.floor(Number(msg.maxHp));
+            if (Number.isFinite(mh) && mh > 0) c.maxHp = Math.min(mh, 10_000_000);
+          }
+          if (msg.hp !== undefined) {
+            const hp = Math.floor(Number(msg.hp));
+            if (Number.isFinite(hp)) c.hp = Math.max(0, Math.min(hp, c.maxHp || hp));
           }
           c.kills = msg.kills ?? c.kills;
           c.coinsEarned = msg.coinsEarned ?? c.coinsEarned;
@@ -1992,6 +2013,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         // (مثل إعادة الاتصال عند مغادرة الخريطة) لا يعلّم الاتصال الجديد كمنقطع
         if (c && c.ws === ws) {
           c._disconnectedAt = Date.now();
+          // بعد مهلة الظهور: بث يُخرجه من قوائم الآخرين إن لم يعد
+          const t = setTimeout(broadcastWorld, DISCONNECT_GRACE_MS + 50);
+          if (t.unref) t.unref();
           logger.info({ username }, "[WorldWS] disconnected (grace period 30s)");
         }
       }

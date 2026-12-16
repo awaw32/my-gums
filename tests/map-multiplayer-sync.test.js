@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { createRequire } from "node:module";
 import {
-  pushSnap, sampleSnap, createClock, remoteToLocal, touchClock, renderTime, smoothToward,
+  pushSnap, sampleSnap, createClock, remoteToLocal, touchClock, renderTime, smoothToward, skipIdle,
 } from "../js/net-interp.js";
 import { applyMonsterRoster, applyMonsterPositions, SELF_HIT_HOLD_MS } from "../js/monster-sync.js";
 import { WorldMap } from "../js/world.js";
@@ -49,8 +49,14 @@ describe("🐺 الخادم: رسائل الوحوش", () => {
     const pos = next(list, 100);
     expect(pos.type).toBe("mon_pos");
     expect(pos.p[0]).toEqual([0, 500, 600, 80, 1]);
+    // الموت/الإحياء يصلان في mon_pos (الحقل الخامس) بلا قائمة كاملة
     list[0].alive = false; // قُتل
-    expect(next(list, 200).type).toBe("world_monsters");
+    const dead = next(list, 200);
+    expect(dead.type).toBe("mon_pos");
+    expect(dead.p[0][4]).toBe(0);
+    // وحش جديد (حدث/قافلة) أو تغيّر نوعه: قائمة كاملة
+    list.push({ ...list[0], id: 9, enemyId: "desert_wolf", alive: true });
+    expect(next(list, 250).type).toBe("world_monsters");
     expect(next(list, 300).type).toBe("mon_pos");
     expect(next(list, 300 + monsterSync.FULL_ROSTER_EVERY_MS).type).toBe("world_monsters");
   });
@@ -267,6 +273,54 @@ describe("🎞️ حالات الشبكة الصعبة (الخط الزمني ا
     expect(r.maxBack).toBeGreaterThanOrEqual(0);
     expect(r.maxJump).toBeLessThan(20); // لا قفزة أعنف من ~إطارين عاديين
     expect(r.mean).toBeGreaterThan(105);
+  });
+});
+
+describe("⏩ لا تأخر متراكم بعد الوقفات القصيرة", () => {
+  /** يمشي، يقف 500ms (بلا رسائل)، ثم يمشي: كم يتأخر الرسم عن صاحبه بعد الوقفة؟ */
+  function lagAfterPause({ withSnaps }) {
+    const OFF = 40000, SPEED = 140, LAT = 60;
+    const arrivals = [];
+    let x = 100;
+    for (let t = 0; t <= 1000; t += 50) { x = 100 + SPEED * t / 1000; arrivals.push([t + LAT + OFF, x, t]); }
+    const stopX = x;
+    for (let t = 1550; t <= 3500; t += 50) arrivals.push([t + LAT + OFF, stopX + SPEED * (t - 1500) / 1000, t]);
+    const clock = createClock(50);
+    const ent = { x: 100, y: 0, _vEst: SPEED };
+    let ai = 0;
+    const lags = [];
+    for (let now = OFF; now < OFF + 3500; now += 1000 / 60) {
+      while (ai < arrivals.length && arrivals[ai][0] <= now) {
+        const [at, ax, ct] = arrivals[ai++];
+        remoteToLocal(clock, ct, at);
+        pushSnap(ent, ax, 0, ct);
+      }
+      const snaps = ent._snaps;
+      const latest = snaps && snaps.length ? snaps[snaps.length - 1].t : undefined;
+      const p = sampleSnap(ent, renderTime(clock, now, 1000 / 60, latest, withSnaps ? snaps : undefined), 0, 0);
+      if (p) smoothToward(ent, p.x, p.y, 1 / 60);
+      const src = now - OFF;
+      if (src > 2000 && src < 3000) {
+        // موضع صاحبه الحقيقي الآن ← كم ms خلفه نرسمه
+        const truthX = stopX + SPEED * (src - 1500) / 1000;
+        lags.push((truthX - ent.x) / SPEED * 1000);
+      }
+    }
+    return lags.reduce((a, b) => a + b, 0) / lags.length;
+  }
+
+  it("بعد وقفة 500ms يعود التأخر لمستواه فورًا (كان يبقى ~نصف ثانية)", () => {
+    const fixed = lagAfterPause({ withSnaps: true });
+    const old = lagAfterPause({ withSnaps: false });
+    expect(fixed).toBeLessThan(200);
+    expect(old - fixed).toBeGreaterThan(150);
+  });
+
+  it("skipIdle يقفز فوق الوقوف فقط، لا فوق الحركة", () => {
+    const snaps = [{ t: 0, x: 0, y: 0 }, { t: 100, x: 10, y: 0 }, { t: 600, x: 10, y: 0 }, { t: 650, x: 17, y: 0 }];
+    expect(skipIdle(100, 900, snaps)).toBe(600);   // وقوف 100→600: يقفز
+    expect(skipIdle(20, 900, snaps)).toBe(20);     // داخل حركة: لا يقفز
+    expect(skipIdle(150, 400, snaps)).toBe(400);   // لا يتجاوز الهدف
   });
 });
 

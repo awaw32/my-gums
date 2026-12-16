@@ -871,7 +871,7 @@ export class WorldMap {
       if (p._adaptive && p._clock) {
         const snaps = p._snaps;
         const latest = snaps && snaps.length ? snaps[snaps.length - 1].t : undefined;
-        at = sampleSnap(p, renderTime(p._clock, now, dtMs, latest), 0, 0);
+        at = sampleSnap(p, renderTime(p._clock, now, dtMs, latest, snaps), 0, 0);
       } else {
         at = sampleSnap(p, now);
       }

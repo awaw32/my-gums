@@ -95,25 +95,27 @@ export const SERVER_TIMED_DELAY = 220;
 /* ═══════════════════ ساعة لكل مصدر + مخزن اهتزاز + مؤشر عرض ═══════════════════ */
 
 /** حدود مخزن الانتظار (مللي ثانية) */
-export const ADAPTIVE_MIN_DELAY = 130;
+export const ADAPTIVE_MIN_DELAY = 85;
+/** هامش فوق (الفاصل + الاهتزاز) لتذبذب الإطارات وتوقيت المؤقتات */
+const DELAY_MARGIN_MS = 12;
 export const ADAPTIVE_MAX_DELAY = 520;
 /** لم نعد نستقرئ أبدًا: ننتظر عند آخر لقطة ثم نلحق بهدوء (بلا قفز ولا رجوع) */
 export const ADAPTIVE_EXTRAPOLATE = 0;
 
 const CLOCK_RELAX_MS = 0.1;         // زحف الإزاحة للأعلى لكل لقطة: يلحق انحراف الساعتين
 const CLOCK_BACK_MS = 200;          // رجوع ساعة المصدر أكثر من هذا = المصدر أعاد التحميل/نام الجهاز
-const JITTER_DECAY_PER_S = 30;      // هبوط قمة الاهتزاز المحفوظة (ms لكل ثانية)
+const JITTER_DECAY_PER_S = 45;      // هبوط قمة الاهتزاز المحفوظة (ms لكل ثانية)
 const MAX_JITTER_MS = 800;
 const IDLE_RESYNC_MS = 700;         // لا لقطات جديدة: الكيان واقف (أو انقطع) → نعيد ضبط المؤشر
 const FREEZE_ERR_MS = 120;          // تأخرت الشبكة فجأة أكثر من المخزن: نجمّد المؤشر حتى يلحق الهدف
 const SLOW_RATE = 0.12;             // أقصى تبطيء لملاحقة الهدف (12%)
 const FAST_RATE = 0.15;             // أقصى تسريع لملاحقة الهدف (15%)
 const BUFFER_RISE_MS_PER_S = 300;   // اتساع المخزن عند ارتفاع الاهتزاز
-const BUFFER_FALL_MS_PER_S = 15;    // انكماش المخزن عند هدوء الشبكة (بطيء كي لا يُلاحظ)
+const BUFFER_FALL_MS_PER_S = 25;    // انكماش المخزن عند هدوء الشبكة (بطيء كي لا يُلاحظ)
 
 /** ساعة مصدر بعيد: تقدّر فرق الساعتين، واهتزاز الوصول، ومؤشر العرض */
 export function createClock(base = 50) {
-  const delay = Math.max(ADAPTIVE_MIN_DELAY, base * 1.5 + 55);
+  const delay = Math.max(ADAPTIVE_MIN_DELAY, base * 1.3 + DELAY_MARGIN_MS + 40);
   return { off: undefined, jit: 0, base, delay, play: undefined, at: undefined, resets: 0 };
 }
 
@@ -151,9 +153,14 @@ export function touchClock(clock, localNow = performance.now()) {
   if (clock) clock.at = localNow;
 }
 
-/** المخزن المستهدف: فاصل البث + هامش + أسوأ اهتزاز حديث، ضمن الحدود */
+/**
+ * المخزن المستهدف: فاصل اللقطات + أسوأ اهتزاز حديث + هامش صغير، ضمن الحدود.
+ * اللقطة التالية تصل متأخرة عن أسرع مسار بـ jit على الأكثر، ويلزم وصولها قبل أن
+ * يبلغ المؤشر اللقطة السابقة، أي فاصل واحد + jit. (كان فاصلًا ونصفًا + 55ms فوق
+ * ذلك: ~65ms تأخير زائد بلا فائدة في كل حركة يراها الآخرون.)
+ */
 export function targetDelay(clock) {
-  const want = clock.base * 1.5 + 55 + clock.jit;
+  const want = clock.base * 1.3 + DELAY_MARGIN_MS + clock.jit;
   return Math.max(ADAPTIVE_MIN_DELAY, Math.min(ADAPTIVE_MAX_DELAY, want));
 }
 
@@ -173,7 +180,28 @@ export function stepDelay(clock, dt) {
  * وإذا كان الكيان واقفًا (لا لقطات جديدة) يعود لمزامنة الهدف.
  * @param {number} latestSnapT وقت أحدث لقطة (لئلا نسبق البيانات فنقفز عند وصولها)
  */
-export function renderTime(clock, now = performance.now(), dtMs = 16.7, latestSnapT) {
+/**
+ * ⏩ المؤشر متأخر عن هدفه وما أمامه في اللقطات وقوف (موضعان متطابقان): يقفز فوق
+ * الوقوف حتى الهدف، فلا يتغير شيء على الشاشة لكن يزول التأخر المتراكم. بدونه
+ * كان كل توقف قصير (أقل من ثانية) يترك اللاعب الآخر متأخرًا ~نصف ثانية تُستعاد
+ * ببطء (15%) خلال ثوانٍ من المشي التالي.
+ */
+export function skipIdle(play, target, snaps) {
+  if (!snaps || snaps.length < 2 || !(target > play)) return play;
+  let i = snaps.length - 2;
+  while (i > 0 && snaps[i].t > play) i--;
+  if (snaps[i].t > play) return play;
+  let p = play;
+  for (; i < snaps.length - 1; i++) {
+    const a = snaps[i], b = snaps[i + 1];
+    if (a.x !== b.x || a.y !== b.y) break;
+    p = Math.max(p, Math.min(target, b.t));
+    if (b.t >= target) break;
+  }
+  return p;
+}
+
+export function renderTime(clock, now = performance.now(), dtMs = 16.7, latestSnapT, snaps) {
   // لا نعرف فرق الساعتين بعد: لا مؤشر حتى تصل أول لقطة
   if (clock.off === undefined) { clock.play = undefined; return now; }
   stepDelay(clock, dtMs / 1000);
@@ -196,6 +224,7 @@ export function renderTime(clock, now = performance.now(), dtMs = 16.7, latestSn
     clock.play = target;
     return clock.play;
   }
+  if (snaps && target - clock.play > dtMs) clock.play = skipIdle(clock.play, target, snaps);
   const err = target - clock.play;
   let next;
   if (err < -FREEZE_ERR_MS) {

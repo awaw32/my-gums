@@ -10,9 +10,12 @@
 2. شغّل محليًا: `PORT=3311 NODE_ENV=development node server.js` ثم افتح `http://localhost:3311` وادخل كضيف.
 3. الخادم هو المرجع في كل ما يمسّ الاقتصاد والقتال: `server/network/worldHandler.js` (رسائل WebSocket)
    و`server/logic/*` (الحسابات). العميل يعرض ويرسل طلبات فقط.
-4. الأونلاين: العميل يرسل موقعه ووضعه (`mode`) كل 80ms عبر `js/network-sync.js`، والخادم يتحقق من السرعة
-   (`server/validation/movement.js`) ويبث قائمة اللاعبين كل 100ms. لا يرى اللاعب إلا من في وضعه نفسه
-   (العالم المفتوح أو المعركة الملكية)، والقتال الحر في العالم المفتوح فقط. الاختبارات في `tests/online-sync.test.js`.
+4. الأونلاين: العميل يرسل موقعه ووضعه (`mode`) كل 50ms عبر `js/network-sync.js`، والخادم يتحقق من السرعة
+   (`server/validation/movement.js`) ويبث فورًا (بحد 45ms بين بثّين) مواضع من تحرك فقط لمن يشاركه خريطته
+   (`server/logic/playerSync.js`)، والوحوش 20 مرة/ث لمن في العالم المفتوح (`server/logic/monsterSync.js`).
+   الرسم متأخر بمخزن يتكيف مع اهتزاز الشبكة (`js/net-interp.js`). قِس أي تغيير على المزامنة بـ
+   `node scripts/net-sim.mjs --profile=4g` (خادم محلي + 3 عملاء تحت تأخير واهتزاز). الاختبارات في
+   `tests/online-sync.test.js` و`tests/map-multiplayer-sync.test.js`.
 
 ---
 
