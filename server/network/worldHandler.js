@@ -65,6 +65,8 @@ const villageServer = require("../logic/villageServer");
 const achievementStats = require("../logic/achievementStats");
 const itemDrops = require("../logic/itemDrops");
 
+const monsterSync = require("../logic/monsterSync");
+
 function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null, allianceHelp = null, modeKills = null }) {
 
   // مباريات المعركة الملكية النشطة: username → { matchId, startedAt } (من الخادم فقط)
@@ -242,7 +244,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       if (c._disconnectedAt) return;
       list.push({
         mode: c.mode || "campaign",
-        username: c.username, x_position: c.x, y_position: c.y, pt: c._posAt || 0,
+        username: c.username, x_position: c.x, y_position: c.y, pt: c._posAt || 0, ct: c._ct || 0,
         army_power: c.army_power,
         kills: c.kills || 0,
         coinsEarned: c.coinsEarned || 0,
@@ -362,7 +364,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           existing.armyAlive = msg.armyAlive ?? existing.armyAlive;
           existing.kills = msg.kills ?? existing.kills;
           existing.coinsEarned = msg.coinsEarned ?? existing.coinsEarned;
-          ws.send(JSON.stringify({ type: "world_monsters", list: worldMonsters }));
+          ws.send(JSON.stringify(monsterSync.fullRosterMessage(worldMonsters)));
           ws.send(JSON.stringify({ type: "world_drops", list: worldDrops }));
           broadcastWorld();
           logger.info({ username }, "[WorldWS] reconnected");
@@ -432,7 +434,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           jc._modeRun = prevModeRun && prevModeRun.mode === jm ? prevModeRun
             : pveModeRewards?.isTimedMode?.(jm) ? { mode: jm, startedAt: Date.now(), unknownStart: true } : null;
         }
-        ws.send(JSON.stringify({ type: "world_monsters", list: worldMonsters }));
+        ws.send(JSON.stringify(monsterSync.fullRosterMessage(worldMonsters)));
         ws.send(JSON.stringify({ type: "world_drops", list: worldDrops }));
         // 🏜️ مزامنة العاصفة الرملية العالمية النشطة (إن وُجدت) للاعب المنضمّ حديثاً
         if (combatSystem.isSandstormActive && combatSystem.isSandstormActive() && ws.readyState === 1) {
@@ -589,6 +591,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             c.y = result.clamped.y;
             c._lastMoveTs = now;
             c._posAt = now; // 🎞️ وقت هذا الموضع: يستوفي به الآخرون الحركة بسرعة ثابتة
+            // ⏱️ وقت أخذ الموضع بساعة جوال صاحبه: يزيل تذبذب شبكته في الرفع من الرسم عند الآخرين
+            const ct = Number(msg.ct);
+            c._ct = Number.isFinite(ct) && ct > 0 ? Math.floor(ct) : 0;
             // إرسال الموقع المعتمد من الخادم لتصحيح العميل
             if (Math.abs(result.clamped.x - newX) > 2 || Math.abs(result.clamped.y - newY) > 2) {
               if (c.ws.readyState === 1) {
@@ -661,6 +666,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           });
           broadcastWorld();
           logger.info({ username }, "[WorldWS] left map explicitly");
+        }
+      } else if (msg.type === "monsters_req" && username) {
+        // 🐺 العميل وجد وحشًا لا يعرف هويته (عاد من نمط أو فاته تغيير): القائمة الكاملة له وحده
+        const c = worldClients.get(username);
+        const now = Date.now();
+        if (c && now - (c._monstersReqAt || 0) >= 1000 && ws.readyState === 1) {
+          c._monstersReqAt = now;
+          ws.send(JSON.stringify(monsterSync.fullRosterMessage(worldMonsters, now)));
         }
       } else if (msg.type === "monster_killed" && username) {
         const mon = worldMonsters.find(m => m.id === msg.id);
@@ -1319,7 +1332,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           sendTo(username, { type: "party_invite_failed", reason: "اللاعب غير متصل الآن" });
           return;
         }
-        if (!partyMatch.canInvite(username)) return;
+        if (!partyMatch.canInvite(username)) {
+          // كانت تُسقط بصمت فيظن الداعي أن الدعوة وصلت
+          sendTo(username, { type: "party_invite_failed", reason: "انتظر لحظات قبل دعوة جديدة" });
+          return;
+        }
         if (!c.partyCode) {
           const code = generatePartyCode();
           setParty(c, code);
@@ -1327,6 +1344,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         }
         sendTo(to, { type: "party_invite_received", from: username, code: c.partyCode });
         sendTo(username, { type: "party_invite_sent", to });
+      } else if (msg.type === "party_invite_decline" && username) {
+        // ❌ المدعو رفض: نخبر صاحب الدعوة (مرة لكل دعوة، وفقط إن كان ما زال في ذلك الفريق)
+        const from = String(msg.from || "").slice(0, 40);
+        const inviter = worldClients.get(from);
+        const code = String(msg.code || "");
+        if (inviter && !inviter._disconnectedAt && code && inviter.partyCode === code) {
+          sendTo(from, { type: "party_invite_declined", by: username });
+        }
       } else if (msg.type === "party_quick_match" && username) {
         // ⚡ بحث سريع عن فريق: عند اكتمال اثنين يُكوَّن حزب ويدخلون النمط معًا
         const c = worldClients.get(username);

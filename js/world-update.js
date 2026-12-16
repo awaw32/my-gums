@@ -26,6 +26,9 @@ export function injectUpdateMethods(WorldMap) {
   };
 
   WorldMap.prototype.update = function (dt, ctx, cam) {
+    // ⏱️ لحظة حساب موضع القائد في هذا الإطار: تُرسل مع الموضع (ct) بدل لحظة الإرسال،
+    // وإلا اختلف وقت اللقطة عن موضعها حتى إطار كامل فتتذبذب سرعتنا عند الآخرين
+    this._simAt = performance.now();
     // 🎬 تبطئة لحظة سقوط الزعيم (تعمل بالزمن الحقيقي وتُرجع الزمن المُبطّأ)
     dt = heroicTimeScale(this, dt);
     this._glowTime = (this._glowTime || 0) + dt;
@@ -77,6 +80,7 @@ export function injectUpdateMethods(WorldMap) {
         const dotDmg = this._weaponAbilities.getDotDamage(m.id);
         if (dotDmg > 0) {
           m.hp -= dotDmg;
+          m._selfHitAt = performance.now();
           this.worldFx.push({ x: m.x, y: m.y - 10, text: `-${Math.floor(dotDmg)}`, color: "#af52de", life: 0.5, maxLife: 0.5 });
           if (m.hp <= 0) {
             m.hp = 0;
@@ -85,6 +89,8 @@ export function injectUpdateMethods(WorldMap) {
             m.respawnTimer = 25;
             if (this._onMonsterKilled) this._onMonsterKilled();
             if (this._activeMode) this._activeMode.onMonsterKilled(m);
+            // 🐺 وحش العالم: الخادم يحسم القتل للجميع (كان يموت عندك فقط ثم يعود حيًا)
+            else if (!m._local) this._sendWS({ type: "monster_killed", id: m.id });
             this.sessionStats.kills++;
             this.createDrop(m.x, m.y, m.rewardMoney ?? 10, m.rewardGold ?? 5);
             this.worldFx.push({ x: m.x, y: m.y, text: `💀 ${m.name}`, color: "#FFD700", life: 1.5, maxLife: 1.5 });

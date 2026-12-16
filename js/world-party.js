@@ -98,7 +98,18 @@ export function injectPartyExtras(WorldMap) {
 
   WorldMap.prototype._onPartyInvite = function (from, code) {
     if (!from || !code) return;
-    showInviteToast(from, () => this.joinParty(code));
+    showInviteToast(from, {
+      onAccept: () => {
+        this.joinParty(code);
+        // 👥 لوبي الفريق (الأعضاء + الدردشة + الصوت) يفتح مباشرة بعد القبول
+        if (!this._activeMode) import("./ui/social-ui.js").then((m) => setTimeout(() => m.openFriendsSheet(this), 400)).catch(() => {});
+      },
+      onDecline: () => this._sendWS({ type: "party_invite_decline", from, code }),
+    });
+  };
+
+  WorldMap.prototype._onPartyInviteDeclined = function (by) {
+    if (by && this.store) this.store.set("notification", { text: `🙅 ${by} اعتذر عن دعوة الفريق`, t: Date.now() });
   };
 
   WorldMap.prototype.quickMatch = function (mode) {
@@ -141,22 +152,55 @@ export function injectPartyExtras(WorldMap) {
   };
 }
 
-function showInviteToast(from, onJoin) {
+/** ثواني بقاء دعوة الفريق على الشاشة قبل أن تُعتبر مرفوضة */
+export const INVITE_TIMEOUT_S = 25;
+
+/**
+ * ✉️ نافذة دعوة الفريق عند المدعو: من دعاك، وزرّا «قبول» و«رفض» واضحان، وعدّاد.
+ * الرفض (أو انتهاء الوقت) يُبلغ صاحب الدعوة.
+ */
+export function showInviteToast(from, { onAccept, onDecline } = {}) {
   document.getElementById("party-invite-toast")?.remove();
   const el = document.createElement("div");
   el.id = "party-invite-toast";
   el.className = "party-invite-toast";
-  const txt = document.createElement("span");
-  txt.textContent = `👥 ${from} يدعوك للعب في فريقه`;
-  const join = document.createElement("button");
-  join.className = "party-invite-join";
-  join.textContent = "انضم للفريق";
+  el.setAttribute("role", "alertdialog");
+  const title = document.createElement("div");
+  title.className = "party-invite-title";
+  title.textContent = "👥 دعوة للفريق";
+  const txt = document.createElement("div");
+  txt.className = "party-invite-text";
+  const who = document.createElement("b");
+  who.textContent = from;
+  who.setAttribute("data-no-tr", "");
+  txt.append(who, document.createTextNode(" يدعوك للانضمام إلى فريقه"));
+  const row = document.createElement("div");
+  row.className = "party-invite-row";
+  const yes = document.createElement("button");
+  yes.type = "button";
+  yes.className = "party-invite-join";
+  yes.textContent = "✅ قبول";
   const no = document.createElement("button");
+  no.type = "button";
   no.className = "party-invite-no";
-  no.textContent = "✕";
-  join.addEventListener("click", () => { onJoin(); el.remove(); });
-  no.addEventListener("click", () => el.remove());
-  el.append(txt, join, no);
+  no.textContent = "✕ رفض";
+  const bar = document.createElement("div");
+  bar.className = "party-invite-timer";
+  bar.style.animationDuration = `${INVITE_TIMEOUT_S}s`;
+  let done = false;
+  const finish = (accepted) => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    el.remove();
+    if (accepted) onAccept?.(); else onDecline?.();
+  };
+  yes.addEventListener("click", () => finish(true));
+  no.addEventListener("click", () => finish(false));
+  row.append(yes, no);
+  el.append(title, txt, row, bar);
   document.body.appendChild(el);
-  setTimeout(() => el.remove(), 20000);
+  try { navigator.vibrate?.(60); } catch { /* لا اهتزاز */ }
+  const timer = setTimeout(() => finish(false), INVITE_TIMEOUT_S * 1000);
+  return el;
 }

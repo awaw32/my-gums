@@ -252,8 +252,9 @@ startReminderPush({ memStore, worldClients, retention: retentionHub, seasonPass:
 // المحليين المتصلين بهذه النسخة تحديداً. لا شيء هنا يعمل ما لم يُضبط REDIS_URL.
 broadcastBus.init((event) => {
   switch (event.kind) {
-    case "world_monsters": {
-      const msg = JSON.stringify({ type: "world_monsters", list: event.payload.list });
+    case "world_monsters":
+    case "mon_pos": {
+      const msg = JSON.stringify({ ...event.payload, type: event.kind });
       worldClients.forEach((c) => { if (c.ws.readyState === 1) c.ws.send(msg); });
       break;
     }

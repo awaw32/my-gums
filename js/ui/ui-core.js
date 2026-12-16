@@ -576,8 +576,26 @@ export class GameUI {
     }
   }
 
+  /** 💬 يفتح الشات على «همس» لهذا اللاعب (من بطاقة اللاعب أو دعوة الفريق) */
+  openWhisper(name) {
+    if (!name) return;
+    this._chatPanel?.classList.remove("hidden");
+    document.querySelector('.chat-tab[data-channel="whisper"]')?.click();
+    const target = document.getElementById("chat-whisper-target");
+    if (target) target.value = name;
+    const input = document.getElementById("chat-input");
+    if (input) setTimeout(() => input.focus(), 50);
+  }
+
   addChatMessage(username, msg, channel) {
     channel = channel || "general";
+    // 🤫 همس وصلني والشات مغلق: إشعار ظاهر، ولمس الشات يفتحه على الرد له
+    if (channel === "whisper" && username && username !== this.world?.username) {
+      this._lastWhisperFrom = username;
+      if (this._chatPanel?.classList.contains("hidden")) this.showNotification?.(`🤫 ${username}: ${msg}`);
+      const target = document.getElementById("chat-whisper-target");
+      if (target && !target.value) target.value = username;
+    }
     this._chatMessageCache.push({ username, msg, channel });
     if (this._chatMessageCache.length > 200) this._chatMessageCache.shift();
     this._filterChatMessages();

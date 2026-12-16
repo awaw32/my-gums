@@ -384,6 +384,8 @@ export function closeFriendsSheet() {
 /* ═══════════════════════ بطاقة اللاعب في الخريطة ═══════════════════════ */
 
 let _cardUnsub = null;
+/** نقرة الخلفية خلال هذه المدة من الفتح هي بقية لمسة الخريطة لا طلب إغلاق */
+export const CARD_GHOST_CLICK_MS = 450;
 
 export function closePlayerCard(world) {
   document.getElementById("so-card")?.remove();
@@ -414,7 +416,12 @@ export function openPlayerCard(world, target) {
     el.innerHTML = playerCardHtml(world, target, card);
   };
   _cardUnsub = world.store?.on?.("playerCard", paint) || null;
+  // 📱 على الجوال تتبع لمسةَ الخريطة نقرةٌ (click) تصل بعد رفع الإصبع إلى ما تحته
+  // الآن — أي خلفية هذه البطاقة نفسها — فكانت تُغلق فور فتحها ولا يراها اللاعب أبدًا
+  const openedAt = performance.now();
   el.addEventListener("click", (e) => {
+    // (وقد تقع على زر في البطاقة كـ«هجوم» إن كان تحت الإصبع: نتجاهل أي نقرة مبكرة)
+    if (performance.now() - openedAt < CARD_GHOST_CLICK_MS) return;
     if (e.target === el) { closePlayerCard(world); return; }
     const b = e.target.closest("[data-act]");
     if (!b || b.disabled) return;
@@ -433,6 +440,7 @@ export function openPlayerCard(world, target) {
       case "accept": world.friendAction?.("friend_accept", name); b.disabled = true; break;
       case "cancel": world.friendAction?.("friend_cancel", name); b.disabled = true; break;
       case "invite": world.inviteToParty?.(name); b.disabled = true; b.textContent = "✅ أُرسلت الدعوة"; break;
+      case "chat": closePlayerCard(world); uiOf(world)?.openWhisper?.(name); break;
     }
   });
   paint();
@@ -468,8 +476,9 @@ function playerCardHtml(world, target, card) {
       <div class="so-card-acts">
         <button type="button" class="so-btn so-btn-red so-btn-big" data-act="attack" ${block ? "disabled" : ""}>⚔️ هجوم</button>
         ${rel}
+        ${inMyParty ? `<span class="so-tag so-btn-big">👥 في فريقك</span>` : `<button type="button" class="so-btn so-btn-big" data-act="invite">👥 أضف للفريق</button>`}
+        <button type="button" class="so-btn so-btn-big" data-act="chat">💬 راسله</button>
         <button type="button" class="so-btn so-btn-big" data-act="profile">👤 الملف</button>
-        ${inMyParty ? `<span class="so-tag so-btn-big">👥 في فريقك</span>` : `<button type="button" class="so-btn so-btn-big" data-act="invite">✉️ ادعُ للفريق</button>`}
       </div>
       ${block ? `<div class="so-card-note">${esc(block)}</div>` : ""}
     </div>`;

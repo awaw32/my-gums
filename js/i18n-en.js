@@ -3746,4 +3746,12 @@ export default {
   "دخلت صوت الفريق": "You joined team voice",
   "الميكروفون مكتوم حتى تختار": "the mic stays muted until you choose",
   "تعذّر تشغيل الصوت": "Could not start voice",
+  "أضف للفريق": "Add to team",
+  "راسله": "Message",
+  "قاتل الوحوش": "fight monsters",
+  "والمس أي لاعب لتهاجمه أو تدعوه لفريقك": "and tap any player to attack or invite them to your team",
+  "اعتذر عن دعوة الفريق": "declined the team invite",
+  "دعوة للفريق": "Team invite",
+  "يدعوك للانضمام إلى فريقه": "invites you to join their team",
+  "انتظر لحظات قبل دعوة جديدة": "Wait a moment before sending another invite",
 };

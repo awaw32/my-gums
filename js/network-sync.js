@@ -1,5 +1,11 @@
 import { celebrate } from "./celebrations.js";
-import { pushSnap, serverTimeToLocal } from "./net-interp.js";
+import { pushSnap, serverTimeToLocal, createClock, remoteToLocal } from "./net-interp.js";
+import { applyMonsterRoster, applyMonsterPositions } from "./monster-sync.js";
+
+/** فاصل إرسال موضعنا للخادم (ms) — وهو فاصل لقطات اللاعبين الآخرين عندنا */
+export const PLAYER_SEND_MS = 80;
+/** فاصل لقطات لاعب آخر عندنا: الخادم يجمع التحديثات ويبثها كل 100ms */
+const REMOTE_SNAP_MS = 100;
 import { playChargeCry, _ENGAGE_MEMORY_MS } from "./combat/remote-army.js";
 import { raidCarryValue } from "./modes/raid-client.js";
 
@@ -47,7 +53,7 @@ export class NetworkSync {
   start() {
     if (this._ws) return;
     this._connectWS();
-    this._wsInterval = setInterval(() => this.sendWSUpdate(), 80);
+    this._wsInterval = setInterval(() => this.sendWSUpdate(), PLAYER_SEND_MS);
     this._posInterval = setInterval(() => this.sendPositionUpdate(), 30000);
     this._boundUnload = () => this.stop();
     window.addEventListener("beforeunload", this._boundUnload);
@@ -114,8 +120,9 @@ export class NetworkSync {
   sendWSUpdate({ force = false } = {}) {
     const w = this.world;
     if (!w || !w.leader || !this._ws || this._ws.readyState !== WebSocket.OPEN) return;
-    const px = Math.floor(w.leader.x);
-    const py = Math.floor(w.leader.y);
+    // عُشر بكسل لا بكسل كامل: تقريب 1px من خطوة ~11px كان يذبذب السرعة المرسومة ±10%
+    const px = Math.round(w.leader.x * 10) / 10;
+    const py = Math.round(w.leader.y * 10) / 10;
     const hp = Math.floor(w.leader.hp);
     const now = Date.now();
     if (!force && this._lastSentState &&
@@ -130,6 +137,8 @@ export class NetworkSync {
     this._lastSentState = { x: px, y: py, hp, kills: w.sessionStats.kills, ts: now, mode: currentWorldMode(w), carry: raidCarryValue(w._activeMode) };
     const update = {
       type: "update",
+      // ⏱️ وقت أخذ هذا الموضع بساعة هذا الجوال: يرسم به الآخرون حركتنا بسرعتها الحقيقية
+      ct: Math.max(1, Math.round(w._simAt || performance.now())),
       mode: currentWorldMode(w),
       x_position: px,
       y_position: py,
@@ -218,52 +227,17 @@ export class NetworkSync {
     } catch (e) { if (import.meta.env?.DEV) console.warn("[NetSync] sendLoginNotification:", e.message); }
   }
 
-  syncMonsters(serverMonsters) {
-    const w = this.world;
-    if (!w || !serverMonsters || serverMonsters.length === 0) return;
-    // 🧱 أنماط الحرب (استخراج/حشد/كهف) لها وحوشها المحلية الخاصة: وحوش العالم
-    // المفتوح من الخادم كانت تُضاف إليها، أو تكتب فوق وحش يحمل نفس الرقم
-    if (w._activeMode) return;
-    w._monstersSynced = true;
-    const newIds = new Set();
-    for (const sm of serverMonsters) {
-      newIds.add(sm.id);
-      const local = w.monsters.find(m => m.id === sm.id);
-      if (local) {
-        if (!local._targetX) { local._targetX = local.x; local._targetY = local.y; }
-        local._targetX = sm.x;
-        local._targetY = sm.y;
-        pushSnap(local, sm.x, sm.y);
-        local.hp = sm.hp;
-        local.maxHp = sm.maxHp;
-        if (local.alive && !sm.alive) {
-          local.alive = false;
-          local.respawnTimer = sm.respawnTimer || 25;
-        } else if (!local.alive && sm.alive) {
-          local.alive = true;
-          local.hp = sm.hp;
-          local.respawnTimer = 0;
-        }
-      } else {
-        const imageKey = w._getMonsterImageKey(sm.enemyId || sm.name || "");
-        w.monsters.push({
-          ...sm,
-          imageKey,
-          facing: 1, attackCD: 0,
-          _targetX: sm.x, _targetY: sm.y,
-          respawnTimer: sm.alive ? 0 : (sm.respawnTimer || 25)
-        });
-      }
-    }
-    for (let i = w.monsters.length - 1; i >= 0; i--) {
-      const m = w.monsters[i];
-      // 🏜️ وحوش FTUE محلية بالكامل (سيناريو اللاعب الجديد) — لا تُدار من السيرفر
-      // إطلاقاً، فتُستثنى من مسح المزامنة لتفادي اختفائها فور أول بث world_monsters
-      if (m._ftueBandit) continue;
-      if (!newIds.has(m.id)) {
-        w.monsters.splice(i, 1);
-      }
-    }
+  /** 🐺 القائمة الكاملة لوحوش العالم من الخادم (js/monster-sync.js) */
+  syncMonsters(serverMonsters, t = 0) {
+    applyMonsterRoster(this.world, serverMonsters, t);
+  }
+
+  /** طلب القائمة الكاملة حين تصل مواضع لوحوش لا نعرف هويتها (مرة في الثانية كحد أقصى) */
+  _requestMonsterRoster() {
+    const now = Date.now();
+    if (now - (this._monRosterReqAt || 0) < 1000) return;
+    this._monRosterReqAt = now;
+    this.send({ type: "monsters_req" }, { queueable: false });
   }
 
   syncOtherPlayers(players) {
@@ -289,7 +263,15 @@ export class NetworkSync {
         existing.targetX = x;
         existing.targetY = y;
         // لقطة جديدة فقط حين يقبل الخادم موضعًا جديدًا، بوقت قبوله لا وقت وصول البث
-        if (p.pt > 0) {
+        if (p.ct > 0) {
+          // ⏱️ وقت أخذ الموضع بساعة جوال صاحبه: لا يظهر تذبذب شبكته ولا شبكتنا في السرعة
+          if (p.ct !== existing._ct) {
+            existing._ct = p.ct;
+            existing._adaptive = true;
+            const clock = existing._clock || (existing._clock = createClock(REMOTE_SNAP_MS));
+            pushSnap(existing, x, y, remoteToLocal(clock, p.ct));
+          }
+        } else if (p.pt > 0) {
           if (p.pt !== existing._pt) {
             existing._pt = p.pt;
             existing._serverTimed = true;
@@ -476,10 +458,13 @@ export class NetworkSync {
       case "world_monsters":
         // 🔬 أول رد بعد join: نطلب حالة البحث الموثوقة من الخادم
         if (!this._researchSynced) { this._researchSynced = true; window._researchTree?.sync?.(); }
-        this.syncMonsters(msg.list || []);
+        this.syncMonsters(msg.list || [], msg.t);
         // 🛡️ أول رسالة يرسلها الخادم بعد نجاح join فعلياً (اتصال جديد أو إعادة
         // اتصال) — نقطة موثوقة لإعادة إرسال أي أوامر تراكمت أثناء الانقطاع
         this._flushPendingQueue();
+        break;
+      case "mon_pos":
+        if (applyMonsterPositions(w, msg.p, msg.t)) this._requestMonsterRoster();
         break;
       case "monster_hit": {
         const mh = w.monsters.find(m => m.id === msg.id);
@@ -736,6 +721,9 @@ export class NetworkSync {
         break;
       case "party_invite_received":
         w._onPartyInvite?.(msg.from, msg.code);
+        break;
+      case "party_invite_declined":
+        w._onPartyInviteDeclined?.(msg.by);
         break;
       case "party_invite_sent":
         if (w.store) w.store.set('notification', { text: `✉️ أُرسلت الدعوة إلى ${msg.to}`, t: Date.now() });

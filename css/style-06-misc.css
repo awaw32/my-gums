@@ -1597,12 +1597,29 @@ body.dk-war-mode .victory-banner .vb-title { font-size: 1.5rem; }
 .party-mates { display: flex; flex-direction: column; gap: 6px; max-height: 160px; overflow-y: auto; }
 .party-mate { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px; border-radius: 10px; background: rgba(255, 255, 255, 0.07); }
 .party-invite-toast {
-  position: fixed; top: calc(70px + var(--safe-t, 0px)); left: 50%; transform: translateX(-50%); z-index: 9500;
-  display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 16px; max-width: 92vw;
-  background: linear-gradient(135deg, #1f9d55, #0f6b34); color: #fff; font-weight: 800; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+  /* توسيط بلا transform: حركة الظهور (slideUp) تستبدل transform فكانت تزيح النافذة خارج الشاشة */
+  position: fixed; top: calc(70px + var(--safe-t, 0px)); left: 0; right: 0; margin: 0 auto; z-index: 9500;
+  width: min(340px, 92vw); padding: 12px 14px 10px; border-radius: 18px; overflow: hidden;
+  background: linear-gradient(160deg, #2b1a0d, #1a0f07); border: 2px solid #d9a441;
+  color: #fff4da; font-family: "Cairo", sans-serif; direction: rtl; text-align: center;
+  box-shadow: 0 0 0 3px rgba(26, 15, 7, 0.85), 0 12px 30px rgba(0, 0, 0, 0.55);
+  animation: slideUp 0.22s ease;
 }
-.party-invite-join { padding: 6px 14px; border-radius: 10px; border: none; background: #ffd24a; color: #3a2312; font-weight: 900; cursor: pointer; }
-.party-invite-no { background: transparent; border: none; color: #fff; font-size: 1rem; cursor: pointer; }
+.party-invite-title { font-weight: 900; color: #ffd24a; font-size: 0.95rem; }
+.party-invite-text { margin: 4px 0 10px; font-weight: 700; font-size: 0.92rem; }
+.party-invite-text b { color: #fff; font-weight: 900; }
+.party-invite-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.party-invite-join, .party-invite-no {
+  min-height: 44px; border-radius: 12px; font: 900 0.95rem "Cairo", sans-serif; cursor: pointer;
+}
+.party-invite-join { border: none; background: linear-gradient(180deg, #2fbf6a, #1c8a49); color: #fff; }
+.party-invite-no { border: 1.5px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.06); color: #ffd9cf; }
+.party-invite-timer {
+  position: absolute; bottom: 0; right: 0; height: 3px; width: 100%; background: #d9a441;
+  transform-origin: right; animation: party-invite-timer linear forwards;
+}
+@keyframes party-invite-timer { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .party-invite-toast { animation: none; } }
 /* شريط الحزب في صفحة الحرب */
 .war-party-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; padding: 10px 12px; border-radius: 14px; background: linear-gradient(135deg, #1f6b44, #0f4a2c); color: #fff; }
 .war-party-bar .wpb-text { flex: 1; min-width: 150px; font-weight: 800; font-size: 0.9rem; }

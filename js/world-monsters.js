@@ -10,6 +10,16 @@ export function modeLeaderBaseHp(opts) {
   return Math.max(240, Math.round(computePlayerMaxHp(opts) * 2));
 }
 
+/**
+ * 📖 وحوش معركة القصة خاصة بصاحبها: أرقام c_* لا تتصادم مع وحوش الخادم، ومزامنة
+ * الخادم لا تمسها ولا يُرسل قتلها له (js/monster-sync.js). كانت تأخذ أرقام 0..8
+ * فتكتب المزامنة مواضع وحوش العالم فوقها ويرى كل لاعب نوعًا مختلفًا في المكان نفسه.
+ */
+function markLocal(m) {
+  m._local = true;
+  return m;
+}
+
 export function injectMonstersMethods(WorldMap) {
   WorldMap.prototype.spawnMonsters = function () {
     // لا نعيد توليد الوحوش في وضع الحملة أو إذا وصلت وحوش السيرفر أو في أوضاع خاصة
@@ -36,7 +46,7 @@ export function injectMonstersMethods(WorldMap) {
         y = 200 + Math.random() * (this.H - 400);
       } while (this.isInSafeZone(x, y));
       const enemy = enemies[Math.floor(Math.random() * enemies.length)];
-      this.monsters.push(this.createMonster(i, x, y, enemy));
+      this.monsters.push(markLocal(this.createMonster(`c_${i}`, x, y, enemy)));
     }
     if (includeBoss) {
       const boss = getBossForVillage(villageId);
@@ -46,7 +56,7 @@ export function injectMonstersMethods(WorldMap) {
           x = this.W / 2 + (Math.random() - 0.5) * 400;
           y = this.H / 2 + (Math.random() - 0.5) * 400;
         } while (this.isInSafeZone(x, y));
-        this.monsters.push(this.createMonster('boss', x, y, boss));
+        this.monsters.push(markLocal(this.createMonster('c_boss', x, y, boss)));
       }
     }
   };
