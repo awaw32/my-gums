@@ -1,6 +1,7 @@
 import { drawWorldGround } from "./world-ground.js";
 import { getBossPhaseConfig, updateBossEnrage } from "./combat/epic-bosses.js";
 import { drawHitFx } from "./combat/weapon-hit-fx.js";
+import { drawBowZone, drawBowMark, bowTargets } from "./combat/bow-zone.js";
 import { updateCombatAudio } from "./combat/combat-audio.js";
 import { heroicTimeScale, updateHeroic } from "./combat/heroic-moments.js";
 import { updateLootFx, drawLootFly } from "./combat/loot-fx.js";
@@ -14,6 +15,18 @@ const HEAT_GAIN_BASE_PER_SEC = 0.5;
 const HEAT_GAIN_DEHYDRATED_PER_SEC = 1.2;
 
 export function injectUpdateMethods(WorldMap) {
+  /** 🏹 دائرة القوس تحت البطل + علامة على العدو المستهدف (js/combat/bow-zone.js) */
+  WorldMap.prototype._drawBowZoneGround = function (ctx) {
+    const zone = this._bowZone;
+    const l = this.leader;
+    if (!zone || !l || l.hp <= 0 || l.dead || l.downed) return;
+    const t = (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000;
+    const hot = bowTargets(zone, l.x, l.y, this.monsters, 1).length > 0;
+    drawBowZone(ctx, zone, l.x, l.y + l.radius * 0.5, { t, shot: this._bowFx?.shot || 0, hot });
+    const tgt = this._bowFx?.target;
+    if (hot && tgt && tgt.alive && (this._bowFx.shot > 0 || l.fighting === tgt)) drawBowMark(ctx, tgt, zone, t);
+  };
+
   WorldMap.prototype._followLeaderCamera = function (dt, cam) {
     if (!cam || !this.leader || cam.isometric) return;
     const inp = this.engine?._input;
@@ -222,6 +235,7 @@ export function injectUpdateMethods(WorldMap) {
 
     // 💥 آثار الضربات على الأرض (شقوق الفأس، موجة الغبار) تحت الكائنات
     drawHitFx(this, ctx, true);
+    this._drawBowZoneGround(ctx);
 
     // ── رسم الكائنات مع Depth Sorting ──
     this._drawEntitiesSorted(ctx);

@@ -13,6 +13,8 @@ import { onKillStreak, bossFall } from "./combat/heroic-moments.js";
 import { burstDrop, onDropCollected, chestBurst } from "./combat/loot-fx.js";
 import { spawnWeaponHit, hitStyleFor } from "./combat/weapon-hit-fx.js";
 import { kickHit, kickAttack, animFrame } from "./combat/entity-motion.js";
+import { bowZoneFor, bowTargets, BOW_EXTRA_ARROW_MULT } from "./combat/bow-zone.js";
+import { pushTrail, steerVelocity, shouldAdvanceWaypoint, arriveFactor, columnTarget, followStep, separation, FACE_MIN_VX } from "./combat/smooth-move.js";
 import { drawFlashed } from "./combat/sprite-flash.js";
 import { showPvPDefeat } from "./ui/context-menu.js";
 import { pointInSafeZone } from "./world-ground.js";
@@ -1265,19 +1267,17 @@ export class WorldMap {
     this._syncBonuses();
     const h = this.leader;
 
-    // سجل مسار القائد للجيش التابع
-    h._posHistory.push({ x: h.x, y: h.y });
-    if (h._posHistory.length > h._maxHist) h._posHistory.shift();
+    // 🧵 أثر القائد للجيش التابع: نقطة كل بضع بكسلات يقطعها (لا كل إطار)
+    pushTrail(h._posHistory, h.x, h.y);
 
-    // ↔️ القائد ينظر لجهة حركته (أو لهدفه أثناء القتال) — كان ثابتًا على اليمين
+    // ↔️ القائد ينظر لهدفه أثناء القتال، وإلا لجهة حركته الأفقية الواضحة
+    // (عتبة السرعة تمنع الارتجاف يمينًا ويسارًا عند الحركة الرأسية أو التوقف)
     if (h.fighting && h.fighting.alive) {
       const fdx = h.fighting.x - h.x;
       if (Math.abs(fdx) > 2) h.facing = fdx >= 0 ? 1 : -1;
-    } else if (h._lastFaceX !== undefined) {
-      const mdx = h.x - h._lastFaceX;
-      if (Math.abs(mdx) > 0.15) h.facing = mdx >= 0 ? 1 : -1;
+    } else if (Math.abs(h.vx || 0) > FACE_MIN_VX) {
+      h.facing = h.vx >= 0 ? 1 : -1;
     }
-    h._lastFaceX = h.x;
 
     if (h.fighting && !h.fighting.alive) {
       // 🛡️ الهدف الميت (respawn يعيد استخدام نفس الكائن) لم يكن يُصفَّر أبداً —
@@ -1297,119 +1297,179 @@ export class WorldMap {
       if (m) this.engageMonster(m);
     }
 
+    // 🏹 دائرة القوس: صغيرة في النجمة الأولى وتكبر مع النجوم (js/combat/bow-zone.js)
+    const zone = bowZoneFor(this._equippedWeapon, this._weaponStarLevel || 1);
+    this._bowZone = zone;
+    if (this._bowFx) this._bowFx.shot = Math.max(0, this._bowFx.shot - dt * 2.5);
+
     if (h.fighting && h.fighting.alive) {
       const dx = h.fighting.x - h.x;
       const dy = h.fighting.y - h.y;
       const dist = Math.hypot(dx, dy);
+      // القوس يرمي من حافة دائرته، فلا يمشي البطل حتى يلاصق الوحش
+      const reach = zone ? zone.radius + (h.fighting.radius || 12) * 0.6 - 4 : h.attackRange;
 
-      if (dist > h.attackRange) {
+      if (dist > reach) {
         const slowMult = (this._stompSlowTimer > 0 ? 0.5 : 1) * this._thirstSlowMult();
         // 🛡️ نتبع المسار المحسوب فعلياً (A*, من engageMonster) بدل الاندفاع بخط
         // مستقيم نحو الهدف — كان هذا يُعلِّق القائد على أي صخرة/عائق بالطريق.
         // نتحول لخط مستقيم فقط في الاقتراب الأخير القصير (لا مسار متبقٍّ، أو
         // المسافة أقل من خطوة واحدة) حيث لا حاجة لتفادي عوائق فعلياً.
         const hasPath = h.path && h.pathIdx < h.path.length;
-        if (hasPath) {
+        if (hasPath && shouldAdvanceWaypoint(h.x, h.y, h.path[h.pathIdx], h.path[h.pathIdx + 1], 10)) h.pathIdx++;
+        if (h.path && h.pathIdx < h.path.length) {
           const wp = h.path[h.pathIdx];
-          const wdx = wp.x - h.x, wdy = wp.y - h.y;
-          const wdist = Math.hypot(wdx, wdy);
-          if (wdist < 8) {
-            h.pathIdx++;
-          } else {
-            const vx = (wdx / wdist) * h.speed * dt * slowMult;
-            const vy = (wdy / wdist) * h.speed * dt * slowMult;
-            this._trackLeaderProgress(this._applyLeaderMovement(vx, vy), dt, Math.hypot(vx, vy));
-          }
+          this._steerLeader(wp.x, wp.y, dt, slowMult, false);
         } else {
-          const vx = (dx / dist) * h.speed * dt * slowMult;
-          const vy = (dy / dist) * h.speed * dt * slowMult;
-          this._trackLeaderProgress(this._applyLeaderMovement(vx, vy), dt, Math.hypot(vx, vy));
+          this._steerLeader(h.fighting.x, h.fighting.y, dt, slowMult, false);
         }
       } else {
+        this._brakeLeader(dt);
         h.attackCD -= dt;
         if (h.attackCD <= 0) {
-          const playerDmg = computePlayerDamage({
-            equippedWeapon: this._equippedWeapon,
-            weapons: this.army?.weapons || [],
-            playerLevel: this.economy?.level || 1,
-            unitLevel: this.army?.unitLevel || 1,
-            prestigeLevel: this.economy?.prestigeLevel || 0,
-            armyPower: this.economy?.power || 5000,
-            upgradeTree: this._upgradeTree,
-            allianceManager: this._allianceManager,
-          });
-          const rageResult = applyRageMultiplier(playerDmg.totalDamage, h.hp, h.maxHp);
-          const critResult = rollCrit(playerDmg.weaponStats.critChance, playerDmg.weaponStats.critMultiplier);
-          let totalDmg = computePvPDamage(rageResult.damage, critResult, playerDmg.weaponStats.weaponDamage);
-
-          // ── تطبيق قدرة السلاح السلبية ──
-          const passiveResult = this._weaponAbilities.tryPassive(this._equippedWeapon, h.fighting);
-          if (passiveResult) {
-            this.worldFx.push({ x: h.fighting.x, y: h.fighting.y - 20, text: passiveResult.text, color: "#af52de", life: 1.2, maxLife: 1.2 });
-            if (passiveResult.type === "crit_boost") {
-              totalDmg = Math.floor(totalDmg * (1 + passiveResult.bonusDamage));
-            }
-          }
-
-          // ── تطبيق قدرة السلاح النشطة ──
-          const activeResult = this._weaponAbilities.tryActive(this._equippedWeapon, h.fighting, totalDmg);
-          if (activeResult) {
-            this.worldFx.push({ x: h.fighting.x, y: h.fighting.y - 30, text: activeResult.text, color: "#ffd700", life: 1.5, maxLife: 1.5 });
-            if (activeResult.extraDamage) {
-              totalDmg += activeResult.extraDamage;
-            }
-            if (activeResult.damage) {
-              totalDmg += activeResult.damage;
-            }
-            if (activeResult.stunDuration && h.fighting) {
-              h.fighting._stunTimer = activeResult.stunDuration;
-            }
-            if (activeResult.selfDamagePercent && this.leader) {
-              const selfDmg = Math.floor(this.leader.hp * activeResult.selfDamagePercent);
-              this.leader.hp = Math.max(1, this.leader.hp - selfDmg);
-              this.worldFx.push({ x: h.x, y: h.y - 15, text: `-${selfDmg} HP`, color: "#ff6b6b", life: 0.8, maxLife: 0.8 });
-            }
-            if (activeResult.radius && h.fighting) {
-              this._aoeDamageNearby(h.fighting.x, h.fighting.y, activeResult.radius, activeResult.damage || totalDmg);
-            }
-          }
-
-          // 🎬 اندفاعة القائد نحو هدفه + ضربة بتوقيع سلاحه
-          kickAttack(h, h.fighting.x, h.fighting.y);
-          // 🔊 صفير التلويح للأسلحة القريبة (القوسان لهما صوت إطلاق خاص)
-          if (this._equippedWeapon !== "w2" && this._equippedWeapon !== "w5") {
-            combatSound(this, "swing", { x: h.x, y: h.y, scale: this._equippedWeapon === "w6" ? 1.5 : this._equippedWeapon === "w4" ? 0.8 : 1, vol: 0.8 });
-          }
-          this.damageMonster(h.fighting, totalDmg, critResult.isCrit || (passiveResult?.type === "crit_boost"), {
-            style: hitStyleFor(this._equippedWeapon), fromX: h.x, fromY: h.y,
-          });
-          if (rageResult.rageActive) {
-            this.worldFx.push({ x: h.x, y: h.y - 20, text: "🔥 غضب!", color: "#ff4444", life: 0.5, maxLife: 0.5 });
-          }
+          if (zone) this._bowVolley(zone, h.fighting);
+          else this._leaderStrike(h.fighting);
           h.attackCD = h.attackInterval;
         }
       }
       return;
     }
 
+    // 🏹 بلا هدف محدد: أي عدو يدخل الدائرة يُرمى تلقائيًا، حتى والبطل يمشي
+    if (zone) {
+      h.attackCD -= dt;
+      if (h.attackCD <= 0) {
+        const inSafe = !this._activeMode && this.isInSafeZone(h.x, h.y);
+        if (!inSafe && h.hp > 0 && this._bowVolley(zone, null)) h.attackCD = h.attackInterval;
+        else h.attackCD = 0.1; // نفحص من جديد قريبًا
+      }
+    }
+
     if (!h.path || h.pathIdx >= h.path.length) {
       this._moveTargetX = null;
       this._moveTargetY = null;
+      this._brakeLeader(dt);
       return;
     }
 
-    const target = h.path[h.pathIdx];
-    const dx = target.x - h.x;
-    const dy = target.y - h.y;
-    const dist = Math.hypot(dx, dy);
-
-    if (dist < 8) {
+    if (shouldAdvanceWaypoint(h.x, h.y, h.path[h.pathIdx], h.path[h.pathIdx + 1], h.pathIdx + 1 < h.path.length ? 10 : 6)) {
       h.pathIdx++;
-    } else {
-      const slowMult = (this._stompSlowTimer > 0 ? 0.5 : 1) * this._thirstSlowMult();
-      const vx = (dx / dist) * h.speed * dt * slowMult;
-      const vy = (dy / dist) * h.speed * dt * slowMult;
-      this._trackLeaderProgress(this._applyLeaderMovement(vx, vy), dt, Math.hypot(vx, vy));
+      if (h.pathIdx >= h.path.length) { this._brakeLeader(dt); return; }
+    }
+    const target = h.path[h.pathIdx];
+    const slowMult = (this._stompSlowTimer > 0 ? 0.5 : 1) * this._thirstSlowMult();
+    this._steerLeader(target.x, target.y, dt, slowMult, h.pathIdx === h.path.length - 1);
+  }
+
+  /**
+   * 🏃 يحرك القائد نحو (tx, ty) بسرعة تتسارع وتتباطأ بنعومة (js/combat/smooth-move.js)
+   * arrive: آخر نقطة في المسار → يتباطأ قبلها بدل التوقف الفجائي.
+   */
+  _steerLeader(tx, ty, dt, slowMult = 1, arrive = false) {
+    const h = this.leader;
+    const dx = tx - h.x, dy = ty - h.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const speed = h.speed * slowMult * (arrive ? arriveFactor(d) : 1);
+    const v = steerVelocity(h.vx, h.vy, dx / d, dy / d, speed, dt);
+    h.vx = v.vx;
+    h.vy = v.vy;
+    let mx = h.vx * dt, my = h.vy * dt;
+    // لا نتجاوز الهدف في إطار واحد
+    const step = Math.hypot(mx, my);
+    if (arrive && step > d) { mx *= d / step; my *= d / step; }
+    this._trackLeaderProgress(this._applyLeaderMovement(mx, my), dt, Math.hypot(mx, my));
+  }
+
+  /** توقف ناعم: السرعة المسجلة تخمد (الموضع لا يتحرك بعد نهاية المسار) */
+  _brakeLeader(dt) {
+    const h = this.leader;
+    const k = Math.exp(-dt * 18);
+    h.vx = (h.vx || 0) * k;
+    h.vy = (h.vy || 0) * k;
+  }
+
+  /**
+   * 🏹 رمية من دائرة القوس: سهم على الهدف المفضل (أو أقرب عدو)، وأسهم إضافية
+   * بنصف الضرر على أعداء آخرين داخلها حسب النجوم. تعيد true إن رُمي شيء.
+   */
+  _bowVolley(zone, preferred) {
+    const h = this.leader;
+    const targets = bowTargets(zone, h.x, h.y, this.monsters, zone.arrows, preferred);
+    if (preferred && preferred.alive && !targets.includes(preferred)) targets.unshift(preferred);
+    if (!targets.length) return false;
+    this._leaderStrike(targets[0]);
+    for (let i = 1; i < Math.min(targets.length, zone.arrows); i++) {
+      this._leaderStrike(targets[i], BOW_EXTRA_ARROW_MULT);
+    }
+    this._bowFx = { shot: 1, target: targets[0] };
+    return true;
+  }
+
+  /**
+   * ⚔️ ضربة البطل الواحدة على هدف (قريبة أو سهم من القوس). dmgScale < 1 للأسهم
+   * الإضافية في دائرة القوس.
+   */
+  _leaderStrike(target, dmgScale = 1) {
+    const h = this.leader;
+    if (!target || !target.alive) return;
+    const playerDmg = computePlayerDamage({
+      equippedWeapon: this._equippedWeapon,
+      weapons: this.army?.weapons || [],
+      playerLevel: this.economy?.level || 1,
+      unitLevel: this.army?.unitLevel || 1,
+      prestigeLevel: this.economy?.prestigeLevel || 0,
+      armyPower: this.economy?.power || 5000,
+      upgradeTree: this._upgradeTree,
+      allianceManager: this._allianceManager,
+    });
+    const rageResult = applyRageMultiplier(playerDmg.totalDamage, h.hp, h.maxHp);
+    const critResult = rollCrit(playerDmg.weaponStats.critChance, playerDmg.weaponStats.critMultiplier);
+    let totalDmg = computePvPDamage(rageResult.damage, critResult, playerDmg.weaponStats.weaponDamage);
+    if (dmgScale !== 1) totalDmg = Math.max(1, Math.floor(totalDmg * dmgScale));
+
+    // ── تطبيق قدرة السلاح السلبية ──
+    const passiveResult = this._weaponAbilities.tryPassive(this._equippedWeapon, target);
+    if (passiveResult) {
+      this.worldFx.push({ x: target.x, y: target.y - 20, text: passiveResult.text, color: "#af52de", life: 1.2, maxLife: 1.2 });
+      if (passiveResult.type === "crit_boost") {
+        totalDmg = Math.floor(totalDmg * (1 + passiveResult.bonusDamage));
+      }
+    }
+
+    // ── تطبيق قدرة السلاح النشطة ──
+    const activeResult = this._weaponAbilities.tryActive(this._equippedWeapon, target, totalDmg);
+    if (activeResult) {
+      this.worldFx.push({ x: target.x, y: target.y - 30, text: activeResult.text, color: "#ffd700", life: 1.5, maxLife: 1.5 });
+      if (activeResult.extraDamage) {
+        totalDmg += activeResult.extraDamage;
+      }
+      if (activeResult.damage) {
+        totalDmg += activeResult.damage;
+      }
+      if (activeResult.stunDuration && target) {
+        target._stunTimer = activeResult.stunDuration;
+      }
+      if (activeResult.selfDamagePercent && this.leader) {
+        const selfDmg = Math.floor(this.leader.hp * activeResult.selfDamagePercent);
+        this.leader.hp = Math.max(1, this.leader.hp - selfDmg);
+        this.worldFx.push({ x: h.x, y: h.y - 15, text: `-${selfDmg} HP`, color: "#ff6b6b", life: 0.8, maxLife: 0.8 });
+      }
+      if (activeResult.radius && target) {
+        this._aoeDamageNearby(target.x, target.y, activeResult.radius, activeResult.damage || totalDmg);
+      }
+    }
+
+    // 🎬 اندفاعة القائد نحو هدفه + ضربة بتوقيع سلاحه
+    kickAttack(h, target.x, target.y);
+    // 🔊 صفير التلويح للأسلحة القريبة (القوسان لهما صوت إطلاق خاص)
+    if (this._equippedWeapon !== "w2" && this._equippedWeapon !== "w5") {
+      combatSound(this, "swing", { x: h.x, y: h.y, scale: this._equippedWeapon === "w6" ? 1.5 : this._equippedWeapon === "w4" ? 0.8 : 1, vol: 0.8 });
+    }
+    this.damageMonster(target, totalDmg, critResult.isCrit || (passiveResult?.type === "crit_boost"), {
+      style: hitStyleFor(this._equippedWeapon), fromX: h.x, fromY: h.y,
+    });
+    if (rageResult.rageActive) {
+      this.worldFx.push({ x: h.x, y: h.y - 20, text: "🔥 غضب!", color: "#ff4444", life: 0.5, maxLife: 0.5 });
     }
   }
 
@@ -1562,7 +1622,9 @@ export class WorldMap {
     }
     const h = this.leader;
     const history = h._posHistory;
-    const len = history.length;
+    const leaderFlow = Math.hypot(h.vx || 0, h.vy || 0);
+    const sep = separation(this.armyUnits);
+    let freeIdx = 0;
 
     // ── في BR: الجيش يهاجم قطاع الطرق ──
     if (this.mode === "battle_royale") {
@@ -1651,33 +1713,10 @@ export class WorldMap {
       // ⚔️ في مواجهة لاعب آخر: الجنود الأحرار يندفعون نحو جيشه ويضربون (بصري؛ النتيجة من حلقة PvP)
       if (this._isPvPEngaged && this._pvpAttackTarget && updateMyUnitInPvP(this, unit, i, dt)) continue;
 
-      // ── Leader Following (سلس بلا اهتزاز) ──
-      const delay = (i + 1) * 3 + 2;
-      const idx = Math.max(0, len - delay);
-
-      let tx, ty;
-
-      if (this.leader.path && this.leader.pathIdx < this.leader.path.length) {
-        // القائد يتحرك → اتباع المسار المتأخر مع تشتت ثابت ناعم
-        if (len > delay && idx > 0 && idx < len - 1) {
-          const scatter = 5;
-          const angleOff = i * 1.3;
-          tx = history[idx].x + Math.sin(angleOff) * scatter;
-          ty = history[idx].y + Math.cos(angleOff) * scatter;
-        } else {
-          const aliveLen = Math.max(1, this.armyUnits.length);
-          const a = (i / aliveLen) * Math.PI * 2;
-          tx = h.x + Math.cos(a) * 30;
-          ty = h.y + Math.sin(a) * 30;
-        }
-      } else {
-        // القائد متوقف → تشكيل دائري ثابت بلا تذبذب
-        const aliveLen = Math.max(1, this.armyUnits.length);
-        const a = (i / aliveLen) * Math.PI * 2;
-        const r = 26 + (i % 3) * 5;
-        tx = h.x + Math.cos(a) * r;
-        ty = h.y + Math.sin(a) * r;
-      }
+      // ── اتباع القائد: طابور من صفين على أثره، بنعومة (js/combat/smooth-move.js) ──
+      // الأحرار فقط يُعدّون في الطابور كي لا تبقى فجوات مكان المشتبكين
+      const slot = freeIdx++;
+      let { x: tx, y: ty } = columnTarget(history, h.x, h.y, slot, h.facing || 1);
 
       // إبعاد الهدف عن الصخور مسبقاً لمنع التدافع الاهتزازي
       const obstacles = this.MAP_OBSTACLES || [];
@@ -1691,17 +1730,9 @@ export class WorldMap {
         }
       }
 
-      const dx = tx - unit.x;
-      const dy = ty - unit.y;
-      const dist = Math.hypot(dx, dy);
-
-      if (dist > 5) {
-        unit.facing = dx >= 0 ? 1 : -1;
-        const damping = dist < 25 ? (dist / 25) : 1;
-        const step = Math.min(unit.speed * dt * damping, dist);
-        unit.x += (dx / dist) * step;
-        unit.y += (dy / dist) * step;
-      }
+      followStep(unit, tx, ty, dt, { leaderSpeed: h.speed, flow: leaderFlow, sepX: sep[i].x * dt * 10, sepY: sep[i].y * dt * 10 });
+      // واقفون مع القائد الواقف: ينظرون حيث ينظر
+      if (leaderFlow < 5 && Math.hypot(unit.vx || 0, unit.vy || 0) < FACE_MIN_VX) unit.facing = h.facing || 1;
     }
   }
 

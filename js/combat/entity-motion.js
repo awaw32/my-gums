@@ -17,6 +17,10 @@ const TURN_RATE = 12;           // سرعة الاستدارة (1/ث) ≈ 0.15ث
 const HIT_DUR = 0.32;           // مدة ارتداد الضربة (ث)
 const ATK_DUR = 0.26;           // مدة اندفاعة الهجوم (ث)
 const TELEPORT_PX = 80;         // قفزة أكبر من هذا في إطار = نقل لا مشي
+// 🎞️ إطار مشي جديد كل هذا القدر من البكسلات (× حجم الكائن): الأرجل تتبع الأرض.
+// كانت الإطارات تتبدل كل ~8px فتبدو الأرجل مرتجفة (~18 إطارًا/ث عند الجري).
+export const FRAME_PX = 12;
+const LEAN = 0.05;              // ميل الجسد للأمام أثناء الجري
 
 function seedOf(ent) {
   const s = String(ent.id ?? ent.username ?? ent.name ?? "");
@@ -30,7 +34,7 @@ function state(ent, now) {
   if (!m) {
     m = ent._mo = {
       t: now, px: ent.x, py: ent.y, phase: 0, speed: 0,
-      face: ent.facing || 1, hit: 0, hx: 0, hy: 0, atk: 0, ax: 0, ay: 0,
+      face: ent.facing || 1, hit: 0, hx: 0, hy: 0, atk: 0, ax: 0, ay: 0, dist: 0, k: 1,
       lastHp: ent.hp, seed: seedOf(ent),
     };
   }
@@ -53,6 +57,7 @@ export function stepMotion(ent, now) {
   const inst = dt > 0 ? dist / dt : m.speed;
   m.speed += (inst - m.speed) * Math.min(1, dt * 10);
   m.phase += dist * STRIDE_RAD_PER_PX;
+  m.dist += dist;
   if (m.speed < 4) {
     // عند التوقف تكمل القدم خطوتها لتهبط على الأرض بدل التجمد في الهواء
     const rest = Math.round(m.phase / Math.PI) * Math.PI;
@@ -106,6 +111,7 @@ export function kickAttack(ent, toX, toY) {
 export function getPose(ent, now, size = 16, animated = false) {
   const m = ent._mo || state(ent, now);
   const k = Math.max(0.6, Math.min(2.2, size / 16));
+  m.k = k;
   // الكائن ذو لوحة مشي حقيقية يحرّك رجليه بنفسه، فنخفف القفز والتمايل الإجرائي
   const walk = Math.min(1, m.speed / WALK_FULL_SPEED) * (animated ? 0.3 : 1);
   const s = Math.sin(m.phase);
@@ -114,7 +120,8 @@ export function getPose(ent, now, size = 16, animated = false) {
 
   let ox = 0;
   let oy = -lift * 3.2 * k * walk;
-  let rot = s * 0.075 * walk;
+  // تمايل الخطوة + ميل خفيف للأمام مع السرعة (الدوران قبل القلب، فنضربه في جهة الوجه)
+  let rot = s * 0.075 * walk + LEAN * Math.min(1, m.speed / WALK_FULL_SPEED) * Math.sign(m.face || 1);
 
   const breathe = Math.sin(now * 0.0024 + m.seed) * (1 - walk);
   let sx = 1 - 0.014 * breathe + 0.045 * contact * walk;
@@ -160,11 +167,15 @@ export function animFrame(ent) {
     const p = 1 - m.atk;
     return p < 0.3 ? 5 : p < 0.8 ? 6 : 4;
   }
-  if (m.speed > 8) {
-    const f = Math.floor(m.phase / (Math.PI / 2)) % 4;
-    return f < 0 ? f + 4 : f;
-  }
+  if (m.speed > 8) return walkCycleIndex(m, 4);
   return 4;
+}
+
+/** رقم إطار المشي (0..n-1) من المسافة المقطوعة، بإيقاع ثابت لكل بكسل */
+export function walkCycleIndex(m, n) {
+  if (!m || !n) return 0;
+  const f = Math.floor((m.dist || 0) / (FRAME_PX * (m.k || 1))) % n;
+  return f < 0 ? f + n : f;
 }
 
 /**
