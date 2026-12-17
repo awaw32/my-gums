@@ -51,7 +51,7 @@ export function visibleMembers(world, page = 0) {
 /** حالة الزر الأوسط: للقائد «ابدأ»، ولمن انضم «جاهز» */
 export function mainAction(world, connected) {
   const me = world?.username;
-  if (!isTeam(world)) return { act: "wl-start", label: "⚔️ ابدأ المعركة", enabled: true, hint: "" };
+  if (!isTeam(world)) return { act: "wl-start", label: "ابدأ المعركة", enabled: true, hint: "" };
   const st = lobbyState(world);
   const members = world.partyMembers;
   const counting = st.cdEnd > Date.now();
@@ -64,7 +64,7 @@ export function mainAction(world, connected) {
   const waiting = members.filter((n) => n !== me && !st.ready.has(n));
   const hint = !st.mode ? "اختر النمط من اليمين"
     : waiting.length ? `بانتظار: ${waiting.map((n) => shortName(n)).join("، ")}` : "الكل جاهز!";
-  return { act: "wl-start", label: "⚔️ ابدأ المعركة", enabled: connected && !!st.mode && !waiting.length, hint };
+  return { act: "wl-start", label: "ابدأ المعركة", enabled: connected && !!st.mode && !waiting.length, hint };
 }
 
 function voiceState() {

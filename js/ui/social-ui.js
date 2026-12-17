@@ -14,9 +14,8 @@ import { avatarMarkup, esc, openPlayerProfile } from "./player-profile.js";
 import { formatPid, PARTY_MODES } from "../world-social.js";
 import { voiceLobbyHtml, paintVoiceLive } from "./voice-ui.js";
 import { WEAPON_LOOKS } from "../combat/hero-weapon-look.js";
-import { teamLobbyHtml, openPartiesHtml, animateLobbyHeroes, friendPresence } from "./team-lobby.js";
+import { teamLobbyHtml, openPartiesHtml, animateLobbyHeroes, friendPresence, lobbyState } from "./team-lobby.js";
 import { isTeammate, startRevive } from "../team-revive.js";
-import { BANNER_IMG } from "./art-icons.js";
 
 const compact = (n) => formatCompact(Math.floor(Number(n) || 0));
 const FRAME_IRON = "assets/images/ui/profile/frame_iron.webp";
@@ -57,9 +56,9 @@ function inviteBoxHtml() {
   const rewarded = Number(inv.rewarded) || 0;
   return `
       <section class="so-box so-invite">
-        <div class="so-head"><span class="so-title">👥 ادعُ أصدقاءك</span><span class="so-count">${rewarded}/${MAX_REWARDED_INVITES}</span></div>
+        <div class="so-head"><span class="so-title">ادعُ أصدقاءك</span><span class="so-count">${rewarded}/${MAX_REWARDED_INVITES}</span></div>
         <div class="so-invite-txt">صديقك تصله هدية بداية ويصير صديقك تلقائيًا، وأنت تأخذ <b>${INVITER_GEMS} 💎</b> حين يصل المستوى ${INVITE_LEVEL}.${joined ? ` انضم برابطك: <b>${joined}</b>` : ""}</div>
-        <button type="button" class="so-btn so-btn-gold so-invite-btn" data-act="invite-link">🔗 أرسل رابط الدعوة</button>
+        <button type="button" class="so-btn so-btn-gold so-invite-btn" data-act="invite-link">أرسل رابط الدعوة</button>
       </section>`;
 }
 
@@ -134,8 +133,8 @@ function friendsPanelHtml(world, st) {
           <div class="so-id-num" dir="ltr">${pid ? formatPid(pid) : "········"}</div>
         </div>
         <div class="so-id-btns">
-          <button type="button" class="so-btn so-btn-gold" data-act="copy-id" ${pid ? "" : "disabled"}>📋 نسخ</button>
-          <button type="button" class="so-btn" data-act="share-id" ${pid ? "" : "disabled"}>💬 شارك</button>
+          <button type="button" class="so-btn so-btn-gold" data-act="copy-id" ${pid ? "" : "disabled"}>نسخ</button>
+          <button type="button" class="so-btn" data-act="share-id" ${pid ? "" : "disabled"}>شارك</button>
         </div>
       </section>
 
@@ -143,14 +142,14 @@ function friendsPanelHtml(world, st) {
 
       ${data.incoming.length ? `
       <section class="so-box so-box-hot">
-        <div class="so-head"><span class="so-title">📨 طلبات الصداقة</span><span class="so-count">${data.incoming.length}</span></div>
+        <div class="so-head"><span class="so-title">طلبات الصداقة</span><span class="so-count">${data.incoming.length}</span></div>
         <div class="so-list">${data.incoming.map((p) => rowHtml(p, `
           <button type="button" class="so-btn so-btn-gold" data-act="accept" data-name="${esc(p.username)}">✓ قبول</button>
           <button type="button" class="so-btn so-btn-ghost" data-act="decline" data-name="${esc(p.username)}">✕</button>`)).join("")}</div>
       </section>` : ""}
 
       <section class="so-box">
-        <div class="so-head"><span class="so-title">🔍 ابحث عن لاعب</span></div>
+        <div class="so-head"><span class="so-title">ابحث عن لاعب</span></div>
         <form class="so-search" data-act="search">
           <input class="so-search-input" type="search" inputmode="search" maxlength="30" autocomplete="off"
             placeholder="رقم الهوية أو الاسم" value="${esc(st.q)}">
@@ -163,7 +162,7 @@ function friendsPanelHtml(world, st) {
 
       <section class="so-box">
         <div class="so-head">
-          <span class="so-title">🤝 أصدقائي</span>
+          <span class="so-title">أصدقائي</span>
           <span class="so-count">${data.friends.length}/${data.max || 100}</span>
         </div>
         ${giftLine(world)}
@@ -174,7 +173,7 @@ function friendsPanelHtml(world, st) {
 
       ${data.outgoing.length ? `
       <section class="so-box">
-        <div class="so-head"><span class="so-title">⏳ طلبات أرسلتها</span><span class="so-count">${data.outgoing.length}</span></div>
+        <div class="so-head"><span class="so-title">طلبات أرسلتها</span><span class="so-count">${data.outgoing.length}</span></div>
         <div class="so-list">${data.outgoing.map((p) => rowHtml(p, `
           <button type="button" class="so-btn so-btn-ghost" data-act="cancel" data-name="${esc(p.username)}">إلغاء</button>`)).join("")}</div>
       </section>` : ""}
@@ -259,6 +258,9 @@ function teamHtml(world, st, connected) {
     const m = PARTY_MODES.find((x) => x.mode === q.mode);
     body = `<div class="so-searching">⏳ نبحث لك عن فريق: ${m ? `${m.icon} ${m.label}` : ""}<small>ستدخلون معًا تلقائيًا</small></div>
       <button type="button" class="so-btn so-btn-ghost so-wide" data-act="quick-cancel">إلغاء البحث</button>`;
+  } else if (code && document.getElementById("war-lobby")) {
+    // ⚔️ ساحة الحرب مفتوحة تحت هذه النافذة وفيها الأبطال والنمط والجاهزية: هنا قائمة بسيطة فقط
+    body = compactTeamHtml(world, st, connected);
   } else if (code) {
     // 🏕️ اللوبي: مقاعد الأبطال وخطوات حتى البدء (js/ui/team-lobby.js)
     const roster = new Set(world?._voiceRoster || []);
@@ -281,10 +283,33 @@ function teamHtml(world, st, connected) {
     : `<button type="button" class="so-link" data-act="show-code">عندك كود فريق؟</button>`;
   return `
     <section class="so-box so-team">
-      <div class="so-head"><span class="so-title">👥 فريقك</span>${code ? `<span class="so-count">${members.length}/4</span>` : ""}</div>
+      <div class="so-head"><span class="so-title">فريقك</span>${code ? `<span class="so-count">${members.length}/4</span>` : ""}</div>
       ${body}
       ${codeRow}
     </section>`;
+}
+
+/** فريقك كقائمة بسيطة: الاسم، السلاح، القائد/جاهز، ثم الدردشة وزر المغادرة */
+function compactTeamHtml(world, st, connected) {
+  const me = world?.username;
+  const lb = lobbyState(world);
+  const rows = (world?.partyMembers || []).map((name) => {
+    const { w, s } = memberWeapon(world, name);
+    const look = WEAPON_LOOKS[w];
+    const state = lb.leader === name ? `<span class="so-tag so-tag-lead">👑 القائد</span>`
+      : lb.ready.has(name) ? `<span class="so-tag so-tag-ok">✓ جاهز</span>` : `<span class="so-tag">يجهّز…</span>`;
+    return `<div class="so-row so-mrow${name === me ? " me" : ""}">
+      <button type="button" class="so-row-main" data-act="profile" data-name="${esc(name)}">
+        ${hexAvatar({ username: name })}
+        <span class="so-who"><span class="so-name" data-no-tr>${esc(name === me ? "أنت" : name)}</span>
+        <span class="so-meta">${look ? `${look.cls} · ${"★".repeat(s)}` : "بلا سلاح"}</span></span>
+      </button>
+      <span class="so-acts">${state}</span>
+    </div>`;
+  }).join("");
+  return `<div class="so-list">${rows}</div>
+    ${partyChatHtml(world, st, connected)}
+    <button type="button" class="so-btn so-btn-ghost so-wide" data-act="leave">اترك الفريق</button>`;
 }
 
 function partyChatHtml(world, st, connected) {
@@ -392,7 +417,6 @@ export function openFriendsSheet(world) {
         <span class="so-sheet-title">الأصدقاء والفريق</span>
         <button type="button" class="so-x" data-close aria-label="إغلاق">✕</button>
       </div>
-      <div class="dk-page-banner rt-banner" style="background-image:url('${BANNER_IMG.friends}')" aria-hidden="true"></div>
       <div class="so-sheet-body"></div>
     </div>`;
   overlay.addEventListener("click", (e) => {
