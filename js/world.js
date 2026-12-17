@@ -12,7 +12,8 @@ import { combatSound } from "./combat/combat-audio.js";
 import { onKillStreak, bossFall } from "./combat/heroic-moments.js";
 import { burstDrop, onDropCollected, chestBurst } from "./combat/loot-fx.js";
 import { spawnWeaponHit, hitStyleFor } from "./combat/weapon-hit-fx.js";
-import { kickHit, kickAttack, animFrame } from "./combat/entity-motion.js";
+import { kickHit, kickAttack, animFrame, sheetFrameBlend } from "./combat/entity-motion.js";
+import { currentPerf } from "./perf-mode.js";
 import { bowZoneFor, bowTargets, BOW_EXTRA_ARROW_MULT } from "./combat/bow-zone.js";
 import { pushTrail, steerVelocity, shouldAdvanceWaypoint, arriveFactor, columnTarget, followStep, separation, FACE_MIN_VX } from "./combat/smooth-move.js";
 import { drawFlashed } from "./combat/sprite-flash.js";
@@ -366,7 +367,16 @@ export class WorldMap {
         let dh = h * 1.08, dw = dh * ratio;
         if (ratio > 1.25) { dw = h * 1.25; dh = dw / ratio; }
         const y = footY - dh * sheet.foot;
+        // 🎞️ الإطار السابق يتلاشى تحت الجديد بدل القفز (يُطفأ في وضع التوفير)
+        const fb = currentPerf()?.low ? null : sheetFrameBlend(anim, frame, performance.now());
+        const a0 = ctx.globalAlpha;
+        if (fb && fb.prev >= 0) {
+          ctx.globalAlpha = a0 * (1 - fb.blend);
+          ctx.drawImage(simg, fw * fb.prev, 0, fw, fh, -dw / 2, y, dw, dh);
+          ctx.globalAlpha = a0 * Math.min(1, 0.3 + fb.blend * 1.4);
+        }
         ctx.drawImage(simg, fw * frame, 0, fw, fh, -dw / 2, y, dw, dh);
+        ctx.globalAlpha = a0;
         if (flash > 0) drawFlashed(ctx, simg, -dw / 2, y, dw, dh, flash * 0.85, "#ffffff", [fw * frame, 0, fw, fh]);
         return true;
       }

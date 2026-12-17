@@ -1,7 +1,8 @@
 import { drawWeaponGlow, drawWeaponStarIcons, drawWeaponSpecialEffect, WEAPON_ICONS } from "./combat/weapon-visuals.js";
 import { stancePose, drawHeldWeapon, drawClassRing, drawSpeakingRing, isSpeaking } from "./combat/hero-weapon-look.js";
 import { currentPerf } from "./perf-mode.js";
-import { drawRiggedHero, heroLookFor, heroFrame } from "./combat/hero-rig.js";
+import { heroLookFor, heroSheet } from "./combat/hero-rig.js";
+import { drawAnimatedHero, rigShadow } from "./combat/rig-anim.js";
 import { monsterThreat, drawThreatBadge } from "./combat/monster-threat.js";
 import { spriteFactory, SpriteFactory } from "./sprite-factory.js";
 import { stepMotion, getPose, applyPose } from "./combat/entity-motion.js";
@@ -14,10 +15,11 @@ const DEATH_ANIM_MS = 650;
 
 export function injectEntitiesMethods(WorldMap) {
   /** 🎬 وضعية الحركة الإجرائية للكائن في هذا الإطار (مشي/تنفّس/اندفاعة/ارتداد) */
-  WorldMap.prototype._poseFor = function (ent, size, key = null) {
+  WorldMap.prototype._poseFor = function (ent, size, key = null, sheetAnimated = false) {
     const now = nowMs();
     stepMotion(ent, now);
-    const animated = !!(key && this.images?.get?.("map:anim-" + key)?.naturalWidth);
+    // البطل المركّب يحرّك رجليه بإطاراته (sheetAnimated)، فيكفي القليل من القفز الإجرائي
+    const animated = sheetAnimated || !!(key && this.images?.get?.("map:anim-" + key)?.naturalWidth);
     return getPose(ent, now, size, animated);
   };
 
@@ -529,7 +531,8 @@ export function injectEntitiesMethods(WorldMap) {
     const leaderKey = isAllyLeader ? "leader-ally" : "leader-enemy";
     // 🛡️ سلاحه المجهز يغيّر وقفته وما يحمله وحلقة لونه (يصل في world_players)
     const weaponId = p.equippedWeapon || "";
-    const pose = stancePose(this._poseFor(p, p.radius || 16, leaderKey), weaponId);
+    const look = heroLookFor(weaponId);
+    const pose = stancePose(this._poseFor(p, p.radius || 16, leaderKey, !!heroSheet(look.hero)), weaponId);
     const foot = (p.radius || 16) * 0.6;
     const swing = (p._mo?.atk || 0) > 0 ? 1 - p._mo.atk : null;
 
@@ -539,7 +542,7 @@ export function injectEntitiesMethods(WorldMap) {
     // ظل
     ctx.fillStyle = "rgba(0,0,0,0.3)";
     ctx.beginPath();
-    ctx.ellipse(0, p.radius * 0.5, p.radius * 0.7 * pose.shadow, 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, p.radius * 0.5, p.radius * 0.7 * pose.shadow * rigShadow(p).w, 3, 0, 0, Math.PI * 2);
     ctx.fill();
 
     this._drawFootDust?.(ctx, p, foot, 1);
@@ -549,7 +552,7 @@ export function injectEntitiesMethods(WorldMap) {
     ctx.save();
     applyPose(ctx, pose, foot);
     ctx.translate(0, foot);
-    let drewLeader = drawRiggedHero(ctx, { ...heroLookFor(weaponId), frame: heroFrame(p, nowMs()), height: 50 });
+    let drewLeader = drawAnimatedHero(ctx, p, look, { height: 50, flash: pose.flash, trail: !currentPerf()?.low });
     ctx.restore();
     if (!drewLeader) {
       ctx.save();

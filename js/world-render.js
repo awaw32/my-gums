@@ -4,7 +4,9 @@ import { auraColor, auraId, drawAura } from "./cosmetics-catalog.js";
 import { applyPose } from "./combat/entity-motion.js";
 import { drawSafeFort, drawSafeFortArt } from "./world-ground.js";
 import { stancePose, drawHeldWeapon, drawClassRing, drawSpeakingRing, isSpeaking } from "./combat/hero-weapon-look.js";
-import { drawRiggedHero, heroLookFor, heroFrame } from "./combat/hero-rig.js";
+import { heroLookFor, heroSheet } from "./combat/hero-rig.js";
+import { drawAnimatedHero, rigShadow } from "./combat/rig-anim.js";
+import { currentPerf } from "./perf-mode.js";
 
 export function injectRenderMethods(WorldMap) {
   WorldMap.prototype.syncWeaponVisuals = function () {
@@ -24,7 +26,8 @@ export function injectRenderMethods(WorldMap) {
     const useSprites = this._isometricEnabled && spriteFactory.isReady;
     const weaponId = this._equippedWeapon || "";
     // 🛡️ وقفة البطل حسب فئة سلاحه (js/combat/hero-weapon-look.js)
-    const pose = stancePose(this._poseFor ? this._poseFor(l, l.radius, "leader-player") : null, weaponId);
+    const look = heroLookFor(weaponId);
+    const pose = stancePose(this._poseFor ? this._poseFor(l, l.radius, "leader-player", !!heroSheet(look.hero)) : null, weaponId);
     const foot = l.radius * 0.6;
     const swing = (l._mo?.atk || 0) > 0 ? 1 - l._mo.atk : null;
     let heldOk = false;
@@ -32,10 +35,11 @@ export function injectRenderMethods(WorldMap) {
     ctx.save();
     ctx.translate(l.x, l.y);
 
-    // ظل
-    ctx.fillStyle = "rgba(0,0,0,0.3)";
+    // ظل (يتسع مع خطوة الجري ويخفت حين يرتفع الجسد)
+    const sh = rigShadow(l);
+    ctx.fillStyle = `rgba(0,0,0,${(0.3 * sh.a).toFixed(3)})`;
     ctx.beginPath();
-    ctx.ellipse(0, foot, l.radius * 0.8 * (pose?.shadow ?? 1), 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, foot, l.radius * 0.8 * (pose?.shadow ?? 1) * sh.w, 3, 0, 0, Math.PI * 2);
     ctx.fill();
 
     this._drawFootDust?.(ctx, l, l.radius * 0.6, 1.2);
@@ -52,12 +56,11 @@ export function injectRenderMethods(WorldMap) {
     // 🎬 الحركة الإجرائية: خطوة، تنفّس، استدارة ناعمة، اندفاعة الهجوم، ارتداد الضربة
     // 🦾 البطل المركّب: لوحة حركة البطل (حسب فئة السلاح) + صورة السلاح في يده لكل إطار
     const rigged = (() => {
-      const look = heroLookFor(weaponId);
       ctx.save();
       if (pose) applyPose(ctx, pose, foot);
       else ctx.scale(l.facing || 1, 1);
       ctx.translate(0, foot);
-      const ok = drawRiggedHero(ctx, { ...look, frame: heroFrame(l, performance.now()), height: 52 });
+      const ok = drawAnimatedHero(ctx, l, look, { height: 52, flash: pose?.flash || 0, trail: !currentPerf()?.low });
       ctx.restore();
       return ok;
     })();

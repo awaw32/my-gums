@@ -11,7 +11,8 @@
 import { esc } from "./player-profile.js";
 import { PARTY_MODES } from "../world-social.js";
 import { weaponLook, WEAPON_LOOKS } from "../combat/hero-weapon-look.js";
-import { drawRiggedHero, heroLookFor, heroSheet, weaponSheet, fxSheet } from "../combat/hero-rig.js";
+import { drawRiggedHero, heroLookFor, heroSheet, weaponSheet, fxSheet, rigFor } from "../combat/hero-rig.js";
+import { frameTween, blendRig } from "../combat/rig-anim.js";
 import { weaponArtSVG } from "../combat/weapon-art.js";
 import { MODE_LOADING_ART } from "./art-icons.js";
 
@@ -282,14 +283,18 @@ export function animateLobbyHeroes(doc = document) {
       const frame = counting ? 11
         : speaking ? (Math.floor(t / 250) % 2 ? 14 : 0)
         : seat?.classList.contains("ready") && Math.floor(t / 1800) % 3 === 0 ? 15
-        : Math.floor(t / 700) % 2;
+        : Math.floor(t / 750) % 2;
       const h = cv.height * 0.74;
       ctx.clearRect(0, 0, cv.width, cv.height);
       ctx.save();
       ctx.translate(cv.width / 2, cv.height - 8);
       const color = seat ? getComputedStyle(seat).getPropertyValue("--wc").trim() : "";
       drawWeaponAura(ctx, { fx: Number(cv.dataset.fx), stars: Number(cv.dataset.stars), color, t, height: h });
-      drawRiggedHero(ctx, { hero: cv.dataset.hero || "prince", weapon: Number(cv.dataset.weapon), frame, height: h });
+      // 🎞️ تنفّس وتبديل وضعيات ناعم بدل القفز بين الإطارات
+      const tw = frameTween(cv, frame, t, frame <= 1 ? 600 : 220);
+      const weapon = Number(cv.dataset.weapon);
+      const rig = weapon >= 0 && tw.prevFrame >= 0 ? blendRig(rigFor(tw.prevFrame, weapon), rigFor(tw.frame, weapon), tw.blend) : null;
+      drawRiggedHero(ctx, { hero: cv.dataset.hero || "prince", weapon, frame: tw.frame, prevFrame: tw.prevFrame, blend: tw.blend, rig, height: h });
       ctx.restore();
     }
     // ⏳ الرقم الكبير للعدّ التنازلي

@@ -7,7 +7,7 @@
 //  «لهذا الإطار» يغيّر الإطار لكل الأسلحة، و«لهذا النوع» لسيوف/قسي/رماح… فقط، و«لهذا السلاح» له وحده.
 // ═══════════════════════════════════════════════════════════════════
 import {
-  HERO_SHEETS, FRAMES, WEAPON_RIG, rigFor, drawRiggedHero, setOverride, clearOverrides, exportOverrides,
+  HERO_SHEETS, ALL_FRAMES, WEAPON_RIG, rigFor, drawRiggedHero, setOverride, clearOverrides, exportOverrides,
   heroSheet, weaponSheet, fxSheet, HERO_BODY, HERO_FOOT,
 } from "../combat/hero-rig.js";
 
@@ -58,7 +58,7 @@ export function openHeroRigTuner(doc = document) {
     <div class="rt-main">
       <canvas width="512" height="512"></canvas>
       <div>
-        <div class="rt-frames">${Array.from({ length: FRAMES }, (_, i) => `<button data-f="${i}">${i}</button>`).join("")}</div>
+        <div class="rt-frames">${Array.from({ length: ALL_FRAMES }, (_, i) => `<button data-f="${i}">${i}</button>`).join("")}</div>
         ${FIELDS.map((f) => `<label class="rt-f"><span>${f.label}</span><input type="range" dir="ltr" data-k="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}"><output data-o="${f.k}"></output></label>`).join("")}
         <label class="rt-f"><span>أمام البطل</span><input type="checkbox" data-k="inFront"><span></span></label>
       </div>
@@ -136,7 +136,7 @@ export function openHeroRigTuner(doc = document) {
   let last = 0;
   const loop = (t) => {
     if (st.dead) return;
-    if (st.play && t - last > 160) { last = t; st.frame = (st.frame + 1) % FRAMES; syncInputs(); }
+    if (st.play && t - last > 160) { last = t; st.frame = (st.frame + 1) % ALL_FRAMES; syncInputs(); }
     draw();
     requestAnimationFrame(loop);
   };

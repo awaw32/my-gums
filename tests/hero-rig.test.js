@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { readFileSync, existsSync } from "fs";
 import {
   FRAMES, CELL, FRAME_RIG, KIND_RIG, WEAPON_RIG, HERO_SHEETS, GAME_WEAPON_CELL, HERO_FOR_WEAPON, GAME_WEAPON_FX,
-  rigFor, heroFrame, heroLookFor, setOverride, clearOverrides, exportOverrides, drawRiggedHero, STATE_FRAMES,
+  MOVE_FRAME_RIG, MOVE_SHEETS, MOVE_FALLBACK, rigFor, heroFrame, heroLookFor, setOverride, clearOverrides, exportOverrides, drawRiggedHero, STATE_FRAMES,
 } from "../js/combat/hero-rig.js";
 
 const webpSize = (path) => {
@@ -18,6 +18,10 @@ describe("🦾 لوحات الأبطال والأسلحة", () => {
       expect(existsSync(p), p).toBe(true);
       expect(webpSize(p), n).toEqual({ w: CELL * FRAMES, h: CELL });
     }
+    // لوحات الحركة الإضافية بالحجم نفسه، ولكل إطار منها إعداد سلاح وبديل من اللوحة الأساسية
+    for (const h of MOVE_SHEETS) expect(webpSize(`assets/images/map/heroes/hero-${h}-move.webp`), h).toEqual({ w: CELL * FRAMES, h: CELL });
+    expect(MOVE_FRAME_RIG).toHaveLength(FRAMES);
+    expect(MOVE_FALLBACK).toHaveLength(FRAMES);
     const fx = webpSize("assets/images/map/heroes/weapon-fx.webp");
     expect(fx.w).toBe(fx.h * 16);
   });
@@ -51,7 +55,8 @@ describe("🦾 لوحات الأبطال والأسلحة", () => {
     clearOverrides();
     expect(rigFor(0, 12).angle).toBe(KIND_RIG.bow[0].angle);
     // إطار خارج المدى يُقصّ
-    expect(rigFor(99, 0)).toEqual(FRAME_RIG[15]);
+    expect(rigFor(99, 0)).toEqual(MOVE_FRAME_RIG[15]);
+    expect(rigFor(16, 0)).toEqual(MOVE_FRAME_RIG[0]);
   });
 });
 
