@@ -6,6 +6,7 @@
  */
 
 import { STORY_VILLAGES, getBuildingImages } from './story.js';
+import { computeVillageUpgradeCost } from './village-costs.js';
 
 export class VillageBuilding {
   constructor(template, villageId, villageRef = null) {
@@ -59,12 +60,9 @@ export class VillageBuilding {
     return Math.floor(this.monsterPower * (1 + this.level * 0.15));
   }
 
+  /** منحنى الترقية مربوط بدخل القرية (js/village-costs.js) — نفس جدول الخادم */
   get currentUpgradeCost() {
-    const costs = {};
-    for (const [resource, base] of Object.entries(this.upgradeCost)) {
-      costs[resource] = Math.floor(base * (1 + this.level * 0.1));
-    }
-    return costs;
+    return computeVillageUpgradeCost(STORY_VILLAGES, this.villageId, this.id, this.level);
   }
 
   get powerContribution() {

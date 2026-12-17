@@ -1973,7 +1973,7 @@ export default {
 "اصطد الوحوش في الخريطة المفتوحة": "Hunt monsters on the open map",
 "اجمع دخل مباني قريتك وارفعها": "Collect your buildings' income and upgrade them",
 "استثمر مالك ليعود بربح": "Invest your cash for a return",
-"بِع ذهبًا أو جواهر في السوق": "Sell gold or gems on the market",
+"حوّل ذهبك إلى نقد في السوق": "Turn your gold into cash at the market",
 "سلّم الذهب في نمط الاستخراج": "Bank gold in extraction mode",
 "الأسرع": "fastest",
 "اصمد موجات أكثر في الحشد": "Survive more waves in Horde",

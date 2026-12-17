@@ -18,11 +18,13 @@ const { villages: VILLAGES } = require("./storyRewardsData.json");
 
 const villageById = (id) => VILLAGES.find((v) => v.id === id) || null;
 
-/** تكلفة الترقية من المستوى الحالي — مطابقة لـ currentUpgradeCost في js/village.js */
+/**
+ * تكلفة الترقية من المستوى الحالي — جدول مولّد من js/village-costs.js (منحنى
+ * مربوط بدخل القرية)، فيطابق currentUpgradeCost في js/village.js حرفيًا.
+ */
 function upgradeCost(building, level) {
-  const out = {};
-  for (const [res, base] of Object.entries(building.upgradeCost || {})) out[res] = Math.floor(base * (1 + level * 0.1));
-  return out;
+  const row = building.upgradeCosts?.[Math.max(1, Math.floor(Number(level) || 0))];
+  return row ? { ...row } : { ...(building.upgradeCost || {}) };
 }
 
 function intLevel(v, max) {

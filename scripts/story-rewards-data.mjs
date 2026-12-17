@@ -1,4 +1,5 @@
 import { STORY_CHAPTERS, STORY_REWARDS, STORY_VILLAGES } from "../js/story.js";
+import { computeVillageUpgradeCost } from "../js/village-costs.js";
 
 // ما يمنحه الخادم فقط (اللقب والدفاع وقوة التحالف تبقى على الجهاز)
 export const SERVER_KEYS = ["cash", "gold", "gems", "scrolls", "hammers", "food", "water", "xp", "unitLevels", "trainingLevel", "knowledgeLevel"];
@@ -32,6 +33,8 @@ export async function buildStoryRewardsData() {
     moveCost: { ...(v.moveCost || {}) },
     buildings: v.buildings.map((b) => ({
       id: b.id, cost: { ...(b.cost || {}) }, upgradeCost: { ...(b.upgradeCost || {}) }, maxLevel: b.maxLevel || 1,
+      // تكلفة الترقية من المستوى i (الفهرس) — منحنى js/village-costs.js
+      upgradeCosts: Array.from({ length: b.maxLevel || 1 }, (_, i) => (i < 1 ? null : computeVillageUpgradeCost(STORY_VILLAGES, v.id, b.id, i))),
     })),
   }));
   return { chapters, villages };
