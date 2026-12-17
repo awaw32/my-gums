@@ -366,7 +366,46 @@
             "cash": 100,
             "gold": 25
           },
-          "maxLevel": 10
+          "maxLevel": 10,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 110,
+              "gold": 30
+            },
+            {
+              "cash": 120,
+              "gold": 30
+            },
+            {
+              "cash": 130,
+              "gold": 35
+            },
+            {
+              "cash": 150,
+              "gold": 35
+            },
+            {
+              "cash": 160,
+              "gold": 40
+            },
+            {
+              "cash": 170,
+              "gold": 45
+            },
+            {
+              "cash": 180,
+              "gold": 45
+            },
+            {
+              "cash": 200,
+              "gold": 50
+            },
+            {
+              "cash": 210,
+              "gold": 55
+            }
+          ]
         },
         {
           "id": "b2",
@@ -378,7 +417,46 @@
             "cash": 200,
             "gold": 50
           },
-          "maxLevel": 10
+          "maxLevel": 10,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 220,
+              "gold": 55
+            },
+            {
+              "cash": 240,
+              "gold": 60
+            },
+            {
+              "cash": 270,
+              "gold": 65
+            },
+            {
+              "cash": 290,
+              "gold": 75
+            },
+            {
+              "cash": 320,
+              "gold": 80
+            },
+            {
+              "cash": 340,
+              "gold": 85
+            },
+            {
+              "cash": 370,
+              "gold": 90
+            },
+            {
+              "cash": 400,
+              "gold": 100
+            },
+            {
+              "cash": 420,
+              "gold": 110
+            }
+          ]
         },
         {
           "id": "b3",
@@ -390,7 +468,46 @@
             "cash": 150,
             "gold": 37
           },
-          "maxLevel": 10
+          "maxLevel": 10,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 170,
+              "gold": 40
+            },
+            {
+              "cash": 180,
+              "gold": 45
+            },
+            {
+              "cash": 200,
+              "gold": 50
+            },
+            {
+              "cash": 220,
+              "gold": 55
+            },
+            {
+              "cash": 240,
+              "gold": 60
+            },
+            {
+              "cash": 260,
+              "gold": 65
+            },
+            {
+              "cash": 280,
+              "gold": 70
+            },
+            {
+              "cash": 300,
+              "gold": 75
+            },
+            {
+              "cash": 320,
+              "gold": 80
+            }
+          ]
         },
         {
           "id": "b4",
@@ -402,7 +519,46 @@
             "cash": 400,
             "gold": 100
           },
-          "maxLevel": 10
+          "maxLevel": 10,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 440,
+              "gold": 110
+            },
+            {
+              "cash": 490,
+              "gold": 120
+            },
+            {
+              "cash": 540,
+              "gold": 130
+            },
+            {
+              "cash": 580,
+              "gold": 150
+            },
+            {
+              "cash": 630,
+              "gold": 160
+            },
+            {
+              "cash": 690,
+              "gold": 170
+            },
+            {
+              "cash": 740,
+              "gold": 180
+            },
+            {
+              "cash": 790,
+              "gold": 200
+            },
+            {
+              "cash": 850,
+              "gold": 210
+            }
+          ]
         },
         {
           "id": "b5",
@@ -414,7 +570,46 @@
             "cash": 300,
             "gold": 75
           },
-          "maxLevel": 10
+          "maxLevel": 10,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 330,
+              "gold": 85
+            },
+            {
+              "cash": 370,
+              "gold": 90
+            },
+            {
+              "cash": 400,
+              "gold": 100
+            },
+            {
+              "cash": 440,
+              "gold": 110
+            },
+            {
+              "cash": 480,
+              "gold": 120
+            },
+            {
+              "cash": 510,
+              "gold": 130
+            },
+            {
+              "cash": 550,
+              "gold": 140
+            },
+            {
+              "cash": 590,
+              "gold": 150
+            },
+            {
+              "cash": 640,
+              "gold": 160
+            }
+          ]
         }
       ]
     },
@@ -437,7 +632,80 @@
             "gold": 250,
             "scrolls": 5
           },
-          "maxLevel": 15
+          "maxLevel": 15,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 410,
+              "gold": 100,
+              "scrolls": 5
+            },
+            {
+              "cash": 540,
+              "gold": 140,
+              "scrolls": 6
+            },
+            {
+              "cash": 710,
+              "gold": 180,
+              "scrolls": 6
+            },
+            {
+              "cash": 940,
+              "gold": 240,
+              "scrolls": 7
+            },
+            {
+              "cash": 1250,
+              "gold": 310,
+              "scrolls": 7
+            },
+            {
+              "cash": 1650,
+              "gold": 410,
+              "scrolls": 8
+            },
+            {
+              "cash": 1800,
+              "gold": 460,
+              "scrolls": 8
+            },
+            {
+              "cash": 1950,
+              "gold": 490,
+              "scrolls": 9
+            },
+            {
+              "cash": 2100,
+              "gold": 520,
+              "scrolls": 9
+            },
+            {
+              "cash": 2250,
+              "gold": 560,
+              "scrolls": 10
+            },
+            {
+              "cash": 2350,
+              "gold": 590,
+              "scrolls": 10
+            },
+            {
+              "cash": 2500,
+              "gold": 630,
+              "scrolls": 11
+            },
+            {
+              "cash": 2650,
+              "gold": 670,
+              "scrolls": 11
+            },
+            {
+              "cash": 2800,
+              "gold": 710,
+              "scrolls": 12
+            }
+          ]
         },
         {
           "id": "b2",
@@ -450,7 +718,80 @@
             "gold": 400,
             "hammers": 10
           },
-          "maxLevel": 15
+          "maxLevel": 15,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 620,
+              "gold": 160,
+              "hammers": 11
+            },
+            {
+              "cash": 810,
+              "gold": 220,
+              "hammers": 12
+            },
+            {
+              "cash": 1050,
+              "gold": 290,
+              "hammers": 13
+            },
+            {
+              "cash": 1400,
+              "gold": 380,
+              "hammers": 14
+            },
+            {
+              "cash": 1850,
+              "gold": 500,
+              "hammers": 15
+            },
+            {
+              "cash": 2450,
+              "gold": 650,
+              "hammers": 16
+            },
+            {
+              "cash": 2750,
+              "gold": 730,
+              "hammers": 17
+            },
+            {
+              "cash": 2950,
+              "gold": 780,
+              "hammers": 18
+            },
+            {
+              "cash": 3150,
+              "gold": 840,
+              "hammers": 19
+            },
+            {
+              "cash": 3350,
+              "gold": 890,
+              "hammers": 20
+            },
+            {
+              "cash": 3550,
+              "gold": 950,
+              "hammers": 21
+            },
+            {
+              "cash": 3800,
+              "gold": 1000,
+              "hammers": 22
+            },
+            {
+              "cash": 4000,
+              "gold": 1050,
+              "hammers": 23
+            },
+            {
+              "cash": 4250,
+              "gold": 1150,
+              "hammers": 24
+            }
+          ]
         },
         {
           "id": "b3",
@@ -464,7 +805,80 @@
             "gold": 300,
             "scrolls": 7
           },
-          "maxLevel": 15
+          "maxLevel": 15,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 510,
+              "gold": 120,
+              "scrolls": 7
+            },
+            {
+              "cash": 680,
+              "gold": 160,
+              "scrolls": 8
+            },
+            {
+              "cash": 890,
+              "gold": 210,
+              "scrolls": 9
+            },
+            {
+              "cash": 1200,
+              "gold": 280,
+              "scrolls": 9
+            },
+            {
+              "cash": 1550,
+              "gold": 370,
+              "scrolls": 10
+            },
+            {
+              "cash": 2050,
+              "gold": 490,
+              "scrolls": 11
+            },
+            {
+              "cash": 2300,
+              "gold": 550,
+              "scrolls": 11
+            },
+            {
+              "cash": 2450,
+              "gold": 590,
+              "scrolls": 12
+            },
+            {
+              "cash": 2600,
+              "gold": 630,
+              "scrolls": 13
+            },
+            {
+              "cash": 2800,
+              "gold": 670,
+              "scrolls": 14
+            },
+            {
+              "cash": 2950,
+              "gold": 710,
+              "scrolls": 14
+            },
+            {
+              "cash": 3150,
+              "gold": 760,
+              "scrolls": 15
+            },
+            {
+              "cash": 3350,
+              "gold": 800,
+              "scrolls": 16
+            },
+            {
+              "cash": 3550,
+              "gold": 850,
+              "scrolls": 16
+            }
+          ]
         },
         {
           "id": "b4",
@@ -476,7 +890,66 @@
             "cash": 2500,
             "gold": 500
           },
-          "maxLevel": 15
+          "maxLevel": 15,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 1050,
+              "gold": 210
+            },
+            {
+              "cash": 1350,
+              "gold": 270
+            },
+            {
+              "cash": 1800,
+              "gold": 360
+            },
+            {
+              "cash": 2350,
+              "gold": 470
+            },
+            {
+              "cash": 3100,
+              "gold": 620
+            },
+            {
+              "cash": 4100,
+              "gold": 820
+            },
+            {
+              "cash": 4550,
+              "gold": 910
+            },
+            {
+              "cash": 4900,
+              "gold": 980
+            },
+            {
+              "cash": 5200,
+              "gold": 1050
+            },
+            {
+              "cash": 5550,
+              "gold": 1100
+            },
+            {
+              "cash": 5950,
+              "gold": 1200
+            },
+            {
+              "cash": 6300,
+              "gold": 1250
+            },
+            {
+              "cash": 6650,
+              "gold": 1350
+            },
+            {
+              "cash": 7050,
+              "gold": 1400
+            }
+          ]
         },
         {
           "id": "b5",
@@ -490,7 +963,80 @@
             "gold": 450,
             "hammers": 12
           },
-          "maxLevel": 15
+          "maxLevel": 15,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 720,
+              "gold": 190,
+              "hammers": 13
+            },
+            {
+              "cash": 950,
+              "gold": 240,
+              "hammers": 14
+            },
+            {
+              "cash": 1250,
+              "gold": 320,
+              "hammers": 15
+            },
+            {
+              "cash": 1650,
+              "gold": 420,
+              "hammers": 16
+            },
+            {
+              "cash": 2150,
+              "gold": 560,
+              "hammers": 18
+            },
+            {
+              "cash": 2850,
+              "gold": 730,
+              "hammers": 19
+            },
+            {
+              "cash": 3200,
+              "gold": 820,
+              "hammers": 20
+            },
+            {
+              "cash": 3400,
+              "gold": 880,
+              "hammers": 21
+            },
+            {
+              "cash": 3650,
+              "gold": 940,
+              "hammers": 22
+            },
+            {
+              "cash": 3900,
+              "gold": 1000,
+              "hammers": 24
+            },
+            {
+              "cash": 4150,
+              "gold": 1050,
+              "hammers": 25
+            },
+            {
+              "cash": 4400,
+              "gold": 1150,
+              "hammers": 26
+            },
+            {
+              "cash": 4650,
+              "gold": 1200,
+              "hammers": 27
+            },
+            {
+              "cash": 4950,
+              "gold": 1250,
+              "hammers": 28
+            }
+          ]
         }
       ]
     },
@@ -514,7 +1060,105 @@
             "gold": 1500,
             "hammers": 25
           },
-          "maxLevel": 20
+          "maxLevel": 20,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 3700,
+              "gold": 740,
+              "hammers": 27
+            },
+            {
+              "cash": 3750,
+              "gold": 750,
+              "hammers": 30
+            },
+            {
+              "cash": 3800,
+              "gold": 760,
+              "hammers": 32
+            },
+            {
+              "cash": 3850,
+              "gold": 770,
+              "hammers": 35
+            },
+            {
+              "cash": 3900,
+              "gold": 780,
+              "hammers": 37
+            },
+            {
+              "cash": 4150,
+              "gold": 830,
+              "hammers": 40
+            },
+            {
+              "cash": 4450,
+              "gold": 890,
+              "hammers": 42
+            },
+            {
+              "cash": 4800,
+              "gold": 960,
+              "hammers": 45
+            },
+            {
+              "cash": 5100,
+              "gold": 1000,
+              "hammers": 47
+            },
+            {
+              "cash": 5450,
+              "gold": 1100,
+              "hammers": 50
+            },
+            {
+              "cash": 5800,
+              "gold": 1150,
+              "hammers": 52
+            },
+            {
+              "cash": 6150,
+              "gold": 1250,
+              "hammers": 55
+            },
+            {
+              "cash": 6550,
+              "gold": 1300,
+              "hammers": 57
+            },
+            {
+              "cash": 6900,
+              "gold": 1400,
+              "hammers": 60
+            },
+            {
+              "cash": 7300,
+              "gold": 1450,
+              "hammers": 62
+            },
+            {
+              "cash": 7700,
+              "gold": 1550,
+              "hammers": 65
+            },
+            {
+              "cash": 8100,
+              "gold": 1600,
+              "hammers": 67
+            },
+            {
+              "cash": 8500,
+              "gold": 1700,
+              "hammers": 70
+            },
+            {
+              "cash": 8900,
+              "gold": 1800,
+              "hammers": 72
+            }
+          ]
         },
         {
           "id": "b2",
@@ -528,7 +1172,105 @@
             "gold": 2000,
             "hammers": 40
           },
-          "maxLevel": 20
+          "maxLevel": 20,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 4950,
+              "gold": 990,
+              "hammers": 44
+            },
+            {
+              "cash": 5000,
+              "gold": 1000,
+              "hammers": 48
+            },
+            {
+              "cash": 5100,
+              "gold": 1000,
+              "hammers": 52
+            },
+            {
+              "cash": 5150,
+              "gold": 1050,
+              "hammers": 56
+            },
+            {
+              "cash": 5250,
+              "gold": 1050,
+              "hammers": 60
+            },
+            {
+              "cash": 5500,
+              "gold": 1100,
+              "hammers": 64
+            },
+            {
+              "cash": 5950,
+              "gold": 1200,
+              "hammers": 68
+            },
+            {
+              "cash": 6350,
+              "gold": 1250,
+              "hammers": 72
+            },
+            {
+              "cash": 6800,
+              "gold": 1350,
+              "hammers": 76
+            },
+            {
+              "cash": 7250,
+              "gold": 1450,
+              "hammers": 80
+            },
+            {
+              "cash": 7750,
+              "gold": 1550,
+              "hammers": 84
+            },
+            {
+              "cash": 8200,
+              "gold": 1650,
+              "hammers": 88
+            },
+            {
+              "cash": 8700,
+              "gold": 1750,
+              "hammers": 92
+            },
+            {
+              "cash": 9200,
+              "gold": 1850,
+              "hammers": 96
+            },
+            {
+              "cash": 9700,
+              "gold": 1950,
+              "hammers": 100
+            },
+            {
+              "cash": 10200,
+              "gold": 2050,
+              "hammers": 104
+            },
+            {
+              "cash": 10800,
+              "gold": 2150,
+              "hammers": 108
+            },
+            {
+              "cash": 11300,
+              "gold": 2250,
+              "hammers": 112
+            },
+            {
+              "cash": 11900,
+              "gold": 2400,
+              "hammers": 116
+            }
+          ]
         },
         {
           "id": "b3",
@@ -540,7 +1282,86 @@
             "cash": 12500,
             "gold": 2500
           },
-          "maxLevel": 20
+          "maxLevel": 20,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 6200,
+              "gold": 1250
+            },
+            {
+              "cash": 6300,
+              "gold": 1250
+            },
+            {
+              "cash": 6350,
+              "gold": 1250
+            },
+            {
+              "cash": 6450,
+              "gold": 1300
+            },
+            {
+              "cash": 6550,
+              "gold": 1300
+            },
+            {
+              "cash": 6900,
+              "gold": 1400
+            },
+            {
+              "cash": 7400,
+              "gold": 1500
+            },
+            {
+              "cash": 7950,
+              "gold": 1600
+            },
+            {
+              "cash": 8500,
+              "gold": 1700
+            },
+            {
+              "cash": 9100,
+              "gold": 1800
+            },
+            {
+              "cash": 9650,
+              "gold": 1950
+            },
+            {
+              "cash": 10300,
+              "gold": 2050
+            },
+            {
+              "cash": 10900,
+              "gold": 2200
+            },
+            {
+              "cash": 11500,
+              "gold": 2300
+            },
+            {
+              "cash": 12100,
+              "gold": 2450
+            },
+            {
+              "cash": 12800,
+              "gold": 2550
+            },
+            {
+              "cash": 13500,
+              "gold": 2700
+            },
+            {
+              "cash": 14200,
+              "gold": 2850
+            },
+            {
+              "cash": 14900,
+              "gold": 2950
+            }
+          ]
         },
         {
           "id": "b4",
@@ -554,7 +1375,105 @@
             "gold": 1750,
             "scrolls": 15
           },
-          "maxLevel": 20
+          "maxLevel": 20,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 4450,
+              "gold": 870,
+              "scrolls": 16
+            },
+            {
+              "cash": 4500,
+              "gold": 880,
+              "scrolls": 18
+            },
+            {
+              "cash": 4600,
+              "gold": 890,
+              "scrolls": 19
+            },
+            {
+              "cash": 4650,
+              "gold": 900,
+              "scrolls": 21
+            },
+            {
+              "cash": 4700,
+              "gold": 910,
+              "scrolls": 22
+            },
+            {
+              "cash": 4950,
+              "gold": 970,
+              "scrolls": 24
+            },
+            {
+              "cash": 5350,
+              "gold": 1050,
+              "scrolls": 25
+            },
+            {
+              "cash": 5750,
+              "gold": 1100,
+              "scrolls": 27
+            },
+            {
+              "cash": 6150,
+              "gold": 1200,
+              "scrolls": 28
+            },
+            {
+              "cash": 6550,
+              "gold": 1250,
+              "scrolls": 30
+            },
+            {
+              "cash": 6950,
+              "gold": 1350,
+              "scrolls": 31
+            },
+            {
+              "cash": 7400,
+              "gold": 1450,
+              "scrolls": 33
+            },
+            {
+              "cash": 7850,
+              "gold": 1500,
+              "scrolls": 34
+            },
+            {
+              "cash": 8300,
+              "gold": 1600,
+              "scrolls": 36
+            },
+            {
+              "cash": 8750,
+              "gold": 1700,
+              "scrolls": 37
+            },
+            {
+              "cash": 9200,
+              "gold": 1800,
+              "scrolls": 39
+            },
+            {
+              "cash": 9700,
+              "gold": 1900,
+              "scrolls": 40
+            },
+            {
+              "cash": 10200,
+              "gold": 2000,
+              "scrolls": 42
+            },
+            {
+              "cash": 10700,
+              "gold": 2100,
+              "scrolls": 43
+            }
+          ]
         },
         {
           "id": "b5",
@@ -568,7 +1487,105 @@
             "gold": 2250,
             "hammers": 30
           },
-          "maxLevel": 20
+          "maxLevel": 20,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 5450,
+              "gold": 1100,
+              "hammers": 33
+            },
+            {
+              "cash": 5550,
+              "gold": 1150,
+              "hammers": 36
+            },
+            {
+              "cash": 5600,
+              "gold": 1150,
+              "hammers": 39
+            },
+            {
+              "cash": 5650,
+              "gold": 1150,
+              "hammers": 42
+            },
+            {
+              "cash": 5750,
+              "gold": 1200,
+              "hammers": 45
+            },
+            {
+              "cash": 6050,
+              "gold": 1250,
+              "hammers": 48
+            },
+            {
+              "cash": 6550,
+              "gold": 1350,
+              "hammers": 51
+            },
+            {
+              "cash": 7000,
+              "gold": 1450,
+              "hammers": 54
+            },
+            {
+              "cash": 7500,
+              "gold": 1550,
+              "hammers": 57
+            },
+            {
+              "cash": 8000,
+              "gold": 1650,
+              "hammers": 60
+            },
+            {
+              "cash": 8500,
+              "gold": 1750,
+              "hammers": 63
+            },
+            {
+              "cash": 9050,
+              "gold": 1850,
+              "hammers": 66
+            },
+            {
+              "cash": 9550,
+              "gold": 1950,
+              "hammers": 69
+            },
+            {
+              "cash": 10100,
+              "gold": 2050,
+              "hammers": 72
+            },
+            {
+              "cash": 10700,
+              "gold": 2200,
+              "hammers": 75
+            },
+            {
+              "cash": 11300,
+              "gold": 2300,
+              "hammers": 78
+            },
+            {
+              "cash": 11900,
+              "gold": 2400,
+              "hammers": 81
+            },
+            {
+              "cash": 12500,
+              "gold": 2550,
+              "hammers": 84
+            },
+            {
+              "cash": 13100,
+              "gold": 2650,
+              "hammers": 87
+            }
+          ]
         }
       ]
     },
@@ -590,7 +1607,106 @@
             "cash": 25000,
             "gold": 5000
           },
-          "maxLevel": 25
+          "maxLevel": 25,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 8500,
+              "gold": 1700
+            },
+            {
+              "cash": 11200,
+              "gold": 2250
+            },
+            {
+              "cash": 12700,
+              "gold": 2550
+            },
+            {
+              "cash": 13800,
+              "gold": 2750
+            },
+            {
+              "cash": 15000,
+              "gold": 3000
+            },
+            {
+              "cash": 16200,
+              "gold": 3250
+            },
+            {
+              "cash": 17500,
+              "gold": 3500
+            },
+            {
+              "cash": 18700,
+              "gold": 3750
+            },
+            {
+              "cash": 20100,
+              "gold": 4000
+            },
+            {
+              "cash": 21400,
+              "gold": 4300
+            },
+            {
+              "cash": 22800,
+              "gold": 4550
+            },
+            {
+              "cash": 24200,
+              "gold": 4850
+            },
+            {
+              "cash": 25600,
+              "gold": 5100
+            },
+            {
+              "cash": 27100,
+              "gold": 5400
+            },
+            {
+              "cash": 28600,
+              "gold": 5700
+            },
+            {
+              "cash": 30100,
+              "gold": 6000
+            },
+            {
+              "cash": 31700,
+              "gold": 6350
+            },
+            {
+              "cash": 33300,
+              "gold": 6650
+            },
+            {
+              "cash": 35000,
+              "gold": 7000
+            },
+            {
+              "cash": 36700,
+              "gold": 7350
+            },
+            {
+              "cash": 38400,
+              "gold": 7700
+            },
+            {
+              "cash": 40200,
+              "gold": 8050
+            },
+            {
+              "cash": 42000,
+              "gold": 8400
+            },
+            {
+              "cash": 43800,
+              "gold": 8750
+            }
+          ]
         },
         {
           "id": "b2",
@@ -604,7 +1720,130 @@
             "gold": 7500,
             "scrolls": 25
           },
-          "maxLevel": 25
+          "maxLevel": 25,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 12800,
+              "gold": 2550,
+              "scrolls": 27
+            },
+            {
+              "cash": 16800,
+              "gold": 3350,
+              "scrolls": 30
+            },
+            {
+              "cash": 19000,
+              "gold": 3800,
+              "scrolls": 32
+            },
+            {
+              "cash": 20700,
+              "gold": 4150,
+              "scrolls": 35
+            },
+            {
+              "cash": 22500,
+              "gold": 4500,
+              "scrolls": 37
+            },
+            {
+              "cash": 24300,
+              "gold": 4850,
+              "scrolls": 40
+            },
+            {
+              "cash": 26200,
+              "gold": 5250,
+              "scrolls": 42
+            },
+            {
+              "cash": 28100,
+              "gold": 5600,
+              "scrolls": 45
+            },
+            {
+              "cash": 30100,
+              "gold": 6000,
+              "scrolls": 47
+            },
+            {
+              "cash": 32100,
+              "gold": 6400,
+              "scrolls": 50
+            },
+            {
+              "cash": 34100,
+              "gold": 6850,
+              "scrolls": 52
+            },
+            {
+              "cash": 36200,
+              "gold": 7250,
+              "scrolls": 55
+            },
+            {
+              "cash": 38400,
+              "gold": 7700,
+              "scrolls": 57
+            },
+            {
+              "cash": 40600,
+              "gold": 8100,
+              "scrolls": 60
+            },
+            {
+              "cash": 42900,
+              "gold": 8550,
+              "scrolls": 62
+            },
+            {
+              "cash": 45200,
+              "gold": 9050,
+              "scrolls": 65
+            },
+            {
+              "cash": 47600,
+              "gold": 9500,
+              "scrolls": 67
+            },
+            {
+              "cash": 50000,
+              "gold": 10000,
+              "scrolls": 70
+            },
+            {
+              "cash": 52500,
+              "gold": 10500,
+              "scrolls": 72
+            },
+            {
+              "cash": 55000,
+              "gold": 11000,
+              "scrolls": 75
+            },
+            {
+              "cash": 57600,
+              "gold": 11500,
+              "scrolls": 77
+            },
+            {
+              "cash": 60200,
+              "gold": 12000,
+              "scrolls": 80
+            },
+            {
+              "cash": 63000,
+              "gold": 12600,
+              "scrolls": 82
+            },
+            {
+              "cash": 65700,
+              "gold": 13100,
+              "scrolls": 85
+            }
+          ]
         },
         {
           "id": "b3",
@@ -618,7 +1857,130 @@
             "gold": 10000,
             "hammers": 50
           },
-          "maxLevel": 25
+          "maxLevel": 25,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 17000,
+              "gold": 3400,
+              "hammers": 55
+            },
+            {
+              "cash": 22400,
+              "gold": 4500,
+              "hammers": 60
+            },
+            {
+              "cash": 25300,
+              "gold": 5050,
+              "hammers": 65
+            },
+            {
+              "cash": 27600,
+              "gold": 5550,
+              "hammers": 70
+            },
+            {
+              "cash": 30000,
+              "gold": 6000,
+              "hammers": 75
+            },
+            {
+              "cash": 32400,
+              "gold": 6500,
+              "hammers": 80
+            },
+            {
+              "cash": 34900,
+              "gold": 7000,
+              "hammers": 85
+            },
+            {
+              "cash": 37500,
+              "gold": 7500,
+              "hammers": 90
+            },
+            {
+              "cash": 40100,
+              "gold": 8000,
+              "hammers": 95
+            },
+            {
+              "cash": 42800,
+              "gold": 8550,
+              "hammers": 100
+            },
+            {
+              "cash": 45500,
+              "gold": 9100,
+              "hammers": 105
+            },
+            {
+              "cash": 48300,
+              "gold": 9650,
+              "hammers": 110
+            },
+            {
+              "cash": 51200,
+              "gold": 10200,
+              "hammers": 114
+            },
+            {
+              "cash": 54200,
+              "gold": 10800,
+              "hammers": 120
+            },
+            {
+              "cash": 57200,
+              "gold": 11400,
+              "hammers": 125
+            },
+            {
+              "cash": 60200,
+              "gold": 12000,
+              "hammers": 130
+            },
+            {
+              "cash": 63400,
+              "gold": 12700,
+              "hammers": 135
+            },
+            {
+              "cash": 66600,
+              "gold": 13300,
+              "hammers": 140
+            },
+            {
+              "cash": 69900,
+              "gold": 14000,
+              "hammers": 145
+            },
+            {
+              "cash": 73300,
+              "gold": 14700,
+              "hammers": 150
+            },
+            {
+              "cash": 76800,
+              "gold": 15400,
+              "hammers": 155
+            },
+            {
+              "cash": 80300,
+              "gold": 16100,
+              "hammers": 160
+            },
+            {
+              "cash": 83900,
+              "gold": 16800,
+              "hammers": 165
+            },
+            {
+              "cash": 87600,
+              "gold": 17500,
+              "hammers": 170
+            }
+          ]
         },
         {
           "id": "b4",
@@ -630,7 +1992,106 @@
             "cash": 62500,
             "gold": 12500
           },
-          "maxLevel": 25
+          "maxLevel": 25,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 21300,
+              "gold": 4250
+            },
+            {
+              "cash": 28000,
+              "gold": 5600
+            },
+            {
+              "cash": 31700,
+              "gold": 6350
+            },
+            {
+              "cash": 34600,
+              "gold": 6900
+            },
+            {
+              "cash": 37500,
+              "gold": 7500
+            },
+            {
+              "cash": 40600,
+              "gold": 8100
+            },
+            {
+              "cash": 43700,
+              "gold": 8750
+            },
+            {
+              "cash": 46900,
+              "gold": 9350
+            },
+            {
+              "cash": 50100,
+              "gold": 10000
+            },
+            {
+              "cash": 53500,
+              "gold": 10700
+            },
+            {
+              "cash": 56900,
+              "gold": 11400
+            },
+            {
+              "cash": 60400,
+              "gold": 12100
+            },
+            {
+              "cash": 64000,
+              "gold": 12800
+            },
+            {
+              "cash": 67700,
+              "gold": 13500
+            },
+            {
+              "cash": 71500,
+              "gold": 14300
+            },
+            {
+              "cash": 75300,
+              "gold": 15100
+            },
+            {
+              "cash": 79300,
+              "gold": 15900
+            },
+            {
+              "cash": 83300,
+              "gold": 16700
+            },
+            {
+              "cash": 87400,
+              "gold": 17500
+            },
+            {
+              "cash": 91700,
+              "gold": 18300
+            },
+            {
+              "cash": 96000,
+              "gold": 19200
+            },
+            {
+              "cash": 100500,
+              "gold": 20100
+            },
+            {
+              "cash": 105000,
+              "gold": 21000
+            },
+            {
+              "cash": 109500,
+              "gold": 21900
+            }
+          ]
         },
         {
           "id": "b5",
@@ -644,7 +2105,130 @@
             "gold": 11000,
             "hammers": 60
           },
-          "maxLevel": 25
+          "maxLevel": 25,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 18700,
+              "gold": 3750,
+              "hammers": 66
+            },
+            {
+              "cash": 24700,
+              "gold": 4950,
+              "hammers": 72
+            },
+            {
+              "cash": 27900,
+              "gold": 5550,
+              "hammers": 78
+            },
+            {
+              "cash": 30400,
+              "gold": 6100,
+              "hammers": 84
+            },
+            {
+              "cash": 33000,
+              "gold": 6600,
+              "hammers": 90
+            },
+            {
+              "cash": 35700,
+              "gold": 7150,
+              "hammers": 96
+            },
+            {
+              "cash": 38400,
+              "gold": 7700,
+              "hammers": 102
+            },
+            {
+              "cash": 41200,
+              "gold": 8250,
+              "hammers": 108
+            },
+            {
+              "cash": 44100,
+              "gold": 8800,
+              "hammers": 114
+            },
+            {
+              "cash": 47100,
+              "gold": 9400,
+              "hammers": 120
+            },
+            {
+              "cash": 50100,
+              "gold": 10000,
+              "hammers": 126
+            },
+            {
+              "cash": 53200,
+              "gold": 10600,
+              "hammers": 132
+            },
+            {
+              "cash": 56300,
+              "gold": 11300,
+              "hammers": 138
+            },
+            {
+              "cash": 59600,
+              "gold": 11900,
+              "hammers": 144
+            },
+            {
+              "cash": 62900,
+              "gold": 12600,
+              "hammers": 150
+            },
+            {
+              "cash": 66300,
+              "gold": 13300,
+              "hammers": 156
+            },
+            {
+              "cash": 69700,
+              "gold": 13900,
+              "hammers": 162
+            },
+            {
+              "cash": 73300,
+              "gold": 14700,
+              "hammers": 168
+            },
+            {
+              "cash": 76900,
+              "gold": 15400,
+              "hammers": 174
+            },
+            {
+              "cash": 80700,
+              "gold": 16100,
+              "hammers": 180
+            },
+            {
+              "cash": 84500,
+              "gold": 16900,
+              "hammers": 186
+            },
+            {
+              "cash": 88400,
+              "gold": 17700,
+              "hammers": 192
+            },
+            {
+              "cash": 92300,
+              "gold": 18500,
+              "hammers": 198
+            },
+            {
+              "cash": 96400,
+              "gold": 19300,
+              "hammers": 204
+            }
+          ]
         }
       ]
     },
@@ -668,7 +2252,155 @@
             "gold": 25000,
             "scrolls": 50
           },
-          "maxLevel": 30
+          "maxLevel": 30,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 75900,
+              "gold": 15200,
+              "scrolls": 55
+            },
+            {
+              "cash": 100000,
+              "gold": 20000,
+              "scrolls": 60
+            },
+            {
+              "cash": 116000,
+              "gold": 23200,
+              "scrolls": 65
+            },
+            {
+              "cash": 126500,
+              "gold": 25300,
+              "scrolls": 70
+            },
+            {
+              "cash": 137500,
+              "gold": 27500,
+              "scrolls": 75
+            },
+            {
+              "cash": 148500,
+              "gold": 29700,
+              "scrolls": 80
+            },
+            {
+              "cash": 160000,
+              "gold": 32000,
+              "scrolls": 85
+            },
+            {
+              "cash": 171500,
+              "gold": 34300,
+              "scrolls": 90
+            },
+            {
+              "cash": 183500,
+              "gold": 36700,
+              "scrolls": 95
+            },
+            {
+              "cash": 195500,
+              "gold": 39100,
+              "scrolls": 100
+            },
+            {
+              "cash": 208000,
+              "gold": 41600,
+              "scrolls": 105
+            },
+            {
+              "cash": 221000,
+              "gold": 44200,
+              "scrolls": 110
+            },
+            {
+              "cash": 234000,
+              "gold": 46800,
+              "scrolls": 114
+            },
+            {
+              "cash": 247500,
+              "gold": 49500,
+              "scrolls": 120
+            },
+            {
+              "cash": 261500,
+              "gold": 52300,
+              "scrolls": 125
+            },
+            {
+              "cash": 275500,
+              "gold": 55100,
+              "scrolls": 130
+            },
+            {
+              "cash": 290000,
+              "gold": 58000,
+              "scrolls": 135
+            },
+            {
+              "cash": 304500,
+              "gold": 60900,
+              "scrolls": 140
+            },
+            {
+              "cash": 320000,
+              "gold": 64000,
+              "scrolls": 145
+            },
+            {
+              "cash": 335500,
+              "gold": 67100,
+              "scrolls": 150
+            },
+            {
+              "cash": 351000,
+              "gold": 70200,
+              "scrolls": 155
+            },
+            {
+              "cash": 367500,
+              "gold": 73500,
+              "scrolls": 160
+            },
+            {
+              "cash": 384000,
+              "gold": 76800,
+              "scrolls": 165
+            },
+            {
+              "cash": 401000,
+              "gold": 80200,
+              "scrolls": 170
+            },
+            {
+              "cash": 418000,
+              "gold": 83600,
+              "scrolls": 175
+            },
+            {
+              "cash": 436000,
+              "gold": 87200,
+              "scrolls": 180
+            },
+            {
+              "cash": 454000,
+              "gold": 90800,
+              "scrolls": 185
+            },
+            {
+              "cash": 472500,
+              "gold": 94500,
+              "scrolls": 190
+            },
+            {
+              "cash": 491500,
+              "gold": 98300,
+              "scrolls": 195
+            }
+          ]
         },
         {
           "id": "b2",
@@ -680,7 +2412,126 @@
             "cash": 150000,
             "gold": 30000
           },
-          "maxLevel": 30
+          "maxLevel": 30,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 91100,
+              "gold": 18200
+            },
+            {
+              "cash": 120000,
+              "gold": 24000
+            },
+            {
+              "cash": 139000,
+              "gold": 27800
+            },
+            {
+              "cash": 151500,
+              "gold": 30300
+            },
+            {
+              "cash": 164500,
+              "gold": 32900
+            },
+            {
+              "cash": 178000,
+              "gold": 35600
+            },
+            {
+              "cash": 191500,
+              "gold": 38300
+            },
+            {
+              "cash": 205500,
+              "gold": 41100
+            },
+            {
+              "cash": 220000,
+              "gold": 44000
+            },
+            {
+              "cash": 235000,
+              "gold": 47000
+            },
+            {
+              "cash": 250000,
+              "gold": 50000
+            },
+            {
+              "cash": 265000,
+              "gold": 53000
+            },
+            {
+              "cash": 281000,
+              "gold": 56200
+            },
+            {
+              "cash": 297000,
+              "gold": 59400
+            },
+            {
+              "cash": 313500,
+              "gold": 62700
+            },
+            {
+              "cash": 330500,
+              "gold": 66100
+            },
+            {
+              "cash": 348000,
+              "gold": 69600
+            },
+            {
+              "cash": 365500,
+              "gold": 73100
+            },
+            {
+              "cash": 384000,
+              "gold": 76800
+            },
+            {
+              "cash": 402500,
+              "gold": 80500
+            },
+            {
+              "cash": 421500,
+              "gold": 84300
+            },
+            {
+              "cash": 440500,
+              "gold": 88100
+            },
+            {
+              "cash": 460500,
+              "gold": 92100
+            },
+            {
+              "cash": 481000,
+              "gold": 96200
+            },
+            {
+              "cash": 501500,
+              "gold": 100500
+            },
+            {
+              "cash": 523000,
+              "gold": 104500
+            },
+            {
+              "cash": 544500,
+              "gold": 109000
+            },
+            {
+              "cash": 567000,
+              "gold": 113500
+            },
+            {
+              "cash": 589500,
+              "gold": 118000
+            }
+          ]
         },
         {
           "id": "b3",
@@ -694,7 +2545,155 @@
             "gold": 35000,
             "hammers": 100
           },
-          "maxLevel": 30
+          "maxLevel": 30,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 106000,
+              "gold": 21200,
+              "hammers": 110
+            },
+            {
+              "cash": 140000,
+              "gold": 28000,
+              "hammers": 120
+            },
+            {
+              "cash": 162000,
+              "gold": 32400,
+              "hammers": 130
+            },
+            {
+              "cash": 177000,
+              "gold": 35400,
+              "hammers": 140
+            },
+            {
+              "cash": 192000,
+              "gold": 38400,
+              "hammers": 150
+            },
+            {
+              "cash": 207500,
+              "gold": 41500,
+              "hammers": 160
+            },
+            {
+              "cash": 223500,
+              "gold": 44700,
+              "hammers": 170
+            },
+            {
+              "cash": 240000,
+              "gold": 48000,
+              "hammers": 180
+            },
+            {
+              "cash": 256500,
+              "gold": 51300,
+              "hammers": 190
+            },
+            {
+              "cash": 274000,
+              "gold": 54800,
+              "hammers": 200
+            },
+            {
+              "cash": 291500,
+              "gold": 58300,
+              "hammers": 210
+            },
+            {
+              "cash": 309500,
+              "gold": 61900,
+              "hammers": 220
+            },
+            {
+              "cash": 328000,
+              "gold": 65600,
+              "hammers": 229
+            },
+            {
+              "cash": 346500,
+              "gold": 69300,
+              "hammers": 240
+            },
+            {
+              "cash": 366000,
+              "gold": 73200,
+              "hammers": 250
+            },
+            {
+              "cash": 385500,
+              "gold": 77100,
+              "hammers": 260
+            },
+            {
+              "cash": 406000,
+              "gold": 81200,
+              "hammers": 270
+            },
+            {
+              "cash": 426500,
+              "gold": 85300,
+              "hammers": 280
+            },
+            {
+              "cash": 447500,
+              "gold": 89500,
+              "hammers": 290
+            },
+            {
+              "cash": 469500,
+              "gold": 93900,
+              "hammers": 300
+            },
+            {
+              "cash": 491500,
+              "gold": 98300,
+              "hammers": 310
+            },
+            {
+              "cash": 514000,
+              "gold": 103000,
+              "hammers": 320
+            },
+            {
+              "cash": 537500,
+              "gold": 107500,
+              "hammers": 330
+            },
+            {
+              "cash": 561000,
+              "gold": 112000,
+              "hammers": 340
+            },
+            {
+              "cash": 585500,
+              "gold": 117000,
+              "hammers": 350
+            },
+            {
+              "cash": 610000,
+              "gold": 122000,
+              "hammers": 360
+            },
+            {
+              "cash": 635500,
+              "gold": 127000,
+              "hammers": 370
+            },
+            {
+              "cash": 661500,
+              "gold": 132500,
+              "hammers": 380
+            },
+            {
+              "cash": 688000,
+              "gold": 137500,
+              "hammers": 390
+            }
+          ]
         },
         {
           "id": "b4",
@@ -706,7 +2705,126 @@
             "cash": 200000,
             "gold": 40000
           },
-          "maxLevel": 30
+          "maxLevel": 30,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 121500,
+              "gold": 24300
+            },
+            {
+              "cash": 160000,
+              "gold": 32000
+            },
+            {
+              "cash": 185500,
+              "gold": 37100
+            },
+            {
+              "cash": 202500,
+              "gold": 40500
+            },
+            {
+              "cash": 219500,
+              "gold": 43900
+            },
+            {
+              "cash": 237500,
+              "gold": 47500
+            },
+            {
+              "cash": 255500,
+              "gold": 51100
+            },
+            {
+              "cash": 274500,
+              "gold": 54900
+            },
+            {
+              "cash": 293500,
+              "gold": 58700
+            },
+            {
+              "cash": 313000,
+              "gold": 62600
+            },
+            {
+              "cash": 333000,
+              "gold": 66600
+            },
+            {
+              "cash": 353500,
+              "gold": 70700
+            },
+            {
+              "cash": 374500,
+              "gold": 74900
+            },
+            {
+              "cash": 396000,
+              "gold": 79200
+            },
+            {
+              "cash": 418000,
+              "gold": 83600
+            },
+            {
+              "cash": 441000,
+              "gold": 88200
+            },
+            {
+              "cash": 464000,
+              "gold": 92800
+            },
+            {
+              "cash": 487500,
+              "gold": 97500
+            },
+            {
+              "cash": 511500,
+              "gold": 102500
+            },
+            {
+              "cash": 536500,
+              "gold": 107500
+            },
+            {
+              "cash": 562000,
+              "gold": 112500
+            },
+            {
+              "cash": 587500,
+              "gold": 117500
+            },
+            {
+              "cash": 614000,
+              "gold": 123000
+            },
+            {
+              "cash": 641500,
+              "gold": 128500
+            },
+            {
+              "cash": 669000,
+              "gold": 134000
+            },
+            {
+              "cash": 697500,
+              "gold": 139500
+            },
+            {
+              "cash": 726500,
+              "gold": 145500
+            },
+            {
+              "cash": 756000,
+              "gold": 151000
+            },
+            {
+              "cash": 786000,
+              "gold": 157000
+            }
+          ]
         },
         {
           "id": "b5",
@@ -720,7 +2838,155 @@
             "gold": 45000,
             "hammers": 125
           },
-          "maxLevel": 30
+          "maxLevel": 30,
+          "upgradeCosts": [
+            null,
+            {
+              "cash": 136500,
+              "gold": 27300,
+              "hammers": 137
+            },
+            {
+              "cash": 180000,
+              "gold": 36000,
+              "hammers": 150
+            },
+            {
+              "cash": 208500,
+              "gold": 41700,
+              "hammers": 162
+            },
+            {
+              "cash": 227500,
+              "gold": 45500,
+              "hammers": 175
+            },
+            {
+              "cash": 247000,
+              "gold": 49400,
+              "hammers": 187
+            },
+            {
+              "cash": 267000,
+              "gold": 53400,
+              "hammers": 200
+            },
+            {
+              "cash": 287500,
+              "gold": 57500,
+              "hammers": 212
+            },
+            {
+              "cash": 308500,
+              "gold": 61700,
+              "hammers": 225
+            },
+            {
+              "cash": 330000,
+              "gold": 66000,
+              "hammers": 237
+            },
+            {
+              "cash": 352000,
+              "gold": 70400,
+              "hammers": 250
+            },
+            {
+              "cash": 374500,
+              "gold": 74900,
+              "hammers": 262
+            },
+            {
+              "cash": 398000,
+              "gold": 79600,
+              "hammers": 275
+            },
+            {
+              "cash": 421500,
+              "gold": 84300,
+              "hammers": 287
+            },
+            {
+              "cash": 445500,
+              "gold": 89100,
+              "hammers": 300
+            },
+            {
+              "cash": 470500,
+              "gold": 94100,
+              "hammers": 312
+            },
+            {
+              "cash": 496000,
+              "gold": 99200,
+              "hammers": 325
+            },
+            {
+              "cash": 522000,
+              "gold": 104500,
+              "hammers": 337
+            },
+            {
+              "cash": 548500,
+              "gold": 109500,
+              "hammers": 350
+            },
+            {
+              "cash": 575500,
+              "gold": 115000,
+              "hammers": 362
+            },
+            {
+              "cash": 603500,
+              "gold": 120500,
+              "hammers": 375
+            },
+            {
+              "cash": 632000,
+              "gold": 126500,
+              "hammers": 387
+            },
+            {
+              "cash": 661000,
+              "gold": 132000,
+              "hammers": 400
+            },
+            {
+              "cash": 691000,
+              "gold": 138000,
+              "hammers": 412
+            },
+            {
+              "cash": 721500,
+              "gold": 144500,
+              "hammers": 425
+            },
+            {
+              "cash": 752500,
+              "gold": 150500,
+              "hammers": 437
+            },
+            {
+              "cash": 784500,
+              "gold": 157000,
+              "hammers": 450
+            },
+            {
+              "cash": 817000,
+              "gold": 163500,
+              "hammers": 462
+            },
+            {
+              "cash": 850500,
+              "gold": 170000,
+              "hammers": 475
+            },
+            {
+              "cash": 884500,
+              "gold": 177000,
+              "hammers": 487
+            }
+          ]
         }
       ]
     }
