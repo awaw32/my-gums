@@ -862,3 +862,68 @@ body:has(#party-overlay) .notification-container, body:has(#war-lobby) .notifica
 .wl-mcard.on { border-color: #f0a92a; box-shadow: 0 0 0 3px rgba(240, 169, 42, 0.5); }
 .wl-mcard:disabled { cursor: default; filter: grayscale(0.7); opacity: 0.6; }
 @media (max-height: 640px) { .wl-main { min-height: 64px; } .wl-side { min-height: 60px; } }
+
+/* ═══ 🎨 صور لوبي الحرب من صاحب المشروع (assets/images/ui/lobby/) ═══
+   الأزرار المستطيلة بـ border-image حتى تتمدد بلا تشويه زخارف الحواف. */
+.wl {
+  background: url(../assets/images/ui/lobby/stage.webp) center bottom / cover no-repeat, linear-gradient(180deg, #7cc6ef, #f2cb85);
+}
+.wl-stage { padding-bottom: 15vh; }
+.wl-stage .lb-plat {
+  width: 92%; height: auto; aspect-ratio: 512 / 322; border-radius: 0; margin-top: -30%;
+  background: url(../assets/images/ui/lobby/pedestal.webp) center / contain no-repeat; box-shadow: none;
+}
+.wl-stage .lb-hero { position: relative; z-index: 1; margin-bottom: 0; }
+.wl-stage .lb-plat { position: relative; z-index: 0; }
+.wl-stage .lb-seat.ready .lb-plat { box-shadow: none; filter: drop-shadow(0 0 6px #3ccf6e) drop-shadow(0 0 2px #3ccf6e); }
+.wl-stage .lb-seat.is-speaking .lb-plat { box-shadow: none; filter: drop-shadow(0 0 10px #3ccf6e) drop-shadow(0 0 3px #3ccf6e); }
+.wl-stage .wl-add .lb-plat { opacity: 0.55; filter: grayscale(0.3); }
+.wl-stage .lb-crown { width: 34px; height: 28px; font-size: 0; background: url(../assets/images/ui/lobby/crown.webp) center / contain no-repeat; }
+.wl-stage .lb-name {
+  margin-top: 2px; padding: 0 6px; background: none; box-shadow: none; border-radius: 0;
+  border: 14px solid transparent; border-image: url(../assets/images/ui/lobby/name-pill.webp) 45% 22% fill / 14px 16px stretch;
+  line-height: 1.1; min-width: 70px; text-align: center;
+}
+.wl-stage .lb-seat.me .lb-name { color: #3a1f08; background: none; border-image-source: url(../assets/images/ui/lobby/btn-start.webp); border-image-slice: 45% 22% fill; }
+.wl-title { background: none; box-shadow: none; border-radius: 0; border: 16px solid transparent; border-image: url(../assets/images/ui/lobby/title.webp) 40% 14% fill / 16px 26px stretch; padding: 0 10px; }
+
+/* أزرار دائرية بصور جاهزة (النص للقارئ الصوتي فقط) */
+.wl-tbtn, .wl-vbtn { font-size: 0; color: transparent; border: 0; box-shadow: none; background: center / contain no-repeat; filter: drop-shadow(0 2px 3px rgba(90, 50, 0, 0.3)); }
+.wl-tbtn { width: 48px; height: 48px; }
+.wl-tbtn[data-act="wl-back"] { background-image: url(../assets/images/ui/lobby/back.webp); }
+.wl-tbtn[data-act="wl-friends"] { background-image: url(../assets/images/ui/lobby/friends.webp); }
+.wl-tbtn[data-act="wl-details"] { background-image: url(../assets/images/ui/lobby/details.webp); }
+.wl-sheet-head .wl-tbtn { font-size: 1.1rem; color: #6b4316; background: rgba(255, 255, 255, 0.85); border: 2px solid #e3b45a; filter: none; width: 42px; height: 42px; }
+.wl-vbtn { width: 58px; height: 58px; position: relative; justify-content: flex-end; }
+.wl-vbtn > span { display: none; }
+.wl-vbtn small { position: absolute; bottom: -15px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 0.6rem; color: #4a2c0e; text-shadow: 0 1px 0 #fff, 0 0 3px #fff; }
+.wl-vbtn[data-act="wl-listen"] { background-image: url(../assets/images/ui/lobby/listen-off.webp); }
+.wl-vbtn[data-act="wl-listen"].on { background-image: url(../assets/images/ui/lobby/listen-on.webp); background-color: transparent; }
+.wl-mic { background-image: url(../assets/images/ui/lobby/mic-off.webp); }
+.wl-mic.live { background-image: url(../assets/images/ui/lobby/mic-on.webp); background-color: transparent; box-shadow: none; filter: drop-shadow(0 0 8px rgba(60, 207, 110, 0.9)); }
+.wl-voice { gap: 20px; }
+
+/* الزر الأوسط والجانبيان */
+.wl-main, .wl-main.is-ready, .wl-main.is-ready.on {
+  background: none; box-shadow: none; border: 24px solid transparent; border-radius: 0;
+  border-image: url(../assets/images/ui/lobby/btn-start.webp) 46% 22% fill / 24px 34px stretch;
+  min-height: 78px; padding: 0 4px; filter: drop-shadow(0 4px 6px rgba(120, 60, 0, 0.35));
+}
+.wl-main.is-ready { border-image-source: url(../assets/images/ui/lobby/btn-ready.webp); }
+.wl-main.is-ready.on { border-image-source: url(../assets/images/ui/lobby/btn-ready-on.webp); color: #fff; text-shadow: 0 1px 2px rgba(0, 60, 20, 0.6); }
+.wl-main:disabled { border-image-source: url(../assets/images/ui/lobby/btn-off.webp); filter: none; opacity: 0.9; color: #6b5a44; }
+.wl-side {
+  background: none; box-shadow: none; border: 18px solid transparent; border-radius: 0; padding: 0;
+  border-image: url(../assets/images/ui/lobby/frame-mode.webp) 30% fill / 18px stretch;
+  filter: drop-shadow(0 3px 4px rgba(120, 60, 0, 0.3));
+}
+.wl-weap { border-image-source: url(../assets/images/ui/lobby/frame-weap.webp); }
+.wl-vbtn, .wl-vbtn.on, .wl-mic.live, .wl-tbtn { background-size: contain !important; background-position: center !important; background-repeat: no-repeat !important; border: 0 !important; }
+.wl-main { white-space: nowrap; font-size: 1.08rem; border-width: 22px 24px; border-image-width: 22px 26px; }
+.wl-stage .wl-add { width: min(24vw, 120px); }
+.wl-stage .wl-add .lb-name { min-width: 0; padding: 0 2px; font-size: 0.78rem; overflow: visible; white-space: nowrap; color: #7a4206; border-style: solid; }
+.wl-stage .lb-badges { top: 7%; }
+.wl-stage.n3 .lb-crown, .wl-stage.n4 .lb-crown { width: 26px; height: 21px; }
+.wl-stage.n3 .lb-badges, .wl-stage.n4 .lb-badges { top: 9%; }
+.wl-stage.n3 .lb-name, .wl-stage.n4 .lb-name { min-width: 0; max-width: 100%; padding: 0 1px; font-size: 0.72rem; border-width: 10px 9px; border-image-width: 10px 10px; }
+.wl-stage.solo .lb-crown { display: none; }
