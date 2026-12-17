@@ -1936,6 +1936,11 @@ async function init() {
   const voiceInterval = setInterval(() => voiceUI.tick(), 400);
   _gameIntervals.push(voiceInterval);
 
+  // 🦾 أداة ضبط تركيب السلاح على البطل: ?rigtuner=1
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('rigtuner')) {
+    import('./ui/hero-rig-tuner.js').then((m) => m.openHeroRigTuner()).catch(() => {});
+  }
+
   // 🎯 أهداف PvP مقترحة
   document.getElementById('pvp-targets-btn')?.addEventListener('click', async () => {
     const { openPvPTargetsPanel } = await import('./ui/pvp-targets.js');

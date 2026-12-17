@@ -1,0 +1,287 @@
+"use strict";
+
+/**
+ * ══════════════════════════════════════════════════════════════════
+ *  🦾 تركيب السلاح على لوحات حركة الأبطال (4×4 = 16 إطارًا)
+ * ══════════════════════════════════════════════════════════════════
+ *
+ *  الملفات (قُصّت من لوحات صاحب المشروع، الخلفية البيضاء أزيلت):
+ *   assets/images/map/heroes/hero-<prince|hooded|horned>.webp  شريط 16 إطارًا (256×256 لكل إطار)
+ *   assets/images/map/heroes/weapons.webp                       شريط 16 سلاحًا (256×256)
+ *   assets/images/map/heroes/weapon-fx.webp                     شريط 16 أثرًا (128×128، خلفية سوداء → شفافية)
+ *
+ *  ترتيب إطارات البطل (صف بصف، من اليسار):
+ *   0-1 وقوف · 2-3 مشي · 4-5 جري · 6 تأهب منخفض · 7 قفزة
+ *   8 تحضير الضربة · 9 الضربة · 10 متابعة الضربة · 11 حراسة
+ *   12 ألم · 13 دوار/سقوط · 14 إلقاء · 15 نصر
+ *
+ *  ترتيب الأسلحة: 0 سيف بدوي · 1 سيف ذهبي · 2 سيف مسنّن · 3 سيف مستقيم
+ *   4 خنجر مرصّع · 5 سيف متموّج · 6 فأس · 7 فأس مزدوج · 8 رمح · 9 رمح ثلاثي
+ *   10 مطرقة شوكية · 11 مطرقة حرب · 12 قوس خشبي · 13 قوس ذهبي · 14 عصا هلال · 15 قوس مستعرض
+ *
+ *  ⚙️ الضبط (كل القيم نسب من خلية 512×512 أو 256×256، فلا تتغير بتغير الدقة):
+ *   FRAME_RIG[f]           موضع اليد x,y وزاوية السلاح angle (درجات: 0 = يمين، -90 = أعلى)
+ *                          والحجم scale (طول خلية السلاح نسبة لخلية البطل) وinFront
+ *   KIND_RIG[نوع][f]       تعديلات لنوع سلاح (القوس يُمسك عموديًا مثلًا) تُدمج فوق FRAME_RIG
+ *   WEAPON_RIG[i]          لكل سلاح: نوعه، ونقطة المقبض في صورته (gx,gy)، واتجاه نصله فيها (axis)
+ *   WEAPON_FRAME_RIG[i][f] تعديل دقيق لسلاح بعينه في إطار بعينه
+ *  ويمكن تجربة القيم حيًا من أداة الضبط: افتح اللعبة بـ ?rigtuner=1 (js/ui/hero-rig-tuner.js)،
+ *  وتُحفظ تعديلاتها في المتصفح (localStorage: dk_rig_overrides) وتُنسخ JSON لإضافتها هنا.
+ * ══════════════════════════════════════════════════════════════════
+ */
+
+export const HERO_SHEETS = ["prince", "hooded", "horned"];
+export const FRAMES = 16;
+export const CELL = 256;
+/** موضع القدمين داخل خلية البطل (نسبة من الأعلى) */
+export const HERO_FOOT = 0.935;
+/** ارتفاع جسد البطل داخل الخلية تقريبًا (لتحويل «ارتفاع الشخصية» إلى حجم الخلية) */
+export const HERO_BODY = 0.84;
+
+/** إعداد كل إطار (للسيوف). القيم نسب من الخلية. */
+export const FRAME_RIG = [
+  { x: 0.63, y: 0.60, angle: -62, scale: 0.44, inFront: true },  // 0 وقوف
+  { x: 0.63, y: 0.60, angle: -60, scale: 0.44, inFront: true },  // 1 وقوف (تنفّس)
+  { x: 0.69, y: 0.575, angle: -48, scale: 0.44, inFront: true }, // 2 مشي
+  { x: 0.70, y: 0.575, angle: -45, scale: 0.44, inFront: true }, // 3 مشي
+  { x: 0.80, y: 0.40, angle: -28, scale: 0.44, inFront: true },  // 4 جري
+  { x: 0.79, y: 0.39, angle: -30, scale: 0.44, inFront: true },  // 5 جري
+  { x: 0.83, y: 0.56, angle: -15, scale: 0.44, inFront: true },  // 6 تأهب
+  { x: 0.81, y: 0.45, angle: -35, scale: 0.44, inFront: true },  // 7 قفزة
+  { x: 0.30, y: 0.29, angle: -140, scale: 0.44, inFront: false }, // 8 تحضير: السلاح مرفوع للخلف
+  { x: 0.80, y: 0.40, angle: 5, scale: 0.46, inFront: true },    // 9 الضربة: ممدود للأمام
+  { x: 0.75, y: 0.58, angle: 38, scale: 0.46, inFront: true },   // 10 متابعة: يهوي للأسفل
+  { x: 0.64, y: 0.26, angle: -100, scale: 0.44, inFront: true }, // 11 حراسة: مرفوع
+  { x: 0.30, y: 0.55, angle: 150, scale: 0.42, inFront: true },  // 12 ألم: يتدلى
+  { x: 0.38, y: 0.68, angle: 115, scale: 0.42, inFront: false }, // 13 دوار
+  { x: 0.78, y: 0.53, angle: -20, scale: 0.44, inFront: true },  // 14 إلقاء
+  { x: 0.33, y: 0.14, angle: -82, scale: 0.46, inFront: true },  // 15 نصر: مرفوع عاليًا
+];
+
+/** تعديلات حسب نوع السلاح (تُدمج فوق FRAME_RIG) */
+export const KIND_RIG = {
+  blade: {},
+  heavy: {
+    0: { angle: -75, scale: 0.52 }, 1: { angle: -74, scale: 0.52 }, 2: { angle: -65, scale: 0.52 }, 3: { angle: -62, scale: 0.52 },
+    4: { scale: 0.52 }, 5: { scale: 0.52 }, 6: { scale: 0.52 }, 7: { scale: 0.52 },
+    8: { angle: -150, scale: 0.54 }, 9: { angle: 15, scale: 0.54 }, 10: { angle: 55, scale: 0.54 }, 11: { scale: 0.52 },
+    12: { scale: 0.5 }, 13: { scale: 0.5 }, 14: { scale: 0.52 }, 15: { scale: 0.54 },
+  },
+  // الرمح والعصا: طويلان ويُمسكان قائمَين بجانب الجسد
+  pole: {
+    0: { angle: -84, scale: 0.78, y: 0.62 }, 1: { angle: -84, scale: 0.78, y: 0.62 },
+    2: { angle: -76, scale: 0.78 }, 3: { angle: -74, scale: 0.78 },
+    4: { angle: -20, scale: 0.74 }, 5: { angle: -20, scale: 0.74 }, 6: { angle: -8, scale: 0.74 }, 7: { angle: -25, scale: 0.74 },
+    8: { x: 0.6, y: 0.5, angle: -170, scale: 0.76, inFront: true }, 9: { angle: -3, scale: 0.8 }, 10: { angle: 12, scale: 0.8 },
+    11: { angle: -92, scale: 0.78 }, 12: { scale: 0.7 }, 13: { scale: 0.7 }, 14: { angle: -70, scale: 0.78 }, 15: { angle: -88, scale: 0.8 },
+  },
+  // القوس: يُمسك من وسطه عموديًا أمام الجسد، ويُشد أفقيًا للأمام عند الرمي
+  bow: {
+    0: { angle: -100, scale: 0.5 }, 1: { angle: -100, scale: 0.5 }, 2: { angle: -98, scale: 0.5 }, 3: { angle: -98, scale: 0.5 },
+    4: { angle: -105, scale: 0.48 }, 5: { angle: -105, scale: 0.48 }, 6: { angle: -95, scale: 0.5 }, 7: { angle: -110, scale: 0.48 },
+    8: { x: 0.78, y: 0.5, angle: -95, scale: 0.52, inFront: true }, 9: { angle: -92, scale: 0.54 }, 10: { angle: -88, scale: 0.52 },
+    11: { angle: -95, scale: 0.5 }, 12: { angle: 170, scale: 0.46 }, 13: { angle: 120, scale: 0.46 }, 14: { angle: -95, scale: 0.5 }, 15: { angle: -95, scale: 0.5 },
+  },
+  crossbow: {
+    0: { angle: -30, scale: 0.46 }, 1: { angle: -30, scale: 0.46 }, 2: { angle: -25, scale: 0.46 }, 3: { angle: -25, scale: 0.46 },
+    8: { x: 0.78, y: 0.5, angle: -10, inFront: true }, 9: { angle: -2, scale: 0.48 }, 10: { angle: 0, scale: 0.48 },
+  },
+};
+
+/**
+ * لكل سلاح في اللوحة: نوعه، ونقطة المقبض (gx,gy نسب من خلية السلاح)، واتجاه السلاح فيها (axis بالدرجات:
+ * من المقبض إلى الرأس). قيست آليًا من صورة السلاح (المحور الرئيسي لشكله).
+ */
+export const WEAPON_RIG = [
+  { name: "سيف بدوي", kind: "blade", gx: 0.24, gy: 0.81, axis: -45 },
+  { name: "سيف ذهبي", kind: "blade", gx: 0.24, gy: 0.82, axis: -45 },
+  { name: "سيف مسنّن", kind: "blade", gx: 0.23, gy: 0.81, axis: -45 },
+  { name: "سيف مستقيم", kind: "blade", gx: 0.21, gy: 0.81, axis: -46 },
+  { name: "خنجر مرصّع", kind: "blade", gx: 0.26, gy: 0.78, axis: -45 },
+  { name: "سيف متموّج", kind: "blade", gx: 0.23, gy: 0.80, axis: -47 },
+  { name: "فأس", kind: "heavy", gx: 0.22, gy: 0.73, axis: -42 },
+  { name: "فأس مزدوج", kind: "heavy", gx: 0.31, gy: 0.73, axis: -52 },
+  { name: "رمح", kind: "pole", gx: 0.36, gy: 0.67, axis: -46 },
+  { name: "رمح ثلاثي", kind: "pole", gx: 0.34, gy: 0.67, axis: -46 },
+  { name: "مطرقة شوكية", kind: "heavy", gx: 0.24, gy: 0.77, axis: -47 },
+  { name: "مطرقة حرب", kind: "heavy", gx: 0.23, gy: 0.77, axis: -46 },
+  { name: "قوس خشبي", kind: "bow", gx: 0.46, gy: 0.46, axis: -46 },
+  { name: "قوس ذهبي", kind: "bow", gx: 0.46, gy: 0.46, axis: -46 },
+  { name: "عصا الهلال", kind: "pole", gx: 0.34, gy: 0.68, axis: -48 },
+  { name: "قوس مستعرض", kind: "crossbow", gx: 0.36, gy: 0.61, axis: -44 },
+];
+
+/** تعديل دقيق لسلاح في إطار: WEAPON_FRAME_RIG[رقم السلاح][رقم الإطار] = { ... } */
+export const WEAPON_FRAME_RIG = {};
+
+// ── ربط أسلحة اللعبة (w1..w6) بالصور والأبطال والآثار ──
+
+/** سلاح اللعبة ← خانته في لوحة الأسلحة */
+export const GAME_WEAPON_CELL = { w1: 0, w2: 12, w3: 8, w4: 1, w5: 13, w6: 6 };
+/** سلاح اللعبة ← البطل: الثقيل للمحارب ذي القرون، الرماة للمقنّع، والخفيف (وبلا سلاح) للأمير */
+export const HERO_FOR_WEAPON = { w1: "prince", w2: "hooded", w3: "prince", w4: "horned", w5: "hooded", w6: "horned", "": "prince" };
+/** سلاح اللعبة ← أثر الضربة من لوحة الآثار (0 بريق أبيض، 1 أزرق، 2 بنفسجي، 3 ذهبي، 4 لهب، 8 إعصار رمل) */
+export const GAME_WEAPON_FX = { w1: 0, w2: 1, w3: 2, w4: 3, w5: 4, w6: 8 };
+
+/** أي إطار يُرسم لكل حالة حركة */
+export const STATE_FRAMES = {
+  idle: [0, 1],
+  walk: [2, 4, 3, 5],
+  windup: 8,
+  strike: 9,
+  follow: 10,
+  hurt: 12,
+  down: 13,
+  victory: 15,
+};
+
+// ── الضبط الحي (أداة ?rigtuner=1) ──
+const OVR_KEY = "dk_rig_overrides";
+let _ovr = null;
+function overrides() {
+  if (_ovr) return _ovr;
+  _ovr = { frame: {}, kind: {}, weapon: {} };
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(OVR_KEY) : null;
+    if (raw) Object.assign(_ovr, JSON.parse(raw));
+  } catch { /* */ }
+  return _ovr;
+}
+export function setOverride(scope, key, frame, patch) {
+  const o = overrides();
+  const bucket = scope === "frame" ? o.frame : (o[scope][key] || (o[scope][key] = {}));
+  bucket[frame] = { ...(bucket[frame] || {}), ...patch };
+  try { localStorage.setItem(OVR_KEY, JSON.stringify(o)); } catch { /* */ }
+}
+export function clearOverrides() {
+  _ovr = { frame: {}, kind: {}, weapon: {} };
+  try { localStorage.removeItem(OVR_KEY); } catch { /* */ }
+}
+export function exportOverrides() { return JSON.stringify(overrides(), null, 1); }
+
+/** الإعداد النهائي لسلاح في إطار (FRAME_RIG ← KIND_RIG ← WEAPON_FRAME_RIG ← تعديلات الضبط الحي) */
+export function rigFor(frame, weaponIdx) {
+  const f = Math.max(0, Math.min(FRAMES - 1, frame | 0));
+  const w = WEAPON_RIG[weaponIdx];
+  const kind = w?.kind || "blade";
+  const o = overrides();
+  return {
+    ...FRAME_RIG[f],
+    ...(KIND_RIG[kind]?.[f] || {}),
+    ...(WEAPON_FRAME_RIG[weaponIdx]?.[f] || {}),
+    ...(o.frame?.[f] || {}),
+    ...(o.kind?.[kind]?.[f] || {}),
+    ...(o.weapon?.[weaponIdx]?.[f] || {}),
+  };
+}
+
+/**
+ * يختار إطار البطل من حالة الحركة الإجرائية للكائن (ent._mo من entity-motion.js).
+ * @param {object} ent
+ * @param {number} now ms
+ */
+export function heroFrame(ent, now = 0) {
+  if (ent?.downed || ent?.dead) return STATE_FRAMES.down;
+  const m = ent?._mo;
+  if (!m) return STATE_FRAMES.idle[0];
+  if (m.hit > 0.35) return STATE_FRAMES.hurt;
+  if (m.atk > 0) {
+    const p = 1 - m.atk;
+    if (p < 0.3) return STATE_FRAMES.windup;
+    if (p < 0.6) return STATE_FRAMES.strike;
+    if (p < 0.85) return STATE_FRAMES.follow;
+  }
+  if (m.speed > 8) {
+    const w = STATE_FRAMES.walk;
+    const i = Math.floor(m.phase / (Math.PI / 2)) % w.length;
+    return w[i < 0 ? i + w.length : i];
+  }
+  const idle = STATE_FRAMES.idle;
+  return idle[Math.floor(now / 700) % idle.length];
+}
+
+/** مظهر لاعب حسب سلاحه: أي بطل، وأي خانة سلاح، وأي أثر */
+export function heroLookFor(weaponId) {
+  const id = GAME_WEAPON_CELL[weaponId] !== undefined ? weaponId : "";
+  return {
+    hero: HERO_FOR_WEAPON[id] || "prince",
+    weapon: id ? GAME_WEAPON_CELL[id] : -1,
+    fx: id ? GAME_WEAPON_FX[id] : -1,
+  };
+}
+
+// ── تحميل الصور ──
+const _imgs = new Map();
+function load(name) {
+  let img = _imgs.get(name);
+  if (!img && typeof Image !== "undefined") {
+    img = new Image();
+    img.decoding = "async";
+    const v = (typeof window !== "undefined" && window._buildId) || "1";
+    img.src = `assets/images/map/heroes/${name}.webp?v=${v}`;
+    _imgs.set(name, img);
+  }
+  return img && img.complete && img.naturalWidth ? img : null;
+}
+export function heroSheet(hero) { return load("hero-" + hero); }
+export function weaponSheet() { return load("weapons"); }
+export function fxSheet() { return load("weapon-fx"); }
+
+/**
+ * يرسم السلاح فوق/خلف خلية البطل. ctx مُزاح بحيث خلية البطل تبدأ عند (cx, cy) بحجم size.
+ * يعيد موضع رأس السلاح (لرسم الأثر) أو null.
+ */
+export function drawRigWeapon(ctx, wImg, weaponIdx, frame, cx, cy, size) {
+  const w = WEAPON_RIG[weaponIdx];
+  if (!wImg || !w) return null;
+  const r = rigFor(frame, weaponIdx);
+  const ws = size * r.scale; // حجم خلية السلاح
+  const hx = cx + r.x * size, hy = cy + r.y * size;
+  const rot = ((r.angle - w.axis) * Math.PI) / 180;
+  ctx.save();
+  ctx.translate(hx, hy);
+  ctx.rotate(rot);
+  ctx.drawImage(wImg, weaponIdx * CELL, 0, CELL, CELL, -w.gx * ws, -w.gy * ws, ws, ws);
+  ctx.restore();
+  // القوس: الأثر يخرج أمام اليد (اتجاه السهم) لا عند طرف القوس
+  if (w.kind === "bow" || w.kind === "crossbow") return { x: hx + size * 0.3, y: hy - size * 0.02 };
+  // رأس السلاح: ~0.95 من طول خلية السلاح على اتجاهه من المقبض
+  const a = (r.angle * Math.PI) / 180;
+  const reach = ws * 0.95 * Math.hypot(1 - w.gx, w.gy) * 0.9;
+  return { x: hx + Math.cos(a) * reach, y: hy + Math.sin(a) * reach };
+}
+
+/**
+ * يرسم البطل كاملًا بسلاحه في إطار. ctx في نقطة القدمين، والوجه لليمين (اقلب المحور قبله للسار).
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {{hero:string, weapon:number, fx?:number, frame:number, height:number, flash?:number}} o
+ *   height = ارتفاع الشخصية المرسومة بالبكسل
+ * @returns {boolean} false إن لم تُحمّل لوحة البطل بعد
+ */
+export function drawRiggedHero(ctx, { hero, weapon = -1, fx = -1, frame = 0, height = 52 }) {
+  const hImg = heroSheet(hero);
+  if (!hImg) return false;
+  const wImg = weapon >= 0 ? weaponSheet() : null;
+  const size = height / HERO_BODY;
+  const cx = -size / 2, cy = -size * HERO_FOOT;
+  const f = Math.max(0, Math.min(FRAMES - 1, frame | 0));
+  const r = weapon >= 0 ? rigFor(f, weapon) : null;
+  let tip = null;
+  if (wImg && r && !r.inFront) tip = drawRigWeapon(ctx, wImg, weapon, f, cx, cy, size);
+  ctx.drawImage(hImg, f * CELL, 0, CELL, CELL, cx, cy, size, size);
+  if (wImg && r && r.inFront) tip = drawRigWeapon(ctx, wImg, weapon, f, cx, cy, size);
+  // ✨ أثر الضربة عند رأس السلاح في إطاري الضربة والمتابعة
+  if (tip && fx >= 0 && (f === STATE_FRAMES.strike || f === STATE_FRAMES.follow)) {
+    const fImg = fxSheet();
+    if (fImg) {
+      const fc = fImg.naturalHeight;
+      const s = size * 0.55;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = f === STATE_FRAMES.strike ? 0.95 : 0.55;
+      ctx.drawImage(fImg, fx * fc, 0, fc, fc, tip.x - s / 2, tip.y - s / 2, s, s);
+      ctx.restore();
+    }
+  }
+  return true;
+}
