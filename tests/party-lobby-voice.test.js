@@ -39,7 +39,7 @@ describe("💬 دردشة الفريق (العميل)", () => {
 });
 
 describe("👥 لوبي الفريق في لوحة الأصدقاء", () => {
-  it("الفريق أولًا، مع الصوت والدردشة وأزرار البدء", () => {
+  it("رقمك أولًا ثم الأصدقاء ثم الفريق (مع الصوت والدردشة وأزرار البدء) ورابط الدعوة آخرًا", () => {
     const w = new FakeWorld();
     w.partyCode = "AB12";
     w.partyMembers = ["me", "pal"];
@@ -49,8 +49,9 @@ describe("👥 لوبي الفريق في لوحة الأصدقاء", () => {
     const el = document.createElement("div");
     document.body.appendChild(el);
     mountFriendsPanel(el, w);
-    const first = el.querySelector(".so-panel > section");
-    expect(first.classList.contains("so-team")).toBe(true);
+    const order = [...el.querySelectorAll(".so-panel > section")].map((x) => x.classList[1] || x.classList[0]);
+    expect(order.indexOf("so-idcard")).toBe(0);
+    expect(order.indexOf("so-friends")).toBeLessThan(order.indexOf("so-team"));
     expect(el.querySelector('[data-act="voice-join"]')).toBeTruthy();
     expect(el.querySelector(".so-voice").textContent).toContain("pal");
     expect(el.querySelector('.lb-seat[data-voice-name="pal"]').dataset.inRoster).toBe("1");
