@@ -11,7 +11,7 @@ const { customAlphabet } = require("nanoid");
 const generatePartyCode = customAlphabet("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", 6);
 const { plausibleBrClaim, MAX_MATCH_AGE_MS: BR_MATCH_TTL_MS } = require("../logic/battleRoyaleRewards");
 const raid = require("../logic/raidPvp");
-const { createPartyMatch, partyMembers, MAX_PARTY } = require("../logic/partyMatch");
+const { createPartyMatch, partyMembers, partyLooks, MAX_PARTY } = require("../logic/partyMatch");
 const friendGifts = require("../logic/friendGifts");
 const PARTY_JOIN_MAX = 6; // حد الشات الصوتي المباشر
 
@@ -273,7 +273,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   const sendPartyState = (code) => {
     if (!code) return;
     const members = partyMembers(worldClients, code);
-    for (const m of members) sendTo(m, { type: "party_state", code, members });
+    const looks = partyLooks(worldClients, members);
+    for (const m of members) sendTo(m, { type: "party_state", code, members, looks });
     sendVoiceRoster(code);
   };
   const setParty = (c, code) => {
@@ -1790,6 +1791,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           const reply = JSON.stringify({ type: "equip_weapon_ack", ok: true, weaponId });
           if (c.ws.readyState === 1) c.ws.send(reply);
           broadcastWorld(ws);
+          // 🛡️ لوبي الفريق يعرض سلاح كل عضو: يتحدث فورًا عند تغييره
+          if (c.partyCode) sendPartyState(c.partyCode);
         }
       } else if (msg.type === "upgrade_army_yard" && username) {
         const c = worldClients.get(username);
@@ -1926,8 +1929,12 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (result.ok) {
             recordEconomyEvent({ username, action: "weapon_upgrade", deltas: { weaponId, starLevel: result.starLevel } , requestId });
             retention?.onEvent(username, "weapon_upgrade");
-            c.weaponStarLevel = result.starLevel;
-            c.weaponGemLevel = result.gemLevel;
+            // نجوم السلاح المعروضة للآخرين = نجوم السلاح المجهز فقط (ترقية سلاح في الحقيبة لا تغيّر مظهره)
+            if (weaponId === c.equippedWeapon) {
+              c.weaponStarLevel = result.starLevel;
+              c.weaponGemLevel = result.gemLevel;
+              if (c.partyCode) sendPartyState(c.partyCode);
+            }
             c.weapons = pData.weapons; // مزامنة فورية — بدون هذا يبقى ضرر السلاح المُرقّى قديماً حتى إعادة الاتصال
             const glowMsg = JSON.stringify({
               type: "weapon_glow",

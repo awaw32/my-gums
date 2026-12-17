@@ -798,7 +798,7 @@ export class NetworkSync {
         w._onGiftReceived?.(msg);
         break;
       case "party_state":
-        w._onPartyState?.(msg.code, msg.members);
+        w._onPartyState?.(msg.code, msg.members, msg.looks);
         break;
       case "party_invite_received":
         w._onPartyInvite?.(msg.from, msg.code);

@@ -547,3 +547,45 @@ button.pp-id {
 .so-pmsg b { color: #ffd700; }
 .so-pmsg.me b { color: #4cd964; }
 .so-pchat-form { margin-bottom: 0; }
+
+/* ═══ 🛡️ سلاح كل عضو في لوبي الفريق (js/combat/hero-weapon-look.js) ═══
+   لون الفئة (--wc) يحيط الصورة، وصورة السلاح في الزاوية، وشارة الفئة تحت الاسم.
+   كلها داخل خلية الشبكة نفسها (position داخل .so-chip) فلا تتراكب مع غيرها. */
+.so-chip[data-weapon] { border-color: color-mix(in srgb, var(--wc) 65%, transparent); }
+.so-chip[data-weapon] .so-hex { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--wc) 70%, transparent)); }
+.so-chip-wart {
+  position: absolute; top: 2px; right: 2px; z-index: 1; width: 30px; height: 30px;
+  pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6));
+}
+.so-chip-wart svg { display: block; width: 100%; height: 100%; }
+.so-chip-w {
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+  max-width: 100%; min-width: 0; padding: 1px 5px; border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35); border: 1px solid color-mix(in srgb, var(--wc, #c8b894) 60%, transparent);
+  color: var(--wc, #c8b894); font-size: 0.62rem; line-height: 1.3; white-space: nowrap; overflow: hidden;
+}
+.so-chip-wi { font-size: 0.7rem; }
+.so-chip-wc { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.so-chip-ws { display: none; color: #ffd700; letter-spacing: -1px; }
+@media (min-width: 520px) { .so-chip-ws { display: inline; } }
+
+/* 🎙️ زر الصوت الكبير في اللوبي: دائري مريح للإبهام، وحالة «مفتوح» تُكتم بلمسة */
+.so-vtalk { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.so-ptt-big {
+  width: 84px; height: 84px; flex: 0 0 auto; border-radius: 50%;
+  border: 3px solid #e8b84a; background: radial-gradient(circle at 50% 35%, #5a3a18, #2a1606);
+  color: #ffe08a; font: 800 0.78rem/1.2 Cairo, sans-serif; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  box-shadow: 0 4px 0 #6b4318;
+}
+.so-ptt-big .so-ptt-ic { font-size: 1.6rem; line-height: 1; }
+.so-ptt-big.on {
+  border-color: #4cd964; color: #eafff0; background: radial-gradient(circle at 50% 35%, #2fbf68, #0f6b34);
+  box-shadow: 0 0 0 6px rgba(76, 217, 100, 0.35), 0 0 18px rgba(76, 217, 100, 0.6);
+  animation: so-talk-pulse 0.9s ease-in-out infinite;
+}
+.so-mute-big.muted { border-color: #ff6b5a; background: radial-gradient(circle at 50% 35%, #5a1d18, #2a0a06); color: #ffd0c8; }
+.so-vtalk-hint { flex: 1 1 auto; min-width: 0; font-size: 0.78rem; color: var(--dk-sand-dim, #c9b48c); }
+@keyframes so-talk-pulse { 50% { box-shadow: 0 0 0 10px rgba(76, 217, 100, 0.15), 0 0 24px rgba(76, 217, 100, 0.7); } }
+@media (prefers-reduced-motion: reduce) { .so-ptt-big.on { animation: none; } }

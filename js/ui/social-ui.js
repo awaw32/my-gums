@@ -13,6 +13,8 @@ import { formatNumber, formatCompact } from "../economy.js";
 import { avatarMarkup, esc, openPlayerProfile } from "./player-profile.js";
 import { formatPid, PARTY_MODES } from "../world-social.js";
 import { voiceLobbyHtml, paintVoiceLive } from "./voice-ui.js";
+import { weaponBadgeHtml, weaponLook, WEAPON_LOOKS } from "../combat/hero-weapon-look.js";
+import { weaponArtSVG } from "../combat/weapon-art.js";
 import { isTeammate, startRevive } from "../team-revive.js";
 
 const compact = (n) => formatCompact(Math.floor(Number(n) || 0));
@@ -67,7 +69,7 @@ function copyText(text, ui, label) {
 
 /* ═══════════════════════ لوحة الأصدقاء والفريق ═══════════════════════ */
 
-const STORE_KEYS = ["friends", "playerSearch", "partyCode", "partyMembers", "quickMatch", "friendGifts", "myPid", "partyChat", "voiceRoster", "voiceUI"];
+const STORE_KEYS = ["friends", "playerSearch", "partyCode", "partyMembers", "quickMatch", "friendGifts", "myPid", "partyChat", "voiceRoster", "voiceUI", "partyLooks"];
 const KEEP_INPUTS = ["so-search-input", "so-chat-input"];
 
 /**
@@ -233,6 +235,28 @@ export function relationButton(p, { big = false } = {}) {
   }
 }
 
+/** سلاح العضو ونجومه: لي من حالتي المحلية (أحدث)، وللآخرين من party_state.looks */
+export function memberWeapon(world, name) {
+  if (name && name === world?.username) {
+    const w = world._equippedWeapon || "";
+    return { w: WEAPON_LOOKS[w] ? w : "", s: Math.max(1, world._weaponStarLevel || 1) };
+  }
+  const l = world?.partyLooks?.[name];
+  return { w: WEAPON_LOOKS[l?.w] ? l.w : "", s: Math.max(1, Number(l?.s) || 1) };
+}
+
+function memberLookAttr(world, name) {
+  const { w } = memberWeapon(world, name);
+  return w ? ` data-weapon="${w}" style="--wc:${weaponLook(w).color}"` : "";
+}
+
+/** صورة السلاح فوق صورة العضو + شارة فئته تحت اسمه */
+function memberWeaponHtml(world, name) {
+  const { w, s } = memberWeapon(world, name);
+  const art = w ? `<span class="so-chip-wart" aria-hidden="true">${weaponArtSVG(w, s, { size: 30 })}</span>` : "";
+  return art + weaponBadgeHtml(w, s);
+}
+
 function teamHtml(world, st, connected) {
   const code = world?.partyCode;
   const me = world?.username;
@@ -248,7 +272,7 @@ function teamHtml(world, st, connected) {
     const roster = new Set(world?._voiceRoster || []);
     const chips = members.map((n) => {
       const f = friendsByName.get(n) || { username: n };
-      return `<span class="so-chip${n === me ? " me" : ""}" data-voice-name="${esc(n)}" data-in-roster="${roster.has(n) ? 1 : 0}">${hexAvatar(n === me ? { username: n, ...myAvatarPrefs() } : f)}<span class="so-chip-name" data-no-tr>${esc(n === me ? "أنت" : n)}</span><span class="so-chip-v" aria-hidden="true">🎧</span></span>`;
+      return `<span class="so-chip${n === me ? " me" : ""}" data-voice-name="${esc(n)}" data-in-roster="${roster.has(n) ? 1 : 0}"${memberLookAttr(world, n)}>${hexAvatar(n === me ? { username: n, ...myAvatarPrefs() } : f)}${memberWeaponHtml(world, n)}<span class="so-chip-name" data-no-tr>${esc(n === me ? "أنت" : n)}</span><span class="so-chip-v" aria-hidden="true">🎧</span></span>`;
     }).join("");
     const empty = Math.max(0, 4 - members.length);
     body = `<div class="so-chips">${chips}${'<span class="so-chip so-chip-empty"><span class="so-plus">＋</span><span>مكان فارغ</span></span>'.repeat(empty)}</div>
@@ -351,6 +375,7 @@ function bindFriendsPanel(el, world, st) {
       case "voice-join": world?._voiceUI?.join?.(); break;
       case "voice-leave": world?._voiceUI?.leave?.(); break;
       case "voice-mode": world?._voiceUI?.setMode?.(b.dataset.mode, "lobby"); break;
+      case "voice-hush": world?._voiceUI?.hush?.("lobby"); break;
       case "show-code": st.showCode = true; el._soPaint?.(); break;
       case "copy-code": copyText(world?.partyCode || "", ui(), "نُسخ كود الفريق"); break;
     }
