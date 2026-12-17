@@ -18,7 +18,7 @@
  *  - أثر قوس السلاح (لون أثر السلاح) خلف النصل أثناء الضربة.
  */
 
-import { STATE_FRAMES, WEAPON_RIG, rigFor, drawRiggedHero, GAME_WEAPON_FX } from "./hero-rig.js";
+import { STATE_FRAMES, WEAPON_RIG, rigFor, drawRiggedHero, GAME_WEAPON_FX, MOVE_FRAMES, moveSheet } from "./hero-rig.js";
 
 // ── الإيقاع (مللي ثانية / بكسل لبطل ارتفاعه 52px) ──
 export const RUN_ENTER = 85;      // px/ث: فوقها جري
@@ -37,6 +37,18 @@ export const ATTACK_PHASES = [
   [370, 11],                   // حراسة قصيرة قبل العودة
 ];
 export const ATTACK_MS = ATTACK_PHASES[ATTACK_PHASES.length - 1][0];
+
+/**
+ * مع لوحة الحركة: ضربة بإطارات وسيطة. السيف والرمح: تهيئة منخفضة ← منتصف القوس ← الضربة
+ * الممدودة ← متابعة ← تعافٍ. الثقيل: رفع فوق الرأس ← منتصف ← ضربة ساحقة للأسفل ← تعافٍ.
+ * الأقواس تبقى على إطارات الشد الأساسية. (كلها تنتهي في ATTACK_MS نفسه)
+ */
+export const MOVE_ATTACK_PHASES = {
+  blade: [[70, MOVE_FRAMES.windupLow], [115, MOVE_FRAMES.midSwing], [190, STATE_FRAMES.strike], [300, STATE_FRAMES.follow], [ATTACK_MS, MOVE_FRAMES.recover]],
+  heavy: [[85, STATE_FRAMES.windup], [130, MOVE_FRAMES.midSwing], [260, MOVE_FRAMES.slam], [ATTACK_MS, MOVE_FRAMES.recover]],
+};
+MOVE_ATTACK_PHASES.pole = MOVE_ATTACK_PHASES.blade;
+export const START_MS = 120; // انطلاقة مائلة للأمام عند بدء الجري من الوقوف
 const ATK_DUR_MS = 260; // = ATK_DUR في entity-motion.js (لتقدير بداية ضربة رأيناها في منتصفها)
 
 /** مدة الانتقال إلى إطار حسب نوعه */
@@ -72,7 +84,7 @@ function rigState(ent) {
     r = ent._rig = {
       cur: -1, prev: -1, at: 0, dur: 0, kind: "other",
       gait: "walk", wasMoving: false, settleUntil: 0,
-      atkAt: -1e9, lastAtk: 0, trail: [],
+      atkAt: -1e9, lastAtk: 0, trail: [], startUntil: 0,
     };
   }
   return r;
@@ -82,8 +94,8 @@ function rigState(ent) {
  * الإطار المطلوب الآن وصنفه (لاختيار مدة الانتقال). يحدّث حالة الضربة والمشية.
  * @returns {{frame:number, kind:string, stepLen:number}}
  */
-function targetFrame(ent, r, now, scale) {
-  if (ent?.downed || ent?.dead) return { frame: STATE_FRAMES.down, kind: "hurt" };
+function targetFrame(ent, r, now, scale, mv, kind) {
+  if (ent?.downed || ent?.dead) return { frame: mv ? MOVE_FRAMES.fallen : STATE_FRAMES.down, kind: "hurt" };
   const m = ent._mo;
   if (!m) return { frame: STATE_FRAMES.idle[0], kind: "idle" };
 
@@ -92,11 +104,13 @@ function targetFrame(ent, r, now, scale) {
   if (atk > r.lastAtk + 0.15) r.atkAt = now - (1 - atk) * ATK_DUR_MS;
   r.lastAtk = atk;
 
-  if (m.hit > 0.35) return { frame: STATE_FRAMES.hurt, kind: "hurt" };
+  // إصابة: أول لحظاتها ارتداد قوي (لوحة الحركة) ثم ألم
+  if (m.hit > 0.35) return { frame: mv && m.hit > 0.7 ? MOVE_FRAMES.knockback : STATE_FRAMES.hurt, kind: "hurt" };
 
   const sinceAtk = now - r.atkAt;
   if (sinceAtk >= 0 && sinceAtk < ATTACK_MS) {
-    for (const [end, frame] of ATTACK_PHASES) {
+    const phases = (mv && MOVE_ATTACK_PHASES[kind]) || ATTACK_PHASES;
+    for (const [end, frame] of phases) {
       if (sinceAtk < end) return { frame, kind: "attack" };
     }
   }
@@ -105,12 +119,17 @@ function targetFrame(ent, r, now, scale) {
   if (speed > MOVE_MIN) {
     if (r.gait === "walk" && speed > RUN_ENTER) r.gait = "run";
     else if (r.gait === "run" && speed < RUN_EXIT) r.gait = "walk";
+    if (!r.wasMoving) r.startUntil = now + START_MS;
     r.wasMoving = true;
     const run = r.gait === "run";
     const stepLen = (run ? RUN_STEP_PX : WALK_STEP_PX) * scale;
-    const i = Math.floor((m.dist || 0) / stepLen) % 2;
-    const frames = run ? [4, 5] : [2, 3];
-    return { frame: frames[i < 0 ? i + 2 : i], kind: "step", stepLen };
+    if (mv && now < r.startUntil && speed < RUN_ENTER) return { frame: MOVE_FRAMES.start, kind: "settle" };
+    // لوحة الحركة: 4 إطارات لكل دورة (خطوتان)، فإطار كل نصف خطوة
+    const frames = mv ? (run ? MOVE_FRAMES.run : MOVE_FRAMES.walk) : (run ? [4, 5] : [2, 3]);
+    const per = mv ? stepLen / 2 : stepLen;
+    const n = frames.length;
+    const i = Math.floor((m.dist || 0) / per) % n;
+    return { frame: frames[i < 0 ? i + n : i], kind: "step", stepLen, framePx: per };
   }
   // توقف بعد جري: انحناءة كبح قصيرة
   if (r.wasMoving) {
@@ -118,7 +137,7 @@ function targetFrame(ent, r, now, scale) {
     if (r.gait === "run") r.settleUntil = now + SETTLE_MS;
     r.gait = "walk";
   }
-  if (now < r.settleUntil) return { frame: 6, kind: "settle" };
+  if (now < r.settleUntil) return { frame: mv ? MOVE_FRAMES.brake : 6, kind: "settle" };
   if (ent._victory) return { frame: STATE_FRAMES.victory, kind: "other" };
   const idle = STATE_FRAMES.idle;
   return { frame: idle[Math.floor(now / (IDLE_PERIOD_MS / 2)) % idle.length], kind: "idle" };
@@ -132,10 +151,12 @@ function targetFrame(ent, r, now, scale) {
  * @param {number} weapon خانة السلاح (-1 بلا سلاح)
  * @returns {{frame:number, prevFrame:number, blend:number, rig:object|null, bob:number, sx:number, sy:number, attacking:boolean}}
  */
-export function rigAnimate(ent, now, height = 52, weapon = -1) {
+export function rigAnimate(ent, now, height = 52, weapon = -1, hero = null) {
   const r = rigState(ent);
   const scale = Math.max(0.5, height / 52);
-  const t = targetFrame(ent, r, now, scale);
+  const mv = !!(hero && moveSheet(hero));
+  const kind = weapon >= 0 ? (WEAPON_RIG[weapon]?.kind || "blade") : "blade";
+  const t = targetFrame(ent, r, now, scale, mv, kind);
 
   if (t.frame !== r.cur) {
     // في منتصف انتقال: نبدأ من الإطار الأقرب ظهورًا كي لا يومض
@@ -147,7 +168,7 @@ export function rigAnimate(ent, now, height = 52, weapon = -1) {
     let dur = BLEND_MS[t.kind] ?? BLEND_MS.other;
     if (t.kind === "step") {
       // نصف زمن الخطوة على الأكثر، كي يكتمل الانتقال قبل الخطوة التالية
-      const stepMs = (t.stepLen / Math.max(1, ent._mo?.speed || 1)) * 1000;
+      const stepMs = ((t.framePx || t.stepLen) / Math.max(1, ent._mo?.speed || 1)) * 1000;
       dur = Math.min(dur, stepMs * 0.5);
     }
     r.dur = dur;
@@ -245,7 +266,7 @@ export function drawSwingTrail(ctx, trail, now, rgb = "255,250,235") {
  */
 export function drawAnimatedHero(ctx, ent, look, { height = 52, flash = 0, trail = true, now } = {}) {
   const t = now ?? (typeof performance !== "undefined" ? performance.now() : Date.now());
-  const a = rigAnimate(ent, t, height, look.weapon);
+  const a = rigAnimate(ent, t, height, look.weapon, look.hero);
   ctx.save();
   if (a.bob || a.sx !== 1 || a.sy !== 1) {
     ctx.translate(0, a.bob);
@@ -256,7 +277,8 @@ export function drawAnimatedHero(ctx, ent, look, { height = 52, flash = 0, trail
   if (ok && look.weapon >= 0) {
     const kind = WEAPON_RIG[look.weapon]?.kind;
     const melee = kind !== "bow" && kind !== "crossbow";
-    const swinging = a.attacking && a.frame !== STATE_FRAMES.windup && a.frame !== 11;
+    const swinging = a.attacking && a.frame !== STATE_FRAMES.windup && a.frame !== 11
+      && a.frame !== MOVE_FRAMES.windupLow && a.frame !== MOVE_FRAMES.recover;
     const tr = pushSwingTrail(ent._rig.trail, out.tip, t, trail && melee && swinging);
     if (trail && tr.length > 1) drawSwingTrail(ctx, tr, t, TRAIL_RGB[look.fx] || TRAIL_RGB[GAME_WEAPON_FX.w1]);
   }

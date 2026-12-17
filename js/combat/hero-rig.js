@@ -61,6 +61,41 @@ export const FRAME_RIG = [
   { x: 0.33, y: 0.14, angle: -82, scale: 0.46, inFront: true },  // 15 نصر: مرفوع عاليًا
 ];
 
+/**
+ * 🏃 لوحة الحركة الإضافية لكل بطل (hero-<name>-move.webp، 16 إطارًا بالحجم نفسه):
+ * تُرقَّم إطاراتها 16..31 كي تُخلط مع اللوحة الأساسية في الانتقالات.
+ *  16-19 دورة جري · 20-23 دورة مشي · 24 كبح · 25 انطلاق · 26 تهيئة منخفضة · 27 منتصف الضربة
+ *  28 ضربة ثقيلة للأسفل · 29 تعافٍ · 30 ارتداد قوي · 31 ملقى على الأرض
+ */
+export const MOVE_BASE = 16;
+export const ALL_FRAMES = 32;
+export const MOVE_FRAMES = {
+  run: [16, 17, 18, 19], walk: [20, 21, 22, 23], brake: 24, start: 25,
+  windupLow: 26, midSwing: 27, slam: 28, recover: 29, knockback: 30, fallen: 31,
+};
+/** إن لم تُحمّل لوحة الحركة: أقرب إطار من اللوحة الأساسية */
+export const MOVE_FALLBACK = [4, 4, 5, 5, 2, 2, 3, 3, 6, 4, 8, 9, 10, 11, 12, 13];
+
+/** إعداد السلاح لإطارات لوحة الحركة (قيست من موضع القبضة الأمامية في اللوحات) */
+export const MOVE_FRAME_RIG = [
+  { x: 0.73, y: 0.40, angle: -28, scale: 0.44, inFront: true },  // 16 جري: ملامسة
+  { x: 0.73, y: 0.44, angle: -24, scale: 0.44, inFront: true },  // 17 جري: هبوط
+  { x: 0.73, y: 0.48, angle: -30, scale: 0.44, inFront: true },  // 18 جري: عبور
+  { x: 0.73, y: 0.37, angle: -34, scale: 0.44, inFront: true },  // 19 جري: طيران
+  { x: 0.70, y: 0.56, angle: -48, scale: 0.44, inFront: true },  // 20 مشي: ملامسة
+  { x: 0.58, y: 0.59, angle: -56, scale: 0.44, inFront: true },  // 21 مشي: هبوط
+  { x: 0.64, y: 0.58, angle: -52, scale: 0.44, inFront: true },  // 22 مشي: عبور
+  { x: 0.71, y: 0.55, angle: -46, scale: 0.44, inFront: true },  // 23 مشي: دفع
+  { x: 0.80, y: 0.52, angle: -60, scale: 0.44, inFront: true },  // 24 كبح: مائل للخلف
+  { x: 0.76, y: 0.42, angle: -18, scale: 0.44, inFront: true },  // 25 انطلاق: مائل للأمام
+  { x: 0.28, y: 0.53, angle: -165, scale: 0.44, inFront: false }, // 26 تهيئة منخفضة: السلاح للخلف
+  { x: 0.62, y: 0.52, angle: -70, scale: 0.45, inFront: true },  // 27 منتصف الضربة
+  { x: 0.80, y: 0.64, angle: 42, scale: 0.47, inFront: true },   // 28 ضربة ثقيلة للأسفل
+  { x: 0.73, y: 0.54, angle: -40, scale: 0.44, inFront: true },  // 29 تعافٍ
+  { x: 0.36, y: 0.56, angle: 150, scale: 0.42, inFront: true },  // 30 ارتداد قوي
+  { x: 0.56, y: 0.86, angle: -8, scale: 0.42, inFront: false },  // 31 ملقى
+];
+
 /** تعديلات حسب نوع السلاح (تُدمج فوق FRAME_RIG) */
 export const KIND_RIG = {
   blade: {},
@@ -90,6 +125,15 @@ export const KIND_RIG = {
     8: { x: 0.78, y: 0.5, angle: -10, inFront: true }, 9: { angle: -2, scale: 0.48 }, 10: { angle: 0, scale: 0.48 },
   },
 };
+
+// الأنواع على إطارات لوحة الحركة: الجري والمشي يأخذان ميل إطارات الجري/المشي الأساسية للنوع
+for (const [kind, rig] of Object.entries(KIND_RIG)) {
+  const copy = (from, to) => { if (rig[from]) for (const t of to) rig[t] = { ...rig[from], ...(rig[t] || {}) }; };
+  copy(4, MOVE_FRAMES.run); copy(2, MOVE_FRAMES.walk); copy(3, [MOVE_FRAMES.brake]); copy(4, [MOVE_FRAMES.start]);
+  copy(12, [MOVE_FRAMES.knockback]); copy(13, [MOVE_FRAMES.fallen]); copy(11, [MOVE_FRAMES.recover]);
+  if (kind === "heavy") Object.assign(rig, { 26: { scale: 0.54 }, 27: { scale: 0.54 }, 28: { angle: 55, scale: 0.56 } });
+  if (kind === "pole") Object.assign(rig, { 26: { angle: -175, scale: 0.76 }, 27: { angle: -40, scale: 0.78 }, 28: { angle: 18, scale: 0.8 } });
+}
 
 /**
  * لكل سلاح في اللوحة: نوعه، ونقطة المقبض (gx,gy نسب من خلية السلاح)، واتجاه السلاح فيها (axis بالدرجات:
@@ -167,12 +211,12 @@ export function exportOverrides() { return JSON.stringify(overrides(), null, 1);
 
 /** الإعداد النهائي لسلاح في إطار (FRAME_RIG ← KIND_RIG ← WEAPON_FRAME_RIG ← تعديلات الضبط الحي) */
 export function rigFor(frame, weaponIdx) {
-  const f = Math.max(0, Math.min(FRAMES - 1, frame | 0));
+  const f = Math.max(0, Math.min(ALL_FRAMES - 1, frame | 0));
   const w = WEAPON_RIG[weaponIdx];
   const kind = w?.kind || "blade";
   const o = overrides();
   return {
-    ...FRAME_RIG[f],
+    ...(f >= MOVE_BASE ? MOVE_FRAME_RIG[f - MOVE_BASE] : FRAME_RIG[f]),
     ...(KIND_RIG[kind]?.[f] || {}),
     ...(WEAPON_FRAME_RIG[weaponIdx]?.[f] || {}),
     ...(o.frame?.[f] || {}),
@@ -229,6 +273,10 @@ function load(name) {
   return img && img.complete && img.naturalWidth ? img : null;
 }
 export function heroSheet(hero) { return load("hero-" + hero); }
+/** لوحة الحركة الإضافية للبطل (null حتى تُحمّل أو إن لم توجد) */
+export function moveSheet(hero) { return MOVE_SHEETS.has(hero) ? load("hero-" + hero + "-move") : null; }
+/** الأبطال الذين لهم لوحة حركة إضافية */
+export const MOVE_SHEETS = new Set(["prince", "hooded", "horned", "lion", "ember"]);
 export function weaponSheet() { return load("weapons"); }
 export function fxSheet() { return load("weapon-fx"); }
 
@@ -268,39 +316,50 @@ export function drawRigWeapon(ctx, wImg, weaponIdx, frame, cx, cy, size, r = nul
  *   out = كائن يُملأ بموضع رأس السلاح ومقبضه (tip) لرسم أثر الضربة
  * @returns {boolean} false إن لم تُحمّل لوحة البطل بعد
  */
-export function drawRiggedHero(ctx, { hero, weapon = -1, fx = -1, frame = 0, height = 52, prevFrame = -1, blend = 1, rig = null, flash = 0, out = null }) {
+export function drawRiggedHero(ctx, { hero, weapon = -1, fx = -1, frame = 0, height = 52, prevFrame = -1, blend = 1, rig: rigIn = null, flash = 0, out = null }) {
+  let rig = rigIn;
   const hImg = heroSheet(hero);
   if (!hImg) return false;
+  const mImg = moveSheet(hero);
+  // إطار من لوحة الحركة: إن لم تُحمّل بعد نرسم أقرب إطار من اللوحة الأساسية
+  const resolve = (fr) => {
+    const v = Math.max(0, Math.min(ALL_FRAMES - 1, fr | 0));
+    if (v < MOVE_BASE) return { img: hImg, cell: v, f: v };
+    return mImg ? { img: mImg, cell: v - MOVE_BASE, f: v } : { img: hImg, cell: MOVE_FALLBACK[v - MOVE_BASE], f: MOVE_FALLBACK[v - MOVE_BASE] };
+  };
+  const cur = resolve(frame);
   const wImg = weapon >= 0 ? weaponSheet() : null;
   const size = height / HERO_BODY;
   const cx = -size / 2, cy = -size * HERO_FOOT;
-  const f = Math.max(0, Math.min(FRAMES - 1, frame | 0));
+  const f = cur.f;
+  if (!mImg && frame >= MOVE_BASE) rig = null; // الإعداد المنتقل يخص إطار الحركة الغائب
   const r = weapon >= 0 ? (rig || rigFor(f, weapon)) : null;
   let tip = null;
   if (wImg && r && !r.inFront) tip = drawRigWeapon(ctx, wImg, weapon, f, cx, cy, size, r);
   // 🎞️ انتقال ناعم: الإطار السابق يتلاشى تحت الجديد (كأنه طيف حركة) بدل القفز بين الوضعيات
-  const fading = prevFrame >= 0 && prevFrame !== f && blend < 1;
+  const prev = prevFrame >= 0 ? resolve(prevFrame) : null;
+  const fading = prev && (prev.img !== cur.img || prev.cell !== cur.cell) && blend < 1;
   const a0 = ctx.globalAlpha;
   if (fading) {
     ctx.globalAlpha = a0 * (1 - blend);
-    ctx.drawImage(hImg, prevFrame * CELL, 0, CELL, CELL, cx, cy, size, size);
+    ctx.drawImage(prev.img, prev.cell * CELL, 0, CELL, CELL, cx, cy, size, size);
     ctx.globalAlpha = a0 * Math.min(1, 0.3 + blend * 1.4);
   }
-  ctx.drawImage(hImg, f * CELL, 0, CELL, CELL, cx, cy, size, size);
+  ctx.drawImage(cur.img, cur.cell * CELL, 0, CELL, CELL, cx, cy, size, size);
   ctx.globalAlpha = a0;
   // ⚪ وميض أبيض لحظة تلقي الضربة (مثل بقية الشخصيات)
-  if (flash > 0.02) drawFlashed(ctx, hImg, cx, cy, size, size, flash * 0.65, "#ffffff", [f * CELL, 0, CELL, CELL]);
+  if (flash > 0.02) drawFlashed(ctx, cur.img, cx, cy, size, size, flash * 0.65, "#ffffff", [cur.cell * CELL, 0, CELL, CELL]);
   if (wImg && r && r.inFront) tip = drawRigWeapon(ctx, wImg, weapon, f, cx, cy, size, r);
   if (out) { out.tip = tip; out.size = size; }
   // ✨ أثر الضربة عند رأس السلاح في إطاري الضربة والمتابعة
-  if (tip && fx >= 0 && (f === STATE_FRAMES.strike || f === STATE_FRAMES.follow)) {
+  if (tip && fx >= 0 && (f === STATE_FRAMES.strike || f === STATE_FRAMES.follow || f === MOVE_FRAMES.slam)) {
     const fImg = fxSheet();
     if (fImg) {
       const fc = fImg.naturalHeight;
       const s = size * 0.55;
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = a0 * (f === STATE_FRAMES.strike ? 0.95 : 0.55) * (fading ? Math.min(1, 0.4 + blend) : 1);
+      ctx.globalAlpha = a0 * (f === STATE_FRAMES.follow ? 0.55 : 0.95) * (fading ? Math.min(1, 0.4 + blend) : 1);
       ctx.drawImage(fImg, fx * fc, 0, fc, fc, tip.x - s / 2, tip.y - s / 2, s, s);
       ctx.restore();
     }

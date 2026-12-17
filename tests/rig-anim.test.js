@@ -100,6 +100,24 @@ describe("🎞️ تحريك البطل المركّب بسلاسة", () => {
   });
 });
 
+describe("🏃 مع لوحة الحركة الإضافية", () => {
+  const withMove = async () => {
+    const rig = await import("../js/combat/hero-rig.js");
+    return rig;
+  };
+  it("الأطر الوسيطة تُستعمل فقط إن حُمّلت اللوحة، وإلا البديل الأساسي", async () => {
+    const { MOVE_FRAMES } = await withMove();
+    // في الاختبار لا تُحمّل الصور: البطل يبقى على الإطارات الأساسية
+    const e = mover(140, 3);
+    expect([4, 5]).toContain(rigAnimate(e, 0, 52, 0, "prince").frame);
+    expect(MOVE_FRAMES.run).toHaveLength(4);
+  });
+  it("مراحل الضربة بلوحة الحركة تنتهي في الوقت نفسه", async () => {
+    const { MOVE_ATTACK_PHASES } = await import("../js/combat/rig-anim.js");
+    for (const ph of Object.values(MOVE_ATTACK_PHASES)) expect(ph[ph.length - 1][0]).toBe(ATTACK_MS);
+  });
+});
+
 describe("↗️ ميل التسارع وانتقال لوحات الحركة", () => {
   it("الانطلاق يميل للأمام والكبح للخلف", () => {
     const e = { x: 0, y: 0, facing: 1, hp: 10 };
