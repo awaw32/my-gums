@@ -1,5 +1,7 @@
 "use strict";
 
+import { walkCycleIndex } from "./entity-motion.js";
+
 /**
  * ══════════════════════════════════════════════════════════════════
  *  🦾 تركيب السلاح على لوحات حركة الأبطال (4×4 = 16 إطارًا)
@@ -196,8 +198,7 @@ export function heroFrame(ent, now = 0) {
   }
   if (m.speed > 8) {
     const w = STATE_FRAMES.walk;
-    const i = Math.floor(m.phase / (Math.PI / 2)) % w.length;
-    return w[i < 0 ? i + w.length : i];
+    return w[walkCycleIndex(m, w.length)];
   }
   const idle = STATE_FRAMES.idle;
   return idle[Math.floor(now / 700) % idle.length];

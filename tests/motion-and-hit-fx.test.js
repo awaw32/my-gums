@@ -194,9 +194,8 @@ describe("🎞️ لوحات صاحب المشروع", () => {
     const e = { id: "z", x: 0, y: 0, facing: 1, hp: 10 };
     expect(animFrame(e)).toBe(4);
     let t = walk(e, 2, 0);
-    expect(animFrame(e)).toBe(4);
-    const seen = new Set();
-    for (let i = 0; i < 40; i++) { t += 1000 / 60; e.x += 40 / 60; stepMotion(e, t); seen.add(animFrame(e)); }
+    const seen = new Set(); // إطار مشي جديد كل FRAME_PX بكسل: 90 إطارًا × 0.67px ≈ دورة كاملة
+    for (let i = 0; i < 90; i++) { t += 1000 / 60; e.x += 40 / 60; stepMotion(e, t); seen.add(animFrame(e)); }
     for (const f of [0, 1, 2, 3]) expect(seen.has(f)).toBe(true);
     for (let i = 0; i < 30; i++) { t += 1000 / 60; stepMotion(e, t); }
     kickAttack(e, 50, 0);
