@@ -74,6 +74,7 @@ const itemDrops = require("../logic/itemDrops");
 
 const monsterSync = require("../logic/monsterSync");
 const monsterCombat = require("../logic/monsterCombat");
+const monsterMaterials = require("../logic/monsterMaterials");
 const { computePlayerStats } = require("../logic/formulas");
 
 // ⚔️ أبعد مسافة يُقبل منها ضرر لاعب على وحش (القائد + أبعد جندي/قذيفة/قدرة منطقة)
@@ -110,6 +111,10 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       // 🎁 إسقاط العنصر يرميه الخادم ويضيفه لمخزونه (server/logic/itemDrops.js)
       const items = pData ? itemDrops.rollAndGrant(pData, 1) : null;
       if (items) loot.items = items;
+      // 🔨📜 مواد البناء من الوحش (server/logic/monsterMaterials.js) — تُضاف لـpData هناك
+      const mat = monsterMaterials.grantMapMaterials(pData, mon);
+      loot.hammers = mat.hammers;
+      loot.matScrolls = mat.scrolls;
     }
     if (pData) {
       pData.cash = (pData.cash || 0) + (loot.cash || 0);
@@ -155,7 +160,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     const killedBy = top ? esc(top.username) : "";
     broadcastAll({
       type: "monster_killed", id: mon.id, killedBy,
-      loot: topLoot ? { cash: topLoot.cash, gold: topLoot.gold, gems: topLoot.gems || 0, scrolls: topLoot.scrolls || 0, ...(topLoot.items ? { items: topLoot.items } : {}) } : null,
+      loot: topLoot ? { cash: topLoot.cash, gold: topLoot.gold, gems: topLoot.gems || 0, scrolls: (topLoot.scrolls || 0) + (topLoot.matScrolls || 0), hammers: topLoot.hammers || 0, ...(topLoot.items ? { items: topLoot.items } : {}) } : null,
       bossLoot: mon.isBoss && topLoot ? { artifacts: topLoot.artifacts, desertGem: topLoot.desertGem, cashBonus: topLoot.cashBonus } : null,
       share: top ? Math.round(top.share * 100) : 100,
     });
