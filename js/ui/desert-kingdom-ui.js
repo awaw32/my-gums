@@ -1449,17 +1449,33 @@ function renderWeaponsLibrary(ui) {
   const equippedId = ui.world?._equippedWeapon || "";
   const owned = weapons.filter(w => w.owned);
 
+  // 🧰 ما تحتاجه ترقية الأسلحة فعلًا (مال، جواهر، قطع أثرية، جوهرة الصحراء) — بدل
+  // زر «المخزون» الذي كان يفتح صفحة تعدّد مواد لا تدخل في ترقية السلاح أصلًا
+  const mats = [
+    { k: "cash", n: eco.resources?.cash, name: "المال" },
+    { k: "gems", n: eco.resources?.gems, name: "الجواهر" },
+    { k: "artifacts", n: eco.resources?.artifacts, name: "قطع أثرية" },
+    { k: "desertGem", n: eco.resources?.desertGem, name: "جوهرة الصحراء" },
+  ];
+  const totalPower = Math.round(owned.reduce((s, w) => s + w.power, 0));
   const head = `
-    <div class="dk-card" style="padding:10px 12px;margin-bottom:6px">
-      <div style="display:flex;justify-content:space-around;text-align:center;margin-bottom:8px">
-        <div><div class="dk-weapon-sub">المملوكة</div><div style="font-weight:900;color:#8a2b1c">${owned.length}/${weapons.length}</div></div>
-        <div><div class="dk-weapon-sub">القوة</div><div style="font-weight:900;color:#8a5a12">+${Math.round(owned.reduce((s, w) => s + w.power, 0))}</div></div>
-        <div><div class="dk-weapon-sub">الرصيد</div><div style="font-weight:900;color:#2f7a2a">${eco.cashFormatted ?? formatNumber(eco.cash || 0)}</div></div>
+    <div class="wl-head">
+      <div class="wl-head-stats">
+        <div><b>${owned.length}<small>/${weapons.length}</small></b><span>أسلحة تملكها</span></div>
+        <div><b>👊 ${formatNumber(totalPower)}</b><span>قوة أسلحتك</span></div>
       </div>
-      <button id="dk-weapons-inv-btn" type="button" style="width:100%;padding:8px 12px;background:linear-gradient(180deg,#FAF3E0,#F3E5C8);border:1.5px solid #C8A25A;border-radius:10px;font-weight:800;color:#2B1D0E;font-size:0.85rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 2px 4px rgba(0,0,0,0.06);">
-        <span>📦</span> <span>المخزون — مواد وقطع ترقية الأسلحة</span>
-      </button>
+      <div class="wl-mats" aria-label="مواد الترقية">
+        ${mats.map(m => `<span class="wl-mat" title="${m.name}"><img src="${RES_IMG[m.k]}" alt=""><b>${formatNumber(Math.floor(m.n || 0))}</b><small>${m.name}</small></span>`).join("")}
+      </div>
     </div>`;
+  const costChips = (cost) => {
+    if (!cost) return "";
+    const parts = [["cash", cost.cash], ["gems", cost.gems], ["artifacts", cost.artifact], ["desertGem", cost.desertGem]];
+    return parts.filter(([, v]) => v > 0).map(([k, v]) => {
+      const have = (eco.resources?.[k] || 0) >= v;
+      return `<span class="wl-cost${have ? "" : " short"}"><img src="${RES_IMG[k]}" alt="">${formatNumber(v)}</span>`;
+    }).join("");
+  };
 
   container.innerHTML = head + weapons.map(w => {
     const isMaxed = w.level >= w.maxLevel;
@@ -1487,21 +1503,11 @@ function renderWeaponsLibrary(ui) {
         </div>
 
         ${w.owned && !isMaxed ? `
-        <div class="dk-tier-preview">
-          <div class="dk-tp-side">
-            <span class="dk-tp-label">الآن</span>
-            ${weaponArtImg(w.id, w.level, { className: "dk-wa-sm" })}
-            <b class="dk-tp-power">👊 ${Math.round(w.power)}</b>
-            <span style="font-size:0.75rem;font-weight:800;color:#8a2b1c;">⚔️ ${curDmg} DMG</span>
-          </div>
-          <span class="dk-tp-arrow">➜</span>
-          <div class="dk-tp-side after">
-            <span class="dk-tp-label">بعد الترقية</span>
-            ${weaponArtImg(w.id, nextLevel, { className: "dk-wa-sm" })}
-            <b class="dk-tp-power">👊 ${Math.round(w.basePower * (1 + nextLevel * 0.5))}</b>
-            <span style="font-size:0.75rem;font-weight:800;color:#2f7a2a;">⚔️ ${nextDmg} DMG</span>
-          </div>
-          ${nextTier > tier ? `<span class="dk-tp-new">★ شكل جديد</span>` : ""}
+        <div class="wl-next">
+          <span class="wl-next-label">الترقية التالية</span>
+          <span class="wl-next-stat">👊 ${Math.round(w.power)} <i>←</i> <b>${Math.round(w.basePower * (1 + nextLevel * 0.5))}</b></span>
+          <span class="wl-next-stat">⚔️ ضرر ${curDmg} <i>←</i> <b>${nextDmg}</b></span>
+          ${nextTier > tier ? `<span class="wl-next-new">${weaponArtImg(w.id, nextLevel, { className: "dk-wa-sm" })} شكل جديد</span>` : ""}
         </div>` : ""}
 
         <div class="dk-weapon-actions">
@@ -1517,8 +1523,8 @@ function renderWeaponsLibrary(ui) {
               ? `<button class="dk-mini-btn ghost" disabled>★ الأقصى</button>`
               : (() => {
                   const need = canUpg ? "" : needAttr(eco, w.getUpgradeCosts() || {});
-                  return `<button class="dk-mini-btn green" data-act="upgrade" data-wid="${w.id}" ${canUpg ? "" : need ? need + ` data-need-title="ترقية ${w.name}"` : "disabled"}>
-                   ${canUpg ? `ترقية · ${formatNumber(w.getUpgradeCosts().cash)} 💵 ${w.getUpgradeCosts().gems} 💎` : need ? "موارد غير كافية · من أين؟" : "🔒 ارفع مكتبة القطع"}
+                  return `<button class="dk-mini-btn green wl-upg${canUpg ? "" : " poor"}" data-act="upgrade" data-wid="${w.id}" ${canUpg ? "" : need ? need + ` data-need-title="ترقية ${w.name}"` : "disabled"}>
+                   ${!canUpg && !need ? "🔒 ارفع مكتبة القطع" : `<span class="wl-upg-t">${canUpg ? "ترقية" : "ينقصك"}</span><span class="wl-costs">${costChips(w.getUpgradeCosts())}</span>`}
                  </button>`;
                 })()}
           `}
@@ -1526,10 +1532,6 @@ function renderWeaponsLibrary(ui) {
       </div>`;
   }).join("");
 
-  const invBtn = container.querySelector("#dk-weapons-inv-btn");
-  if (invBtn) {
-    invBtn.addEventListener("click", () => openWeaponsInventoryModal(ui));
-  }
 
   const byAct = {
     buy: (wid) => window.shopBuy?.("buy_" + wid),
@@ -1792,63 +1794,5 @@ function updatePageHead(ui, name) {
   head.classList.add("show");
 }
 
-function openWeaponsInventoryModal(ui) {
-  let modal = document.getElementById("dk-weapons-inv-modal");
-  if (modal) modal.remove();
-
-  const eco = ui?.economy;
-  const inv = [
-    { id: "artifacts", name: "القطع الأثرية", icon: "🏺", count: eco?.resources?.artifacts || 0, desc: "تُستخدم في تطوير وترقية الأسلحة الأسطورية", src: "غنائم المعارك والوحوش النادرة" },
-    { id: "desertGem", name: "جوهرة الصحراء", icon: "💎", count: eco?.resources?.desertGem || 0, desc: "جوهرة نقية تصهر في السلاح لرفع نجومه وقوته", src: "الزعماء الكبار وإنجازات الفصول" },
-    { id: "hammers", name: "مطارق الحداد", icon: "🔨", count: eco?.hammers || 0, desc: "صقل وتطوير الأسلحة والمباني فورياً", src: "ورشة السلاح ومكافآت المهام" },
-    { id: "scrolls", name: "المخطوطات القديمة", icon: "📜", count: eco?.scrolls || 0, desc: "تعاويذ ترقية الأسلحة وبحوث المعرفة", src: "مكتبة المخطوطات والأطلال" },
-    { id: "copper", name: "سبائك النحاس", icon: "⛏️", count: eco?.resources?.copper || 0, desc: "معدن أساسي لتقوية نصال ودروع الأسلحة", src: "مناجم الكهوف والغارات" },
-    { id: "leather", name: "جلود وحوش الصحراء", icon: "🐺", count: eco?.resources?.leather || 0, desc: "مقابض وجِعاب الأسلحة", src: "صيد وحوش الصحراء ومخيم الجنود" },
-    { id: "herbs", name: "أعشاب الصحراء", icon: "🌿", count: eco?.resources?.herbs || 0, desc: "خلطات دهن النصال وزيادة التأثير", src: "الواحات والجمع البري" },
-    { id: "salt", name: "أملاح معدنية", icon: "🧂", count: eco?.resources?.salt || 0, desc: "تصليد المعادن ودعم الصناعة", src: "السبخات والقرى المتطورة" },
-  ];
-
-  modal = document.createElement("div");
-  modal.id = "dk-weapons-inv-modal";
-  modal.className = "dk-sheet-overlay";
-  modal.innerHTML = `
-    <div class="dk-sheet" role="dialog" aria-label="مخزون الأسلحة" style="max-height:85vh;overflow-y:auto;">
-      <div class="dk-sheet-title" style="display:flex;justify-content:space-between;align-items:center;">
-        <span>📦 مخزون قطع وتطوير الأسلحة</span>
-        <button type="button" id="dk-w-inv-close" style="background:none;border:none;font-size:1.2rem;cursor:pointer;color:#2B1D0E;">✕</button>
-      </div>
-      <div style="padding:10px 14px;display:flex;flex-direction:column;gap:8px;">
-        <div style="font-size:0.75rem;color:#5C4326;margin-bottom:4px;">كافة المواد والموارد الخاصة بصقل وترقية أسلحتك:</div>
-        ${inv.map(item => `
-          <div style="display:flex;align-items:center;justify-content:space-between;background:#FAF3E0;border:1.5px solid #C8A25A;border-radius:10px;padding:8px 12px;box-shadow:0 1px 3px rgba(0,0,0,0.06);">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <span style="font-size:1.6rem;">${item.icon}</span>
-              <div>
-                <div style="font-weight:800;color:#2B1D0E;font-size:0.85rem;">${item.name}</div>
-                <div style="font-size:0.68rem;color:#5C4326;">${item.desc}</div>
-                <div style="font-size:0.62rem;color:#8a6020;">المصدر: ${item.src}</div>
-              </div>
-            </div>
-            <div style="font-size:1.1rem;font-weight:900;color:#2B1D0E;background:#f3e5c8;border:1px solid #c9a24a;border-radius:8px;padding:3px 10px;min-width:44px;text-align:center;">
-              ${formatNumber(item.count)}
-            </div>
-          </div>
-        `).join("")}
-      </div>
-    </div>`;
-
-  document.body.appendChild(modal);
-  document.body.style.overflow = "hidden";
-  modal.querySelector("#dk-w-inv-close")?.addEventListener("click", () => {
-    modal.remove();
-    document.body.style.overflow = "";
-  });
-  modal.addEventListener("click", (e) => {
-    if (e.target === modal) {
-      modal.remove();
-      document.body.style.overflow = "";
-    }
-  });
-}
 
 export default { injectDesertKingdomUI };

@@ -1,0 +1,140 @@
+/* ═══════════ style-20-fixes.css — السوق (التبادل) وحقيبة الأنماط — يُحمَّل أخيرًا ═══════════ */
+
+/* 1) 🔄 تبادل الموارد: أزرار اختيار كبيرة بدل القائمة المنسدلة */
+.market-convert-section.mx {
+  display: flex; flex-direction: column; gap: 8px; padding: 14px 12px;
+  background: linear-gradient(180deg, rgba(255, 215, 120, 0.07), rgba(255, 215, 120, 0.02));
+  border: 1px solid rgba(212, 160, 23, 0.28); border-radius: 16px;
+}
+.mx-title { font-weight: 900; color: #ffd75a; text-align: center; font-size: 1rem; }
+.mx-side { display: flex; flex-direction: column; gap: 4px; }
+.mx-label { font-size: 0.72rem; font-weight: 800; color: #c9b48e; padding-inline-start: 2px; }
+.mx-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.mx-chip {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  min-height: 64px !important; height: auto !important; padding: 6px 4px !important; border-radius: 14px !important;
+  background: rgba(0, 0, 0, 0.28) !important; border: 1.5px solid rgba(212, 160, 23, 0.22) !important;
+  color: #e8d9c0 !important; font-family: Cairo, sans-serif; cursor: pointer; touch-action: manipulation;
+  transition: transform 0.12s, border-color 0.15s, background 0.15s; box-shadow: none !important;
+}
+.mx-chip:active { transform: scale(0.95); }
+.mx-chip.on {
+  background: linear-gradient(180deg, rgba(255, 215, 90, 0.24), rgba(212, 160, 23, 0.12)) !important;
+  border-color: #ffd75a !important; color: #fff3d0 !important;
+  box-shadow: 0 0 0 2px rgba(255, 215, 90, 0.18), 0 4px 12px rgba(0, 0, 0, 0.3) !important;
+}
+.mx-ic { width: 26px; height: 26px; object-fit: contain; display: block; }
+.mx-chip-name { font-size: 0.78rem; font-weight: 900; line-height: 1.2; }
+.mx-chip-bal { font-size: 0.64rem; font-weight: 800; color: #c9b48e; line-height: 1; direction: ltr; }
+.mx-chip.on .mx-chip-bal { color: #ffd75a; }
+.mx-swap {
+  align-self: center; width: 40px !important; height: 40px !important; min-height: 0 !important; min-width: 0 !important;
+  padding: 0 !important; margin: -2px 0 !important; border-radius: 50% !important; border: 1.5px solid #ffd75a !important;
+  background: #2a1a08 !important; color: #ffd75a !important; font-size: 1.2rem; font-weight: 900; line-height: 1;
+  cursor: pointer; touch-action: manipulation;
+}
+.mx-swap:active { transform: rotate(180deg); transition: transform 0.2s; }
+.mx-amount { display: flex; gap: 6px; align-items: stretch; }
+.mx-input {
+  flex: 1; width: auto !important; min-width: 0; height: 44px; padding: 0 12px !important; font-size: 1rem !important;
+  border-radius: 12px !important; border: 1.5px solid rgba(212, 160, 23, 0.35) !important;
+}
+.mx-q {
+  flex: none; min-width: 44px !important; height: 44px !important; min-height: 0 !important; padding: 0 8px !important;
+  border-radius: 12px !important; border: 1px solid rgba(212, 160, 23, 0.35) !important;
+  background: rgba(255, 215, 90, 0.1) !important; color: #ffd75a !important; font-weight: 900; font-family: Cairo, sans-serif;
+  cursor: pointer; touch-action: manipulation;
+}
+.mx-preview {
+  min-height: 30px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px;
+  font-size: 0.85rem; font-weight: 800; color: #e8d9c0;
+}
+.mx-preview .mx-ic { width: 20px; height: 20px; }
+.mx-preview b { color: #ffd75a; font-size: 1.05rem; }
+.mx-preview .mx-hint { color: #a8957a; font-size: 0.75rem; }
+.mx-poor { flex-basis: 100%; text-align: center; font-style: normal; color: #ff8a7a; font-size: 0.72rem; }
+.mx-go { height: 48px; border-radius: 14px !important; font-size: 0.95rem !important; font-weight: 900 !important; }
+.mx-go:disabled { opacity: 0.45; filter: grayscale(0.4); cursor: default; }
+.mx-rates {
+  margin: 14px 0 4px; padding: 10px 12px; border-radius: 14px;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px;
+  background: rgba(0, 0, 0, 0.22); border: 1px solid rgba(212, 160, 23, 0.15);
+}
+.mx-rates-title { grid-column: 1 / -1; text-align: center; font-weight: 800; font-size: 0.75rem; color: #c9b48e; }
+.mx-rate { display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 0.78rem; color: #e8d9c0; direction: ltr; }
+.mx-rate .mx-ic { width: 18px; height: 18px; }
+.mx-rate-eq { color: #8a7a62; margin: 0 2px; }
+
+/* 2) 🎒 حقيبة الأنماط: زر صغير بالعدد بدل مربع داكن كبير، والحقيبة تنفتح تحت البطاقة */
+.mode-hud .mh-toggle {
+  width: auto !important; min-width: 0 !important; height: 32px !important; min-height: 0 !important;
+  padding: 0 8px 0 6px !important; gap: 3px; border-radius: 999px !important;
+  background: linear-gradient(180deg, #4a2f10, #2a1906) !important; border: 1.5px solid #ffd75a !important;
+  color: #ffe9b0 !important; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4) !important;
+}
+.mode-hud:not(.mh-has-bag) .mh-toggle { display: none !important; }
+.mh-toggle .mh-bag-ic { font-size: 1.05rem; line-height: 1; display: inline-flex; }
+.mh-toggle .mh-bag-ic img { width: 20px !important; height: 20px !important; }
+.mh-toggle .mh-bag-n { font-size: 0.74rem; font-weight: 900; direction: ltr; font-variant-numeric: tabular-nums; }
+.mh-toggle .mh-bag-caret { font-size: 0.6rem; opacity: 0.8; }
+.mh-toggle.full { border-color: #ff9a5a !important; }
+.mh-toggle.full .mh-bag-n { color: #ffb27a; }
+.mh-toggle[aria-expanded="true"] { background: linear-gradient(180deg, #ffd75a, #c8961e) !important; color: #2a1906 !important; }
+.mh-toggle.bump { animation: mh-bag-bump 0.5s ease-out; }
+@keyframes mh-bag-bump { 30% { transform: scale(1.25); } 60% { transform: scale(0.95); } }
+.mode-hud:not(.mh-collapsed) .mh-loot {
+  margin-top: 8px; padding: 8px; border-top: 0; border-radius: 12px;
+  background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 215, 90, 0.25);
+  animation: mh-bag-open 0.18s ease-out;
+}
+@keyframes mh-bag-open { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.mh-loot-title { display: none; font-weight: 900; font-size: 0.8rem; color: #ffd75a; }
+.mh-loot-title small { font-weight: 700; font-size: 0.62rem; color: #c9b48e; margin-inline-start: 4px; }
+.mode-hud:not(.mh-collapsed) .mh-loot-title { display: block; }
+.mode-hud:not(.mh-collapsed) .mh-slot { width: 40px; height: 40px; border-radius: 10px; }
+.mode-hud.mh-collapsed .mh-loot-title { display: none; }
+.mode-hud.mh-has-bag.mh-collapsed .mh-card { width: min(272px, 70vw); max-width: min(272px, 70vw); }
+
+/* 3) 🗡️ مكتبة الأسلحة: عنوان لا يُقص، رأس بمواد الترقية الحقيقية، وسطر «الترقية التالية» بدل صندوق المقارنة */
+.weapons-library .wl-title {
+  font-size: 1.05rem !important; white-space: nowrap; overflow: visible !important; text-overflow: clip !important;
+  max-width: none !important; flex: 1 1 auto; min-width: 0; text-align: center;
+}
+.weapons-library .wl-header { gap: 8px; }
+.wl-head {
+  margin-bottom: 4px; padding: 10px 12px; border-radius: 16px;
+  background: linear-gradient(180deg, #fffaf0, #f3e3c0); border: 1.5px solid #d9b46a;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+.wl-head-stats { display: flex; justify-content: space-around; text-align: center; margin-bottom: 8px; }
+.wl-head-stats b { display: block; font-size: 1.15rem; font-weight: 900; color: #3a2312; line-height: 1.2; }
+.wl-head-stats b small { font-size: 0.75rem; color: #8a6a3a; }
+.wl-head-stats span { font-size: 0.68rem; font-weight: 700; color: #7a5a30; }
+.wl-mats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.wl-mat {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.7); border: 1px solid rgba(200, 162, 90, 0.5);
+}
+.wl-mat img { width: 22px; height: 22px; object-fit: contain; }
+.wl-mat b { font-size: 0.8rem; font-weight: 900; color: #2b1d0e; line-height: 1.1; }
+.wl-mat small { font-size: 0.56rem; font-weight: 700; color: #7a5a30; white-space: nowrap; }
+.wl-next {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+  padding: 7px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.6); border: 1px dashed rgba(141, 101, 34, 0.4);
+}
+.wl-next-label { flex-basis: 100%; font-size: 0.66rem; font-weight: 800; color: #8a6a3a; }
+.wl-next-stat { font-size: 0.8rem; font-weight: 800; color: #5a3d1c; white-space: nowrap; }
+.wl-next-stat i { font-style: normal; color: #b08a4a; margin: 0 2px; }
+.wl-next-stat b { color: #2f7a2a; font-weight: 900; }
+.wl-next-new {
+  margin-inline-start: auto; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 4px; border-radius: 999px;
+  background: linear-gradient(180deg, #ffe58a, #f2c040); color: #4a2a06; font-size: 0.68rem; font-weight: 900;
+}
+.wl-next-new .dk-wa-sm, .wl-next-new svg, .wl-next-new img { width: 22px !important; height: 22px !important; }
+.wl-upg { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 6px; }
+.wl-upg.poor { background: linear-gradient(180deg, #f6ead2, #e6d2a8) !important; border-color: #b89a62 !important; color: #6b4a22 !important; box-shadow: 0 2px 0 #a88a52 !important; }
+.wl-upg-t { font-weight: 900; }
+.wl-costs { display: inline-flex; gap: 6px; direction: rtl; }
+.wl-cost { display: inline-flex; align-items: center; gap: 2px; font-weight: 900; direction: ltr; }
+.wl-cost img { width: 16px; height: 16px; object-fit: contain; }
+.wl-cost.short { color: #b02a1a; }

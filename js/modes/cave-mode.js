@@ -2,6 +2,7 @@ import { calculateEnemyPower } from "../enemies.js";
 import { showModeEndScreen, RES_IMG } from "../ui/mode-end-screen.js";
 import { updateModeHud, showModeBanner, drawPointer, renderLootBar } from "../ui/mode-hud.js";
 import { RelicBag } from "./relic-loot.js";
+import { drawCaveExitGate, EXIT_RADIUS } from "./cave-exit-gate.js";
 
 const MAX_DEPTH = 10;
 
@@ -286,11 +287,11 @@ export class CaveMode {
     if (this._caveExit) {
       const dist = Math.hypot(w.leader.x - this._caveExit.x, w.leader.y - this._caveExit.y);
       const canLeave = this._rareItemsCollected > 0 || this._caveVictoryAchieved;
-      if (dist < 50 && canLeave) {
+      if (dist < EXIT_RADIUS && canLeave) {
         this._exitCave();
-      } else if (dist < 50 && (this._exitHintCooldown || 0) <= 0) {
+      } else if (dist < EXIT_RADIUS + 20 && (this._exitHintCooldown || 0) <= 0) {
         this._exitHintCooldown = 3;
-        w.worldFx.push({ x: w.leader.x, y: w.leader.y - 30, text: "🚪 تحتاج جوهرة نادرة واحدة على الأقل للخروج بالمكافأة", color: "#f39c12", life: 2.5, maxLife: 2.5 });
+        w.worldFx.push({ x: w.leader.x, y: w.leader.y - 30, text: "🔒 المخرج مغلق: اجمع جوهرة نادرة 💎 أو اهزم حارس الطابق الأخير", color: "#f39c12", life: 2.5, maxLife: 2.5 });
       }
     }
     this._exitHintCooldown = (this._exitHintCooldown || 0) - dt;
@@ -513,6 +514,12 @@ export class CaveMode {
     grad.addColorStop(1, `rgba(0,0,0,${this._darknessAlpha})`);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w.W, w.H);
+    // 🚪 بوابة الخروج فوق الظلام: تُرى من بعيد، مغلقة أو مفتوحة
+    if (this._caveActive && this._caveExit) {
+      const open = this._rareItemsCollected > 0 || this._caveVictoryAchieved;
+      const d = w.leader ? Math.hypot(w.leader.x - this._caveExit.x, w.leader.y - this._caveExit.y) : Infinity;
+      drawCaveExitGate(ctx, this._caveExit, { open, near: d < 160 });
+    }
   }
 
   /** 🎮 بطاقة الكهف (DOM) + سهم نحو البوابة إن فُتحت ونحو أقرب صندوق لم يُفتح */
@@ -553,8 +560,11 @@ export class CaveMode {
       });
     }
     if (!this._caveActive || !w.leader) return;
-    if (canLeave && this._caveExit) {
-      drawPointer(ctx, cam, w.leader, this._caveExit, { icon: "🚪", color: "#2ecc71", radius: 84 });
+    // 🚪 السهم نحو المخرج دائمًا: أخضر إن فُتح، رمادي بقفل إن بقي مغلقًا
+    if (this._caveExit) {
+      drawPointer(ctx, cam, w.leader, this._caveExit, canLeave
+        ? { icon: "🚪", color: "#2ecc71", radius: 84, minDist: 260 }
+        : { icon: "🔒", color: "#9a8f86", radius: 84, minDist: 260 });
     }
     // 📦 أقرب صندوق مغلق — الظلام يخفيه، فالسهم دليل الاستكشاف
     let best = null;
