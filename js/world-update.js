@@ -6,7 +6,7 @@ import { updateCombatAudio } from "./combat/combat-audio.js";
 import { heroicTimeScale, updateHeroic } from "./combat/heroic-moments.js";
 import { updateLootFx, drawLootFly } from "./combat/loot-fx.js";
 import { updateAmbience, drawAmbienceWorld, drawAmbienceScreen } from "./world-ambience.js";
-import { queueMonsterDamage, flushMonsterDamage, updateMapEvents } from "./map-events.js";
+import { queueMonsterDamage, sendMonsterKilled, updateMapEvents } from "./map-events.js";
 import { tickTeamRevive, drawTeamRevive } from "./team-revive.js";
 
 // 🏜️ معدلات استنزاف العطش/الحرارة خارج الواحة — يفرغ العطش خلال ~125 ثانية تقريباً
@@ -106,8 +106,9 @@ export function injectUpdateMethods(WorldMap) {
             m.respawnTimer = 25;
             if (this._onMonsterKilled) this._onMonsterKilled();
             if (this._activeMode) this._activeMode.onMonsterKilled(m);
-            // 🐺 وحش العالم: الخادم يحسم القتل للجميع (كان يموت عندك فقط ثم يعود حيًا)
-            else if (!m._local) { flushMonsterDamage(this, true); this._sendWS({ type: "monster_killed", id: m.id }); }
+            m._killCredited = true;
+            // 🐺 وحش الخادم: الخادم يحسم القتل للجميع (كان يموت عندك فقط ثم يعود حيًا)
+            sendMonsterKilled(this, m);
             this.sessionStats.kills++;
             this.createDrop(m.x, m.y, m.rewardMoney ?? 10, m.rewardGold ?? 5);
             this.worldFx.push({ x: m.x, y: m.y, text: `💀 ${m.name}`, color: "#FFD700", life: 1.5, maxLife: 1.5 });

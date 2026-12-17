@@ -1,8 +1,8 @@
 import { onTeamDownAck, onAllyDowned, onAllyUp, onTeamRevived, onReviveOk } from "./team-revive.js";
 import { celebrate } from "./celebrations.js";
 import { pushSnap, createClock, remoteToLocal, touchClock } from "./net-interp.js";
-import { MAP_EVENT_TYPES, handleMapEventMessage } from "./map-events.js";
-import { applyMonsterRoster, applyMonsterPositions } from "./monster-sync.js";
+import { MAP_EVENT_TYPES, handleMapEventMessage, applyMonsterAttacks } from "./map-events.js";
+import { applyMonsterRoster, applyMonsterPositions, applyModeKill } from "./monster-sync.js";
 
 /**
  * 💰 طلبات مكافآت ينتظر العميل ردها ليضيفها لرصيده (ثم يحفظها). الخروج من
@@ -22,7 +22,11 @@ import { raidCarryValue } from "./modes/raid-client.js";
 /** وضع العالم الحالي كما يفهمه الخادم: campaign (العالم المفتوح) أو battle_royale أو وضع فردي */
 export function currentWorldMode(w) {
   const m = w?.mode;
-  return ["battle_royale", "cave", "horde", "extraction"].includes(m) ? m : "campaign";
+  if (["battle_royale", "cave", "horde", "extraction"].includes(m)) return m;
+  // 📖 معركة القصة خاصة بصاحبها (وحوشها محلية): لا يظهر فيها للآخرين على العالم المفتوح.
+  // كان يُرسل «campaign» فيراه غيره يقاتل وحوشًا لا وجود لها عندهم
+  if (w?._campaignMode) return "story";
+  return "campaign";
 }
 
 /** هل يرى اللاعبان بعضهما؟ نفس الوضع، والأوضاع الفردية لا يظهر فيها أحد */
@@ -286,6 +290,14 @@ export class NetworkSync {
     applyMonsterRoster(this.world, serverMonsters, t);
   }
 
+  /** قائمة وحوش النمط المشتركة كاملة (مرة في الثانية كحد أقصى) */
+  _requestModeRoster() {
+    const now = Date.now();
+    if (now - (this._modeRosterReqAt || 0) < 1000) return;
+    this._modeRosterReqAt = now;
+    this.send({ type: "mode_monsters_req" }, { queueable: false });
+  }
+
   /** طلب القائمة الكاملة حين تصل مواضع لوحوش لا نعرف هويتها (مرة في الثانية كحد أقصى) */
   _requestMonsterRoster() {
     const now = Date.now();
@@ -538,6 +550,19 @@ export class NetworkSync {
         break;
       case "mon_pos":
         if (applyMonsterPositions(w, msg.p, msg.t)) this._requestMonsterRoster();
+        break;
+      // 🤝 وحوش الأنماط المشتركة (غارة الذهب، الحشد التعاوني، قطاع طرق المعركة)
+      case "mode_monsters":
+        applyMonsterRoster(w, msg.list || [], msg.t, performance.now(), msg.k);
+        break;
+      case "mode_mon_pos":
+        if (applyMonsterPositions(w, msg.p, msg.t, performance.now(), msg.k)) this._requestModeRoster();
+        break;
+      case "mode_mon_atk":
+        applyMonsterAttacks(w, msg.a, msg.k);
+        break;
+      case "mode_mon_kill":
+        applyModeKill(w, msg.k, msg.id, msg.by);
         break;
       case "monster_hit": {
         const mh = w.monsters.find(m => m.id === msg.id);

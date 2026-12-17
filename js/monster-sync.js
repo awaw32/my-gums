@@ -16,6 +16,35 @@ export const SELF_HIT_HOLD_MS = 900;
 
 const IDENTITY = ["enemyId", "name", "color", "radius", "maxHp", "damage", "rewardMoney", "rewardGold", "isBoss", "isCaravanGuard", "isRaider", "isMapBoss", "caravanId", "spawnX", "spawnY"];
 
+/**
+ * 🤝 وحوش الأنماط المشتركة (server/logic/modeMonsters.js): مفتاح النسخة k يحدد مصدرها.
+ *  extraction = غارة الذهب، horde:<حزب> = الحشد التعاوني، br:<مباراة> = قطاع طرق المعركة.
+ * نقبلها فقط ونحن في النمط نفسه (رسالة متأخرة بعد الخروج تُهمل).
+ */
+export function acceptsModeInstance(w, k) {
+  if (!w || typeof k !== "string" || !k) return false;
+  const kind = k.split(":")[0];
+  if (kind === "br") return w.mode === "battle_royale";
+  return !!w._activeMode && w._activeModeName === kind;
+}
+
+/** وحوش العالم المفتوح تُقبل خارج الأنماط ومعركة القصة والمعركة الملكية فقط */
+function acceptsWorld(w) {
+  return !w._activeMode && !w._campaignMode && w.mode !== "battle_royale";
+}
+
+/** يقبل المصدر ويثبّت نسخة الوحوش الحالية (null = العالم المفتوح) */
+function acceptSource(w, k) {
+  const inst = k || null;
+  if (inst ? !acceptsModeInstance(w, inst) : !acceptsWorld(w)) return false;
+  if (w._monInst !== inst) {
+    w._monInst = inst;
+    // ضرر مؤجل لمصدر سابق لا يذهب للمصدر الجديد
+    w._dmgQueue?.clear?.();
+  }
+  return true;
+}
+
 function monClock(w) {
   return w._monClock || (w._monClock = createClock(MONSTER_SNAP_MS));
 }
@@ -57,6 +86,7 @@ function setAlive(w, m, alive, x, y, respawnTimer) {
     // ظهر من جديد عند نقطة ظهوره: انتقال مباشر لا انزلاق عبر الخريطة
     m.alive = true;
     m.respawnTimer = 0;
+    m._killCredited = false;
     m.x = x; m.y = y;
     m._targetX = x; m._targetY = y;
     if (m._snaps) m._snaps.length = 0;
@@ -69,11 +99,13 @@ function setAlive(w, m, alive, x, y, respawnTimer) {
  * (عدا وحوش القصة المحلية).
  * @returns {boolean} هل طُبّقت
  */
-export function applyMonsterRoster(w, list, t = 0, now = performance.now()) {
-  if (!w || !Array.isArray(list) || list.length === 0) return false;
-  // 🧱 أنماط الحرب (استخراج/حشد/كهف) لها وحوشها المحلية الخاصة
-  if (w._activeMode) return false;
-  w._monstersSynced = true;
+export function applyMonsterRoster(w, list, t = 0, now = performance.now(), k = null) {
+  if (!w || !Array.isArray(list)) return false;
+  // قائمة العالم الفارغة لا تعني شيئًا؛ نسخة النمط الفارغة تعني «لا وحوش الآن» (بين موجتين)
+  if (!k && list.length === 0) return false;
+  // 🧱 الكهف والحشد الفردي ومعركة القصة لها وحوشها المحلية الخاصة
+  if (!acceptSource(w, k)) return false;
+  if (!k) w._monstersSynced = true;
   const at = sourceSnapTime(w, t, now);
   const byId = new Map();
   for (const m of w.monsters) if (!m._local) byId.set(m.id, m);
@@ -91,6 +123,9 @@ export function applyMonsterRoster(w, list, t = 0, now = performance.now()) {
       m = {
         ...sm,
         _srv: true,
+        ...(k ? { _inst: k } : {}),
+        ...(sm.tag === "boss" ? { _hordeBoss: true } : {}),
+        ...(sm.peaceful ? { _peaceful: true } : {}),
         imageKey: w._getMonsterImageKey ? w._getMonsterImageKey(sm.enemyId || sm.name || "") : undefined,
         facing: 1, attackCD: 0,
         _targetX: sm.x, _targetY: sm.y,
@@ -120,8 +155,8 @@ export function applyMonsterRoster(w, list, t = 0, now = performance.now()) {
  * لقطة المواضع (10/ث). تعيد true إن ظهر رقم لا نعرفه أو بقي وحش ليس من الخادم،
  * أي أن على العميل طلب القائمة الكاملة (monsters_req).
  */
-export function applyMonsterPositions(w, p, t = 0, now = performance.now()) {
-  if (!w || !Array.isArray(p) || w._activeMode) return false;
+export function applyMonsterPositions(w, p, t = 0, now = performance.now(), k = null) {
+  if (!w || !Array.isArray(p) || !acceptSource(w, k)) return false;
   const at = sourceSnapTime(w, t, now);
   const byId = new Map();
   let foreign = false;
@@ -144,6 +179,38 @@ export function applyMonsterPositions(w, p, t = 0, now = performance.now()) {
     if (at >= 0) pushSnap(m, x, y, at);
   }
   return unknown || foreign || p.length !== byId.size;
+}
+
+/**
+ * mode_mon_kill: الخادم حسم موت وحش النمط. إن كان القاتل أنا ولم أحتسبه بعد
+ * (مات بضرر وصل الخادم قبل أن تصل صحته عندي للصفر) يُحتسب لي الآن مرة واحدة.
+ * @returns {boolean} هل احتُسب لي
+ */
+export function applyModeKill(w, k, id, by) {
+  if (!acceptsModeInstance(w, k) || w._monInst !== k) return false;
+  const m = (w.monsters || []).find((x) => x.id === id && x._srv);
+  if (!m) return false;
+  if (m.alive) setAlive(w, m, false, m.x, m.y, 25);
+  const me = w.netSync?.username || w.username;
+  if (!by || by !== me || m._killCredited) return false;
+  m._killCredited = true;
+  w._creditServerKill?.(m);
+  return true;
+}
+
+/**
+ * وحوش النسخة المشتركة تصبح محلية (انتهى الحشد التعاوني وبقي اللاعب وحده):
+ * يكمل جواله تحريكها بدل أن تتجمد بانتظار خادم لم يعد يرسلها.
+ */
+export function releaseModeMonsters(w) {
+  if (!w) return;
+  for (const m of w.monsters || []) {
+    if (!m._inst) continue;
+    m._srv = false;
+    m._inst = null;
+    if (m._snaps) m._snaps.length = 0;
+  }
+  w._monInst = null;
 }
 
 /** تأخير رسم الوحوش الحالي (يتكيّف مع اهتزاز الشبكة) */

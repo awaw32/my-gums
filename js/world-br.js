@@ -16,6 +16,7 @@ export function injectBRMethods(WorldMap) {
       nextShrink: 30,
     };
     this.monsters = [];
+    this._monInst = null; // قطاع الطرق يصلون من الخادم عند بدء المباراة (br:<مباراة>)
     this.drops = [];
     this.treasureChests = [];
     this.bandits = [];
@@ -242,6 +243,12 @@ export function injectBRMethods(WorldMap) {
   };
 
   WorldMap.prototype._updateBRBandits = function (dt) {
+    // 🤝 متصل: قطاع الطرق وحوش مشتركة على الخادم (server/logic/modeMonsters.js) يراها كل
+    // لاعبي المباراة في المكان نفسه. كان كل جوال يولّد قطاعه ويحرّكهم بنفسه.
+    if (this.netSync?.isConnected) {
+      if (this.bandits.length) this.bandits = [];
+      return;
+    }
     if (this.bandits.length < 3 && this.matchStarted) {
       // الحفاظ على 3+ bandits في الخريطة
       this.spawnBandit();

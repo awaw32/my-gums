@@ -13,8 +13,9 @@
  *    - الساقط يخرج حتى الموجة التالية ويعود بنصف صحته؛ إن سقط الجميع انتهت
  *
  *  المكافأة تبقى لكل لاعب عبر pve_claim_reward بسقفه اليومي (pveModeRewards).
- *  الوحوش العادية تُحاكى على جهاز كل عضو (الخادم نواة واحدة)، والخادم يحدّ
- *  معدل القتلى المُبلغ عنها حتى لا تُقفز الموجات.
+ *  وحوش الموجة والزعيم على الخادم (server/logic/modeMonsters.js): الجميع يرى
+ *  الوحوش نفسها، والقتل يُحسب هنا مباشرة (creditKill). reportKills/hitBoss
+ *  تبقيان للجوالات القديمة فقط.
  * =============================================================================
  */
 
@@ -202,6 +203,26 @@ function createCoopHorde({ now = () => Date.now() } = {}) {
     return { ok: true, applied: d, killed };
   }
 
+  /**
+   * قتلة حسمها الخادم نفسه (وحوش الموجة على الخادم: server/logic/modeMonsters.js).
+   * لا حد معدل هنا: الخادم رأى الوحش يموت.
+   */
+  function creditKill(username, { boss = false } = {}) {
+    const room = roomOf(username);
+    if (!room || room.phase !== "fight") return { ok: false };
+    const m = memberOf(room, username);
+    if (boss) {
+      if (room.boss) room.boss.hp = 0;
+    } else {
+      m.waveKills++;
+      room.waveKills = Math.min(room.quota, room.waveKills + 1);
+    }
+    m.kills++;
+    room.dirty = true;
+    checkWaveDone(room, now());
+    return { ok: true };
+  }
+
   function markDown(username) {
     const room = roomOf(username);
     if (!room || room.phase === "over") return null;
@@ -228,7 +249,7 @@ function createCoopHorde({ now = () => Date.now() } = {}) {
     return changed;
   }
 
-  return { rooms, join, leave, roomOf, reportKills, hitBoss, markDown, tick, publicState, shareFor };
+  return { rooms, join, leave, roomOf, reportKills, hitBoss, creditKill, markDown, tick, publicState, shareFor };
 }
 
 module.exports = {

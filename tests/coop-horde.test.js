@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { createCoopHorde, waveQuota, bossHp, bossDpsCap, COOP_REST_MS, COOP_MAX_WAVE } from "../server/logic/coopHorde.js";
 import { createWorldHandler } from "../server/network/worldHandler.js";
 import { visibleFor } from "../server/logic/proximity.js";
-import { onCoopState, interceptCoopDeath, onCoopKill, tickCoop, isCoop } from "../js/modes/horde-coop.js";
+import { onCoopState, interceptCoopDeath, onCoopKill, tickCoop, isCoop, coopHud } from "../js/modes/horde-coop.js";
 
 vi.mock("../js/ui/mode-hud.js", () => ({ showModeBanner: () => {}, updateModeHud: () => {}, formatClock: () => "", drawPointer: () => {} }));
 
@@ -172,21 +172,22 @@ const state = (o = {}) => ({ type: "coop_horde_state", wave: 1, phase: "fight", 
   members: [{ username: "me", kills: 0, down: false }, { username: "friend", kills: 0, down: false }], ...o });
 
 describe("🌊🤝 الحشد التعاوني (العميل)", () => {
-  it("حالة الفريق تُطلق حصتي فقط وتُظهر رفيقي على الخريطة", () => {
+  it("حالة الفريق تزيل وحوش الجولة الفردية (وحوش الفريق من الخادم) وتُظهر رفيقي", () => {
     const mode = fakeMode();
     mode.world.monsters.push({ id: "old", alive: true, _hordeMode: true });
+    mode.world.monsters.push({ id: "h1", alive: true, _hordeMode: true, _srv: true, _inst: "horde:X" });
     onCoopState(mode, state());
     expect(isCoop(mode)).toBe(true);
-    expect(mode.world.monsters.length).toBe(5);
+    expect(mode.world.monsters.map((m) => m.id)).toEqual(["h1"]);
     expect([...mode.world._coopMates]).toEqual(["friend"]);
   });
 
-  it("القتلى تُرسل دفعة، والسقوط يُبلغ الخادم ويعود بنصف الصحة في الموجة التالية", () => {
+  it("القتلى لا تُرسل من الجوال (الخادم يحسبها)، والسقوط يُبلغ الخادم ويعود بنصف الصحة", () => {
     const mode = fakeMode();
     onCoopState(mode, state());
     onCoopKill(mode, {}); onCoopKill(mode, {});
     tickCoop(mode, 0.6);
-    expect(mode.sent.find((m) => m.type === "coop_horde_kill").n).toBe(2);
+    expect(mode.sent.some((m) => m.type === "coop_horde_kill")).toBe(false);
     mode.world.leader.hp = 0;
     expect(interceptCoopDeath(mode)).toBe(true);
     expect(mode.sent.some((m) => m.type === "coop_horde_down")).toBe(true);
@@ -195,14 +196,24 @@ describe("🌊🤝 الحشد التعاوني (العميل)", () => {
     expect(mode.world.leader.hp).toBe(100);
   });
 
-  it("ضربي على الزعيم يُرسل للخادم، وصحته تتبع الخادم", () => {
+  it("زعيم الفريق هو الوحش المشترك من الخادم، والواجهة تقرأ صحته منه", () => {
     const mode = fakeMode();
     onCoopState(mode, state({ wave: 5, boss: { hp: 5000, maxHp: 5000 } }));
-    mode._boss.hp = 4200;
+    mode.world.monsters.push({ id: "b1", alive: true, hp: 4200, maxHp: 5000, _hordeBoss: true, _srv: true });
     tickCoop(mode, 0.3);
-    expect(mode.sent.find((m) => m.type === "coop_horde_boss_hit").dmg).toBe(800);
-    onCoopState(mode, state({ wave: 5, boss: { hp: 3000, maxHp: 5000 } }));
-    expect(mode._boss.hp).toBe(3000);
+    expect(mode._boss.id).toBe("b1");
+    expect(mode.sent.some((m) => m.type === "coop_horde_boss_hit")).toBe(false);
+    expect(coopHud(mode).objective).toContain("84%");
+  });
+
+  it("إن غادر الرفاق تصبح وحوش الفريق محلية فلا تتجمد", () => {
+    const mode = fakeMode();
+    onCoopState(mode, state());
+    mode.world._monInst = "horde:X";
+    mode.world.monsters.push({ id: "h1", alive: true, _srv: true, _inst: "horde:X", _snaps: [{}] });
+    onCoopState(mode, state({ members: [{ username: "me", kills: 0, down: false }] }));
+    expect(mode.world.monsters[0]._srv).toBe(false);
+    expect(mode.world._monInst).toBe(null);
   });
 
   it("نهاية الغرفة تنهي الجولة بالنتيجة نفسها لكل الفريق", () => {

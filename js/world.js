@@ -28,7 +28,7 @@ import { spriteFactory } from "./sprite-factory.js";
 import { IsometricSystem, DepthSorter } from "./isometric.js";
 import { SOLDIER_ROLES, sanitizeFormation, roleHitMultiplier, roleDodges } from "./army.js";
 import { getBossPhaseConfig, triggerBossPhase } from "./combat/epic-bosses.js";
-import { installMapEvents, queueMonsterDamage, flushMonsterDamage, clearMapEventUi, flushPendingLootCards } from "./map-events.js";
+import { installMapEvents, queueMonsterDamage, sendMonsterKilled, clearMapEventUi, flushPendingLootCards } from "./map-events.js";
 import { resetTeamRevive } from "./team-revive.js";
 import { injectPartyMethods, injectPartyExtras } from "./world-party.js";
 import { injectSocialMethods } from "./world-social.js";
@@ -1737,9 +1737,9 @@ export class WorldMap {
   }
 
   updateMonstersAI(dt) {
-    // 🧱 وحوش أنماط الحرب (استخراج/حشد/كهف) محلية: الخادم لا يحرّكها. كانت تتجمد
-    // في مكانها لكل لاعب متصل (أي كل اللاعبين)، فلا تطارد ولا تهاجم ولا تأتي الموجات.
-    const connected = this.netSync && this.netSync.isConnected && !this._activeMode;
+    // 🧱 الكهف والحشد الفردي ومعركة القصة لها وحوش محلية يحرّكها الجوال. غارة الذهب
+    // والحشد التعاوني والمعركة الملكية وحوشها مشتركة على الخادم (_monInst): نرسمها فقط.
+    const connected = !!(this.netSync && this.netSync.isConnected && (!this._activeMode || this._monInst));
     // إذا السيرفر متصل، نسحب مواقع الوحوش من السيرفر (حركة سلسة)
     if (connected) {
       this._lerpMonsterPositions(dt);
@@ -1785,8 +1785,8 @@ export class WorldMap {
         // في الحشد والكهف لا يعود الوحش الميت (كان يعود بعد 25ث فلا تنتهي الموجة
         // ولا يُفتح العمق التالي). الاستخراج يسمح بالعودة: وحوشه مصدر ذهب مستمر.
         if (this._activeMode && !this._activeMode.allowMonsterRespawn) continue;
-        // 🐺 وحوش العالم يحييها الخادم وحده (في موضعها ووقتها للجميع)
-        if (connected && !m._local) continue;
+        // 🐺 وحوش الخادم (العالم أو النمط المشترك) يحييها الخادم وحده للجميع
+        if (connected && m._srv) continue;
         m.respawnTimer -= dt;
         if (m.respawnTimer <= 0) this.respawnMonster(m);
         continue;
@@ -1798,7 +1798,7 @@ export class WorldMap {
 
       // إذا السيرفر متصل — لا نحرك وحوش العالم محلياً (السيرفر هو المسؤول)؛
       // وحوش معركة القصة الخاصة (_local) تبقى محلية
-      if (connected && !m._local) continue;
+      if (connected && m._srv) continue;
 
       let target = this.leader;
       let minDist = Math.hypot(m.x - this.leader.x, m.y - this.leader.y);
@@ -2039,12 +2039,10 @@ export class WorldMap {
       }
 
       this.sessionStats.kills++;
-      // وحوش أنماط الحرب محلية: إرسالها كان يُظهر «المنطقة الآمنة — اخرج منها للقتال»
-      // (القائد في وسط خريطة النمط = واحة العالم عند الخادم)، وقد يضرب وحش العالم ذا الرقم نفسه
-      if (!this._activeMode && !monster._local) {
-        flushMonsterDamage(this, true);
-        this._sendWS({ type: "monster_killed", id: monster.id });
-      }
+      monster._killCredited = true;
+      // وحش الخادم (العالم أو النمط المشترك): الخادم يحسم موته للجميع. الوحوش المحلية
+      // (الكهف، الحشد الفردي، القصة) لا تُرسل: أرقامها لا تعني شيئًا عنده
+      sendMonsterKilled(this, monster);
 
       spawnMonsterDeathEffect(this, monster);
       this._spawnDeathAnim?.(monster);
@@ -2052,6 +2050,19 @@ export class WorldMap {
 
       this.worldFx.push({ x: monster.x, y: monster.y, text: `⚔️ قتلت ${monster.name}`, color: "#FFD700", life: 1.5, maxLife: 1.5 });
     }
+  }
+
+  /**
+   * 🤝 قتلة حسمها الخادم لي في نمط مشترك ولم تمت عندي بعد (ضربي وصل قبل أن
+   * تنزل صحتها المحلية للصفر): العدادات نفسها التي يحتسبها damageMonster.
+   */
+  _creditServerKill(monster) {
+    if (this._onMonsterKilled) this._onMonsterKilled(monster);
+    if (this._activeMode) this._activeMode.onMonsterKilled(monster);
+    this.sessionStats.kills++;
+    this._comboCount++;
+    this._comboTimer = 5;
+    this.worldFx.push({ x: monster.x, y: monster.y, text: `⚔️ قتلت ${monster.name}`, color: "#FFD700", life: 1.5, maxLife: 1.5 });
   }
 
   damageHero(dmg) {

@@ -114,6 +114,7 @@ export function injectModesMethods(WorldMap) {
       if (typeof this._activeMode.exit === 'function') this._activeMode.exit();
       this._activeMode = null;
       this._activeModeName = null;
+      this._monInst = null; // وحوش النمط المشتركة تخص النمط: العالم يأخذ وحوشه من الخادم من جديد
       unmountModeHud();
       this._restoreAfterMode();
       if (typeof document !== "undefined") document.body?.classList.remove("dk-war-mode");
