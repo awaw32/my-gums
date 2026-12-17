@@ -298,7 +298,8 @@ export function injectBRMethods(WorldMap) {
     const isMe = playerId === this.username;
     const killedByMe = by === this.username;
     if (killedByMe) this.brKills++;
-    const msg = isMe ? `💀 ${by} قتلك!` : `💀 ${playerId} قُتل بواسطة ${by}`;
+    const byName = by === "zone" ? "العاصفة" : by === "bandit" ? "قطاع الطرق" : by === "left" ? "الانسحاب" : by;
+    const msg = isMe ? `💀 ${byName} قضى عليك!` : `💀 ${playerId} سقط أمام ${byName}`;
     this.killFeed.push({ text: msg, time: 3 });
     if (this.store) this.store.set('notification', { text: msg, t: Date.now() });
     this._sendWS({ type: "br_player_eliminated", playerId, by });

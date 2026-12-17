@@ -2051,7 +2051,7 @@ async function init() {
       ui.updateTopBar();
     } else {
       if (brDefeatScreen) brDefeatScreen.classList.remove('hidden');
-      if (brDefeatStats) brDefeatStats.textContent = `💀 قُتلت — قتلت ${result.kills || 0} أعداء`;
+      if (brDefeatStats) brDefeatStats.textContent = (result.kills || 0) > 0 ? `⚔️ أسقطت ${result.kills} ${result.kills === 1 ? "عدوًا" : "أعداء"} قبل سقوطك` : "لم تُسقط أحدًا هذه المرة — حاول مجددًا!";
       saveToDB(); persistGameSession(economy, village, army);
     }
   };

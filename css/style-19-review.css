@@ -252,3 +252,26 @@ body:has(.story-overlay) .notification-container { display: none !important; }
   margin: 0 0 10px; padding: 8px 12px; border-radius: 12px; text-align: center;
   background: rgba(168, 41, 26, 0.08); border: 1px solid rgba(168, 41, 26, 0.35); color: #8a2414; font-weight: 800; font-size: 0.8rem;
 }
+
+/* 25) المعركة الملكية: شارة «الجنود» (مرسومة أعلى اليمين) كانت تغطي عدّاد القتل — نرتّبها صفوفًا */
+#br-kills { top: calc(var(--safe-t) + 44px) !important; }
+#br-timer { top: calc(var(--safe-t) + 74px) !important; }
+
+/* 26) لوبي الحرب: نص «بلا سلاح» و«الأصدقاء» يُقرأ فوق الرمل والسماء، ومقعد «ادعُ» أوضح */
+.wl-stage .lb-cls {
+  display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 999px;
+  background: rgba(255, 248, 230, 0.92); border: 1px solid #d9b46a;
+  color: #4a2c0e !important; font-weight: 800; font-size: 0.66rem;
+}
+.wl-fbtn small {
+  bottom: -17px; padding: 1px 7px; border-radius: 999px; text-shadow: none;
+  background: rgba(255, 248, 230, 0.95); border: 1px solid #d9b46a; color: #3a2312;
+}
+.wl-stage .wl-add { opacity: 1; }
+.wl-stage .wl-add .lb-ghost { opacity: 0.7; }
+.wl-stage .wl-add .lb-name { color: #5a3008; font-weight: 900; }
+
+/* 27) حرب القبائل: حالة القرية بلا حاكم في سطرين قصيرين بدل نص أحمر ملتف */
+.rt-v-holder:has(.rt-v-free) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.rt-v-free { display: inline-block; padding: 1px 8px; border-radius: 999px; background: rgba(142, 59, 18, 0.1); color: #8e3b12; font-size: 0.74rem; }
+.rt-v-need { color: #6b4a22; font-weight: 700; font-size: 0.68rem; }
