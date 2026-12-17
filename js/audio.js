@@ -1,5 +1,8 @@
 import { RECIPES } from "./audio/combat-synth.js";
 import { DesertMusic } from "./audio/desert-music.js";
+
+/** سكتة بعد الخروج من الخريطة قبل موسيقى القرية (ms) */
+export const MENU_MUSIC_GAP_MS = 4000;
 import { preloadSamples, sampleBuffer } from "./audio/sample-bank.js";
 
 /** صدى ساحة واسع قصير: ضوضاء تخبو أسيًا (بلا ملف) يعطي الضربات «مكانًا» بدل الجفاف */
@@ -166,6 +169,30 @@ export class AudioManager {
   }
 
   /**
+   * 🔇 الخروج من الخريطة/النمط: إيقاف فوري لكل أصوات الخريطة (الموسيقى والريح والطبول
+   * وحوافر الخيل). كانت الموسيقى تنتقل بلا انقطاع إلى موسيقى القرية فيظن اللاعب أن
+   * صوت اللعبة ما زال شغالًا في الأراضي. موسيقى القرية تعود بعد سكتة واضحة (MENU_MUSIC_GAP_MS).
+   */
+  stopMapAudio() {
+    this._mapAudioStoppedAt = performance.now();
+    this._musicSeen = 0;
+    clearInterval(this._musicWatch);
+    this._music?.stop?.({ fast: true });
+    clearInterval(this._gallopWatch);
+    this._gallopWatch = null;
+    if (this._gallop) {
+      const g = this._gallop;
+      this._gallop = null;
+      try {
+        const t = this.ctx.currentTime;
+        g.g.gain.cancelScheduledValues(t);
+        g.g.gain.setTargetAtTime(0, t, 0.05);
+        g.src.stop(t + 0.3);
+      } catch { /* أُوقف مسبقًا */ }
+    }
+  }
+
+  /**
    * 🎵 نبضة الموسيقى من حلقة الخريطة: تبدأ الموسيقى إن لزم وتضبط حرارة القتال.
    * إن توقفت النبضات (خروج من الخريطة) تتوقف الموسيقى وحدها.
    */
@@ -173,6 +200,8 @@ export class AudioManager {
     if (this.musicEnabled === false) return;
     const c = this.ctx;
     if (!c || c.state !== "running" || !this.musicGain) return;
+    // بعد الخروج من الخريطة: سكتة قبل أن تبدأ موسيقى القرية الهادئة
+    if (mood === "village" && performance.now() - (this._mapAudioStoppedAt || -1e9) < MENU_MUSIC_GAP_MS) return;
     if (!this._music) this._music = new DesertMusic(c, this.musicGain);
     this._musicSeen = performance.now();
     if (!this._music.running) {
