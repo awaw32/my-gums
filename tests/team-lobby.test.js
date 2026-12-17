@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { createRequire } from "module";
 import { mountFriendsPanel } from "../js/ui/social-ui.js";
-import { friendPresence, currentStep, lobbyState } from "../js/ui/team-lobby.js";
+import { friendPresence, currentStep, lobbyState, shortName, NAME_MAX } from "../js/ui/team-lobby.js";
 import { injectSocialMethods } from "../js/world-social.js";
 import { injectPartyExtras, injectPartyMethods } from "../js/world-party.js";
 import { GameStore } from "../js/game-store.js";
@@ -11,6 +11,25 @@ const require = createRequire(import.meta.url);
 const { createPartyLobby } = require("../server/logic/partyLobby.js");
 
 describe("🏕️ حالة اللوبي على الخادم", () => {
+  it("⏳ العدّ التنازلي: رمز واحد، يظهر في اللقطة، ويُلغى بإلغاء الجاهزية أو المغادرة", () => {
+    let t = 1000;
+    const L = createPartyLobby({ now: () => t });
+    L.syncMembers("AB", ["a", "b"]);
+    L.setReady("AB", "a", true); L.setReady("AB", "b", true);
+    const tok = L.beginCountdown("AB", 3000);
+    expect(tok).toBeTruthy();
+    expect(L.beginCountdown("AB", 3000)).toBe(null); // عدّ جارٍ
+    t += 1000;
+    expect(L.snapshot("AB").countdown).toBe(2000);
+    L.setReady("AB", "b", false);
+    expect(L.countdownToken("AB", tok)).toBe(false);
+    expect(L.snapshot("AB").countdown).toBe(0);
+    L.setReady("AB", "b", true);
+    const tok2 = L.beginCountdown("AB", 3000);
+    L.syncMembers("AB", ["a"]);
+    expect(L.countdownToken("AB", tok2)).toBe(false);
+  });
+
   it("القائد أول عضو، ويخلفه التالي عند مغادرته", () => {
     const L = createPartyLobby();
     L.syncMembers("AB", ["a", "b"]);
@@ -87,7 +106,7 @@ describe("🏕️ واجهة اللوبي", () => {
   injectSocialMethods(W);
   injectPartyExtras(W);
   injectPartyMethods(W);
-  beforeEach(() => { document.body.innerHTML = ""; delete window._voiceChat; delete window._dkShopBuy; });
+  beforeEach(() => { document.body.innerHTML = ""; delete window._voiceChat; });
 
   const mount = (w) => {
     const el = document.createElement("div");
@@ -126,7 +145,7 @@ describe("🏕️ واجهة اللوبي", () => {
       { username: "gone", online: false },
     ], incoming: [], outgoing: [] };
     w._onPartyState("AB", ["me", "pal"], { pal: { w: "w5", s: 2 } }, { leader: "me", mode: "horde", ready: ["pal"], open: false });
-    const el = mount(w);
+    let el = mount(w);
     const seats = el.querySelectorAll(".lb-seats .lb-seat");
     expect(seats).toHaveLength(4);
     expect(el.querySelectorAll(".lb-seats .lb-empty")).toHaveLength(2);
@@ -134,9 +153,10 @@ describe("🏕️ واجهة اللوبي", () => {
     expect(pal.classList.contains("ready")).toBe(true);
     expect(pal.querySelector("canvas").dataset.hero).toBe("hooded");
     expect(el.querySelector('.lb-seat[data-voice-name="me"] .lb-crown')).toBeTruthy();
-    // الأسلحة المملوكة فقط، والمجهز مضاء
-    expect(el.querySelectorAll('[data-act="lb-equip"]')).toHaveLength(2);
-    expect(el.querySelector('[data-act="lb-equip"][data-w="w1"]').classList.contains("on")).toBe(true);
+    // السلاح يُعرض فقط مع نجومه، والتغيير من مكتبة الأسلحة
+    expect(el.querySelector('[data-act="lb-equip"]')).toBe(null);
+    expect(el.querySelector(".lb-wcard").textContent).toContain("سيف بدوي");
+    expect(pal.querySelector("canvas").dataset.stars).toBe("2");
     // حالة الأصدقاء، والدعوة للمتصل فقط
     const fs = [...el.querySelectorAll(".lb-fr")].map((r) => r.className);
     expect(fs.join(" ")).toContain("is-battle");
@@ -153,11 +173,12 @@ describe("🏕️ واجهة اللوبي", () => {
     expect(w.sent.at(-1)).toEqual({ type: "party_recruit" });
     el.querySelector('[data-act="lb-open"]').click();
     expect(w.sent.at(-1)).toEqual({ type: "party_open", open: true });
-    // تجهيز سلاح من اللوبي يمر بمسار المتجر
-    const bought = [];
-    window._dkShopBuy = (item) => { bought.push(item); w._equippedWeapon = item.slice(6); };
-    el.querySelector('[data-act="lb-equip"][data-w="w6"]').click();
-    expect(bought).toEqual(["equip_w6"]);
+    // «تغيير / ترقية» يغلق اللوحة ويفتح مكتبة الأسلحة
+    let opened = 0;
+    w._ui = { _openWeaponsLibrary: () => { opened++; } };
+    el.querySelector('[data-act="lb-weapons"]').click();
+    expect(opened).toBe(1);
+    el = mount(w);
     // الكل جاهز: البدء متاح
     w._onPartyState("AB", ["me", "pal"], {}, { leader: "me", mode: "horde", ready: ["me", "pal"], open: false });
     expect(el.querySelector('[data-act="start"]').disabled).toBe(false);
@@ -169,6 +190,11 @@ describe("🏕️ واجهة اللوبي", () => {
     const el = mount(w);
     expect(el.querySelector('[data-act="lb-mode"]').disabled).toBe(true);
     expect(el.querySelector('[data-act="lb-recruit"]')).toBe(null);
+    // البدء للقائد وحده، ولو كان الكل جاهزًا
+    w._onPartyState("AB", ["boss", "me"], {}, { leader: "boss", mode: "horde", ready: ["boss", "me"], open: false });
+    expect(el.querySelector('[data-act="start"]').disabled).toBe(true);
+    expect(el.querySelector(".lb-hint").textContent).toContain("القائد");
+    expect(el.querySelector(".lb-mnote").textContent).toContain("صانع الغرفة");
     expect(lobbyState(w).leader).toBe("boss");
   });
 
@@ -181,5 +207,21 @@ describe("🏕️ واجهة اللوبي", () => {
     expect(btn.dataset.code).toBe("ZZ99");
     btn.click();
     expect(w.sent.at(-1)).toEqual({ type: "party_join", partyCode: "ZZ99" });
+  });
+
+  it("العدّ التنازلي يظهر للجميع، والاسم الطويل يُختصر", () => {
+    const w = new W();
+    w._onPartyState("AB", ["me", "عبدالرحمن_المحارب_الكبير"], {}, { leader: "me", mode: "horde", ready: ["me", "عبدالرحمن_المحارب_الكبير"], open: false, countdown: 2500 });
+    const el = mount(w);
+    const cd = el.querySelector(".lb-cd");
+    expect(cd).toBeTruthy();
+    expect(cd.querySelector("b").textContent).toBe("3");
+    expect(el.querySelector('[data-act="start"]').disabled).toBe(true);
+    expect(el.querySelector('[data-act="lb-ready"]').disabled).toBe(true);
+    const nm = el.querySelector('.lb-seat[data-voice-name="عبدالرحمن_المحارب_الكبير"] .lb-name');
+    expect(Array.from(nm.textContent)).toHaveLength(NAME_MAX);
+    expect(nm.textContent.endsWith("…")).toBe(true);
+    expect(nm.title).toBe("عبدالرحمن_المحارب_الكبير");
+    expect(shortName("قصير")).toBe("قصير");
   });
 });

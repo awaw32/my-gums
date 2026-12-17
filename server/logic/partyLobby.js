@@ -6,7 +6,9 @@
  *  - القائد = أول من في الفريق؛ إن غادر صار التالي قائدًا.
  *  - القائد وحده يختار النمط ويفتح المقاعد ويجنّد من الشات.
  *  - تغيير النمط يُلغي جاهزية الجميع، وتغيير اللاعب لسلاحه يلغي جاهزيته هو.
- *  - البدء يتطلب لاعبَين على الأقل، ونمطًا، وكل الأعضاء جاهزون.
+ *  - القائد = صانع الغرفة (من أرسل أول دعوة أو أنشأ الفريق)، ويبقى قائدًا ما دام فيها.
+ *  - البدء: القائد يضغط «ابدأ» حين يكون الكل جاهزًا والنمط مختارًا، فيبدأ عدّ تنازلي يراه الجميع،
+ *    ويُلغى إن ألغى أحد جاهزيته أو غيّر سلاحه أو غادر أو تغيّر النمط.
  */
 
 const LOBBY_MODES = new Set(["horde", "extraction"]);
@@ -19,7 +21,7 @@ function createPartyLobby({ now = () => Date.now() } = {}) {
   function get(code) {
     if (!code) return null;
     let l = lobbies.get(code);
-    if (!l) { l = { leader: "", mode: "", ready: new Set(), open: false, recruitAt: -Infinity }; lobbies.set(code, l); }
+    if (!l) { l = { leader: "", mode: "", ready: new Set(), open: false, recruitAt: -Infinity, cd: null }; lobbies.set(code, l); }
     return l;
   }
 
@@ -28,7 +30,9 @@ function createPartyLobby({ now = () => Date.now() } = {}) {
     if (!code) return null;
     if (!members || !members.length) { lobbies.delete(code); return null; }
     const l = get(code);
+    const before = l.ready.size;
     for (const n of [...l.ready]) if (!members.includes(n)) l.ready.delete(n);
+    if (l.ready.size !== before) l.cd = null; // غادر أحد أثناء العدّ: يُلغى
     if (!members.includes(l.leader)) l.leader = members[0];
     if (members.length >= 4) l.open = false;
     return l;
@@ -42,20 +46,24 @@ function createPartyLobby({ now = () => Date.now() } = {}) {
     if (l.mode === mode) return true;
     l.mode = mode;
     l.ready.clear();
+    l.cd = null;
     return true;
   }
 
   function setReady(code, name, ready) {
     if (!code) return false;
     const l = get(code);
-    if (ready) l.ready.add(name); else l.ready.delete(name);
+    if (ready) l.ready.add(name); else { l.ready.delete(name); l.cd = null; }
     return true;
   }
 
   /** غيّر سلاحه: يعيد تأكيد بطله قبل أن يُعدّ جاهزًا */
   function unready(code, name) {
     if (!code || !lobbies.has(code)) return false;
-    return lobbies.get(code).ready.delete(name);
+    const l = lobbies.get(code);
+    const had = l.ready.delete(name);
+    if (had) l.cd = null;
+    return had;
   }
 
   function setOpen(code, by, open) {
@@ -85,6 +93,24 @@ function createPartyLobby({ now = () => Date.now() } = {}) {
     return { ok: true, mode };
   }
 
+  /** ⏳ عدّ تنازلي قبل البدء: يعيد رمزًا، أو null إن كان عدّ جارٍ */
+  let _cdSeq = 0;
+  function beginCountdown(code, ms) {
+    const l = get(code);
+    if (l.cd && l.cd.until > now()) return null;
+    l.cd = { token: ++_cdSeq, until: now() + ms };
+    return l.cd.token;
+  }
+  /** هل ما زال هذا العدّ قائمًا (لم يُلغَ بتغيير جاهزية/نمط/أعضاء)؟ */
+  function countdownToken(code, token) {
+    const l = lobbies.get(code);
+    return !!l?.cd && l.cd.token === token;
+  }
+  function endCountdown(code) {
+    const l = lobbies.get(code);
+    if (l) l.cd = null;
+  }
+
   /** بعد البدء: الجاهزية تُعاد للجولة التالية */
   function started(code) {
     if (lobbies.has(code)) lobbies.get(code).ready.clear();
@@ -93,8 +119,9 @@ function createPartyLobby({ now = () => Date.now() } = {}) {
   /** ما يُرسل للأعضاء ضمن party_state */
   function snapshot(code) {
     const l = code && lobbies.get(code);
-    if (!l) return { leader: "", mode: "", ready: [], open: false };
-    return { leader: l.leader, mode: l.mode, ready: [...l.ready], open: l.open };
+    if (!l) return { leader: "", mode: "", ready: [], open: false, countdown: 0 };
+    const countdown = l.cd ? Math.max(0, l.cd.until - now()) : 0;
+    return { leader: l.leader, mode: l.mode, ready: [...l.ready], open: l.open, countdown };
   }
 
   /** فرق مفتوحة للانضمام السريع (لمن ليس في فريق) */
@@ -109,7 +136,7 @@ function createPartyLobby({ now = () => Date.now() } = {}) {
     return out.slice(0, 10);
   }
 
-  return { syncMembers, isLeader, setMode, setReady, unready, setOpen, canRecruit, canStart, started, snapshot, openList, _lobbies: lobbies };
+  return { syncMembers, isLeader, setMode, setReady, unready, setOpen, canRecruit, canStart, beginCountdown, countdownToken, endCountdown, started, snapshot, openList, _lobbies: lobbies };
 }
 
 module.exports = { createPartyLobby, LOBBY_MODES, RECRUIT_COOLDOWN_MS };

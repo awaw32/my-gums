@@ -113,7 +113,9 @@ export function injectPartyExtras(WorldMap) {
     // 🛡️ سلاح كل عضو (لمظهره في لوبي الفريق)
     this.partyLooks = code && looks && typeof looks === "object" ? looks : {};
     // 🏕️ حالة اللوبي من الخادم: القائد، النمط، الجاهزون، المقاعد المفتوحة
-    this.partyLobby = code && lobby && typeof lobby === "object" ? lobby : null;
+    // countdown = ميلي ثانية متبقية عند الإرسال؛ نحوّلها لوقت نهاية بساعة هذا الجهاز
+    this.partyLobby = code && lobby && typeof lobby === "object"
+      ? { ...lobby, cdEnd: lobby.countdown > 0 ? Date.now() + Number(lobby.countdown) : 0 } : null;
     if (code) rememberMates(this.partyMembers, this.username);
     if (this.store) {
       if (prevCode !== this.partyCode) this.store.set("partyCode", this.partyCode);

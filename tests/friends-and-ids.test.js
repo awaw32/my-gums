@@ -234,6 +234,7 @@ describe("🌐 رسائل الأصدقاء والفريق في worldHandler", ()
     const friends = createFriends({ memStore, playerIds: ids });
     const noop = () => ({ cash: 0, gold: 0, hammers: 0 });
     handle = createWorldHandler({
+      partyCountdownMs: 0,
       worldMonsters: [], worldDrops: [], worldClients, combatSystem: { initWorldMonsters() {} },
       memStore, getDefaultPlayer: (u) => ({ username: u }), markDirty() {},
       computeArmyYardUpgradeCost: noop, computeArmyYardStats: () => ({}), computeKnowledgeUpgradeCost: noop,

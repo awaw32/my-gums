@@ -359,7 +359,7 @@ function bindFriendsPanel(el, world, st) {
       case "voice-leave": world?._voiceUI?.leave?.(); break;
       case "voice-mode": world?._voiceUI?.setMode?.(b.dataset.mode, "lobby"); break;
       case "voice-hush": world?._voiceUI?.hush?.("lobby"); break;
-      case "lb-equip": equipFromLobby(world, b.dataset.w); break;
+      case "lb-weapons": openWeaponsFromLobby(world); break;
       case "lb-ready": world?.setPartyReady?.(!b.classList.contains("on")); break;
       case "lb-mode": world?.setPartyMode?.(b.dataset.mode); break;
       case "lb-open": world?.setPartyOpen?.(b.getAttribute("aria-pressed") !== "true"); break;
@@ -372,12 +372,11 @@ function bindFriendsPanel(el, world, st) {
   });
 }
 
-/** تجهيز سلاح من اللوبي: نفس مسار المتجر (يحفظ ويبلغ الخادم ويلغي جاهزيتي) */
-function equipFromLobby(world, wid) {
-  if (!wid || wid === world?._equippedWeapon) return;
-  if (typeof window !== "undefined" && window._dkShopBuy) window._dkShopBuy("equip_" + wid);
-  else { world._equippedWeapon = wid; world.netSync?.send?.({ type: "equip_weapon", weaponId: wid }); }
-  world?.store?.set?.("equippedWeapon", world._equippedWeapon);
+/** تغيير/ترقية السلاح من مكتبة الأسلحة (التجهيز هناك يبلغ الخادم فيُحدَّث اللوبي للجميع) */
+function openWeaponsFromLobby(world) {
+  const u = uiOf(world);
+  closeFriendsSheet();
+  u?._openWeaponsLibrary?.();
 }
 
 /** نافذة الأصدقاء فوق الخريطة (زر 👥) — نفس لوحة صفحة التحالف */

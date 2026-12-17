@@ -82,7 +82,7 @@ const MONSTER_HIT_RANGE = 260;
 const MONSTER_SPAWN_GRACE_MS = 800;
 const MONSTER_DMG_MAX_ROWS = 16;
 
-function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null, allianceHelp = null, modeKills = null, mapBoss = null, mapChests = null }) {
+function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null, allianceHelp = null, modeKills = null, mapBoss = null, mapChests = null, partyCountdownMs = 3000 }) {
 
   // ⚔️ دلو ضرر لكل لاعب من إحصاءاته الموثوقة (server/logic/monsterCombat.js)
   const damageLedger = monsterCombat.createDamageLedger({
@@ -1437,23 +1437,35 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         }
       } else if (msg.type === "party_start_mode" && username) {
         // 🚀 «ابدأ معًا»: عضو في الفريق يُدخل كل أعضائه نفس النمط
-        // 🏕️ يبدأ حين يكون الكل «جاهز» والنمط مختارًا (server/logic/partyLobby.js)
+        // 🏕️ القائد (صانع الغرفة) يبدأ حين يكون الكل «جاهز» والنمط مختارًا، ثم عدّ تنازلي 3..1
+        // يراه الجميع؛ إن ألغى أحد جاهزيته أو غادر أثناء العدّ يُلغى البدء (server/logic/partyLobby.js)
         const c = worldClients.get(username);
         const reqMode = String(msg.mode || "");
         if (!c?.partyCode) return;
-        const members = partyMembers(worldClients, c.partyCode);
-        const chk = partyLobby.canStart(c.partyCode, members, reqMode);
+        const code = c.partyCode;
+        if (!partyLobby.isLeader(code, username)) {
+          sendTo(username, { type: "party_start_failed", reason: "القائد وحده يبدأ المعركة" });
+          return;
+        }
+        const chk = partyLobby.canStart(code, partyMembers(worldClients, code), reqMode);
         if (!chk.ok || !PARTY_START_MODES.has(chk.mode)) {
           sendTo(username, { type: "party_start_failed", reason: chk.reason || "لا يمكن البدء الآن" });
           return;
         }
-        const mode = chk.mode;
-        const t = Date.now();
-        if (c._partyStartAt && t - c._partyStartAt < 5000) return;
-        c._partyStartAt = t;
-        partyLobby.started(c.partyCode);
-        for (const m of members) sendTo(m, { type: "party_mode_start", mode, by: username });
-        sendPartyState(c.partyCode);
+        const token = partyLobby.beginCountdown(code, partyCountdownMs);
+        if (!token) return; // عدّ جارٍ
+        sendPartyState(code);
+        const fire = () => {
+          if (!partyLobby.countdownToken(code, token)) return; // أُلغي
+          const members = partyMembers(worldClients, code);
+          const again = partyLobby.canStart(code, members, chk.mode);
+          partyLobby.endCountdown(code);
+          if (!again.ok) { sendPartyState(code); return; }
+          partyLobby.started(code);
+          for (const m of members) sendTo(m, { type: "party_mode_start", mode: again.mode, by: username });
+          sendPartyState(code);
+        };
+        if (partyCountdownMs > 0) setTimeout(fire, partyCountdownMs); else fire();
       } else if (msg.type === "party_ready" && username) {
         const c = worldClients.get(username);
         if (!c?.partyCode) return;
