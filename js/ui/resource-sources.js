@@ -39,7 +39,7 @@ export const RESOURCE_SOURCES = {
     { dest: "map", text: "اصطد الوحوش في الخريطة المفتوحة" },
     { dest: "territories", text: "اجمع دخل مباني قريتك وارفعها" },
     { dest: "invest", text: "استثمر مالك ليعود بربح" },
-    { dest: "market", text: "حوّل ذهبك إلى نقد في السوق (1 ذهب = 4 نقد)" },
+    { dest: "market", text: "حوّل ذهبك إلى نقد في السوق" },
   ],
   gold: [
     { dest: "extraction", text: "سلّم الذهب في نمط الاستخراج (الأسرع)" },
