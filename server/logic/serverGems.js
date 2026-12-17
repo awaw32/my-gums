@@ -1,6 +1,7 @@
 "use strict";
 
 const { rollAndGrant } = require("./itemDrops");
+const { grantModeMaterials } = require("./monsterMaterials");
 
 /**
  * 💎 الجواهر ملك الخادم: كل ما كان العميل يمنحه محليًا صار يُمنح هنا.
@@ -114,10 +115,13 @@ function createModeKills({ memStore, markDirty = () => {}, rand = Math.random, n
     if (gems) pData.gems = (Number(pData.gems) || 0) + gems;
     if (scrolls) pData.scrolls = (Number(pData.scrolls) || 0) + scrolls;
     const items = rollAndGrant(pData, accepted, rand);
+    // 🔨📜 مواد البناء من قتلى النمط (سقف يومي خاص بالأنماط)
+    const mat = grantModeMaterials(pData, accepted, { rand, now: t });
+    const allScrolls = scrolls + mat.scrolls;
     addServerKills(pData, accepted, t);
     memStore.set(username, pData);
     markDirty(username);
-    return { ok: true, accepted, total: run.kills, granted: gems || scrolls || items ? { gems, scrolls, ...(items ? { items } : {}) } : null };
+    return { ok: true, accepted, total: run.kills, granted: gems || allScrolls || mat.hammers || items ? { gems, scrolls: allScrolls, ...(mat.hammers ? { hammers: mat.hammers } : {}), ...(items ? { items } : {}) } : null };
   }
 
   /** قتلى نمط اليوم كما عدّها الخادم (لتحديات القتل) */

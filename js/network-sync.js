@@ -586,9 +586,15 @@ export class NetworkSync {
           // 📜💎 مخطوطات وجواهر الوحش/الزعيم — يحسمها الخادم (computeMonsterReward)
           if (loot.gems > 0) w.economy.addRaw('gems', loot.gems);
           if (loot.scrolls > 0) w.economy.addRaw('scrolls', loot.scrolls);
+          // 🔨 مطارق البناء من الوحش (server/logic/monsterMaterials.js)
+          if (loot.hammers > 0) w.economy.addRaw('hammers', loot.hammers);
           if (loot.items && typeof window !== "undefined") window._applyServerItems?.(loot.items);
-          if ((loot.gems > 0 || loot.scrolls > 0) && !msg.bossLoot && w.store) {
-            w.store.set('notification', { text: `🎁 ${loot.gems > 0 ? `+${loot.gems} 💎 ` : ''}${loot.scrolls > 0 ? `+${loot.scrolls} 📜` : ''}`.trim(), t: Date.now() });
+          if ((loot.scrolls > 0 || loot.hammers > 0) && mon) {
+            const mat = [loot.hammers > 0 ? `+${loot.hammers} 🔨` : '', loot.scrolls > 0 ? `+${loot.scrolls} 📜` : ''].filter(Boolean).join(' ');
+            w.worldFx?.push({ x: mon.x, y: mon.y - 34, text: mat, color: '#ffcf6b', life: 1.6, maxLife: 1.6 });
+          }
+          if (loot.gems > 0 && !msg.bossLoot && w.store) {
+            w.store.set('notification', { text: `🎁 +${loot.gems} 💎`, t: Date.now() });
           }
           if (w.createDrop && mon) w.createDrop(mon.x, mon.y, loot.cash, loot.gold);
           if (msg.bossLoot) {
