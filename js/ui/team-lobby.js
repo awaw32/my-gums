@@ -34,7 +34,7 @@ export function shortName(name, max = NAME_MAX) {
 }
 
 /** سلاح العضو: لي من حالتي المحلية، وللآخرين من party_state.looks */
-function weaponOf(world, name) {
+export function weaponOf(world, name) {
   if (name === world?.username) return WEAPON_LOOKS[world?._equippedWeapon] ? world._equippedWeapon : "";
   const w = world?.partyLooks?.[name]?.w;
   return WEAPON_LOOKS[w] ? w : "";
@@ -70,7 +70,7 @@ export function currentStep(world) {
 
 const modeOf = (m) => PARTY_MODES.find((x) => x.mode === m);
 
-function seatHtml(world, name, st) {
+export function seatHtml(world, name, st, { w: cw = 132, h: ch = 168 } = {}) {
   const me = world?.username;
   const w = weaponOf(world, name);
   const look = weaponLook(w);
@@ -82,7 +82,7 @@ function seatHtml(world, name, st) {
   const shown = name === me ? "أنت" : name;
   return `<div class="lb-seat${name === me ? " me" : ""}${ready ? " ready" : ""}${leader ? " leader" : ""}" data-voice-name="${esc(name)}" data-in-roster="${roster.has(name) ? 1 : 0}" style="--wc:${look.color}">
     <span class="lb-badges">${leader ? `<span class="lb-crown" title="القائد (صانع الغرفة)">👑</span>` : ""}<span class="lb-vc" aria-hidden="true">🎧</span></span>
-    <canvas class="lb-hero" width="132" height="168" data-hero="${hero.hero}" data-weapon="${hero.weapon}" data-fx="${hero.fx}" data-stars="${stars}" aria-hidden="true"></canvas>
+    <canvas class="lb-hero" width="${cw}" height="${ch}" data-hero="${hero.hero}" data-weapon="${hero.weapon}" data-fx="${hero.fx}" data-stars="${stars}" aria-hidden="true"></canvas>
     <span class="lb-plat" aria-hidden="true"></span>
     <span class="lb-name" data-no-tr title="${esc(name)}">${esc(shortName(shown))}</span>
     <span class="lb-cls">${look.cls}${stars ? ` <b class="lb-st">${"★".repeat(stars)}</b>` : ""}</span>
@@ -277,7 +277,7 @@ export function animateLobbyHeroes(doc = document) {
       if (!ctx) continue;
       const seat = cv.closest(".lb-seat");
       const speaking = seat?.classList.contains("is-speaking");
-      const counting = !!seat?.closest(".lb-stage.counting");
+      const counting = !!seat?.closest(".counting");
       // العدّ = وضعية الحراسة · يتكلم = «إلقاء» · الجاهز يرفع سلاحه أحيانًا · وإلا وقوف يتنفّس
       const frame = counting ? 11
         : speaking ? (Math.floor(t / 250) % 2 ? 14 : 0)

@@ -1401,6 +1401,8 @@ export class GameUI {
         // (كان الضغط على «الترقية» داخل شجرة المعرفة يُبقي اللاعب فيها)
         if (screen === "promotion") this._promoSubPage = null;
         if (screen) this.showScreen(screen);
+        // ⚔️ «الحرب» يفتح لوبي الحرب صفحة كاملة (js/ui/war-lobby.js)؛ «📋» فيه يعرض صفحة التفاصيل تحته
+        if (screen === "war") import("./war-lobby.js").then((m) => m.openWarLobby(this)).catch(() => {});
       });
     });
   }

@@ -24,7 +24,7 @@ const initial = (n) => [...String(n || "?").trim()].slice(0, 2).join("") || "?";
 /** يحدد السياق من الصفحة: لوحة فريق ظاهرة ← lobby، أزرار الخريطة ← game، غير ذلك hidden */
 export function detectVoiceContext(doc = document) {
   const visible = (el) => !!el && el.isConnected && el.getClientRects().length > 0;
-  for (const el of doc.querySelectorAll(".so-voice")) if (visible(el)) return "lobby";
+  for (const el of doc.querySelectorAll(".so-voice, .wl-voice")) if (visible(el)) return "lobby";
   const wb = doc.getElementById("world-buttons");
   if (wb && !wb.classList.contains("hidden") && visible(doc.getElementById("voice-dock"))) return "game";
   return "hidden";
