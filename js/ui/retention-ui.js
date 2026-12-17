@@ -297,7 +297,7 @@ export class RetentionUI {
       <div class="rt-villages">${d.villages.map(v => `
         <div class="rt-village${v.holder && v.holder.allianceId === my.allianceId ? " mine" : ""}">
           <div class="rt-v-head"><span class="rt-v-ic">${v.icon}</span><b>${escapeHtml(v.name)}</b><span class="rt-v-how">${escapeHtml(v.how)}</span></div>
-          <div class="rt-v-holder">${v.holder ? `🚩 ${escapeHtml(v.holder.name)} · ${fmt(v.holder.points)}` : `لا أحد يحكمها بعد (${d.minToHold} نقطة للحكم)`}</div>
+          <div class="rt-v-holder">${v.holder ? `🚩 ${escapeHtml(v.holder.name)} · ${fmt(v.holder.points)}` : `<span class="rt-v-free">بلا حاكم</span><small class="rt-v-need">${d.minToHold} نقطة للحكم</small>`}</div>
           ${my.allianceId ? `<div class="rt-v-mine">نقاط قبيلتك: <b>${fmt(v.mine)}</b></div>` : ""}
         </div>`).join("")}
       </div>
