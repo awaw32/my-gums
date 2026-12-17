@@ -16,6 +16,7 @@ import { PARTY_MODES } from "../world-social.js";
 import { weaponLook } from "../combat/hero-weapon-look.js";
 import { weaponArtSVG } from "../combat/weapon-art.js";
 import { lobbyState, seatHtml, weaponOf, starsOf, shortName, animateLobbyHeroes, LOBBY_SEATS } from "./team-lobby.js";
+import { lastSeen, relationButton } from "./social-ui.js";
 
 /** أنماط الحرب: كلها متاحة وحدك، والفريق يلعب ما في PARTY_MODES فقط */
 export const WAR_LOBBY_MODES = [
@@ -76,9 +77,59 @@ function voiceState() {
 function voiceHtml(world) {
   if (!world?.partyCode) return "";
   const v = voiceState();
-  return `<div class="wl-voice" role="group" aria-label="صوت الفريق">
-    <button type="button" class="wl-vbtn${v.active ? " on" : ""}" data-act="wl-listen" aria-pressed="${v.active}" title="${v.active ? "اخرج من صوت الفريق" : "استمع لفريقك"}"><span aria-hidden="true">${v.active ? "🎧" : "🔇"}</span><small>${v.active ? "تسمع" : "الصوت"}</small></button>
-    <button type="button" class="wl-vbtn wl-mic${v.open ? " live" : ""}" data-act="wl-mic" aria-pressed="${v.open}" title="${v.open ? "أغلق المايك" : "افتح المايك"}"><span aria-hidden="true">${v.open ? "🎙️" : "🎤"}</span><small>${v.open ? "مفتوح" : "مغلق"}</small></button>
+  return `<button type="button" class="wl-vbtn${v.active ? " on" : ""}" data-act="wl-listen" aria-pressed="${v.active}" title="${v.active ? "اخرج من صوت الفريق" : "استمع لفريقك"}"><span aria-hidden="true">${v.active ? "🎧" : "🔇"}</span><small>${v.active ? "تسمع" : "الصوت"}</small></button>
+    <button type="button" class="wl-vbtn wl-mic${v.open ? " live" : ""}" data-act="wl-mic" aria-pressed="${v.open}" title="${v.open ? "أغلق المايك" : "افتح المايك"}"><span aria-hidden="true">${v.open ? "🎙️" : "🎤"}</span><small>${v.open ? "مفتوح" : "مغلق"}</small></button>`;
+}
+
+/** عمود الأدوات يسار الساحة: الصوت (في الفريق فقط) ثم زر الأصدقاء المنسدل */
+function toolsHtml(world, drop) {
+  const friends = world?._friends?.friends || [];
+  const online = friends.filter((p) => p.online).length;
+  return `<div class="wl-voice" role="group" aria-label="الصوت والأصدقاء">
+    ${voiceHtml(world)}
+    <button type="button" class="wl-fbtn${drop ? " on" : ""}" data-act="wl-fdrop" aria-expanded="${drop}" aria-label="الأصدقاء">
+      <span class="wl-fico" aria-hidden="true">👥</span>${online ? `<b class="wl-fbadge">${online}</b>` : ""}<small>الأصدقاء</small></button>
+  </div>`;
+}
+
+/**
+ * 👥 قائمة الأصدقاء المنسدلة (مثل لوبيات ألعاب التصويب): بحث/إضافة في الأعلى،
+ * المتصلون مع زر «ادعُ»، ثم غير المتصلين. بلا صفحة جانبية.
+ */
+export function friendsDropHtml(world, q = "") {
+  const connected = !!world?.netSync?.isConnected;
+  const friends = [...(world?._friends?.friends || [])];
+  const party = new Set(world?.partyMembers || []);
+  const st = world?.partyCode ? lobbyState(world) : null;
+  const room = !st || (world.partyMembers || []).length < LOBBY_SEATS;
+  const on = friends.filter((p) => p.online).sort((a, b) => (b.level || 0) - (a.level || 0));
+  const off = friends.filter((p) => !p.online).sort((a, b) => (b.lastActive || 0) - (a.lastActive || 0));
+  const row = (p) => {
+    const n = esc(p.username);
+    const act = party.has(p.username) ? `<span class="wl-ftag">معك</span>`
+      : p.online ? `<button type="button" class="wl-finv" data-act="wl-finvite" data-name="${n}" ${connected && room ? "" : "disabled"}>ادعُ</button>` : "";
+    return `<div class="wl-frow${p.online ? " is-on" : ""}">
+      <span class="wl-fdot" aria-hidden="true"></span>
+      <span class="wl-fwho"><b data-no-tr>${n}</b><small>${p.online ? "متصل" : esc(lastSeen(p.lastActive))} · Lv ${Number(p.level) || 1}</small></span>
+      ${act}</div>`;
+  };
+  const res = world?.store?.get?.("playerSearch");
+  const query = q.trim();
+  const found = query && res && res.q === query
+    ? (res.list.length ? res.list.map((p) => `<div class="wl-frow"><span class="wl-fwho"><b data-no-tr>${esc(p.username)}</b><small>Lv ${Number(p.level) || 1}</small></span>${relationButton(p).replace(/data-act="(add|accept|cancel)"/, 'data-act="wl-f$1"')}</div>`).join("")
+      : `<div class="wl-fempty">لا يوجد لاعب بهذا الرقم أو الاسم</div>`)
+    : "";
+  return `<div class="wl-fdrop" role="dialog" aria-label="الأصدقاء">
+    <form class="wl-fsearch" data-act="wl-fsearch">
+      <input class="wl-fsearch-input" type="search" inputmode="search" maxlength="30" autocomplete="off" placeholder="أضف صديقًا: رقمه أو اسمه" value="${esc(q)}">
+      <button type="submit" class="wl-finv" ${connected ? "" : "disabled"}>بحث</button>
+    </form>
+    ${found ? `<div class="wl-flist">${found}</div>` : ""}
+    <div class="wl-fhead">متصلون <b>${on.length}</b></div>
+    <div class="wl-flist">${on.length ? on.map(row).join("") : `<div class="wl-fempty">لا أحد من أصدقائك متصل الآن</div>`}</div>
+    ${off.length ? `<div class="wl-fhead">غير متصلين <b>${off.length}</b></div><div class="wl-flist off">${off.map(row).join("")}</div>` : ""}
+    ${friends.length ? "" : `<div class="wl-fempty">لا أصدقاء بعد: ابحث برقم صديقك وأضفه</div>`}
+    <button type="button" class="wl-fall" data-act="wl-friends">كل الأصدقاء والدعوات</button>
   </div>`;
 }
 
@@ -119,7 +170,7 @@ function barHtml(world, connected) {
 }
 
 /** محتوى الصفحة كاملة (بلا الغلاف) */
-export function warLobbyHtml(world, connected, page = 0) {
+export function warLobbyHtml(world, connected, page = 0, drop = false, q = "") {
   const team = isTeam(world);
   const st = lobbyState(world);
   const title = team ? (st.leader === world?.username ? "👑 أنت القائد" : `👑 ${esc(shortName(st.leader, 12))}`) : "⚔️ ساحة الحرب";
@@ -132,7 +183,8 @@ export function warLobbyHtml(world, connected, page = 0) {
       </div>
     </div>
     ${stageHtml(world, page)}
-    ${voiceHtml(world)}
+    ${toolsHtml(world, drop)}
+    ${drop ? friendsDropHtml(world, q) : ""}
     ${barHtml(world, connected)}`;
 }
 
@@ -150,7 +202,7 @@ function modesSheetHtml(world) {
     </div></div>`;
 }
 
-const STORE_KEYS = ["partyCode", "partyMembers", "partyLooks", "partyLobby", "equippedWeapon", "voiceUI", "voiceRoster", "friends"];
+const STORE_KEYS = ["partyCode", "partyMembers", "partyLooks", "partyLobby", "equippedWeapon", "voiceUI", "voiceRoster", "friends", "playerSearch"];
 
 /** يفتح لوبي الحرب صفحة كاملة */
 export function openWarLobby(ui) {
@@ -164,10 +216,24 @@ export function openWarLobby(ui) {
   document.body.appendChild(root);
   let page = 0;
   let sheet = false;
+  let drop = false;
+  let q = "";
+  let searchT = null;
   const connected = () => !!world?.netSync?.isConnected;
   const paint = () => {
     if (!root.isConnected) return;
-    root.innerHTML = warLobbyHtml(world, connected(), page) + (sheet ? modesSheetHtml(world) : "");
+    // إعادة الرسم لا تُضيّع ما يُكتب في بحث الأصدقاء
+    const typing = document.activeElement?.classList?.contains("wl-fsearch-input") && root.contains(document.activeElement);
+    const caret = typing ? document.activeElement.selectionStart : null;
+    const scroll = root.querySelector(".wl-fdrop")?.scrollTop || 0;
+    root.innerHTML = warLobbyHtml(world, connected(), page, drop, q) + (sheet ? modesSheetHtml(world) : "");
+    const fd = root.querySelector(".wl-fdrop");
+    if (fd) fd.scrollTop = scroll;
+    if (typing) {
+      const inp = root.querySelector(".wl-fsearch-input");
+      inp?.focus();
+      if (inp && caret !== null) inp.setSelectionRange(caret, caret);
+    }
     animateLobbyHeroes();
   };
   root._wlPaint = paint;
@@ -183,14 +249,35 @@ export function openWarLobby(ui) {
   world?.requestPartyState?.();
   world?.requestFriends?.();
 
+  const runSearch = () => world?.searchPlayers?.(q);
+  root.addEventListener("input", (e) => {
+    if (!e.target.classList?.contains("wl-fsearch-input")) return;
+    q = e.target.value;
+    clearTimeout(searchT);
+    if (!q.trim()) { world?.searchPlayers?.(""); return; }
+    searchT = setTimeout(runSearch, 350);
+  });
+  root.addEventListener("submit", (e) => {
+    if (e.target.dataset?.act !== "wl-fsearch") return;
+    e.preventDefault();
+    clearTimeout(searchT);
+    runSearch();
+  });
   root.addEventListener("click", (e) => {
+    // لمسة خارج القائمة المنسدلة تغلقها
+    if (drop && !e.target.closest(".wl-fdrop, [data-act=\"wl-fdrop\"]")) { drop = false; paint(); if (!e.target.closest("[data-act]")) return; }
     const b = e.target.closest("[data-act]");
-    if (!b || b.disabled) return;
+    if (!b || b.disabled || b.tagName === "FORM") return;
     const st = lobbyState(world);
     switch (b.dataset.act) {
       case "wl-back": closeWarLobby(); ui?.showScreen?.("territories"); break;
       case "wl-details": closeWarLobby(); break; // تبقى صفحة الحرب القديمة بتفاصيلها تحته
-      case "wl-friends": case "wl-invite": openFriends(world); break;
+      case "wl-friends": drop = false; openFriends(world); break;
+      case "wl-invite": case "wl-fdrop": drop = !drop || b.dataset.act === "wl-invite"; if (drop) world?.requestFriends?.(); paint(); break;
+      case "wl-finvite": world?.inviteToParty?.(b.dataset.name); b.disabled = true; b.textContent = "✓ أُرسلت"; break;
+      case "wl-fadd": world?.friendAction?.("friend_request", b.dataset.name); b.disabled = true; break;
+      case "wl-faccept": world?.friendAction?.("friend_accept", b.dataset.name); b.disabled = true; break;
+      case "wl-fcancel": world?.friendAction?.("friend_cancel", b.dataset.name); b.disabled = true; break;
       case "wl-page": page++; paint(); break;
       case "wl-modes": sheet = true; paint(); break;
       case "wl-sheet-close": sheet = false; paint(); break;

@@ -933,11 +933,12 @@ body:has(#party-overlay) .notification-container, body:has(#war-lobby) .notifica
    2) نص «ابدأ المعركة» داخل الزر دائمًا: الصورة خلفية ممدودة على الزر كله بدل border-image
       الذي كان يترك للنص شريطًا ضيقًا فيسقط النص تحت الزر على الشاشات الضيقة.
    3) .wl-hint و.wl-title أسماء مشتركة مع مكتبة الأسلحة: نلغي ما يتسرب منها (تباعد الحروف يقطّع العربية). */
-.wl-stage.n1 .lb-seat:not(.wl-add) { width: min(56vw, 240px); }
-.wl-stage.n2 .lb-seat:not(.wl-add) { width: min(38vw, 200px); }
-.wl-stage .lb-seat:not(.wl-add) .lb-hero { width: 60%; margin-inline: auto; }
-.wl-stage.n3 .lb-seat:not(.wl-add) .lb-hero, .wl-stage.n4 .lb-seat:not(.wl-add) .lb-hero { width: 72%; }
-.wl-stage .lb-seat:not(.wl-add) .lb-plat { margin-top: -22%; }
+.wl-stage.n1 .lb-seat:not(.wl-add) { width: min(60vw, 34vh, 250px); }
+.wl-stage.n2 .lb-seat:not(.wl-add) { width: min(42vw, 26vh, 210px); }
+.wl-stage.n3 .lb-seat:not(.wl-add), .wl-stage.n4 .lb-seat:not(.wl-add) { width: min(25vw, 18vh, 150px); }
+/* البطل كبير والقاعدة أصغر منه، بنسبة ثابتة من عرض المقعد فتتناسق على كل الشاشات */
+.wl-stage .lb-seat:not(.wl-add) .lb-hero { width: 86%; margin-inline: auto; }
+.wl-stage .lb-seat:not(.wl-add) .lb-plat { width: 66%; margin-inline: auto; margin-top: -24%; }
 .wl-hint, .wl-title { letter-spacing: 0; text-shadow: none; }
 .wl-hint { margin: 6px 0 8px; font-size: 0.78rem; }
 .wl-bar { align-items: center; }
@@ -1041,4 +1042,49 @@ body:has(#party-overlay) .notification-container, body:has(#war-lobby) .notifica
 #party-overlay .so-pmsg { color: var(--dk-sand); }
 #party-overlay .so-pmsg b { color: #a8650a; }
 #party-overlay .so-pmsg.me b { color: #1f7a45; }
-.wl-stage.n2 .lb-seat:not(.wl-add) .lb-hero { width: 66%; }
+.wl-stage .wl-add .lb-plat { width: 66%; margin-inline: auto; }
+
+/* 👥 زر الأصدقاء تحت المايك + القائمة المنسدلة (بلا صفحة جانبية) */
+.wl-fbtn {
+  position: relative; width: 58px; height: 58px; padding: 0; border-radius: 16px; cursor: pointer;
+  display: grid; place-items: center; background: rgba(255, 255, 255, 0.92); border: 2px solid #e3b45a;
+  box-shadow: 0 3px 8px rgba(90, 50, 0, 0.25); font-family: "Cairo", sans-serif;
+}
+.wl-fbtn.on { background: #fff4d6; border-color: #e0a526; }
+.wl-fico { font-size: 1.5rem; line-height: 1; }
+.wl-fbtn small { position: absolute; bottom: -15px; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 800 0.6rem "Cairo", sans-serif; color: #4a2c0e; text-shadow: 0 1px 0 #fff, 0 0 3px #fff; }
+.wl-fbadge { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; font: 900 0.68rem/1 "Cairo", sans-serif; color: #fff; background: #2e9e5b; border: 2px solid #fff; }
+
+.wl-fdrop {
+  position: absolute; z-index: 4; left: 80px; top: calc(env(safe-area-inset-top, 0px) + 66px);
+  width: min(74vw, 320px); max-height: min(62vh, 520px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 10px; border-radius: 18px; background: #fbf7ef; color: #3b2a17; direction: rtl;
+  box-shadow: 0 14px 40px rgba(60, 35, 5, 0.35); border: 1px solid #efe4cf; animation: fadeIn 0.15s ease;
+  font-family: "Cairo", sans-serif;
+}
+.wl-fsearch { display: flex; gap: 6px; margin-bottom: 8px; }
+.wl-fsearch-input {
+  flex: 1; min-width: 0; height: 38px; padding: 0 12px; border-radius: 999px; box-sizing: border-box;
+  border: 1px solid #e3d3b1; background: #fff; color: #3b2a17; font: 700 0.8rem "Cairo", sans-serif;
+}
+.wl-fsearch-input:focus { outline: none; border-color: #e0a526; }
+.wl-fhead { display: flex; justify-content: space-between; margin: 8px 4px 4px; font: 900 0.74rem "Cairo", sans-serif; color: #8a7559; }
+.wl-fhead b { font-weight: 900; }
+.wl-flist { overflow: hidden; border-radius: 14px; background: #fff; border: 1px solid #efe4cf; }
+.wl-flist.off .wl-frow { opacity: 0.7; }
+.wl-frow { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 10px; }
+.wl-frow + .wl-frow { border-top: 1px solid #efe4cf; }
+.wl-fdot { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: #c9bba3; }
+.wl-frow.is-on .wl-fdot { background: #2e9e5b; box-shadow: 0 0 0 3px rgba(46, 158, 91, 0.18); }
+.wl-fwho { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.wl-fwho b { font-size: 0.86rem; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wl-fwho small { font-size: 0.66rem; font-weight: 700; color: #8a7559; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wl-finv, .wl-fdrop .so-btn {
+  flex: 0 0 auto; min-height: 0; height: 32px; padding: 0 14px; border-radius: 999px; cursor: pointer;
+  border: 0; background: #e0a526; color: #3a2306; font: 900 0.74rem "Cairo", sans-serif; box-shadow: none; white-space: nowrap;
+}
+.wl-finv:disabled, .wl-fdrop .so-btn:disabled { opacity: 0.5; cursor: default; }
+.wl-fdrop .so-btn-ghost { background: #f3ecdf; color: #8a7559; }
+.wl-fdrop .so-tag, .wl-ftag { padding: 3px 10px; border-radius: 999px; background: #e6f6ec; color: #1f7a45; font: 800 0.7rem "Cairo", sans-serif; border: 0; }
+.wl-fempty { padding: 12px; text-align: center; font-size: 0.76rem; font-weight: 700; color: #8a7559; }
+.wl-fall { width: 100%; margin-top: 10px; height: 38px; border-radius: 12px; cursor: pointer; border: 1px solid #e3d3b1; background: #fff; color: #5a4226; font: 800 0.78rem "Cairo", sans-serif; }

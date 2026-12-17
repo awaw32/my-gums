@@ -26,7 +26,7 @@ export function hexAvatar(p, { gold = false } = {}) {
   return `<span class="rk-hex so-hex${gold ? "" : " is-iron"}">${avatarMarkup(p, { cls: "rk-av" })}<img class="rk-frame" src="${gold ? FRAME_GOLD : FRAME_IRON}" alt=""></span>`;
 }
 
-function lastSeen(ts) {
+export function lastSeen(ts) {
   if (!ts) return "غير متصل";
   const mins = Math.max(0, Math.floor((Date.now() - ts) / 60000));
   if (mins < 60) return `آخر ظهور قبل ${Math.max(1, mins)} د`;
@@ -118,13 +118,10 @@ function friendsPanelHtml(world, st) {
   const data = world?._friends || { friends: [], incoming: [], outgoing: [], max: 100 };
   const me = world?.username || "";
   const pid = world?.myPid || 0;
-  // 👥 لوبي الفريق أولًا حين يكون لك فريق أو تبحث عن واحد: هو ما جئت من أجله
-  const lobbyFirst = !!(world?.partyCode || world?._quickMatch);
-  const team = teamHtml(world, st, connected);
+  // الترتيب الذي طلبه صاحب المشروع: رقمك ← أصدقاؤك (والبحث) ← فريقك ← رابط الدعوة آخر شيء
   return `
     <div class="so-panel">
       ${connected ? "" : `<div class="so-warn">⚠️ لا يوجد اتصال بالخادم الآن. القوائم تظهر عند عودة الاتصال.</div>`}
-      ${lobbyFirst ? team : ""}
       <section class="so-idcard">
         ${hexAvatar({ username: me, ...myAvatarPrefs() }, { gold: true })}
         <div class="so-id-who">
@@ -138,8 +135,6 @@ function friendsPanelHtml(world, st) {
         </div>
       </section>
 
-      ${pid ? inviteBoxHtml() : ""}
-
       ${data.incoming.length ? `
       <section class="so-box so-box-hot">
         <div class="so-head"><span class="so-title">طلبات الصداقة</span><span class="so-count">${data.incoming.length}</span></div>
@@ -148,23 +143,17 @@ function friendsPanelHtml(world, st) {
           <button type="button" class="so-btn so-btn-ghost" data-act="decline" data-name="${esc(p.username)}">✕</button>`)).join("")}</div>
       </section>` : ""}
 
-      <section class="so-box">
-        <div class="so-head"><span class="so-title">ابحث عن لاعب</span></div>
-        <form class="so-search" data-act="search">
-          <input class="so-search-input" type="search" inputmode="search" maxlength="30" autocomplete="off"
-            placeholder="رقم الهوية أو الاسم" value="${esc(st.q)}">
-          <button type="submit" class="so-btn so-btn-gold" ${connected ? "" : "disabled"}>بحث</button>
-        </form>
-        ${searchResultsHtml(world, st)}
-      </section>
-
-      ${lobbyFirst ? "" : team}
-
-      <section class="so-box">
+      <section class="so-box so-friends">
         <div class="so-head">
           <span class="so-title">أصدقائي</span>
           <span class="so-count">${data.friends.length}/${data.max || 100}</span>
         </div>
+        <form class="so-search" data-act="search">
+          <input class="so-search-input" type="search" inputmode="search" maxlength="30" autocomplete="off"
+            placeholder="ابحث أو أضف صديقًا برقمه أو اسمه" value="${esc(st.q)}">
+          <button type="submit" class="so-btn so-btn-gold" ${connected ? "" : "disabled"}>بحث</button>
+        </form>
+        ${searchResultsHtml(world, st)}
         ${giftLine(world)}
         <div class="so-list">${data.friends.length
           ? data.friends.map((p) => rowHtml(p, friendActions(world, p, connected))).join("")
@@ -177,6 +166,10 @@ function friendsPanelHtml(world, st) {
         <div class="so-list">${data.outgoing.map((p) => rowHtml(p, `
           <button type="button" class="so-btn so-btn-ghost" data-act="cancel" data-name="${esc(p.username)}">إلغاء</button>`)).join("")}</div>
       </section>` : ""}
+
+      ${teamHtml(world, st, connected)}
+
+      ${pid ? inviteBoxHtml() : ""}
     </div>`;
 }
 
