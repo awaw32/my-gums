@@ -18,9 +18,24 @@ const MAX_ROWS = 16;
 
 // ───────────────────────────── ⚔️ الضرر ─────────────────────────────
 
-/** وحش يحسم الخادم صحته (وحش العالم المفتوح وأنت متصل) */
+/**
+ * وحش يحسم الخادم صحته وأنت متصل: وحش العالم المفتوح، أو وحش نسخة النمط
+ * المشتركة التي أنت فيها الآن (server/logic/modeMonsters.js).
+ */
 export function isServerMonster(w, m) {
-  return !!(m && m._srv && !m._local && !w._activeMode && w.netSync?.isConnected);
+  if (!m || !m._srv || m._local || !w.netSync?.isConnected) return false;
+  return m._inst ? w._monInst === m._inst : !w._activeMode;
+}
+
+/** نوع رسائل الضرر/القتل حسب مصدر الوحوش الحالي */
+function dmgType(w) { return w._monInst ? "mode_mon_dmg" : "monster_dmg"; }
+
+/** الوحش مات عندي: آخر ضربي يذهب الآن، والخادم يحسم موته للجميع */
+export function sendMonsterKilled(w, m) {
+  if (!isServerMonster(w, m)) return false;
+  flushMonsterDamage(w, true);
+  w._sendWS?.({ type: m._inst ? "mode_mon_killed" : "monster_killed", id: m.id });
+  return true;
 }
 
 /** يضيف ضررك على وحش العالم إلى الدفعة التالية */
@@ -44,7 +59,7 @@ export function flushMonsterDamage(w, force = false, now = Date.now()) {
   }
   q.clear();
   if (!h.length) return null;
-  const msg = { type: "monster_dmg", h };
+  const msg = { type: dmgType(w), h };
   w._sendWS?.(msg);
   return msg;
 }
@@ -74,9 +89,26 @@ function hitOwn(w, m, tgt, dmg) {
   }
 }
 
-/** mon_atk: a = [[id, dmg, [أهداف], قدرة, نصف قطر]] */
-export function applyMonsterAttacks(w, a) {
-  if (!w || !Array.isArray(a) || w._activeMode) return 0;
+/**
+ * ضربة وحش في نمط حرب: بين 4% و8% من صحة قائدي (الزعيم 12%–20%) كما في الوحوش
+ * المحلية (js/world-monsters.js). الوحش مشترك وصحة كل قائد تختلف، فالحد يُطبق عند كل جوال.
+ */
+function modeHit(w, m, dmg) {
+  if (!w._activeMode) return dmg;
+  const maxHp = w.leader?.maxHp || 120;
+  const boss = !!(m.isBoss || m._hordeBoss);
+  const lo = Math.ceil(maxHp * (boss ? 0.12 : 0.04));
+  const hi = Math.ceil(maxHp * (boss ? 0.2 : 0.08));
+  return Math.max(lo, Math.min(hi, dmg));
+}
+
+/**
+ * mon_atk: a = [[id, dmg, [أهداف], قدرة, نصف قطر]]
+ * k = مفتاح نسخة النمط (mode_mon_atk)، وبدونه هجمات وحوش العالم المفتوح.
+ */
+export function applyMonsterAttacks(w, a, k = null) {
+  if (!w || !Array.isArray(a)) return 0;
+  if (k ? w._monInst !== k : (w._activeMode || w._monInst)) return 0;
   const me = w.netSync?.username;
   let mine = 0;
   for (const row of a) {
@@ -109,7 +141,10 @@ export function applyMonsterAttacks(w, a) {
       const tgt = nearestOwnTarget(w, m);
       if (!tgt) continue;
       mine++;
-      hitOwn(w, m, tgt, dmg);
+      const wasUp = (w.leader?.hp || 0) > 0;
+      hitOwn(w, m, tgt, k ? modeHit(w, m, dmg) : dmg);
+      // 👑 قاطع طريق أسقطني في المعركة الملكية
+      if (k && wasUp && w.mode === "battle_royale" && tgt === w.leader && w.leader.hp <= 0) w._eliminatePlayer?.(me, "bandit");
       kickAttack(m, tgt.x, tgt.y);
       kickHit(tgt, m.x, m.y, 0.8);
       spawnWeaponHit(w, { x: tgt.x, y: tgt.y, fromX: m.x, fromY: m.y, style: "monster", scale: Math.max(0.8, Math.min(1.6, (m.radius || 16) / 16)), bodyR: tgt.radius || 12 });

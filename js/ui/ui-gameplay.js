@@ -1062,6 +1062,12 @@ GameUI.prototype.enterAdventure = function() {
     // ⚔️ العالم المفتوح مشترك: المس لاعبًا لتهاجمه أو تضيفه لفريقك أو تراسله.
     // الهجوم ممنوع داخل الواحة وعلى المحميّين (_pvpBlockReason والخادم يتحققان)
     this.world._pvpDisabled = false;
+    // 📖 الخروج من معركة القصة: وحوشها الخاصة لا تبقى في العالم المشترك (يراها صاحبها
+    // وحده)، ووحوش العالم تُطلب من الخادم فورًا
+    if (this.world._campaignMode) {
+      this.world.monsters = (this.world.monsters || []).filter((m) => !m._local);
+      this.world.netSync?._requestMonsterRoster?.();
+    }
     this.world._campaignMode = false;
     this.world.enterWorldMap();
   }

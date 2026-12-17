@@ -3,17 +3,17 @@
  *  🌊🤝 الحشد التعاوني — جهة العميل (الخادم: server/logic/coopHorde.js)
  * =============================================================================
  *  حين يدخل لاعبان أو أكثر من الحزب نفسه نمط الحشد، يصبح رقم الموجة وتقدّمها
- *  وصحة الزعيم بيد الخادم. كل عضو يُطلق حصته من الوحوش قربه ويُبلغ عن قتلاه،
- *  ويرسل ضربه على الزعيم المشترك. من يسقط يبقى متفرجًا حتى الموجة التالية.
+ *  بيد الخادم، ووحوش الموجة وزعيمها وحوش مشتركة على الخادم
+ *  (server/logic/modeMonsters.js): كل الفريق يرى الوحوش نفسها في المكان نفسه
+ *  بالصحة نفسها، والقتل يُحسب حيث يموت الوحش. من يسقط يبقى متفرجًا حتى الموجة التالية.
  *
  *  الدوال هنا تعمل على كائن HordeMode (mode) حتى يبقى horde-mode.js مقروءًا.
  * =============================================================================
  */
 
 import { showModeBanner } from "../ui/mode-hud.js";
+import { releaseModeMonsters } from "../monster-sync.js";
 
-const KILL_FLUSH_SEC = 0.5;
-const BOSS_FLUSH_SEC = 0.25;
 export const COOP_REVIVE_HP_RATIO = 0.5;
 
 /** يُستدعى من init(): يطلب الانضمام لغرفة الحزب إن كان اللاعب في حزب */
@@ -21,10 +21,6 @@ export function requestCoopJoin(mode) {
   const w = mode.world;
   mode._coop = null;
   mode._coopDown = false;
-  mode._coopPendingKills = 0;
-  mode._coopKillT = 0;
-  mode._coopBossT = 0;
-  mode._coopBossSeen = 0;
   if (w.partyCode) w._sendWS?.({ type: "coop_horde_join" });
 }
 
@@ -46,17 +42,17 @@ export function onCoopState(mode, state) {
   const prevWave = mode._coop?.wave ?? 0;
   mode._coop = state;
   syncMates(mode, state);
-  if (!isCoop(mode)) return; // وحدك في الغرفة: الحشد الفردي كما هو
   const w = mode.world;
+  if (!isCoop(mode)) {
+    // وحدك في الغرفة (غادر رفاقك): الحشد الفردي يكمل بما بقي من وحوش على جوالك
+    if (wasCoop) releaseModeMonsters(w);
+    return;
+  }
 
   if (!wasCoop) {
     showModeBanner("🤝 حشد تعاوني!", `${state.members.length} لاعبين · موجة الفريق ${state.wave}`, "green", 2600);
-  }
-
-  // موجة جديدة من الخادم: نُطلق حصتنا ونعيد الساقط بنصف صحته
-  if (!wasCoop) {
-    // بداية الفريق: وحوش الجولة الفردية تُزال والجميع يبدأ من موجة الغرفة
-    w.monsters = w.monsters.filter((m) => !m._hordeMode);
+    // بداية الفريق: وحوش الجولة الفردية تُزال، ووحوش الفريق تصل من الخادم
+    w.monsters = w.monsters.filter((m) => !m._hordeMode || m._srv);
     mode._boss = null;
   }
   if (state.phase === "fight" && (state.wave !== prevWave || !wasCoop)) startCoopWave(mode, state);
@@ -71,20 +67,6 @@ export function onCoopState(mode, state) {
     mode._waveDelayTimer = 0;
   }
   mode._coopLastPhase = state.phase;
-
-  // زعيم الفريق: صحته عند الخادم
-  const boss = mode._boss;
-  if (state.boss && boss && boss.alive !== false) {
-    if (state.boss.hp <= 0) {
-      boss.hp = 0;
-      boss.alive = false;
-      mode.onMonsterKilled(boss);
-    } else {
-      boss.maxHp = state.boss.maxHp;
-      boss.hp = Math.min(boss.hp, state.boss.hp);
-      mode._coopBossSeen = boss.hp;
-    }
-  }
 
   if (state.phase === "over") {
     mode._wave = state.wave;
@@ -101,65 +83,30 @@ function startCoopWave(mode, state) {
     w.leader.hp = Math.max(1, Math.round((w.leader.maxHp || 100) * COOP_REVIVE_HP_RATIO));
     showModeBanner("💚 عدت للقتال", "فريقك صمد بعدك", "green", 1800);
   }
-  const share = Math.max(1, Math.min(60, state.share || 1));
-  const startIdx = w.monsters.length;
-  for (let i = 0; i < share; i++) w.monsters.push(mode._spawnHordeMonster(startIdx + i));
-  let spawned = share;
+  // وحوش الموجة يولّدها الخادم حول كل عضو وتصل للجميع (mode_monsters)
+  const spawned = (state.quota || 0) + (state.boss ? 1 : 0);
   mode._boss = null;
-  if (state.boss) {
-    const boss = mode._spawnBoss(startIdx + share);
-    boss.hp = state.boss.hp;
-    boss.maxHp = state.boss.maxHp;
-    w.monsters.push(boss);
-    mode._coopBossSeen = boss.hp;
-    spawned++;
-  }
   mode._waveSpawned = spawned;
-  mode._monstersAlive = spawned;
   mode._totalSpawned += spawned;
   if (state.wave > 1 || state.boss) {
-    showModeBanner(state.boss ? "👹 زعيم الفريق!" : `🌊 الموجة ${state.wave}`, `حصتك ${share} وحش · الفريق ${state.quota}`, "red", 1800);
+    showModeBanner(state.boss ? "👹 زعيم الفريق!" : `🌊 الموجة ${state.wave}`, `الفريق ضد ${state.quota} وحش`, "red", 1800);
   }
 }
 
 /** كل إطار في الحشد التعاوني بدل منطق الموجات المحلي */
 export function tickCoop(mode, dt) {
   const w = mode.world;
-  // ⚔️ القتلى تُرسل دفعات
-  mode._coopKillT += dt;
-  if (mode._coopPendingKills > 0 && mode._coopKillT >= KILL_FLUSH_SEC) {
-    w._sendWS?.({ type: "coop_horde_kill", n: mode._coopPendingKills });
-    mode._coopPendingKills = 0;
-    mode._coopKillT = 0;
-  }
-  // 👹 ضربنا على الزعيم المشترك
-  mode._coopBossT += dt;
-  const boss = mode._boss;
-  if (boss && mode._coopBossT >= BOSS_FLUSH_SEC) {
-    mode._coopBossT = 0;
-    const hp = Math.max(0, boss.hp);
-    const dealt = Math.floor((mode._coopBossSeen || 0) - hp);
-    if (dealt > 0) {
-      w._sendWS?.({ type: "coop_horde_boss_hit", dmg: dealt });
-      mode._coopBossSeen = hp;
-    }
-  }
+  // 👹 زعيم الفريق وحش مشترك من الخادم (صحته تصل مع المواضع)
+  mode._boss = w.monsters.find((m) => m._hordeBoss && m.alive) || null;
   if (mode._waveDelayTimer > 0) mode._waveDelayTimer = Math.max(0, mode._waveDelayTimer - dt);
   // الساقط يبقى بنقطة صحة واحدة متفرجًا حتى الموجة التالية
   if (mode._coopDown && w.leader.hp < 1) w.leader.hp = 1;
 }
 
-/** قتلة في الحشد التعاوني */
+/** قتلة في الحشد التعاوني: الخادم يحسبها حيث يموت الوحش، فلا شيء يُرسل من هنا */
 export function onCoopKill(mode, monster) {
-  if (mode._coopDown) return;
-  if (monster && monster._hordeBoss) {
-    // الضربة الأخيرة على الزعيم تُرسل فورًا
-    const dealt = Math.floor(mode._coopBossSeen || 0);
-    if (dealt > 0) mode.world._sendWS?.({ type: "coop_horde_boss_hit", dmg: dealt });
-    mode._coopBossSeen = 0;
-    return;
-  }
-  mode._coopPendingKills++;
+  if (mode._coopDown || !monster) return;
+  if (monster._hordeBoss) mode._boss = null;
 }
 
 /** موت القائد في الحشد التعاوني: سقوط حتى الموجة التالية بدل نهاية الجولة */
@@ -189,8 +136,9 @@ export function coopHud(mode) {
     objective = "💀 ساقط — تعود في الموجة التالية";
     progress = s.quota ? s.waveKills / s.quota : 0;
   } else if (boss || (s.boss && s.boss.hp > 0)) {
-    const hp = s.boss?.hp ?? boss.hp;
-    const max = s.boss?.maxHp ?? boss.maxHp;
+    // صحة الزعيم الحية من وحشه المشترك، وإلا من آخر حالة للغرفة
+    const hp = boss ? boss.hp : s.boss.hp;
+    const max = boss ? boss.maxHp : s.boss.maxHp;
     objective = `👹 زعيم الفريق · ${Math.ceil((hp / max) * 100)}%`;
     progress = hp / max;
   } else {

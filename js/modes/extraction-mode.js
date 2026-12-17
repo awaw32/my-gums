@@ -99,7 +99,10 @@ export class ExtractionMode {
     w.armyUnits = [];
     w.initArmyUnits(8);
 
-    this._spawnExtractionMonsters();
+    // 🤝 متصل: وحوش الغارة مشتركة على الخادم (server/logic/modeMonsters.js) فيرى كل
+    // اللاعبين الوحوش نفسها. بلا اتصال: وحوش محلية كما كانت (وبعد مهلة إن لم تصل)
+    this._srvMonstersWait = w.netSync?.isConnected ? 3 : 0;
+    if (!this._srvMonstersWait) this._spawnExtractionMonsters();
     this._placeDepositZone();
 
     this.worldFx_before = w.worldFx;
@@ -255,6 +258,10 @@ export class ExtractionMode {
     if (!this._extractionActive) return;
     const w = this.world;
     tickRaid(this);
+    if (this._srvMonstersWait > 0) {
+      if (w._monInst) this._srvMonstersWait = 0;
+      else if ((this._srvMonstersWait -= dt) <= 0 && !w.monsters.length) this._spawnExtractionMonsters();
+    }
 
     this._extractionTimer -= dt;
     if (!this._rushAnnounced && this._extractionTimer <= RUSH_SECONDS && this._extractionTimer > 0) {
@@ -289,7 +296,8 @@ export class ExtractionMode {
     const speedMult = Math.max(0.4, 1 - weight * 0.6);
     w.leader.speed = this._getBaseSpeed() * speedMult;
 
-    // تحديث الوحوش المسالمة — 💰 كلما ثقلت الحقيبة لاحظتك الوحوش من أبعد (حتى ×2)
+    // تحديث الوحوش المسالمة — 💰 كلما ثقلت الحقيبة لاحظتك الوحوش من أبعد (حتى ×2).
+    // وحوش الخادم يقرر هو من تلاحظ (بحقيبتك المعلنة raid_carry)؛ هنا التحذير المرئي فقط
     const noticeRadius = this._peacefulRadius * (1 + weight);
     for (const m of w.monsters) {
       if (!m.alive) continue;

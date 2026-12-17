@@ -1742,6 +1742,9 @@ async function init() {
       const chapter = storyManager.currentChapterData;
       if (chapter && chapter.village) {
         const includeBoss = true;
+        // 📖 معركة الزعيم خاصة: لا يظهر فيها للاعبين الآخرين على العالم المفتوح
+        world._campaignMode = true;
+        world._pvpDisabled = true;
         world.spawnCampaignMonsters(chapter.village, includeBoss);
         const canvas = document.getElementById("gameCanvas");
         if (canvas) canvas.classList.remove("hidden");

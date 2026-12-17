@@ -33,7 +33,7 @@ function playerColor(username) {
 }
 
 // 🗺️ أوضاع اللعب التي يرسلها العميل. «campaign» = العالم المفتوح المشترك.
-const WORLD_MODES = new Set(["campaign", "battle_royale", "cave", "horde", "extraction"]);
+const WORLD_MODES = new Set(["campaign", "battle_royale", "cave", "horde", "extraction", "story"]);
 function normalizeMode(mode, fallback = "campaign") {
   return typeof mode === "string" && WORLD_MODES.has(mode) ? mode : (fallback || "campaign");
 }
@@ -74,6 +74,7 @@ const itemDrops = require("../logic/itemDrops");
 
 const monsterSync = require("../logic/monsterSync");
 const monsterCombat = require("../logic/monsterCombat");
+const { createModeMonsters } = require("../logic/modeMonsters");
 const monsterMaterials = require("../logic/monsterMaterials");
 const { computePlayerStats } = require("../logic/formulas");
 
@@ -259,6 +260,51 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   const partyMatch = createPartyMatch();
   const partyLobby = createPartyLobby();
   const PARTY_START_MODES = new Set(["horde", "extraction"]);
+
+  // 🐺🤝 وحوش الأنماط المشتركة على الخادم (server/logic/modeMonsters.js): غارة الذهب،
+  // الحشد التعاوني، وقطاع طرق المعركة الملكية. كان كل جوال يولّد وحوشه بنفسه.
+  const modeMonsterKey = (c) => {
+    const mode = c?.mode || "campaign";
+    if (mode === raid.RAID_MODE) return "extraction";
+    if (mode === COOP_MODE) {
+      const room = coopHorde.roomOf(c.username);
+      return room && room.members.size >= 2 && room.phase !== "over" ? `horde:${room.code}` : null;
+    }
+    if (mode === "battle_royale") {
+      const m = brMatches.matchOf(c.username);
+      return m && !m.ended && m.alive.has(c.username) ? `br:${m.id}` : null;
+    }
+    return null;
+  };
+  const modeMonsters = createModeMonsters({
+    worldClients,
+    keyOf: modeMonsterKey,
+    statsOf: (name) => {
+      const p = memStore.get(name) || getDefaultPlayer(name);
+      let dmg = 1;
+      try { dmg = computePlayerStats(p).totalDamage || 1; } catch { /* بيانات ناقصة */ }
+      return { level: p?.level || 1, dmg };
+    },
+    ledger: damageLedger,
+    hordeRoom: (key) => coopHorde.rooms.get(String(key).slice("horde:".length)) || null,
+    onKill: (inst, mon, killer) => {
+      if (inst.kind === "horde" && killer) coopHorde.creditKill(killer, { boss: mon.tag === "boss" });
+    },
+  });
+  let modeMonstersAt = Date.now();
+  const modeMonsterTimer = setInterval(() => {
+    const t = Date.now();
+    const dt = Math.min(0.25, Math.max(0, (t - modeMonstersAt) / 1000));
+    modeMonstersAt = t;
+    try {
+      modeMonsters.step(dt, t);
+      // موجات الفريق تتقدم بقتلى الخادم: حالة الغرفة تُبث فور تغيّرها
+      for (const room of coopHorde.tick()) sendCoopState(room);
+    } catch (err) {
+      logger.warn({ err: err.message }, "[ModeMonsters] step failed");
+    }
+  }, monsterSync.MONSTER_TICK_MS);
+  if (modeMonsterTimer.unref) modeMonsterTimer.unref();
   // 🤝 رسائل الأصدقاء (الحد: 8 رسائل كل 4 ثوانٍ لكل اتصال)
   const FRIEND_MSG_TYPES = new Set(["friends_state_req", "player_search", "player_card_req", "friend_request", "friend_accept", "friend_decline", "friend_cancel", "friend_remove"]);
   const MAIL_MSG_TYPES = new Set(["mail_list", "mail_read", "mail_claim", "mail_delete", "mail_tribe"]);
@@ -473,7 +519,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   }
 
   const { getClientIp } = require("../config");
-  return function handleWorldConnection(ws, req) {
+  handleWorldConnection._modeMonsters = modeMonsters;
+  handleWorldConnection._coopHorde = coopHorde;
+  return handleWorldConnection;
+
+  function handleWorldConnection(ws, req) {
     const ip = getClientIp(req);
     let username = null;
     let worldMsgCount = 0;
@@ -1703,10 +1753,35 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (room) sendCoopState(room);
           else if (ws.readyState === 1) ws.send(JSON.stringify({ type: "coop_horde_solo" }));
         }
-      } else if (msg.type === "coop_horde_kill" && username) {
-        if (!raid.isDowned(worldClients.get(username), now)) coopHorde.reportKills(username, msg.n);
-      } else if (msg.type === "coop_horde_boss_hit" && username) {
-        if (!raid.isDowned(worldClients.get(username), now)) coopHorde.hitBoss(username, msg.dmg);
+      } else if (msg.type === "coop_horde_kill" || msg.type === "coop_horde_boss_hit") {
+        // 🌊 وحوش الفريق وزعيمه على الخادم الآن: القتل يُحسب حيث يموت الوحش
+        // (modeMonsters → coopHorde.creditKill). أرقام الجوال لم تعد تُقبل.
+      } else if (msg.type === "mode_mon_dmg" && username) {
+        // ⚔️ ضرر مجمّع على وحوش النمط المشتركة: h = [[id, ضرر], ...]
+        const c = worldClients.get(username);
+        if (!c || !Array.isArray(msg.h)) return;
+        const t = Date.now();
+        for (const row of msg.h.slice(0, MONSTER_DMG_MAX_ROWS)) {
+          if (Array.isArray(row) && typeof row[0] === "string") modeMonsters.hit(c, row[0], row[1], t);
+        }
+      } else if (msg.type === "mode_mon_killed" && username) {
+        // ☠️ مات عند الجوال: آخر ضرره يمر بالحراس نفسها، وإن نجا الوحش يعود حيًا عنده
+        const c = worldClients.get(username);
+        const id = typeof msg.id === "string" ? msg.id.slice(0, 40) : "";
+        const inst = c && modeMonsters.instanceOf(username);
+        const mon = inst?.monsters.find((m) => m.id === id);
+        if (mon && mon.alive) {
+          modeMonsters.hit(c, id, mon.hp);
+          if (mon.alive && ws.readyState === 1) ws.send(JSON.stringify({ type: "monster_hit", id, hp: Math.round(mon.hp), maxHp: mon.maxHp, survived: true }));
+        }
+      } else if (msg.type === "mode_monsters_req" && username) {
+        const c = worldClients.get(username);
+        const t = Date.now();
+        if (c && t - (c._modeMonReqAt || 0) >= 1000 && ws.readyState === 1) {
+          c._modeMonReqAt = t;
+          const roster = modeMonsters.rosterFor(username, t);
+          if (roster) ws.send(JSON.stringify(roster));
+        }
       } else if (msg.type === "coop_horde_down" && username) {
         coopHorde.markDown(username);
       } else if (msg.type === "coop_horde_leave" && username) {
