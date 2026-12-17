@@ -14,7 +14,7 @@ import {
 // البطل في منتصف اللوحة بمساحة تتسع للسلاح الطويل حوله
 const H_BODY = 250;
 const H_FOOT = 400;
-const HERO_NAMES = { prince: "الأمير", hooded: "المقنّع", horned: "ذو القرون" };
+const HERO_NAMES = { prince: "الأمير", hooded: "المقنّع", horned: "ذو القرون", lion: "حارس الأسد", ember: "البدوية الحمراء" };
 const FIELDS = [
   { k: "x", label: "اليد ←→", min: 0, max: 1, step: 0.005 },
   { k: "y", label: "اليد ↑↓", min: 0, max: 1, step: 0.005 },

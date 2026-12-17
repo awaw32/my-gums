@@ -1195,7 +1195,7 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
   const canCraftOrUpgrade = loadoutMgr.canCraftBag();
   const bagHtml = hasBag
     ? `<div class="loadout-bag-info">
-        <span class="lod-bag-icon">${loadoutMgr.bagIcon}</span>
+        <span class="lod-bag-icon">${loadoutMgr.bagImg ? `<img class="lod-bag-img" src="${loadoutMgr.bagImg}" alt="${loadoutMgr.bagIcon}">` : loadoutMgr.bagIcon}</span>
         <span class="lod-bag-name">${loadoutMgr.bagName} <small>Lv.${loadoutMgr.bagLevel}</small></span>
         <span class="lod-bag-stats"><span class="lod-chip">🗡️ ${loadoutMgr.equippedWeapons.length}/${loadoutMgr.maxWeapons}</span><span class="lod-chip">📦 ${loadoutMgr.equippedItems.length}/${loadoutMgr.maxItems}</span></span>
       </div>`

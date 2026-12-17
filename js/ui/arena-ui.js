@@ -6,7 +6,7 @@
 import { escapeHtml } from "../dom-utils.js";
 import { bundleText, timeLeft } from "./retention-ui.js";
 import { openPlayerProfile } from "./player-profile.js";
-import { MODE_LOADING_ART } from "./art-icons.js";
+import { MODE_LOADING_ART, BANNER_IMG } from "./art-icons.js";
 
 export const LEAGUE_LOOK = {
   bronze: { icon: "🥉", name: "برونزي", color: "#b87333" },
@@ -75,6 +75,7 @@ export class ArenaUI {
           <span class="rt-title">🏟️ ساحة المبارزة</span>
           <button class="rt-close" type="button" data-act="close" aria-label="إغلاق">✕</button>
         </div>
+        <div class="dk-page-banner rt-banner" style="background-image:url('${BANNER_IMG.arena}')" aria-hidden="true"></div>
         <div id="ar-hero"></div>
         <div class="mb-filters ar-tabs">${TABS.map((t) => `<button type="button" class="mb-filter" data-tab="${t.id}">${t.label}</button>`).join("")}</div>
         <div class="rt-body" id="ar-body"><div class="rt-loading">⏳ جارٍ التحميل…</div></div>

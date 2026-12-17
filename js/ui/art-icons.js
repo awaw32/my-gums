@@ -106,6 +106,8 @@ export const BANNER_IMG = Object.fromEntries([
   ["events_panel", "events"], ["oases", "oases"], ["prestige_panel", "prestige"], ["cosmetics_shop", "wardrobe"],
   ["wardrobe", "wardrobe"], ["newbie", "newbie"],
   ["season_dunes", "season_dunes"], ["season_night", "season_night"], ["season_oasis", "season_oasis"],
+  ["season_pass", "season_pass"], ["world_boss", "world_boss"], ["tribe_war", "tribe_war"], ["album", "album"],
+  ["arena", "arena"], ["mail", "mail"], ["ranking", "ranking"], ["friends", "friends"],
 ].map(([k, f]) => [k, `${A}ui/banners/${f}.webp`]));
 
 /** ⏳ شاشات الدخول لكل نمط (assets/images/ui/loading) */
