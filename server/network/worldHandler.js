@@ -12,6 +12,7 @@ const generatePartyCode = customAlphabet("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", 6);
 const { plausibleBrClaim, MAX_MATCH_AGE_MS: BR_MATCH_TTL_MS } = require("../logic/battleRoyaleRewards");
 const raid = require("../logic/raidPvp");
 const { createPartyMatch, partyMembers, partyLooks, MAX_PARTY } = require("../logic/partyMatch");
+const { createPartyLobby } = require("../logic/partyLobby");
 const friendGifts = require("../logic/friendGifts");
 const PARTY_JOIN_MAX = 6; // حد الشات الصوتي المباشر
 
@@ -81,7 +82,7 @@ const MONSTER_HIT_RANGE = 260;
 const MONSTER_SPAWN_GRACE_MS = 800;
 const MONSTER_DMG_MAX_ROWS = 16;
 
-function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null, allianceHelp = null, modeKills = null, mapBoss = null, mapChests = null }) {
+function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null, allianceHelp = null, modeKills = null, mapBoss = null, mapChests = null, partyCountdownMs = 3000 }) {
 
   // ⚔️ دلو ضرر لكل لاعب من إحصاءاته الموثوقة (server/logic/monsterCombat.js)
   const damageLedger = monsterCombat.createDamageLedger({
@@ -251,6 +252,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   const brMatches = createBrMatches();
   // 👥 حالة الحزب لكل أعضائه (أسماء الأعضاء + الكود)
   const partyMatch = createPartyMatch();
+  const partyLobby = createPartyLobby();
   const PARTY_START_MODES = new Set(["horde", "extraction"]);
   // 🤝 رسائل الأصدقاء (الحد: 8 رسائل كل 4 ثوانٍ لكل اتصال)
   const FRIEND_MSG_TYPES = new Set(["friends_state_req", "player_search", "player_card_req", "friend_request", "friend_accept", "friend_decline", "friend_cancel", "friend_remove"]);
@@ -274,7 +276,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     if (!code) return;
     const members = partyMembers(worldClients, code);
     const looks = partyLooks(worldClients, members);
-    for (const m of members) sendTo(m, { type: "party_state", code, members, looks });
+    partyLobby.syncMembers(code, members);
+    const lobby = partyLobby.snapshot(code);
+    for (const m of members) sendTo(m, { type: "party_state", code, members, looks, lobby });
     sendVoiceRoster(code);
   };
   const setParty = (c, code) => {
@@ -1433,13 +1437,73 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         }
       } else if (msg.type === "party_start_mode" && username) {
         // 🚀 «ابدأ معًا»: عضو في الفريق يُدخل كل أعضائه نفس النمط
+        // 🏕️ القائد (صانع الغرفة) يبدأ حين يكون الكل «جاهز» والنمط مختارًا، ثم عدّ تنازلي 3..1
+        // يراه الجميع؛ إن ألغى أحد جاهزيته أو غادر أثناء العدّ يُلغى البدء (server/logic/partyLobby.js)
         const c = worldClients.get(username);
-        const mode = String(msg.mode || "");
-        if (!c?.partyCode || !PARTY_START_MODES.has(mode)) return;
-        const t = Date.now();
-        if (c._partyStartAt && t - c._partyStartAt < 5000) return;
-        c._partyStartAt = t;
-        for (const m of partyMembers(worldClients, c.partyCode)) sendTo(m, { type: "party_mode_start", mode, by: username });
+        const reqMode = String(msg.mode || "");
+        if (!c?.partyCode) return;
+        const code = c.partyCode;
+        if (!partyLobby.isLeader(code, username)) {
+          sendTo(username, { type: "party_start_failed", reason: "القائد وحده يبدأ المعركة" });
+          return;
+        }
+        const chk = partyLobby.canStart(code, partyMembers(worldClients, code), reqMode);
+        if (!chk.ok || !PARTY_START_MODES.has(chk.mode)) {
+          sendTo(username, { type: "party_start_failed", reason: chk.reason || "لا يمكن البدء الآن" });
+          return;
+        }
+        const token = partyLobby.beginCountdown(code, partyCountdownMs);
+        if (!token) return; // عدّ جارٍ
+        sendPartyState(code);
+        const fire = () => {
+          if (!partyLobby.countdownToken(code, token)) return; // أُلغي
+          const members = partyMembers(worldClients, code);
+          const again = partyLobby.canStart(code, members, chk.mode);
+          partyLobby.endCountdown(code);
+          if (!again.ok) { sendPartyState(code); return; }
+          partyLobby.started(code);
+          for (const m of members) sendTo(m, { type: "party_mode_start", mode: again.mode, by: username });
+          sendPartyState(code);
+        };
+        if (partyCountdownMs > 0) setTimeout(fire, partyCountdownMs); else fire();
+      } else if (msg.type === "party_ready" && username) {
+        const c = worldClients.get(username);
+        if (!c?.partyCode) return;
+        partyLobby.setReady(c.partyCode, username, !!msg.ready);
+        sendPartyState(c.partyCode);
+      } else if (msg.type === "party_set_mode" && username) {
+        const c = worldClients.get(username);
+        if (!c?.partyCode) return;
+        if (partyLobby.setMode(c.partyCode, username, String(msg.mode || ""))) sendPartyState(c.partyCode);
+      } else if (msg.type === "party_open" && username) {
+        const c = worldClients.get(username);
+        if (!c?.partyCode) return;
+        if (partyLobby.setOpen(c.partyCode, username, !!msg.open)) sendPartyState(c.partyCode);
+      } else if (msg.type === "party_open_list" && username) {
+        sendTo(username, { type: "party_open_list", list: partyLobby.openList((code) => partyMembers(worldClients, code)) });
+      } else if (msg.type === "party_recruit" && username) {
+        // 📣 القائد يطلب لاعبين في الشات العام: رسالة فيها زر «انضم» (مرة كل 30ث)
+        const c = worldClients.get(username);
+        if (!c?.partyCode) return;
+        const members = partyMembers(worldClients, c.partyCode);
+        if (members.length >= MAX_PARTY) return;
+        if (!partyLobby.canRecruit(c.partyCode, username)) {
+          sendTo(username, { type: "party_recruit_failed", reason: "انتظر قليلًا قبل نداء جديد" });
+          return;
+        }
+        partyLobby.setOpen(c.partyCode, username, true);
+        const lobby = partyLobby.snapshot(c.partyCode);
+        const modeName = { horde: "الحشد", extraction: "غارة الذهب" }[lobby.mode] || "جولة";
+        const payload = {
+          username: esc(username), channel: "general",
+          message: esc(`📣 فريقي يبحث عن ${MAX_PARTY - members.length} لاعب لـ${modeName}، انضموا!`),
+          recruit: { code: c.partyCode, mode: lobby.mode, count: members.length, max: MAX_PARTY },
+        };
+        chatHistory.push(payload);
+        if (chatHistory.length > CHAT_HISTORY_MAX) chatHistory.shift();
+        const chatMsg = JSON.stringify({ type: "broadcast_chat", ...payload });
+        worldClients.forEach((cl) => { if (cl.ws.readyState === 1) cl.ws.send(chatMsg); });
+        sendPartyState(c.partyCode);
       } else if (msg.type === "party_create" && username) {
         const c = worldClients.get(username);
         if (!c) return;
@@ -1792,7 +1856,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (c.ws.readyState === 1) c.ws.send(reply);
           broadcastWorld(ws);
           // 🛡️ لوبي الفريق يعرض سلاح كل عضو: يتحدث فورًا عند تغييره
-          if (c.partyCode) sendPartyState(c.partyCode);
+          if (c.partyCode) { partyLobby.unready(c.partyCode, username); sendPartyState(c.partyCode); }
         }
       } else if (msg.type === "upgrade_army_yard" && username) {
         const c = worldClients.get(username);

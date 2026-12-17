@@ -53,9 +53,10 @@ describe("👥 لوبي الفريق في لوحة الأصدقاء", () => {
     expect(first.classList.contains("so-team")).toBe(true);
     expect(el.querySelector('[data-act="voice-join"]')).toBeTruthy();
     expect(el.querySelector(".so-voice").textContent).toContain("pal");
-    expect(el.querySelector('.so-chip[data-voice-name="pal"]').dataset.inRoster).toBe("1");
+    expect(el.querySelector('.lb-seat[data-voice-name="pal"]').dataset.inRoster).toBe("1");
     expect(el.querySelector(".so-pchat-log").innerHTML).toContain("&lt;b&gt;");
-    expect(el.querySelectorAll('[data-act="start"]:not([disabled])')).toHaveLength(2);
+    // زر البدء مقفل حتى يختار القائد النمط ويكون الجميع جاهزًا
+    expect(el.querySelector('[data-act="start"]').disabled).toBe(true);
     // الإرسال من اللوبي
     el.querySelector(".so-chat-input").value = "نبدأ الحشد";
     el.querySelector(".so-chat-input").dispatchEvent(new Event("input", { bubbles: true }));

@@ -1,6 +1,7 @@
 import { drawWeaponGlow, drawWeaponStarIcons, drawWeaponSpecialEffect, WEAPON_ICONS } from "./combat/weapon-visuals.js";
 import { stancePose, drawHeldWeapon, drawClassRing, drawSpeakingRing, isSpeaking } from "./combat/hero-weapon-look.js";
 import { currentPerf } from "./perf-mode.js";
+import { drawRiggedHero, heroLookFor, heroFrame } from "./combat/hero-rig.js";
 import { monsterThreat, drawThreatBadge } from "./combat/monster-threat.js";
 import { spriteFactory, SpriteFactory } from "./sprite-factory.js";
 import { stepMotion, getPose, applyPose } from "./combat/entity-motion.js";
@@ -525,13 +526,21 @@ export function injectEntitiesMethods(WorldMap) {
     this._drawFootDust?.(ctx, p, foot, 1);
     drawClassRing(ctx, weaponId, p.radius || 16, foot, this._glowTime || 0);
 
+    // 🦾 البطل المركّب (لوحة البطل + السلاح في يده)، وإلا صورة القائد القديمة مع السلاح
     ctx.save();
     applyPose(ctx, pose, foot);
-    const held = { weaponId, starLevel: p.weaponStarLevel || 1, radius: p.radius || 16, swing };
-    drawHeldWeapon(ctx, { ...held, layer: "back" });
-    const drewLeader = this._drawMapSprite?.(ctx, leaderKey, 50, foot, pose.flash, p);
-    if (drewLeader) drawHeldWeapon(ctx, { ...held, layer: "front" });
+    ctx.translate(0, foot);
+    let drewLeader = drawRiggedHero(ctx, { ...heroLookFor(weaponId), frame: heroFrame(p, nowMs()), height: 50 });
     ctx.restore();
+    if (!drewLeader) {
+      ctx.save();
+      applyPose(ctx, pose, foot);
+      const held = { weaponId, starLevel: p.weaponStarLevel || 1, radius: p.radius || 16, swing };
+      drawHeldWeapon(ctx, { ...held, layer: "back" });
+      drewLeader = this._drawMapSprite?.(ctx, leaderKey, 50, foot, pose.flash, p);
+      if (drewLeader) drawHeldWeapon(ctx, { ...held, layer: "front" });
+      ctx.restore();
+    }
     if (drewLeader) {
       // رُسم القائد
     } else if (useSprites) {
@@ -555,7 +564,8 @@ export function injectEntitiesMethods(WorldMap) {
       ctx.ellipse(0, p.radius * 0.5, p.radius * 1.1, p.radius * 0.45, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
-    ctx.fillStyle = !inRaid ? "#fff" : ally ? "#7dffa0" : "#ff8a80";
+    // الأبطال صاروا بنفس الصور للحليف والخصم: لون الاسم يميّز الحليف خارج الغارة
+    ctx.fillStyle = !inRaid ? (isAllyLeader ? "#9fd8ff" : "#fff") : ally ? "#7dffa0" : "#ff8a80";
     ctx.font = "bold 11px Cairo, sans-serif";
     ctx.textAlign = "center";
     ctx.strokeStyle = "rgba(0,0,0,0.7)";

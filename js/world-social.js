@@ -153,6 +153,7 @@ export function injectSocialMethods(WorldMap) {
         if (!mode) break;
         notify(this, `🚀 ${msg.by === this.username ? "يبدأ فريقك" : `${msg.by} بدأ`}: ${mode.label}`);
         document.getElementById("party-overlay")?.remove();
+        document.getElementById("war-lobby")?.remove();
         if (!this._activeMode && this._ui?._enterModeDirect) setTimeout(() => this._ui._enterModeDirect(msg.mode), 900);
         break;
       }

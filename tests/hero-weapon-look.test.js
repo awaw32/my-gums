@@ -115,12 +115,13 @@ describe("📡 سلاح كل عضو يصل للوبي الفريق من الخا
     const el = document.createElement("div");
     document.body.appendChild(el);
     mountFriendsPanel(el, w);
-    const pal = el.querySelector('.so-chip[data-voice-name="pal"]');
-    expect(pal.dataset.weapon).toBe("w6");
-    expect(pal.querySelector(".so-chip-wart svg")).toBeTruthy();
+    // كل مقعد يرسم بطل صاحبه المركّب بحسب سلاحه (js/combat/hero-rig.js)
+    const pal = el.querySelector('.lb-seat[data-voice-name="pal"]');
+    expect(pal.querySelector("canvas.lb-hero").dataset.hero).toBe("horned");
+    expect(pal.querySelector("canvas.lb-hero").dataset.weapon).toBe("6");
     expect(pal.textContent).toContain(WEAPON_LOOKS.w6.cls);
-    expect(el.querySelector('.so-chip[data-voice-name="me"]').dataset.weapon).toBe("w1");
-    expect(el.querySelector('.so-chip[data-voice-name="bare"]').dataset.weapon).toBeUndefined();
+    expect(el.querySelector('.lb-seat[data-voice-name="me"] canvas').dataset.weapon).toBe("0");
+    expect(el.querySelector('.lb-seat[data-voice-name="bare"] canvas').dataset.weapon).toBe("-1");
     // مغادرة الفريق تمسح الأسلحة
     w._onPartyState(null, [], { pal: { w: "w6", s: 4 } });
     expect(w.partyLooks).toEqual({});

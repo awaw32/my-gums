@@ -4,6 +4,7 @@ import { auraColor, auraId, drawAura } from "./cosmetics-catalog.js";
 import { applyPose } from "./combat/entity-motion.js";
 import { drawSafeFort, drawSafeFortArt } from "./world-ground.js";
 import { stancePose, drawHeldWeapon, drawClassRing, drawSpeakingRing, isSpeaking } from "./combat/hero-weapon-look.js";
+import { drawRiggedHero, heroLookFor, heroFrame } from "./combat/hero-rig.js";
 
 export function injectRenderMethods(WorldMap) {
   WorldMap.prototype.syncWeaponVisuals = function () {
@@ -49,7 +50,19 @@ export function injectRenderMethods(WorldMap) {
 
     // 🖼️ صورة القائد المرسومة إن حُمّلت، وإلا الرسم الإجرائي
     // 🎬 الحركة الإجرائية: خطوة، تنفّس، استدارة ناعمة، اندفاعة الهجوم، ارتداد الضربة
-    const drewImg = (() => {
+    // 🦾 البطل المركّب: لوحة حركة البطل (حسب فئة السلاح) + صورة السلاح في يده لكل إطار
+    const rigged = (() => {
+      const look = heroLookFor(weaponId);
+      ctx.save();
+      if (pose) applyPose(ctx, pose, foot);
+      else ctx.scale(l.facing || 1, 1);
+      ctx.translate(0, foot);
+      const ok = drawRiggedHero(ctx, { ...look, frame: heroFrame(l, performance.now()), height: 52 });
+      ctx.restore();
+      return ok;
+    })();
+    if (rigged) heldOk = true;
+    const drewImg = rigged || (() => {
       ctx.save();
       if (pose) applyPose(ctx, pose, foot);
       else ctx.scale(l.facing || 1, 1);

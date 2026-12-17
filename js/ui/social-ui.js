@@ -13,8 +13,8 @@ import { formatNumber, formatCompact } from "../economy.js";
 import { avatarMarkup, esc, openPlayerProfile } from "./player-profile.js";
 import { formatPid, PARTY_MODES } from "../world-social.js";
 import { voiceLobbyHtml, paintVoiceLive } from "./voice-ui.js";
-import { weaponBadgeHtml, weaponLook, WEAPON_LOOKS } from "../combat/hero-weapon-look.js";
-import { weaponArtSVG } from "../combat/weapon-art.js";
+import { WEAPON_LOOKS } from "../combat/hero-weapon-look.js";
+import { teamLobbyHtml, openPartiesHtml, animateLobbyHeroes, friendPresence } from "./team-lobby.js";
 import { isTeammate, startRevive } from "../team-revive.js";
 
 const compact = (n) => formatCompact(Math.floor(Number(n) || 0));
@@ -36,7 +36,9 @@ function lastSeen(ts) {
 }
 
 function statusHtml(p) {
-  if (p.online) return `<span class="so-on">● متصل${p.mode && MODE_NAMES[p.mode] ? ` · ${MODE_NAMES[p.mode]}` : ""}</span>`;
+  const pr = friendPresence(p);
+  if (pr.key === "lobby") return `<span class="so-on">🏕️ في لوبي فريق</span>`;
+  if (p.online) return `<span class="so-on">${pr.key === "battle" ? "⚔️ في معركة" : "● متصل"}${p.mode && MODE_NAMES[p.mode] ? ` · ${MODE_NAMES[p.mode]}` : ""}</span>`;
   return `<span class="so-off">${lastSeen(p.lastActive)}</span>`;
 }
 
@@ -69,7 +71,7 @@ function copyText(text, ui, label) {
 
 /* ═══════════════════════ لوحة الأصدقاء والفريق ═══════════════════════ */
 
-const STORE_KEYS = ["friends", "playerSearch", "partyCode", "partyMembers", "quickMatch", "friendGifts", "myPid", "partyChat", "voiceRoster", "voiceUI", "partyLooks"];
+const STORE_KEYS = ["friends", "playerSearch", "partyCode", "partyMembers", "quickMatch", "friendGifts", "myPid", "partyChat", "voiceRoster", "voiceUI", "partyLooks", "partyLobby", "partyOpenList", "equippedWeapon"];
 const KEEP_INPUTS = ["so-search-input", "so-chat-input"];
 
 /**
@@ -96,6 +98,7 @@ export function mountFriendsPanel(el, world) {
     const log = el.querySelector(".so-pchat-log");
     if (log) log.scrollTop = log.scrollHeight;
     if (window._voiceChat) paintVoiceLive(window._voiceChat.state(), world?.username);
+    animateLobbyHeroes();
   };
   el._soPaint = paint;
   el._soUnsubs = world?.store ? STORE_KEYS.map((k) => world.store.on(k, paint)) : [];
@@ -106,6 +109,7 @@ export function mountFriendsPanel(el, world) {
   paint();
   world?.requestFriends?.();
   world?.requestPartyState?.();
+  if (!world?.partyCode) world?.requestOpenParties?.();
   world?.requestGiftStatus?.();
 }
 
@@ -245,48 +249,27 @@ export function memberWeapon(world, name) {
   return { w: WEAPON_LOOKS[l?.w] ? l.w : "", s: Math.max(1, Number(l?.s) || 1) };
 }
 
-function memberLookAttr(world, name) {
-  const { w } = memberWeapon(world, name);
-  return w ? ` data-weapon="${w}" style="--wc:${weaponLook(w).color}"` : "";
-}
-
-/** صورة السلاح فوق صورة العضو + شارة فئته تحت اسمه */
-function memberWeaponHtml(world, name) {
-  const { w, s } = memberWeapon(world, name);
-  const art = w ? `<span class="so-chip-wart" aria-hidden="true">${weaponArtSVG(w, s, { size: 30 })}</span>` : "";
-  return art + weaponBadgeHtml(w, s);
-}
-
 function teamHtml(world, st, connected) {
   const code = world?.partyCode;
-  const me = world?.username;
   const members = world?.partyMembers || [];
   const q = world?._quickMatch;
-  const friendsByName = new Map((world?._friends?.friends || []).map((f) => [f.username, f]));
   let body;
   if (q) {
     const m = PARTY_MODES.find((x) => x.mode === q.mode);
     body = `<div class="so-searching">⏳ نبحث لك عن فريق: ${m ? `${m.icon} ${m.label}` : ""}<small>ستدخلون معًا تلقائيًا</small></div>
       <button type="button" class="so-btn so-btn-ghost so-wide" data-act="quick-cancel">إلغاء البحث</button>`;
   } else if (code) {
+    // 🏕️ اللوبي: مقاعد الأبطال وخطوات حتى البدء (js/ui/team-lobby.js)
     const roster = new Set(world?._voiceRoster || []);
-    const chips = members.map((n) => {
-      const f = friendsByName.get(n) || { username: n };
-      return `<span class="so-chip${n === me ? " me" : ""}" data-voice-name="${esc(n)}" data-in-roster="${roster.has(n) ? 1 : 0}"${memberLookAttr(world, n)}>${hexAvatar(n === me ? { username: n, ...myAvatarPrefs() } : f)}${memberWeaponHtml(world, n)}<span class="so-chip-name" data-no-tr>${esc(n === me ? "أنت" : n)}</span><span class="so-chip-v" aria-hidden="true">🎧</span></span>`;
-    }).join("");
-    const empty = Math.max(0, 4 - members.length);
-    body = `<div class="so-chips">${chips}${'<span class="so-chip so-chip-empty"><span class="so-plus">＋</span><span>مكان فارغ</span></span>'.repeat(empty)}</div>
-      ${voiceLobbyHtml(world, window._voiceChat, [...roster])}
-      ${partyChatHtml(world, st, connected)}
-      <div class="so-sub">${members.length > 1 ? "جاهزون؟ ابدأوا معًا وسيدخل الفريق كله نفس الجولة:" : "ادعُ أصدقاءك المتصلين من القائمة بالأسفل، ثم ابدأوا معًا:"}</div>
-      <div class="so-modes">${PARTY_MODES.map((m) => `<button type="button" class="so-btn so-btn-gold so-mode" data-act="start" data-mode="${m.mode}" ${connected && members.length > 1 ? "" : "disabled"}><span class="so-mode-l">${m.icon} ${m.label}</span><small>ابدأوا معًا</small></button>`).join("")}</div>
-      <div class="so-team-foot">
-        <button type="button" class="so-btn so-btn-ghost" data-act="leave">🚪 مغادرة الفريق</button>
-      </div>`;
+    body = teamLobbyHtml(world, connected, {
+      voiceHtml: voiceLobbyHtml(world, window._voiceChat, [...roster]),
+      chatHtml: partyChatHtml(world, st, connected),
+    });
   } else {
     body = `<div class="so-sub">العب الحشد أو غارة الذهب مع أصدقائك: الحشد تعاوني والغنائم لكل واحد منكم.</div>
       <div class="so-modes">${PARTY_MODES.map((m) => `<button type="button" class="so-btn so-mode" data-act="quick" data-mode="${m.mode}" ${connected ? "" : "disabled"}><span class="so-mode-l">${m.icon} ${m.label}</span><small>⚡ فريق سريع</small></button>`).join("")}</div>
-      <div class="so-sub">أو اضغط «ادعُ» بجانب أي صديق متصل وسيُنشأ فريقك تلقائيًا.</div>`;
+      <div class="so-sub">أو اضغط «ادعُ» بجانب أي صديق متصل وسيُنشأ فريقك تلقائيًا.</div>
+      ${openPartiesHtml(world, connected)}`;
   }
   const codeRow = st.showCode
     ? `<form class="so-search so-code" data-act="join-code">
@@ -376,10 +359,24 @@ function bindFriendsPanel(el, world, st) {
       case "voice-leave": world?._voiceUI?.leave?.(); break;
       case "voice-mode": world?._voiceUI?.setMode?.(b.dataset.mode, "lobby"); break;
       case "voice-hush": world?._voiceUI?.hush?.("lobby"); break;
+      case "lb-weapons": openWeaponsFromLobby(world); break;
+      case "lb-ready": world?.setPartyReady?.(!b.classList.contains("on")); break;
+      case "lb-mode": world?.setPartyMode?.(b.dataset.mode); break;
+      case "lb-open": world?.setPartyOpen?.(b.getAttribute("aria-pressed") !== "true"); break;
+      case "lb-recruit": world?.recruitForParty?.(); b.disabled = true; break;
+      case "lb-join": world?.joinParty?.(b.dataset.code); b.disabled = true; break;
+      case "lb-goto": el.querySelector(`.lb-step[data-step="${b.dataset.step}"]`)?.scrollIntoView?.({ behavior: "smooth", block: "center" }); break;
       case "show-code": st.showCode = true; el._soPaint?.(); break;
       case "copy-code": copyText(world?.partyCode || "", ui(), "نُسخ كود الفريق"); break;
     }
   });
+}
+
+/** تغيير/ترقية السلاح من مكتبة الأسلحة (التجهيز هناك يبلغ الخادم فيُحدَّث اللوبي للجميع) */
+function openWeaponsFromLobby(world) {
+  const u = uiOf(world);
+  closeFriendsSheet();
+  u?._openWeaponsLibrary?.();
 }
 
 /** نافذة الأصدقاء فوق الخريطة (زر 👥) — نفس لوحة صفحة التحالف */

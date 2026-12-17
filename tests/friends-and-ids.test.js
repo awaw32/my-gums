@@ -234,6 +234,7 @@ describe("🌐 رسائل الأصدقاء والفريق في worldHandler", ()
     const friends = createFriends({ memStore, playerIds: ids });
     const noop = () => ({ cash: 0, gold: 0, hammers: 0 });
     handle = createWorldHandler({
+      partyCountdownMs: 0,
       worldMonsters: [], worldDrops: [], worldClients, combatSystem: { initWorldMonsters() {} },
       memStore, getDefaultPlayer: (u) => ({ username: u }), markDirty() {},
       computeArmyYardUpgradeCost: noop, computeArmyYardStats: () => ({}), computeKnowledgeUpgradeCost: noop,
@@ -279,6 +280,12 @@ describe("🌐 رسائل الأصدقاء والفريق في worldHandler", ()
     a.send({ type: "party_invite", to: "bob" });
     const code = b.last("party_invite_received").code;
     b.send({ type: "party_join", partyCode: code });
+    // 🏕️ لا بدء قبل أن يكون الجميع «جاهز»
+    a.send({ type: "party_start_mode", mode: "horde" });
+    expect(b.last("party_mode_start")).toBeUndefined();
+    expect(a.last("party_start_failed").reason).toContain("بانتظار");
+    a.send({ type: "party_ready", ready: true });
+    b.send({ type: "party_ready", ready: true });
     a.send({ type: "party_start_mode", mode: "horde" });
     expect(b.last("party_mode_start")).toMatchObject({ mode: "horde", by: "alice" });
     b.ws.received.length = 0;
