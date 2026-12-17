@@ -1,6 +1,7 @@
 "use strict";
 
 import { walkCycleIndex } from "./entity-motion.js";
+import { drawFlashed } from "./sprite-flash.js";
 
 /**
  * ══════════════════════════════════════════════════════════════════
@@ -233,12 +234,13 @@ export function fxSheet() { return load("weapon-fx"); }
 
 /**
  * يرسم السلاح فوق/خلف خلية البطل. ctx مُزاح بحيث خلية البطل تبدأ عند (cx, cy) بحجم size.
- * يعيد موضع رأس السلاح (لرسم الأثر) أو null.
+ * r = إعداد مسبق (مثلًا إعداد منتقل بين إطارين من rig-anim.js)، وإلا يُحسب من الإطار.
+ * يعيد موضع رأس السلاح (لرسم الأثر) ومقبضه { x, y, hx, hy } أو null.
  */
-export function drawRigWeapon(ctx, wImg, weaponIdx, frame, cx, cy, size) {
+export function drawRigWeapon(ctx, wImg, weaponIdx, frame, cx, cy, size, r = null) {
   const w = WEAPON_RIG[weaponIdx];
   if (!wImg || !w) return null;
-  const r = rigFor(frame, weaponIdx);
+  r = r || rigFor(frame, weaponIdx);
   const ws = size * r.scale; // حجم خلية السلاح
   const hx = cx + r.x * size, hy = cy + r.y * size;
   const rot = ((r.angle - w.axis) * Math.PI) / 180;
@@ -248,32 +250,48 @@ export function drawRigWeapon(ctx, wImg, weaponIdx, frame, cx, cy, size) {
   ctx.drawImage(wImg, weaponIdx * CELL, 0, CELL, CELL, -w.gx * ws, -w.gy * ws, ws, ws);
   ctx.restore();
   // القوس: الأثر يخرج أمام اليد (اتجاه السهم) لا عند طرف القوس
-  if (w.kind === "bow" || w.kind === "crossbow") return { x: hx + size * 0.3, y: hy - size * 0.02 };
+  if (w.kind === "bow" || w.kind === "crossbow") return { x: hx + size * 0.3, y: hy - size * 0.02, hx, hy };
   // رأس السلاح: ~0.95 من طول خلية السلاح على اتجاهه من المقبض
   const a = (r.angle * Math.PI) / 180;
   const reach = ws * 0.95 * Math.hypot(1 - w.gx, w.gy) * 0.9;
-  return { x: hx + Math.cos(a) * reach, y: hy + Math.sin(a) * reach };
+  return { x: hx + Math.cos(a) * reach, y: hy + Math.sin(a) * reach, hx, hy };
 }
 
 /**
  * يرسم البطل كاملًا بسلاحه في إطار. ctx في نقطة القدمين، والوجه لليمين (اقلب المحور قبله للسار).
  * @param {CanvasRenderingContext2D} ctx
- * @param {{hero:string, weapon:number, fx?:number, frame:number, height:number, flash?:number}} o
+ * @param {{hero:string, weapon:number, fx?:number, frame:number, height:number,
+ *          prevFrame?:number, blend?:number, rig?:object, flash?:number, out?:object}} o
  *   height = ارتفاع الشخصية المرسومة بالبكسل
+ *   prevFrame/blend = انتقال ناعم من الإطار السابق (0 = السابق كله، 1 = الحالي كله)
+ *   rig = إعداد السلاح المنتقل بين الإطارين (rig-anim.js)، flash = وميض أبيض عند تلقي الضربة
+ *   out = كائن يُملأ بموضع رأس السلاح ومقبضه (tip) لرسم أثر الضربة
  * @returns {boolean} false إن لم تُحمّل لوحة البطل بعد
  */
-export function drawRiggedHero(ctx, { hero, weapon = -1, fx = -1, frame = 0, height = 52 }) {
+export function drawRiggedHero(ctx, { hero, weapon = -1, fx = -1, frame = 0, height = 52, prevFrame = -1, blend = 1, rig = null, flash = 0, out = null }) {
   const hImg = heroSheet(hero);
   if (!hImg) return false;
   const wImg = weapon >= 0 ? weaponSheet() : null;
   const size = height / HERO_BODY;
   const cx = -size / 2, cy = -size * HERO_FOOT;
   const f = Math.max(0, Math.min(FRAMES - 1, frame | 0));
-  const r = weapon >= 0 ? rigFor(f, weapon) : null;
+  const r = weapon >= 0 ? (rig || rigFor(f, weapon)) : null;
   let tip = null;
-  if (wImg && r && !r.inFront) tip = drawRigWeapon(ctx, wImg, weapon, f, cx, cy, size);
+  if (wImg && r && !r.inFront) tip = drawRigWeapon(ctx, wImg, weapon, f, cx, cy, size, r);
+  // 🎞️ انتقال ناعم: الإطار السابق يتلاشى تحت الجديد (كأنه طيف حركة) بدل القفز بين الوضعيات
+  const fading = prevFrame >= 0 && prevFrame !== f && blend < 1;
+  const a0 = ctx.globalAlpha;
+  if (fading) {
+    ctx.globalAlpha = a0 * (1 - blend);
+    ctx.drawImage(hImg, prevFrame * CELL, 0, CELL, CELL, cx, cy, size, size);
+    ctx.globalAlpha = a0 * Math.min(1, 0.3 + blend * 1.4);
+  }
   ctx.drawImage(hImg, f * CELL, 0, CELL, CELL, cx, cy, size, size);
-  if (wImg && r && r.inFront) tip = drawRigWeapon(ctx, wImg, weapon, f, cx, cy, size);
+  ctx.globalAlpha = a0;
+  // ⚪ وميض أبيض لحظة تلقي الضربة (مثل بقية الشخصيات)
+  if (flash > 0.02) drawFlashed(ctx, hImg, cx, cy, size, size, flash * 0.65, "#ffffff", [f * CELL, 0, CELL, CELL]);
+  if (wImg && r && r.inFront) tip = drawRigWeapon(ctx, wImg, weapon, f, cx, cy, size, r);
+  if (out) { out.tip = tip; out.size = size; }
   // ✨ أثر الضربة عند رأس السلاح في إطاري الضربة والمتابعة
   if (tip && fx >= 0 && (f === STATE_FRAMES.strike || f === STATE_FRAMES.follow)) {
     const fImg = fxSheet();
@@ -282,7 +300,7 @@ export function drawRiggedHero(ctx, { hero, weapon = -1, fx = -1, frame = 0, hei
       const s = size * 0.55;
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = f === STATE_FRAMES.strike ? 0.95 : 0.55;
+      ctx.globalAlpha = a0 * (f === STATE_FRAMES.strike ? 0.95 : 0.55) * (fading ? Math.min(1, 0.4 + blend) : 1);
       ctx.drawImage(fImg, fx * fc, 0, fc, fc, tip.x - s / 2, tip.y - s / 2, s, s);
       ctx.restore();
     }

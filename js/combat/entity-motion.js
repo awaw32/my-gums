@@ -21,6 +21,8 @@ const TELEPORT_PX = 80;         // قفزة أكبر من هذا في إطار =
 // كانت الإطارات تتبدل كل ~8px فتبدو الأرجل مرتجفة (~18 إطارًا/ث عند الجري).
 export const FRAME_PX = 12;
 const LEAN = 0.05;              // ميل الجسد للأمام أثناء الجري
+const ACC_FULL = 500;           // px/ث² تعطي ميل التسارع كاملًا
+const ACC_LEAN = 0.09;          // ميل التسارع الأقصى (راديان)
 
 function seedOf(ent) {
   const s = String(ent.id ?? ent.username ?? ent.name ?? "");
@@ -34,7 +36,7 @@ function state(ent, now) {
   if (!m) {
     m = ent._mo = {
       t: now, px: ent.x, py: ent.y, phase: 0, speed: 0,
-      face: ent.facing || 1, hit: 0, hx: 0, hy: 0, atk: 0, ax: 0, ay: 0, dist: 0, k: 1,
+      face: ent.facing || 1, hit: 0, hx: 0, hy: 0, atk: 0, ax: 0, ay: 0, dist: 0, k: 1, acc: 0,
       lastHp: ent.hp, seed: seedOf(ent),
     };
   }
@@ -55,7 +57,13 @@ export function stepMotion(ent, now) {
   m.py = ent.y;
 
   const inst = dt > 0 ? dist / dt : m.speed;
+  const prevSpeed = m.speed;
   m.speed += (inst - m.speed) * Math.min(1, dt * 10);
+  // تسارع ناعم (px/ث²): ميل للأمام عند الانطلاق وللخلف عند الكبح
+  if (dt > 0) {
+    const acc = (m.speed - prevSpeed) / dt;
+    m.acc = (m.acc || 0) + (acc - (m.acc || 0)) * Math.min(1, dt * 8);
+  }
   m.phase += dist * STRIDE_RAD_PER_PX;
   m.dist += dist;
   if (m.speed < 4) {
@@ -123,9 +131,14 @@ export function getPose(ent, now, size = 16, animated = false) {
   // تمايل الخطوة + ميل خفيف للأمام مع السرعة (الدوران قبل القلب، فنضربه في جهة الوجه)
   let rot = s * 0.075 * walk + LEAN * Math.min(1, m.speed / WALK_FULL_SPEED) * Math.sign(m.face || 1);
 
+  // ↗️ ميل التسارع: ينحني للأمام لحظة الانطلاق ويميل للخلف ويقصر قليلًا عند الكبح
+  const accN = Math.max(-1, Math.min(1, (m.acc || 0) / ACC_FULL));
+  rot += accN * ACC_LEAN * Math.sign(m.face || 1);
+
   const breathe = Math.sin(now * 0.0024 + m.seed) * (1 - walk);
   let sx = 1 - 0.014 * breathe + 0.045 * contact * walk;
   let sy = 1 + 0.022 * breathe - 0.06 * contact * walk;
+  if (accN < 0) { sy *= 1 + 0.04 * accN; sx *= 1 - 0.03 * accN; }
 
   if (m.atk > 0) {
     // ارتفاع سريع ثم عودة: sin على (1 − atk) يعطي قمة في المنتصف
@@ -187,4 +200,32 @@ export function applyPose(ctx, pose, footY = 0) {
   if (pose.rot) ctx.rotate(pose.rot);
   ctx.scale(pose.sx * pose.face, pose.sy);
   ctx.translate(0, -footY);
+}
+
+/** مدة الانتقال (ms) إلى إطار لوحة الحركة ذات الثمانية إطارات */
+function sheetBlendMs(frame) {
+  if (frame === 7) return 0;            // التألم فوري (يصاحبه الوميض)
+  if (frame === 5 || frame === 6) return 45; // تحضير/ضربة: خاطف
+  if (frame <= 3) return 80;            // خطوة مشي
+  return 110;                           // عودة للوقوف
+}
+
+/**
+ * 🎞️ انتقال ناعم بين إطارات لوحة الحركة: يتذكر الإطار السابق ويعيد نسبة المزج.
+ * @returns {{prev:number, blend:number}} prev = -1 إن لا انتقال جاريًا
+ */
+export function sheetFrameBlend(ent, frame, now) {
+  if (!ent || typeof ent !== "object" || ent.frame !== undefined) return { prev: -1, blend: 1 };
+  let s = ent._af;
+  if (!s) s = ent._af = { cur: frame, prev: -1, at: now, dur: 0 };
+  if (frame !== s.cur) {
+    s.prev = s.cur;
+    s.cur = frame;
+    s.at = now;
+    s.dur = sheetBlendMs(frame);
+  }
+  if (s.prev < 0 || s.dur <= 0) return { prev: -1, blend: 1 };
+  const b = (now - s.at) / s.dur;
+  if (b >= 1) { s.prev = -1; return { prev: -1, blend: 1 }; }
+  return { prev: s.prev, blend: 1 - (1 - b) * (1 - b) };
 }
