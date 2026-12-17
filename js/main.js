@@ -1351,7 +1351,8 @@ async function init() {
   ui._onSave = saveToDB;
   ui._markDirty = markDirty;
   window._markDirty = markDirty;
-  ui.setShopBuyCallback(function shopBuy(item) {
+  // window._dkShopBuy: لوبي الفريق يجهّز السلاح من نفس المسار (js/ui/social-ui.js)
+  ui.setShopBuyCallback(window._dkShopBuy = function shopBuy(item) {
     // 🆕 شراء سلاح جديد بالكاش
     if (item.startsWith('buy_')) {
       const wid = item.replace('buy_', '');

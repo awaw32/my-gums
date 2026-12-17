@@ -650,7 +650,7 @@ export class NetworkSync {
         break;
       case "broadcast_chat":
         if (msg.channel === "party") w._onPartyChat?.(msg);
-        if (w._onChatMessage) w._onChatMessage(msg.username, msg.message, msg.channel);
+        if (w._onChatMessage) w._onChatMessage(msg.username, msg.message, msg.channel, msg.recruit);
         break;
       case "voice_roster":
         w._onVoiceRoster?.(msg.members);
@@ -798,7 +798,14 @@ export class NetworkSync {
         w._onGiftReceived?.(msg);
         break;
       case "party_state":
-        w._onPartyState?.(msg.code, msg.members, msg.looks);
+        w._onPartyState?.(msg.code, msg.members, msg.looks, msg.lobby);
+        break;
+      case "party_open_list":
+        w._onPartyOpenList?.(msg.list);
+        break;
+      case "party_start_failed":
+      case "party_recruit_failed":
+        if (w.store) w.store.set('notification', { text: `⏳ ${msg.reason || "لا يمكن الآن"}`, t: Date.now() });
         break;
       case "party_invite_received":
         w._onPartyInvite?.(msg.from, msg.code);

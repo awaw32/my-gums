@@ -560,8 +560,8 @@ export class GameUI {
       this.world._onSelfStatsChanged = () => {
         this.updatePlayerPanel(this._lastPlayerList);
       };
-      this.world._onChatMessage = (username, msg, channel) => {
-        this.addChatMessage(username, msg, channel);
+      this.world._onChatMessage = (username, msg, channel, recruit) => {
+        this.addChatMessage(username, msg, channel, recruit);
         this.addChatToOverlay(username, msg);
         this._onChatUpdate?.();
       };
@@ -570,7 +570,7 @@ export class GameUI {
         if (!this._chatMessageCache) this._chatMessageCache = [];
         if (this._chatMessageCache.length) return;
         for (const m of list.slice(-20)) {
-          if (m && m.username && m.message) this._chatMessageCache.push({ username: m.username, msg: m.message, channel: m.channel || "general" });
+          if (m && m.username && m.message) this._chatMessageCache.push({ username: m.username, msg: m.message, channel: m.channel || "general", recruit: m.recruit || null });
         }
         this._filterChatMessages();
         this._onChatUpdate?.();
@@ -595,7 +595,7 @@ export class GameUI {
     if (input) setTimeout(() => input.focus(), 50);
   }
 
-  addChatMessage(username, msg, channel) {
+  addChatMessage(username, msg, channel, recruit = null) {
     channel = channel || "general";
     // 🤫 همس وصلني والشات مغلق: إشعار ظاهر، ولمس الشات يفتحه على الرد له
     if (channel === "whisper" && username && username !== this.world?.username) {
@@ -604,7 +604,7 @@ export class GameUI {
       const target = document.getElementById("chat-whisper-target");
       if (target && !target.value) target.value = username;
     }
-    this._chatMessageCache.push({ username, msg, channel });
+    this._chatMessageCache.push({ username, msg, channel, recruit });
     if (this._chatMessageCache.length > 200) this._chatMessageCache.shift();
     this._filterChatMessages();
     if (this._chatChannel !== channel) {
@@ -633,6 +633,19 @@ export class GameUI {
       author.textContent = `${m.username}: `;
       el.appendChild(author);
       el.appendChild(document.createTextNode(m.msg));
+      // 📣 نداء تجنيد من قائد فريق: زر «انضم» يدخلك لوبي فريقه مباشرة
+      if (m.recruit?.code && !isMe && m.recruit.code !== this.world?.partyCode) {
+        const join = document.createElement("button");
+        join.type = "button";
+        join.className = "chat-join-btn";
+        join.textContent = "👥 انضم";
+        join.addEventListener("click", () => {
+          this.world?.joinParty?.(m.recruit.code);
+          join.disabled = true;
+          import("./social-ui.js").then((mod) => setTimeout(() => mod.openFriendsSheet(this.world), 400)).catch(() => {});
+        });
+        el.appendChild(join);
+      }
       this._chatMessages.appendChild(el);
     }
     this._chatMessages.scrollTop = this._chatMessages.scrollHeight;

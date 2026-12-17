@@ -279,6 +279,12 @@ describe("🌐 رسائل الأصدقاء والفريق في worldHandler", ()
     a.send({ type: "party_invite", to: "bob" });
     const code = b.last("party_invite_received").code;
     b.send({ type: "party_join", partyCode: code });
+    // 🏕️ لا بدء قبل أن يكون الجميع «جاهز»
+    a.send({ type: "party_start_mode", mode: "horde" });
+    expect(b.last("party_mode_start")).toBeUndefined();
+    expect(a.last("party_start_failed").reason).toContain("بانتظار");
+    a.send({ type: "party_ready", ready: true });
+    b.send({ type: "party_ready", ready: true });
     a.send({ type: "party_start_mode", mode: "horde" });
     expect(b.last("party_mode_start")).toMatchObject({ mode: "horde", by: "alice" });
     b.ws.received.length = 0;

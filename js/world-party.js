@@ -55,6 +55,27 @@ export function injectPartyExtras(WorldMap) {
     this._sendWS({ type: "party_leave" });
   };
 
+  // 🏕️ لوبي الفريق (server/logic/partyLobby.js)
+  WorldMap.prototype.setPartyReady = function (ready) {
+    if (this.partyCode) this._sendWS({ type: "party_ready", ready: !!ready });
+  };
+  WorldMap.prototype.setPartyMode = function (mode) {
+    if (this.partyCode && mode) this._sendWS({ type: "party_set_mode", mode });
+  };
+  WorldMap.prototype.setPartyOpen = function (open) {
+    if (this.partyCode) this._sendWS({ type: "party_open", open: !!open });
+  };
+  WorldMap.prototype.recruitForParty = function () {
+    if (this.partyCode) this._sendWS({ type: "party_recruit" });
+  };
+  WorldMap.prototype.requestOpenParties = function () {
+    this._sendWS({ type: "party_open_list" });
+  };
+  WorldMap.prototype._onPartyOpenList = function (list) {
+    this._partyOpenList = Array.isArray(list) ? list.slice(0, 10) : [];
+    this.store?.set?.("partyOpenList", JSON.stringify(this._partyOpenList));
+  };
+
   WorldMap.prototype.inviteToParty = function (name) {
     if (name) this._sendWS({ type: "party_invite", to: name });
   };
@@ -85,17 +106,20 @@ export function injectPartyExtras(WorldMap) {
     this._sendWS({ type: "party_state_req" });
   };
 
-  WorldMap.prototype._onPartyState = function (code, members, looks) {
+  WorldMap.prototype._onPartyState = function (code, members, looks, lobby) {
     const prevCode = this.partyCode;
     this.partyCode = code || null;
     this.partyMembers = Array.isArray(members) ? members : [];
     // 🛡️ سلاح كل عضو (لمظهره في لوبي الفريق)
     this.partyLooks = code && looks && typeof looks === "object" ? looks : {};
+    // 🏕️ حالة اللوبي من الخادم: القائد، النمط، الجاهزون، المقاعد المفتوحة
+    this.partyLobby = code && lobby && typeof lobby === "object" ? lobby : null;
     if (code) rememberMates(this.partyMembers, this.username);
     if (this.store) {
       if (prevCode !== this.partyCode) this.store.set("partyCode", this.partyCode);
       this.store.set("partyMembers", this.partyMembers.slice());
       this.store.set("partyLooks", JSON.stringify(this.partyLooks));
+      this.store.set("partyLobby", JSON.stringify(this.partyLobby));
     }
   };
 

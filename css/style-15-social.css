@@ -589,3 +589,77 @@ button.pp-id {
 .so-vtalk-hint { flex: 1 1 auto; min-width: 0; font-size: 0.78rem; color: var(--dk-sand-dim, #c9b48c); }
 @keyframes so-talk-pulse { 50% { box-shadow: 0 0 0 10px rgba(76, 217, 100, 0.15), 0 0 24px rgba(76, 217, 100, 0.7); } }
 @media (prefers-reduced-motion: reduce) { .so-ptt-big.on { animation: none; } }
+
+/* ═══ 🏕️ لوبي الفريق: مقاعد الأبطال والخطوات (js/ui/team-lobby.js) ═══
+   كله داخل .so-sheet-body القابل للتمرير، بلا position:fixed، فلا يتراكب مع
+   الشريط العلوي أو السفلي أو أزرار الصوت؛ الطبقات داخل المقعد فقط (z-index محلي). */
+.lb { display: flex; flex-direction: column; gap: 10px; }
+.lb-seats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 360px) { .lb-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.lb-seat {
+  position: relative; isolation: isolate; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 4px 3px 6px; border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 70%, color-mix(in srgb, var(--wc, #c8b894) 28%, transparent), rgba(0, 0, 0, 0.3) 70%);
+  border: 1.5px solid color-mix(in srgb, var(--wc, #c8b894) 55%, transparent);
+  font-size: 0.68rem; font-weight: 800; color: var(--dk-sand, #f3e2c0);
+}
+.lb-seat.me { box-shadow: inset 0 0 0 1px rgba(255, 214, 100, 0.6); }
+.lb-seat.ready { border-color: #4cd964; }
+.lb-seat.is-speaking { box-shadow: 0 0 0 3px rgba(76, 217, 100, 0.55), 0 0 14px rgba(76, 217, 100, 0.5); }
+.lb-hero { width: 100%; max-width: 92px; aspect-ratio: 96 / 112; height: auto; display: block; }
+.lb-crown { position: absolute; top: 2px; right: 4px; z-index: 1; font-size: 0.9rem; }
+.lb-vc { position: absolute; top: 3px; left: 4px; z-index: 1; display: none; font-size: 0.7rem; }
+.lb-seat.in-voice .lb-vc { display: block; }
+.lb-seat.is-speaking .lb-vc { display: block; animation: so-talk-pulse 0.9s ease-in-out infinite; border-radius: 50%; }
+.lb-name, .lb-cls { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-cls { color: var(--wc, #c8b894); font-size: 0.62rem; }
+.lb-ready { padding: 1px 6px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); font-size: 0.6rem; color: #e8c98a; }
+.lb-seat.ready .lb-ready { background: rgba(31, 157, 85, 0.85); color: #eafff0; }
+.lb-empty { justify-content: center; min-height: 128px; border-style: dashed; cursor: pointer; font: inherit; color: var(--dk-sand-dim, #c9b48c); background: rgba(0, 0, 0, 0.2); }
+.lb-plus { font-size: 1.6rem; line-height: 1; color: rgba(232, 184, 74, 0.7); }
+
+.lb-step { padding: 8px; border-radius: 14px; background: rgba(0, 0, 0, 0.22); border: 1px solid rgba(232, 184, 74, 0.18); display: flex; flex-direction: column; gap: 8px; }
+.lb-sh { display: flex; align-items: center; gap: 8px; font-weight: 800; color: var(--dk-sand-dim, #c9b48c); }
+.lb-sh.now { color: var(--dk-gold-hi, #ffe08a); }
+.lb-n { width: 24px; height: 24px; flex: 0 0 auto; border-radius: 50%; display: grid; place-items: center; font-size: 0.8rem; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(232, 184, 74, 0.5); }
+.lb-sh.now .lb-n { background: #e8b84a; color: #2a1606; }
+.lb-sh.done .lb-n { background: #1f9d55; color: #fff; border-color: #1f9d55; }
+
+.lb-weps { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.lb-wep {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 64px; padding: 6px 4px;
+  border-radius: 12px; cursor: pointer; font: 800 0.72rem/1.25 Cairo, sans-serif; color: var(--dk-sand, #f3e2c0);
+  background: rgba(0, 0, 0, 0.3); border: 1.5px solid color-mix(in srgb, var(--wc) 40%, transparent);
+}
+.lb-wep.on { border-color: var(--wc); background: color-mix(in srgb, var(--wc) 25%, rgba(0, 0, 0, 0.3)); }
+.lb-wi { font-size: 1.3rem; line-height: 1.1; }
+.lb-wep small { color: var(--wc); font-size: 0.62rem; }
+
+.lb-frs, .lb-open-list { display: flex; flex-direction: column; gap: 4px; }
+.lb-fr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 10px; background: rgba(0, 0, 0, 0.25); }
+.lb-fn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
+.lb-fs { font-size: 0.72rem; color: var(--dk-sand-dim, #c9b48c); white-space: nowrap; }
+.lb-fr.is-on .lb-fs { color: #4cd964; }
+.lb-fr.is-lobby .lb-fs { color: #8fd3ff; }
+.lb-fr.is-battle .lb-fs { color: #ff9a6b; }
+.lb-fr.is-off { opacity: 0.6; }
+.lb-inv { min-height: 36px; padding: 4px 10px; }
+.lb-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+.lb-go { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lb-ready-btn {
+  min-height: 56px; border-radius: 14px; cursor: pointer; font: 800 1rem Cairo, sans-serif;
+  color: #ffe08a; background: linear-gradient(180deg, #5a3a18, #2a1606); border: 2px solid #e8b84a;
+}
+.lb-ready-btn.on { color: #eafff0; background: linear-gradient(180deg, #2fbf68, #0f6b34); border-color: #4cd964; }
+.lb-start { min-height: 56px; font-size: 1rem; }
+.lb-hint { text-align: center; }
+
+.chat-join-btn {
+  margin-inline-start: 6px; padding: 2px 10px; border-radius: 999px; cursor: pointer;
+  font: 800 0.75rem Cairo, sans-serif; color: #2a1606; background: linear-gradient(180deg, #ffe08a, #e8b84a); border: 0;
+}
+/* إشعارات الخريطة (قافلة، زعيم…) لا تغطي أزرار اللوبي: تنتقل لأعلى الشاشة فوق شريط الموارد ما دامت لوحة الفريق مفتوحة */
+body:has(#party-overlay) .notification-container { top: calc(var(--safe-t, 0px) + 6px) !important; bottom: auto !important; }
+.lb-wi svg { width: 34px; height: 34px; display: block; }
