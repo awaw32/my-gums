@@ -927,3 +927,164 @@ body:has(#party-overlay) .notification-container, body:has(#war-lobby) .notifica
 .wl-stage.n3 .lb-badges, .wl-stage.n4 .lb-badges { top: 9%; }
 .wl-stage.n3 .lb-name, .wl-stage.n4 .lb-name { min-width: 0; max-width: 100%; padding: 0 1px; font-size: 0.72rem; border-width: 10px 9px; border-image-width: 10px 10px; }
 .wl-stage.solo .lb-crown { display: none; }
+
+/* ═══ Dec 17: ملاحظات صاحب المشروع على اللوبي ═══
+   1) البطل أصغر على المنصة (المنصة كما هي، والبطل ~60% من عرضها).
+   2) نص «ابدأ المعركة» داخل الزر دائمًا: الصورة خلفية ممدودة على الزر كله بدل border-image
+      الذي كان يترك للنص شريطًا ضيقًا فيسقط النص تحت الزر على الشاشات الضيقة.
+   3) .wl-hint و.wl-title أسماء مشتركة مع مكتبة الأسلحة: نلغي ما يتسرب منها (تباعد الحروف يقطّع العربية). */
+.wl-stage.n1 .lb-seat:not(.wl-add) { width: min(60vw, 34vh, 250px); }
+.wl-stage.n2 .lb-seat:not(.wl-add) { width: min(42vw, 26vh, 210px); }
+.wl-stage.n3 .lb-seat:not(.wl-add), .wl-stage.n4 .lb-seat:not(.wl-add) { width: min(25vw, 18vh, 150px); }
+/* البطل كبير والقاعدة أصغر منه، بنسبة ثابتة من عرض المقعد فتتناسق على كل الشاشات */
+.wl-stage .lb-seat:not(.wl-add) .lb-hero { width: 86%; margin-inline: auto; }
+.wl-stage .lb-seat:not(.wl-add) .lb-plat { width: 66%; margin-inline: auto; margin-top: -24%; }
+.wl-hint, .wl-title { letter-spacing: 0; text-shadow: none; }
+.wl-hint { margin: 6px 0 8px; font-size: 0.78rem; }
+.wl-bar { align-items: center; }
+.wl-main, .wl-main.is-ready, .wl-main.is-ready.on, .wl-main:disabled {
+  border: 0; border-image: none; border-radius: 0; min-height: 0; height: auto; aspect-ratio: 214 / 100;
+  display: flex; align-items: center; justify-content: center; padding: 0 12% 4%;
+  background: url(../assets/images/ui/lobby/btn-start.webp) center / 100% 100% no-repeat;
+  font-size: clamp(0.8rem, 3.9vw, 1.05rem); line-height: 1.15; white-space: normal; text-align: center; overflow: hidden;
+}
+.wl-main.is-ready { background-image: url(../assets/images/ui/lobby/btn-ready.webp); }
+.wl-main.is-ready.on { background-image: url(../assets/images/ui/lobby/btn-ready-on.webp); }
+.wl-main:disabled { background-image: url(../assets/images/ui/lobby/btn-off.webp); }
+
+/* ═══ Dec 17: نافذة «الأصدقاء والفريق» فاتحة ومفتوحة ═══
+   بلا صناديق داكنة ولا لافتة: عنوان صغير لكل قسم، ثم قائمة بيضاء صفوفها مفصولة بخط رفيع. */
+#party-overlay { background: rgba(40, 24, 6, 0.38); }
+#party-overlay .so-sheet {
+  --dk-sand: #3b2a17; --dk-sand-dim: #8a7559; --dk-gold-hi: #a8650a; --dk-gold: #c88a1c; --dk-line: #efe4cf;
+  max-height: 92vh; background: #f8f4ec; border: 0; border-radius: 22px 22px 0 0;
+  box-shadow: 0 -12px 40px rgba(60, 35, 5, 0.3);
+}
+#party-overlay .so-sheet-head { padding: 14px 16px 10px; border-bottom: 1px solid var(--dk-line); background: #fff; border-radius: 22px 22px 0 0; }
+#party-overlay .so-sheet-title { font: 900 1.12rem "Cairo", sans-serif; color: var(--dk-sand); text-shadow: none; }
+#party-overlay .so-x { border: 0; background: #f1e8d6; color: #6b5536; font-weight: 900; }
+#party-overlay .so-sheet-body { padding: 14px 14px calc(16px + env(safe-area-inset-bottom)); }
+#party-overlay .so-panel { gap: 18px; color: var(--dk-sand); }
+
+/* القسم: عنوان صغير بلا إطار */
+#party-overlay .so-box, #party-overlay .so-box-hot, #party-overlay .so-sheet:has(.lb) .so-box {
+  padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+}
+#party-overlay .so-head { margin: 0 4px 6px; }
+#party-overlay .so-title { font: 900 0.84rem "Cairo", sans-serif; color: var(--dk-sand-dim); text-shadow: none; }
+#party-overlay .so-box-hot .so-title { color: #c0461f; }
+#party-overlay .so-count { padding: 0 8px; border: 0; background: #efe6d4; color: var(--dk-sand-dim); font-size: 0.7rem; }
+#party-overlay .so-sub { margin: 0 4px 8px; font-size: 0.76rem; color: var(--dk-sand-dim); }
+#party-overlay .so-sub b { color: var(--dk-sand); }
+#party-overlay .so-empty { color: var(--dk-sand-dim); }
+#party-overlay .so-warn { background: #fff1e6; border-color: #f4c9a6; color: #8a3b12; }
+
+/* القوائم: مجموعة بيضاء واحدة، والصفوف مفصولة بخط */
+#party-overlay .so-list { gap: 0; overflow: hidden; border-radius: 16px; background: #fff; border: 1px solid var(--dk-line); }
+#party-overlay .so-list:empty { display: none; }
+#party-overlay .so-row, #party-overlay .so-sheet:has(.lb) .so-row {
+  min-height: 60px; padding: 6px 12px; border: 0; border-radius: 0; background: none; box-shadow: none;
+}
+#party-overlay .so-row + .so-row { border-top: 1px solid var(--dk-line); }
+#party-overlay .so-row.me { background: #fffaf0; }
+#party-overlay .so-list > .so-empty { padding: 16px 12px; }
+#party-overlay .so-hex.rk-hex { width: 40px; height: 50px; }
+#party-overlay .so-name { color: var(--dk-sand); font-size: 0.92rem; }
+#party-overlay .so-meta { color: var(--dk-sand-dim); }
+#party-overlay .so-meta b { color: var(--dk-sand); }
+#party-overlay .so-pow { color: var(--dk-sand); }
+#party-overlay .so-on { color: #1f9d55; }
+
+/* رقمي: صف أبيض بسيط */
+#party-overlay .so-idcard {
+  gap: 12px; padding: 12px 14px; border-radius: 16px; background: #fff; border: 1px solid var(--dk-line); box-shadow: none;
+}
+#party-overlay .so-idcard .rk-hex { width: 48px; height: 60px; }
+#party-overlay .so-id-name { color: var(--dk-sand); font-size: 0.95rem; }
+#party-overlay .so-id-lbl { color: var(--dk-sand-dim); }
+#party-overlay .so-id-num { font-size: 1.25rem; color: var(--dk-sand); text-shadow: none; }
+#party-overlay .so-id-btns { flex-direction: column; gap: 6px; }
+
+/* الأزرار: مسطحة وواضحة */
+#party-overlay .so-btn, #party-overlay .so-sheet:has(.lb) .so-btn:not(.so-btn-gold):not(.so-btn-red):not(.so-btn-green) {
+  min-height: 34px; padding: 6px 14px; border-radius: 999px; border: 1px solid #e3d3b1;
+  background: #fff; color: #5a4226; box-shadow: none; font-size: 0.78rem;
+}
+#party-overlay .so-btn-gold { background: #e0a526; border-color: #e0a526; color: #3a2306; box-shadow: none; }
+#party-overlay .so-btn-red { background: #d9483b; border-color: #d9483b; color: #fff; box-shadow: none; }
+#party-overlay .so-btn-green { background: #2e9e5b; border-color: #2e9e5b; color: #fff; box-shadow: none; }
+#party-overlay .so-btn-ghost { background: transparent; border-color: transparent; color: var(--dk-sand-dim); }
+#party-overlay .so-btn-icon { min-width: 34px; padding: 6px 8px; }
+#party-overlay .so-wide { min-height: 44px; border-radius: 14px; font-size: 0.9rem; }
+#party-overlay .so-invite-btn { width: 100%; min-height: 44px; border-radius: 14px; font-size: 0.9rem; }
+#party-overlay .so-link { color: #a8650a; }
+#party-overlay .so-tag { padding: 3px 10px; border: 0; background: #f3ecdf; color: var(--dk-sand-dim); font-size: 0.72rem; }
+#party-overlay .so-tag-ok { background: #e6f6ec; color: #1f7a45; }
+#party-overlay .so-tag-lead { background: #fff1cf; color: #8a5a06; }
+
+/* الدعوة والبحث */
+#party-overlay .so-invite { padding: 12px 14px; border-radius: 16px; background: #fff; border: 1px solid var(--dk-line); }
+#party-overlay .so-invite .so-head { margin: 0 0 4px; }
+#party-overlay .so-invite-txt { margin-bottom: 10px; font-size: 0.78rem; line-height: 1.6; color: var(--dk-sand-dim); }
+#party-overlay .so-invite-txt b { color: var(--dk-sand); }
+#party-overlay .so-search-input, #party-overlay .so-code-input, #party-overlay .so-chat-input {
+  height: 42px; border-radius: 999px; border: 1px solid #e3d3b1; background: #fff; color: var(--dk-sand); box-shadow: none; padding: 0 16px;
+}
+#party-overlay .so-search-input::placeholder, #party-overlay .so-code-input::placeholder, #party-overlay .so-chat-input::placeholder { color: #b5a387; }
+#party-overlay .so-search .so-btn { min-height: 42px; }
+
+/* الفريق بلا لوبي: صفوف بيضاء بدل مربعات */
+#party-overlay .so-modes { gap: 8px; }
+#party-overlay .so-mode { min-height: 52px; border-radius: 14px; }
+#party-overlay .so-searching { background: #fff; border: 1px solid var(--dk-line); color: var(--dk-sand); }
+#party-overlay .so-pchat { margin: 10px 0 0; }
+#party-overlay .so-pchat-log { background: #fff; border: 1px solid var(--dk-line); color: var(--dk-sand); }
+#party-overlay .so-pmsg { color: var(--dk-sand); }
+#party-overlay .so-pmsg b { color: #a8650a; }
+#party-overlay .so-pmsg.me b { color: #1f7a45; }
+.wl-stage .wl-add .lb-plat { width: 66%; margin-inline: auto; }
+
+/* 👥 زر الأصدقاء تحت المايك + القائمة المنسدلة (بلا صفحة جانبية) */
+.wl-fbtn {
+  position: relative; width: 58px; height: 58px; padding: 0; border-radius: 16px; cursor: pointer;
+  display: grid; place-items: center; background: rgba(255, 255, 255, 0.92); border: 2px solid #e3b45a;
+  box-shadow: 0 3px 8px rgba(90, 50, 0, 0.25); font-family: "Cairo", sans-serif;
+}
+.wl-fbtn.on { background: #fff4d6; border-color: #e0a526; }
+.wl-fico { font-size: 1.5rem; line-height: 1; }
+.wl-fbtn small { position: absolute; bottom: -15px; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 800 0.6rem "Cairo", sans-serif; color: #4a2c0e; text-shadow: 0 1px 0 #fff, 0 0 3px #fff; }
+.wl-fbadge { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; font: 900 0.68rem/1 "Cairo", sans-serif; color: #fff; background: #2e9e5b; border: 2px solid #fff; }
+
+.wl-fdrop {
+  position: absolute; z-index: 4; left: 80px; top: calc(env(safe-area-inset-top, 0px) + 66px);
+  width: min(74vw, 320px); max-height: min(62vh, 520px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 10px; border-radius: 18px; background: #fbf7ef; color: #3b2a17; direction: rtl;
+  box-shadow: 0 14px 40px rgba(60, 35, 5, 0.35); border: 1px solid #efe4cf; animation: fadeIn 0.15s ease;
+  font-family: "Cairo", sans-serif;
+}
+.wl-fsearch { display: flex; gap: 6px; margin-bottom: 8px; }
+.wl-fsearch-input {
+  flex: 1; min-width: 0; height: 38px; padding: 0 12px; border-radius: 999px; box-sizing: border-box;
+  border: 1px solid #e3d3b1; background: #fff; color: #3b2a17; font: 700 0.8rem "Cairo", sans-serif;
+}
+.wl-fsearch-input:focus { outline: none; border-color: #e0a526; }
+.wl-fhead { display: flex; justify-content: space-between; margin: 8px 4px 4px; font: 900 0.74rem "Cairo", sans-serif; color: #8a7559; }
+.wl-fhead b { font-weight: 900; }
+.wl-flist { overflow: hidden; border-radius: 14px; background: #fff; border: 1px solid #efe4cf; }
+.wl-flist.off .wl-frow { opacity: 0.7; }
+.wl-frow { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 10px; }
+.wl-frow + .wl-frow { border-top: 1px solid #efe4cf; }
+.wl-fdot { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: #c9bba3; }
+.wl-frow.is-on .wl-fdot { background: #2e9e5b; box-shadow: 0 0 0 3px rgba(46, 158, 91, 0.18); }
+.wl-fwho { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.wl-fwho b { font-size: 0.86rem; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wl-fwho small { font-size: 0.66rem; font-weight: 700; color: #8a7559; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wl-finv, .wl-fdrop .so-btn {
+  flex: 0 0 auto; min-height: 0; height: 32px; padding: 0 14px; border-radius: 999px; cursor: pointer;
+  border: 0; background: #e0a526; color: #3a2306; font: 900 0.74rem "Cairo", sans-serif; box-shadow: none; white-space: nowrap;
+}
+.wl-finv:disabled, .wl-fdrop .so-btn:disabled { opacity: 0.5; cursor: default; }
+.wl-fdrop .so-btn-ghost { background: #f3ecdf; color: #8a7559; }
+.wl-fdrop .so-tag, .wl-ftag { padding: 3px 10px; border-radius: 999px; background: #e6f6ec; color: #1f7a45; font: 800 0.7rem "Cairo", sans-serif; border: 0; }
+.wl-fempty { padding: 12px; text-align: center; font-size: 0.76rem; font-weight: 700; color: #8a7559; }
+.wl-fall { width: 100%; margin-top: 10px; height: 38px; border-radius: 12px; cursor: pointer; border: 1px solid #e3d3b1; background: #fff; color: #5a4226; font: 800 0.78rem "Cairo", sans-serif; }

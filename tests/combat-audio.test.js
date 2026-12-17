@@ -122,3 +122,25 @@ describe("DesertMusic", () => {
     vi.useRealTimers();
   });
 });
+
+describe("🔇 الخروج من الخريطة يقطع صوتها", () => {
+  it("stopMapAudio يوقف الموسيقى فورًا، وموسيقى القرية لا تبدأ قبل السكتة، ولا ريح في الأراضي", async () => {
+    const { AudioManager, MENU_MUSIC_GAP_MS } = await import("../js/audio.js");
+    const { MUSIC_MOODS } = await import("../js/audio/desert-music.js");
+    expect(MUSIC_MOODS.village.wind).toBe(0);
+    const a = Object.create(AudioManager.prototype);
+    a.ctx = fakeCtx();
+    a.musicGain = node({ gain: param(1) });
+    a.musicTick(0.6, "horde");
+    expect(a._music.running).toBe(true);
+    a.stopMapAudio();
+    expect(a._music.running).toBe(false);
+    a.musicTick(0, "village");
+    expect(a._music.running).toBe(false); // سكتة واضحة بعد الخروج
+    a._mapAudioStoppedAt = performance.now() - MENU_MUSIC_GAP_MS - 10;
+    a.musicTick(0, "village");
+    expect(a._music.running).toBe(true);
+    a._music.stop();
+    clearInterval(a._musicWatch);
+  });
+});

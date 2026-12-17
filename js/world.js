@@ -1154,6 +1154,8 @@ export class WorldMap {
 
   stop() {
     this.running = false;
+    // 🔇 صوت الخريطة (الريح والطبول والحوافر) ينقطع فورًا مع الخروج
+    try { (typeof window !== "undefined" ? window._audio : null)?.stopMapAudio?.(); } catch { /* الصوت اختياري */ }
     // 🧱 لا يخرج شيء من واجهة الخريطة إلى الأراضي: لوحة القافلة/الزعيم، بطاقات
     // الغنيمة، بطاقة اللاعب، بطاقة السقوط، وإشعارات الخريطة الظاهرة
     resetTeamRevive(this);

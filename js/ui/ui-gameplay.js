@@ -1217,9 +1217,9 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
   const first = loadoutMgr.progress?.isFirstTime?.(modeName);
   const upgCount = (canCraftOrUpgrade ? 1 : 0) + info.affordable;
   const tabs = [
-    { id: 'gear', label: '⚔️ العتاد' },
-    { id: 'upg', label: `⬆️ التطويرات${upgCount ? ` <i class="lod-tab-dot">${upgCount}</i>` : ''}` },
-    { id: 'guide', label: '📖 الشرح' },
+    { id: 'gear', label: 'العتاد' },
+    { id: 'upg', label: `التطويرات${upgCount ? ` <i class="lod-tab-dot">${upgCount}</i>` : ''}` },
+    { id: 'guide', label: 'الشرح' },
   ];
   // التبويب يبقى كما هو بعد كل تجهيز/ترقية (الشاشة تُعاد رسمها)، والمرة الأولى تفتح الشرح
   const st = this._loadoutView && this._loadoutView.mode === modeName ? this._loadoutView : null;
@@ -1232,7 +1232,7 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
       <div class="loadout-header">
         <span class="loadout-mode-icon">${modeIcons[modeName] || '⚔️'}</span>
         <span class="loadout-heading">
-          <span class="loadout-kicker">تجهيز العتاد</span>
+          <span class="loadout-kicker">جهّز سلاحك ثم ابدأ</span>
           <span class="loadout-title">${modeLabel}</span>
         </span>
         <button class="loadout-close-btn" aria-label="إغلاق">✕</button>
@@ -1249,11 +1249,11 @@ GameUI.prototype.showLoadoutScreen = function(modeName) {
           ${bagHtml}
           ${hasBag ? '' : bagUpgradeHtml}
           <div class="loadout-section">
-            <div class="loadout-section-title">🗡️ الأسلحة <span class="lod-count">${loadoutMgr.equippedWeapons.length}/${loadoutMgr.maxWeapons}</span></div>
+            <div class="loadout-section-title">الأسلحة <span class="lod-count">${loadoutMgr.equippedWeapons.length}/${loadoutMgr.maxWeapons}</span></div>
             ${weaponsHtml}
           </div>
           <div class="loadout-section">
-            <div class="loadout-section-title">📦 العناصر <span class="lod-count">${loadoutMgr.equippedItems.length}/${loadoutMgr.maxItems}</span>${availableItems.length ? '<button class="lod-market-link" type="button">🛒 السوق</button>' : ''}</div>
+            <div class="loadout-section-title">العناصر <span class="lod-count">${loadoutMgr.equippedItems.length}/${loadoutMgr.maxItems}</span>${availableItems.length ? '<button class="lod-market-link" type="button">🛒 السوق</button>' : ''}</div>
             ${itemsHtml}
           </div>
         </div>

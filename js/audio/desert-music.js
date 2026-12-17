@@ -22,7 +22,7 @@ const LOOKAHEAD = 0.25;
  *  - cave: كهف مظلم (أبطأ وأعمق)
  */
 export const MUSIC_MOODS = {
-  village: { bpm: 84, heatFloor: 0, pitch: 1, pluckBars: 2, wind: 0.35 },
+  village: { bpm: 84, heatFloor: 0, pitch: 1, pluckBars: 2, wind: 0 }, // لا ريح في الأراضي: الريح صوت الخريطة
   map: { bpm: 92, heatFloor: 0, pitch: 1, pluckBars: 4, wind: 0.5 },
   horde: { bpm: 104, heatFloor: 0.45, pitch: 1, pluckBars: 4, wind: 0.4 },
   extraction: { bpm: 96, heatFloor: 0.12, pitch: 0.89, pluckBars: 4, wind: 0.45 },
@@ -79,17 +79,19 @@ export class DesertMusic {
     this._timer = setInterval(() => this._schedule(), 60);
   }
 
-  stop() {
+  /** @param {{fast?: boolean}} [o] fast = خروج من الخريطة: صمت خلال ربع ثانية */
+  stop({ fast = false } = {}) {
     if (!this._timer) return;
     clearInterval(this._timer);
     this._timer = null;
     const t = this.ctx.currentTime;
     this.bus.gain.cancelScheduledValues(t);
-    this.bus.gain.setTargetAtTime(0.0001, t, 0.4);
+    this.bus.gain.setTargetAtTime(0.0001, t, fast ? 0.06 : 0.4);
     const kill = [this._wind, ...this._drone].filter(Boolean);
     this._wind = null;
+    this._windGain = null;
     this._drone = [];
-    for (const n of kill) { try { n.stop(t + 2); } catch { /* أُوقف مسبقًا */ } }
+    for (const n of kill) { try { n.stop(t + (fast ? 0.4 : 2)); } catch { /* أُوقف مسبقًا */ } }
   }
 
   setHeat(h) {
