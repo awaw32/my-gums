@@ -163,6 +163,13 @@ export class KingdomBuildings {
 
 /** رسم بطاقات مباني المملكة (HTML) — تُزرع في أي حاوية */
 export function renderKingdomBuildings(kb, economy) {
+  // سبب القفل المشترك (مثل «ارفع بيت الزعيم…») يُكتب مرة واحدة أعلى القائمة لا في كل بطاقة
+  const reasons = KINGDOM_BUILDING_IDS.map((id) => {
+    const lvl = kb.getLevel(id);
+    const check = kb.canUpgrade(id);
+    return lvl < KINGDOM_BUILDING_DEFS[id].maxLevel && !check.allowed && !check.cost ? check.reason : "";
+  });
+  const shared = reasons.find((r, i) => r && reasons.indexOf(r) !== i) || "";
   const cards = KINGDOM_BUILDING_IDS.map((id) => {
     const def = KINGDOM_BUILDING_DEFS[id];
     const lvl = kb.getLevel(id);
@@ -180,12 +187,12 @@ export function renderKingdomBuildings(kb, economy) {
           <div class="kb-name">${def.name} <span class="kb-lvl">${lvl}/${def.maxLevel}</span></div>
           <div class="kb-desc">${def.desc}</div>
           <div class="kb-cost">${costText}</div>
-          ${blocked ? `<div class="kb-blocked">${check.reason}</div>` : ""}
+          ${blocked && check.reason !== shared ? `<div class="kb-blocked">${check.reason}</div>` : ""}
         </div>
         <button class="action-btn kb-up-btn" data-kb="${id}" ${need ? `${need} data-need-title="ترقية ${def.name}"` : maxed || blocked ? "disabled" : ""}>${maxed ? "✅" : "ترقية ⬆️"}</button>
       </div>`;
   }).join("");
-  return `<div class="kb-grid">${cards}</div>`;
+  return `${shared ? `<div class="kb-shared-lock">🔒 ${shared}</div>` : ""}<div class="kb-grid">${cards}</div>`;
 }
 
 const RES_ICON = { cash: "💵", gold: "🪙", hammers: "🔨", scrolls: "📜", gems: "💎" };

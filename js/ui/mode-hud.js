@@ -15,7 +15,7 @@
 import { relicImgSrc } from "../modes/relic-loot.js";
 
 const THEMES = {
-  extraction: { icon: "🪙", name: "استخراج الذهب", cls: "mh-extraction" },
+  extraction: { icon: "🪙", name: "الاستخراج", cls: "mh-extraction" },
   horde: { icon: "🌊", name: "الحشد", cls: "mh-horde" },
   cave: { icon: "🕯️", name: "الكهف", cls: "mh-cave" },
 };
@@ -71,8 +71,9 @@ export function mountModeHud(modeName) {
 
 const COLLAPSE_KEY = "mh_collapsed";
 
+/** مطوية افتراضيًا (سطر الوقت والهدف فقط) حتى لا تغطي ربع الشاشة؛ تبقى مفتوحة إن فتحها اللاعب */
 function readCollapsed() {
-  try { return localStorage.getItem(COLLAPSE_KEY) === "1"; } catch { return false; }
+  try { return localStorage.getItem(COLLAPSE_KEY) !== "0"; } catch { return true; }
 }
 
 function applyCollapsed(on) {

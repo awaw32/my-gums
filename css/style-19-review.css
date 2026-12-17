@@ -1,0 +1,254 @@
+/* ══════════════════════════════════════════════════════════════════
+   مراجعة الواجهات (17 ديسمبر): ترتيب وتوحيد ألوان على نمط الصحراء
+   (بنّي داكن · كريمي · ذهبي · أحمر للخطر فقط). يُحمَّل آخرًا.
+   ══════════════════════════════════════════════════════════════════ */
+
+/* 1) لا شريط بيج فارغ بين نهاية الصفحة والشريط السفلي */
+body:not(.dk-lands-mode) #screen-content {
+  background: linear-gradient(180deg, #2a1809 0%, #1e1106 100%) !important;
+}
+/* عنوان اللوحة الداخلي يكرر عنوان الصفحة الثابت في الأعلى */
+body:not(.dk-lands-mode) #screen-content .screen-panel > .panel-header { display: none; }
+
+/* 2) قائمة «أراضي»: شارة «جديد» نقطة صغيرة لا لافتة تغطي الجيران، والتسميات كاملة */
+body.dk-lands-mode .dk-icon-new {
+  top: -2px; left: auto; right: 2px; transform: none;
+  width: 10px; height: 10px; padding: 0; border-radius: 50%;
+  font-size: 0; line-height: 0; animation: none;
+  background: #e2412f; border: 1.5px solid #fff;
+}
+body.dk-lands-mode .dk-icon-label {
+  max-width: 64px; white-space: nowrap; overflow: visible;
+  font-size: 0.56rem !important; letter-spacing: -0.2px;
+}
+
+/* 3) قصة البداية: خلفية رملية دافئة بدل الأزرق، والخيار المختار مقروء */
+.story-overlay .story-bg {
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(255, 214, 130, 0.35), transparent 60%),
+    linear-gradient(180deg, #7a4a1c 0%, #4a2a10 55%, #2a1608 100%) !important;
+  opacity: 1;
+}
+.story-overlay .story-content {
+  background: rgba(42, 22, 8, 0.72);
+  border-color: rgba(233, 185, 73, 0.55);
+}
+.story-overlay .story-choice-btn { border-color: rgba(233, 185, 73, 0.55); background: rgba(255, 236, 190, 0.1); }
+.story-overlay .story-choice-result { background: rgba(233, 185, 73, 0.16); border-color: rgba(233, 185, 73, 0.6); }
+.story-overlay .story-choice-made { color: #ffe08a; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+.story-overlay .story-choice-next-text { color: #fff4dc; font-size: 0.75rem; }
+.story-overlay .story-btn-skip { color: #fff4dc !important; border-color: rgba(255, 244, 220, 0.5) !important; }
+/* لا إشعارات فوق القصة: كانت تغطي «تخطي/التالي» */
+body:has(.story-overlay) .notification-container { display: none !important; }
+
+/* 4) الإعدادات: صفوف كريمية دافئة بدل الرمادي، أزرار صغيرة على اليسار، وقوائم بإطار ذهبي */
+#settings-content .setting-row,
+#settings-content .setting-slider-row {
+  background: linear-gradient(180deg, #fff6e2, #f1dfb8) !important;
+  border: 1px solid #d9b46a !important;
+  color: #3a2312 !important;
+  border-radius: 12px !important;
+  gap: 10px;
+}
+#settings-content .setting-row > span,
+#settings-content .setting-slider-row > label { color: #3a2312 !important; font-weight: 800; flex: 1 1 auto; min-width: 0; }
+#settings-content .setting-row .action-btn {
+  width: auto !important; flex: 0 0 auto; min-width: 96px; padding: 7px 14px !important; font-size: 0.74rem !important;
+}
+#settings-content .setting-row .action-btn.danger-btn { background: linear-gradient(180deg, #d9452f, #a8291a) !important; color: #fff !important; }
+#settings-content .setting-row #party-join-input {
+  flex: 1 1 auto !important; min-width: 0; width: auto !important; height: 38px; margin: 0;
+  background: #fffaf0 !important; border: 1.5px solid #c9a24a !important; color: #3a2312 !important; border-radius: 10px !important;
+}
+#settings-content .setting-select {
+  appearance: none; -webkit-appearance: none;
+  background: #fffaf0 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%238a5a10'/%3E%3C/svg%3E") no-repeat 10px center !important;
+  border: 1.5px solid #c9a24a !important; color: #3a2312 !important; border-radius: 10px !important;
+  padding: 7px 12px 7px 26px !important; font-family: inherit; font-weight: 700; font-size: 0.74rem; max-width: 58%;
+}
+#settings-content .slider-val { color: #8a5a10 !important; font-weight: 900; }
+#settings-content .setting-slider-row input[type="range"] { accent-color: #c88f22; }
+.setting-account-name b { unicode-bidi: isolate; direction: ltr; }
+
+/* 5) الترقية: أشرطة عناوين بنّية/ذهبية بدل الفيروزي، وبطاقات أطول تملأ الصفحة */
+#promo-hub-grid .dk-tile { min-height: 172px; }
+#promo-hub-grid .dk-tile-art { font-size: 3.2rem; }
+#promo-hub-grid .dk-tile-art img { max-height: 96px; }
+.dk-tile-label {
+  background: linear-gradient(180deg, #6b4018, #4a2a10) !important;
+  border-color: #c9a24a !important;
+  color: #ffe9a8 !important;
+}
+.dk-tile-note { font-size: 0.64rem; }
+
+/* 6) صفحة الحرب: تذكرة الموسم بلا فراغ كبير وزر ذهبي، وشريط الفريق بنّي ذهبي بدل الأخضر */
+.war-season-card .wsn-track { margin: 12px 4px 10px; }
+.war-season-card .wsn-hint { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: start; }
+.war-season-card .wsn-tier-btn.wsn-open-pass {
+  flex: 0 0 auto; padding: 6px 12px; font-size: 0.72rem; animation: none;
+  background: linear-gradient(180deg, #ffe9a8, #e9b949 60%, #c88f22); color: #3a2312; border: 1.5px solid #fff1c2;
+}
+.war-party-bar {
+  background: linear-gradient(135deg, #4a2a10, #2e1a09) !important;
+  border: 1.5px solid #c9a24a;
+}
+.war-party-bar button.wpb-alt { background: rgba(255, 233, 168, 0.14) !important; color: #ffe9a8 !important; border: 1px solid rgba(233, 185, 73, 0.5) !important; }
+
+/* 7) نافذة بدء النمط: زر البدء ذهبي مثل «ابدأ المعركة» بدل الأخضر */
+.loadout-enter-btn {
+  background: linear-gradient(180deg, #ffe9a8, #e9b949 55%, #c88f22) !important;
+  color: #3a2312 !important; border: 2px solid #fff1c2 !important;
+  box-shadow: 0 3px 0 #7a4f12, 0 5px 12px rgba(0, 0, 0, 0.25) !important;
+  text-shadow: none !important;
+}
+
+/* 8) بطاقة «فراغ» موحّدة (متجر المظاهر وغيره): رسم + جملة + زر ذهبي */
+.dk-empty-card {
+  margin: 12px 4px; padding: 22px 16px 18px; border-radius: 16px; text-align: center;
+  background: linear-gradient(180deg, #fff6e2, #ecd6a8); border: 2px solid #c9a24a; color: #3a2312;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+}
+.dk-empty-art { font-size: 3rem; line-height: 1; margin-bottom: 8px; filter: drop-shadow(0 4px 5px rgba(90, 55, 20, 0.3)); }
+.dk-empty-title { font-family: 'Amiri', serif; font-size: 1.25rem; font-weight: 900; color: #6b3a10; margin-bottom: 6px; }
+.dk-empty-text { font-size: 0.8rem; line-height: 1.7; color: #5a3a12; margin-bottom: 14px; }
+.dk-empty-btn {
+  min-width: 170px; padding: 10px 18px; border-radius: 12px; cursor: pointer; font: 900 0.9rem Cairo, sans-serif;
+  background: linear-gradient(180deg, #ffe9a8, #e9b949 55%, #c88f22); color: #3a2312; border: 2px solid #fff1c2;
+  box-shadow: 0 3px 0 #7a4f12, 0 5px 12px rgba(0, 0, 0, 0.25);
+}
+
+/* 9) مجلس الشيوخ: رابط التذكرة ذهبي بنّي بدل البنفسجي */
+.daily-season-link {
+  background: linear-gradient(180deg, #6b4018, #4a2a10) !important; color: #ffe9a8 !important;
+  border: 1.5px solid #c9a24a !important;
+}
+
+/* 10) الزعيم والألبوم والتذكرة: زر مدفوع ذهبي داكن بدل البنفسجي، والزر المعطّل رمادي واضح */
+.rt-btn-premium { background: linear-gradient(180deg, #6b4018, #3e230c) !important; border-color: #c9a24a !important; color: #ffe9a8 !important; }
+.rt-btn:disabled, .rt-btn[disabled] {
+  background: #d9ccb4 !important; border-color: #bfae8e !important; color: #7a6a52 !important;
+  box-shadow: none !important; opacity: 1 !important; filter: none !important; cursor: default;
+}
+.rt-howto { margin: 10px 2px 4px; padding: 8px 12px; border-radius: 12px; background: rgba(139, 90, 30, 0.08); border: 1px solid rgba(139, 90, 30, 0.25); color: #4a2e10; }
+.rt-howto summary { cursor: pointer; font-weight: 800; font-size: 0.8rem; list-style: none; }
+.rt-howto summary::-webkit-details-marker { display: none; }
+.rt-howto ul { margin: 8px 0 2px; padding-inline-start: 18px; font-size: 0.74rem; line-height: 1.7; }
+
+/* 11) المهام: الجائزة والزر في سطر واحد، زر «اذهب» صغير، وأرقام أوضح */
+#quests-content .quest-card {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; row-gap: 6px;
+}
+#quests-content .quest-card > .quest-header,
+#quests-content .quest-card > .quest-progress-track,
+#quests-content .quest-card > .quest-desc { grid-column: 1 / -1; }
+#quests-content .quest-card > .quest-reward { grid-column: 1; font-size: 0.78rem !important; font-weight: 800; color: #8a5a10 !important; }
+#quests-content .quest-card > .quest-claim-btn,
+#quests-content .quest-card > .quest-claimed-badge {
+  grid-column: 2; width: auto !important; min-width: 92px; min-height: 0 !important; height: auto !important; margin: 0 !important; padding: 7px 14px !important; font-size: 0.76rem !important;
+}
+#quests-content .quest-progress-text { font-size: 0.78rem !important; font-weight: 900; color: #6b3a10 !important; }
+#quests-content .quest-title { font-size: 0.84rem !important; }
+#quests-content .qs-rw-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 10px; }
+#quests-content .qs-rw-chip { padding: 3px 9px; border-radius: 999px; font-size: 0.74rem; background: rgba(139, 90, 30, 0.12); border: 1px solid rgba(139, 90, 30, 0.3); color: #4a2e10; }
+#quests-content .qs-rw-chip b { color: #8a5a10; }
+
+/* 12) المعرفة: زر إغلاق ذهبي دائري مثل باقي النوافذ، وعنوان مقروء */
+.promo-sub-page .promo-back-btn {
+  width: 40px; height: 40px; border-radius: 50% !important; padding: 0 !important; font-size: 1rem !important;
+  background: linear-gradient(180deg, #ffe9a8, #e9b949 60%, #c88f22) !important; color: #3a2312 !important;
+  border: 2px solid #fff1c2 !important; box-shadow: 0 2px 0 #7a4f12 !important;
+}
+#knowledge-page > .panel-header { color: #ffe9a8 !important; background: transparent !important; border: none !important; text-align: center; font-family: 'Amiri', serif; }
+
+/* 13) لوحة البطل: أرقام القوة واضحة على كريمي، وأقفال المهارات مقروءة */
+#hero-panel .hero-stat {
+  background: linear-gradient(180deg, #fff6e2, #ecd6a8) !important; border: 1.5px solid #c9a24a !important;
+  border-radius: 12px; padding: 8px 4px; font-size: 1rem;
+}
+#hero-panel .hero-stat * { color: #4a2a10 !important; }
+#hero-panel .hero-ability-btn:disabled,
+#hero-panel .hero-ability-btn.locked {
+  opacity: 1 !important; filter: none !important;
+  background: linear-gradient(180deg, #e9dcc2, #d6c3a0) !important; border: 1.5px solid #b89b68 !important;
+}
+#hero-panel .hero-ability-btn:disabled .hero-ab-icon { filter: grayscale(1); opacity: 0.55; }
+#hero-panel .hero-ability-btn:disabled .hero-ab-name { color: #5a4630 !important; font-weight: 800; }
+#hero-panel .hero-ability-btn:disabled .hero-ab-desc { color: #7a3a10 !important; font-weight: 900; }
+#hero-panel .hero-ability-btn:disabled .hero-ab-desc::before { content: "🔒 "; }
+
+/* 14) ورشة التصنيع: بطاقة في صف واحد، زر «اصنع» صغير واضح (ذهبي حين يكفي، رمادي حين لا) */
+.s10-craft-grid .crafting-card { display: flex !important; flex-wrap: nowrap !important; align-items: center; gap: 10px !important; padding: 10px !important; }
+.s10-craft-grid .craft-info { flex: 1 1 auto; min-width: 0; }
+.s10-craft-grid .craft-name { font-size: 0.86rem; font-weight: 900; color: #3a230b; }
+.s10-craft-grid .craft-desc { font-size: 0.7rem; color: #6b4a22; }
+.s10-craft-grid .craft-cost { margin-top: 4px; font-size: 0.78rem; font-weight: 800; color: #4a2a10; }
+.s10-craft-grid .craft-res-icon { width: 20px !important; height: 20px !important; }
+.s10-craft-grid .craft-btn {
+  width: auto !important; flex: 0 0 auto; min-width: 72px !important; padding: 8px 12px !important; font-size: 0.76rem !important;
+  background: linear-gradient(180deg, #ffe9a8, #e9b949 60%, #c88f22) !important; color: #3a2312 !important; border: 1.5px solid #fff1c2 !important;
+}
+.s10-craft-grid .craft-btn:disabled { background: #d9ccb4 !important; color: #7a6a52 !important; border-color: #bfae8e !important; opacity: 1 !important; }
+
+/* 15) شاشة قتال حارس المبنى: خلفية معتمة تمامًا (كانت أيقونات القرية تظهر من خلفها) */
+.battle-scene {
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(150, 70, 20, 0.55), transparent 70%),
+    linear-gradient(180deg, #3a1a08 0%, #1a0b04 100%) !important;
+}
+
+/* 16) بطاقة النمط المطوية (الافتراضي): سطر الوقت/الموجة + الهدف + الشارات، بلا خانات الشنطة الفارغة */
+.mode-hud.mh-collapsed .mh-card { width: min(240px, 60vw); max-width: min(240px, 60vw); }
+.mode-hud.mh-collapsed .mh-objective { display: block; margin-top: 3px; font-size: 0.68rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mode-hud.mh-collapsed .mh-bar { display: block; height: 5px; margin: 5px 0 2px; }
+
+/* 17) الخريطة: قائمة المتصلين شارة صغيرة (👥 العدد) تُفتح بلمسة، فلا تتراكب مع بطاقة الحدث أعلى الشاشة */
+.player-panel { min-width: 0 !important; }
+.player-panel:not(.pp-open) .player-list { display: none !important; }
+.player-panel .player-panel-header { cursor: pointer; gap: 6px; }
+.player-panel:not(.pp-open) .player-panel-header::after { content: "▾"; font-size: 0.7rem; color: #8a5a10; }
+.player-panel.pp-open .player-panel-header::after { content: "▴"; font-size: 0.7rem; color: #8a5a10; }
+
+/* 18) إحصائياتي: الرقم بخط واضح داكن بدل البرتقالي الباهت */
+.mystats-list { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 24px; }
+.mystats-row {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px;
+  background: linear-gradient(180deg, #fff6e2, #f1dfb8); border: 1px solid #d9b46a; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+.mystats-ic { font-size: 1.2rem; width: 32px; text-align: center; }
+.mystats-label { flex: 1; font-size: 0.8rem; font-weight: 700; color: #4a2e10; }
+.mystats-val { font-size: 0.95rem; font-weight: 900; color: #7a3a08; }
+
+/* 19) الشات الفارغ: رسالة ودّية بدل لوح أبيض فارغ */
+#chat-messages:empty::before {
+  content: "💬 لا رسائل بعد في هذه القناة. اكتب أول رسالة!";
+  display: block; margin: 28px 12px; text-align: center; font-size: 0.8rem; font-weight: 700; color: #8a6a3a;
+}
+/* لوحة الترتيب الفارغة: رسم صغير فوق الجملة */
+.rk-empty:not(.rk-err)::before { content: "🏜️"; display: block; font-size: 2rem; margin-bottom: 6px; }
+
+/* 20) الأحداث: وقت الانتهاء بخط اللعبة ولون بنّي مقروء بدل الأصفر المتقطّع */
+.event-timer { font-family: inherit !important; font-size: 0.72rem !important; font-weight: 800; color: #9a4a10 !important; margin-top: 4px; }
+
+/* 21) دليل التطور: زر «افتح» صغير بجانب كل مسار بدل زر ذهبي بعرض البطاقة */
+.pg-open-btn {
+  width: auto !important; flex: 0 0 auto; align-self: center; min-width: 70px; margin: 0 !important;
+  padding: 7px 12px !important; font-size: 0.74rem !important;
+}
+
+/* 22) الواحات: شروط الاحتلال بالكلمات (قوة · ذهب · ماء) بدل أرقام وأيقونات صغيرة */
+.oasis-req { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 0.74rem !important; }
+.oasis-req-h { font-weight: 800; color: #6b4a22; }
+.oasis-req-i { padding: 2px 8px; border-radius: 999px; background: rgba(139, 90, 30, 0.12); border: 1px solid rgba(139, 90, 30, 0.28); color: #4a2e10; }
+.oasis-req-i b { color: #7a3a08; }
+
+/* 23) البريد: «استلم الكل» زر كامل في الأعلى، والثلاثة الصغيرة في صف تحته بلا التفاف */
+.mb-foot { grid-template-columns: repeat(3, 1fr) !important; }
+.mb-foot .mb-btn[data-act="claim-all"] { grid-column: 1 / -1; font-size: 0.85rem; padding: 10px 6px; }
+.mb-foot .mb-btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mb-foot .mb-btn:disabled { background: #e9dcc2 !important; color: #8a7a62 !important; opacity: 1 !important; }
+
+/* 24) مباني المملكة: سبب القفل المشترك سطر واحد أعلى القائمة */
+.kb-shared-lock {
+  margin: 0 0 10px; padding: 8px 12px; border-radius: 12px; text-align: center;
+  background: rgba(168, 41, 26, 0.08); border: 1px solid rgba(168, 41, 26, 0.35); color: #8a2414; font-weight: 800; font-size: 0.8rem;
+}

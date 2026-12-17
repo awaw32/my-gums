@@ -286,19 +286,38 @@ export function injectEntitiesMethods(WorldMap) {
     ctx.roundRect(-mBarW / 2, -35, mBarW * hp, 3, 1.5);
     ctx.fill();
 
-    // Name
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 11px Cairo, sans-serif";
-    ctx.textAlign = "center";
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "rgba(40,20,8,0.75)";
-    ctx.strokeText(m.name, 0, -42);
-    ctx.fillText(m.name, 0, -42);
+    // الاسم وشارة الخطر لا يتراكبان: وحشان متلاصقان يُكتب اسم أحدهما فقط
+    if (this._claimLabelSpot(m.x, m.y)) {
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 11px Cairo, sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(40,20,8,0.75)";
+      ctx.strokeText(m.name, 0, -42);
+      ctx.fillText(m.name, 0, -42);
 
-    // 💀 قوة الوحش ولون خطره مقارنةً بك
-    drawThreatBadge(ctx, this._monsterThreatFor?.(m), -56);
+      // 💀 قوة الوحش ولون خطره مقارنةً بك
+      drawThreatBadge(ctx, this._monsterThreatFor?.(m), -56);
+    }
 
     ctx.restore();
+  };
+
+  /**
+   * 🏷️ يحجز مكان لافتة اسم في هذا الإطار؛ false إن كانت لافتة أخرى قريبة جدًا.
+   * القائمة تُفرَّغ مع كل إطار جديد (الإطارات تفصلها 16ms على الأقل).
+   */
+  WorldMap.prototype._claimLabelSpot = function (x, y) {
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (!this._labelSpots || now - (this._labelSpotsT || 0) > 10) {
+      this._labelSpots = [];
+    }
+    this._labelSpotsT = now;
+    for (const p of this._labelSpots) {
+      if (Math.abs(p.x - x) < 56 && Math.abs(p.y - y) < 30) return false;
+    }
+    this._labelSpots.push({ x, y });
+    return true;
   };
 
   /** خطر الوحش على قائدك (أرقامك تُحسب مرة كل ثانية) */

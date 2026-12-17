@@ -727,10 +727,10 @@ GameUI.prototype._renderShopPage = function() {
   const container = document.getElementById('shop-content');
   if (!container) return;
   const eco = this.economy;
-  const artifacts = eco.resources.artifacts || 0;
-  const scrolls = eco.resources.scrolls || 0;
-  const hammers = eco.resources.hammers || 0;
-  const desertGem = eco.resources.desertGem || 0;
+  const artifacts = Math.floor(eco.resources.artifacts || 0);
+  const scrolls = Math.floor(eco.resources.scrolls || 0);
+  const hammers = Math.floor(eco.resources.hammers || 0);
+  const desertGem = Math.floor(eco.resources.desertGem || 0);
 
   let html = `
     <div class="shop-summary" style="background:var(--bg-card);border-radius:14px;padding:10px;margin-bottom:12px;border:1px solid var(--border-light);text-align:center;box-shadow:var(--shadow-card)">

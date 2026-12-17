@@ -102,7 +102,7 @@ export function installRankingUI(GameUI, profileOpts = {}) {
           body.innerHTML = MODE_BOARDS.map((b, i) => {
             const rows = (results[i] || []).slice(0, 10)
               .map((p, r) => rowHtml(p, r + 1, { value: p.value, unit: b.unit, myName })).join("");
-            return boardHtml({ title: b.title, icon: b.icon, sub: b.sub, rows, empty: `لا أحد بعد. ادخل ${b.icon} وكن الأول!` });
+            return boardHtml({ title: b.title, icon: b.icon, sub: b.sub, rows, empty: "لا أحد بعد. ادخل هذا النمط وكن الأول!" });
           }).join("");
         });
       return;
@@ -129,7 +129,7 @@ export function installRankingUI(GameUI, profileOpts = {}) {
           icon: weekly ? "🔥" : "👑",
           sub: weekly ? "أكثر القتلات هذا الأسبوع، ويُصفَّر كل أسبوع" : "أقوى قادة الصحراء حسب القوة",
           rows,
-          empty: weekly ? "لا قتلات هذا الأسبوع بعد، كن الأول! ⚔️" : "لا يوجد لاعبون بعد",
+          empty: weekly ? "لا قتلات هذا الأسبوع بعد، كن الأول!" : "الترتيب يبدأ مع أول المقاتلين. ارفع قوتك لتكون في القمة!",
           pinned,
         });
       })

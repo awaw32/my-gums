@@ -355,3 +355,9 @@
 .pvr-btn { flex: 1; padding: 11px 12px; border-radius: 14px; border: none; font-family: inherit; font-weight: 900; font-size: 0.9rem; color: #3b2312; background: #f3e2bd; cursor: pointer; }
 .pvr-btn.gold { background: linear-gradient(135deg, #f0b429, #c9862a); color: #fff; }
 .pvr-btn.red { background: linear-gradient(135deg, #e05a4a, #a52a1e); color: #fff; }
+
+/* مصادر نقاط الموسم: شارات بدل فقرة طويلة */
+.rt-src-head { margin-bottom: 2px; }
+.rt-src-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 2px 8px; }
+.rt-src-chip { font-size: 0.68rem; padding: 2px 8px; border-radius: 999px; background: rgba(139, 90, 30, 0.12); border: 1px solid rgba(139, 90, 30, 0.25); color: #5a3a12; white-space: nowrap; }
+.rt-src-chip b { color: #8a5a10; }

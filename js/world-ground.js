@@ -355,6 +355,8 @@ export function drawObstacleArt(world, ctx, rock, i) {
   ctx.ellipse(rock.x, rock.y + rock.r * 0.35, rock.r * 1.05, rock.r * 0.45, 0, 0, Math.PI * 2);
   ctx.fill();
   if (!rock.landmark && i % 2) { ctx.translate(rock.x * 2, 0); ctx.scale(-1, 1); }
+  // 🕯️ في الكهف: الصخرة الرملية نفسها تُعتّم إلى صخر بركاني داكن حتى لا تبدو صحراء فوق الحمم
+  if (world._activeModeName === "cave" && "filter" in ctx) ctx.filter = "brightness(0.42) saturate(0.55) contrast(1.15)";
   ctx.drawImage(img, rock.x - w / 2, rock.y + rock.r * 0.6 - h, w, h);
   ctx.restore();
   return true;

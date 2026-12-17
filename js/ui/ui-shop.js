@@ -32,13 +32,12 @@ GameUI.prototype.buildCosmeticsShopScreen = function() {
   const div = document.createElement("div");
   div.className = "screen-panel";
   div.innerHTML = `
-    <div class="panel-header" style="display:flex;align-items:center;gap:8px">
-      <span style="font-size:1.3rem">🎨</span>
-      <span>متجر المظاهر</span>
-      <button id="cosmetics-shop-open-btn" style="margin-left:auto;padding:6px 14px;border-radius:8px;border:none;background:linear-gradient(135deg,#9b59b6,#6c3483);color:#fff;font-weight:700;font-size:0.82rem;cursor:pointer;font-family:Cairo,sans-serif">🚪 دخول المتجر</button>
-    </div>
-    <div style="padding:8px 0;font-size:0.75rem;color:var(--text-secondary);text-align:center">
-      كل شيء هنا بصري بحت — لا يزيد قوة ولا ذهباً ولا موارد، فقط مظهرك يا بطل!
+    <div class="panel-header">🎨 متجر المظاهر</div>
+    <div class="dk-empty-card">
+      <div class="dk-empty-art">🐪</div>
+      <div class="dk-empty-title">زيّن بطلك وجملك</div>
+      <div class="dk-empty-text">ألقاب ملوّنة وهالات ومظاهر للسيوف والجمال. كل شيء هنا للمظهر فقط: لا يزيد القوة ولا الذهب.</div>
+      <button id="cosmetics-shop-open-btn" class="dk-empty-btn" type="button">🚪 دخول المتجر</button>
     </div>
   `;
   return div;

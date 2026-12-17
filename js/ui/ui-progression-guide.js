@@ -155,7 +155,7 @@ function buildRows(ui) {
       icon: '🔨',
       name: 'المخزون والتصنيع',
       where: 'شريط الأيقونات ← المخزون',
-      detail: () => `${(ui.inventory?.items || []).length} قطعة`,
+      detail: () => `${Object.values(ui.inventory?.items || {}).reduce((n, it) => n + (Number(it?.count) || 0), 0)} قطعة`,
       gate: () => null,
       open: () => ui.showScreen('inventory'),
     },
@@ -280,8 +280,8 @@ export function injectProgressionGuideMethods(GameUI) {
                   ? `<div style="font-size:0.6rem;color:#e74c3c;margin-top:4px">🔒 ${r.gate}</div>`
                   : `<div style="font-size:0.6rem;color:var(--green);margin-top:4px">✅ متاح الآن</div>`}
               </div>
+              <button class="action-btn pg-open-btn" data-pg="${r.id}" type="button" aria-label="افتح ${r.name}">افتح ←</button>
             </div>
-            <button class="action-btn pg-open-btn" data-pg="${r.id}" style="width:100%;margin-top:8px;font-size:0.7rem;padding:7px">افتح ${r.name} ←</button>
           </div>`;
       }
     }
