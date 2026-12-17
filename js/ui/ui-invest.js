@@ -33,30 +33,30 @@ function costText(cost) {
 
 const CARD_CSS = `
 .iv-card{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border-radius:14px;
-  background:linear-gradient(180deg,rgba(60,38,18,.92),rgba(34,21,10,.92));
-  border:1px solid rgba(255,200,120,.16);margin-bottom:9px}
-.iv-card.iv-locked{opacity:.62}
-.iv-card.iv-full{border-color:rgba(120,220,140,.45)}
+  background:linear-gradient(180deg,#fffcf2,#f3e2bd);
+  border:1.5px solid #d9b46a;margin-bottom:9px;box-shadow:0 2px 6px rgba(60,35,8,.1)}
+.iv-card.iv-locked{opacity:.75}
+.iv-card.iv-full{border-color:#c88f22;box-shadow:0 0 0 2px rgba(233,185,73,.45)}
 .iv-icon{font-size:1.5rem;line-height:1;flex:0 0 auto}
 .iv-main{flex:1 1 auto;min-width:0}
-.iv-name{font-weight:800;color:#ffe6b8;font-size:.95rem;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.iv-lvl{font-size:.72rem;font-weight:700;color:#2a1a08;background:#e8c078;border-radius:9px;padding:1px 7px}
-.iv-desc{font-size:.72rem;color:#c9b48c;margin-top:2px;line-height:1.45}
-.iv-row{font-size:.75rem;color:#e6d3aa;margin-top:5px;display:flex;gap:10px;flex-wrap:wrap}
-.iv-pend{font-size:.75rem;color:#9be59b;margin-top:4px;font-weight:700}
-.iv-warn{font-size:.72rem;color:#ffb3a7;margin-top:4px}
+.iv-name{font-weight:800;color:#3a2312;font-size:.95rem;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.iv-lvl{font-size:.72rem;font-weight:700;color:#fff6dd;background:#8a5a10;border-radius:9px;padding:1px 7px}
+.iv-desc{font-size:.72rem;color:#6b4a22;margin-top:2px;line-height:1.45}
+.iv-row{font-size:.75rem;color:#4a2e10;margin-top:5px;display:flex;gap:10px;flex-wrap:wrap}
+.iv-pend{font-size:.75rem;color:#2e7d32;margin-top:4px;font-weight:700}
+.iv-warn{font-size:.72rem;color:#a8291a;font-weight:700;margin-top:4px}
 .iv-actions{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
 .iv-btn{border:none;border-radius:11px;padding:7px 11px;font-weight:800;font-size:.76rem;cursor:pointer;
   font-family:inherit;white-space:nowrap}
 .iv-btn-buy{background:linear-gradient(180deg,#e9c477,#c99a3f);color:#241505}
-.iv-btn-buy:disabled{background:#4a3a26;color:#8d7c62;cursor:not-allowed}
-.iv-btn-collect{background:linear-gradient(180deg,#8fd98f,#57b45c);color:#0d2410}
-.iv-btn-collect:disabled{background:#3c4a38;color:#7d8a79;cursor:not-allowed}
+.iv-btn-buy:disabled{background:#d9ccb4;color:#7a6a52;cursor:not-allowed}
+.iv-btn-collect{background:linear-gradient(180deg,#6b4018,#4a2a10);color:#ffe9a8;border:1px solid #c9a24a}
+.iv-btn-collect:disabled{background:#e9dcc2;color:#8a7a62;border-color:#cdbb98;cursor:not-allowed}
 .iv-top{display:flex;gap:8px;margin-bottom:11px}
-.iv-stat{flex:1;background:rgba(255,220,150,.07);border:1px solid rgba(255,200,120,.14);
+.iv-stat{flex:1;background:#fff8e8;border:1.5px solid #d9b46a;
   border-radius:12px;padding:8px;text-align:center}
-.iv-stat b{display:block;color:#ffe6b8;font-size:.95rem;margin-top:2px}
-.iv-stat span{font-size:.68rem;color:#bda87f}
+.iv-stat b{display:block;color:#7a3a08;font-size:.95rem;margin-top:2px}
+.iv-stat span{font-size:.68rem;color:#6b4a22}
 `;
 
 export function injectInvestMethods(GameUI) {
@@ -76,19 +76,19 @@ GameUI.prototype._openInvestments = function () {
   overlay.id = "iv-overlay";
   overlay.style.cssText =
     "position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;" +
-    "background:rgba(20,10,4,0.86);padding:14px";
+    "background:rgba(43,29,14,0.55);padding:14px";
   const card = document.createElement("div");
   card.style.cssText =
     "max-width:470px;width:100%;max-height:88vh;overflow-y:auto;-webkit-overflow-scrolling:touch;" +
-    "overscroll-behavior:contain;background:linear-gradient(180deg,#2c1a0a,#1a1006);" +
-    "border:1px solid rgba(255,200,120,0.25);border-radius:20px;padding:16px";
+    "overscroll-behavior:contain;background:linear-gradient(180deg,#fffaf0,#f3e4c3);" +
+    "border:2px solid #c9a24a;border-radius:20px;padding:16px;box-shadow:0 10px 30px rgba(43,29,14,.35)";
   card.innerHTML = `
     <style>${CARD_CSS}</style>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-      <div style="font-weight:800;font-size:1.08rem;color:#ffd89b">💰 الاستثمار</div>
-      <button type="button" id="iv-close-btn" style="background:none;border:none;color:#ffd89b;font-size:1.2rem;cursor:pointer">✕</button>
+      <div style="font-weight:900;font-size:1.1rem;color:#3a2312">💰 الاستثمار</div>
+      <button type="button" id="iv-close-btn" class="kb-close" aria-label="إغلاق">✕</button>
     </div>
-    <div style="font-size:.7rem;color:#a08f6e;margin-bottom:10px;line-height:1.5">
+    <div style="font-size:.74rem;color:#6b4a22;margin-bottom:10px;line-height:1.5">
       أصول تُدرّ دخلًا كل ساعة — حتى أثناء غيابك (سقف ${CAP_HOURS} ساعات).
     </div>
     <div class="iv-top" id="iv-summary"></div>

@@ -610,6 +610,13 @@ function renderQuickLinks(ui) {
     btn.addEventListener("click", () => {
       markIconSeen(linkKey(link));
       btn.querySelector(".dk-icon-new")?.remove();
+      // تُطوى القائمة بعد الاختيار: لا تبقى تحت النافذة المفتوحة، وتعود المربعات عند الرجوع
+      const hud = document.getElementById("dk-hud-block");
+      if (hud && !hud.classList.contains("dk-collapsed")) {
+        hud.classList.add("dk-collapsed");
+        document.getElementById("dk-hud-toggle")?.classList.add("is-collapsed");
+        layoutLandsCanvas();
+      }
       if (link.id) ui.showScreen(link.id);
       else if (link.action) link.action(ui);
       else if (link.proxy) document.getElementById(link.proxy)?.click();
@@ -819,7 +826,8 @@ function bindHudToggle() {
     layoutLandsCanvas();
   };
 
-  apply(localStorage.getItem("dk_hud_hidden") === "1");
+  // القائمة مطويّة افتراضيًا حتى تبقى مربعات «ماذا تبقّى لك» ظاهرة (تُفتح بالضغط وتُحفظ)
+  apply(localStorage.getItem("dk_hud_hidden") !== "0");
 
   if (btn._dkBound) return;
   btn._dkBound = true;
@@ -1196,7 +1204,7 @@ function renderPromotionHub(ui) {
     const el = document.createElement("div");
     el.className = "dk-tile";
     el.innerHTML = `
-      ${c.badge ? `<span class="dk-tile-badge ${c.badgeCls}">${c.badge}</span>` : ""}
+      ${c.badge && c.badge !== "0" ? `<span class="dk-tile-badge ${c.badgeCls}">${c.badge}</span>` : ""}
       <div class="dk-tile-art">${c.icon}</div>
       <div class="dk-tile-label">${c.label}</div>
       <div class="dk-tile-note">${c.note}</div>`;
@@ -1720,6 +1728,9 @@ function renderChatStrip(ui) {
       const ch = strip.dataset.channel;
       document.querySelector(`.chat-tab[data-channel="${ch}"]`)?.click();
       panel.classList.remove("hidden");
+      // نافذة واحدة في كل مرة: القائمة تُطوى تحت الشات
+      const hud = document.querySelector(".dk-hud-block");
+      if (hud && !hud.classList.contains("dk-collapsed")) document.getElementById("dk-hud-toggle")?.click();
       document.getElementById("chat-input")?.focus();
     });
   }
@@ -1730,7 +1741,7 @@ const NAV_SCREENS = new Set(["territories", "promotion", "war", "alliance", "ran
 /* 🏷️ رأس الصفحة: اسمها في المنتصف وزر رجوع، بلا شريط العملات (يظهر في «أراضي» فقط) */
 const PAGE_TITLES = {
   war: "حرب", promotion: "الترقية", alliance: "التحالف", ranking: "المرتبة",
-  achievements: "الإنجازات", inventory: "المخزن", events_panel: "الأحداث", prestige_panel: "المجد",
+  achievements: "الإنجازات", inventory: "المخزن", events_panel: "الأحداث", prestige_panel: "إعادة الميلاد",
   daily: "المكافأة اليومية", oases: "الواحات", quests: "المهام", mystats: "إحصائياتي",
   settings: "الإعدادات", market: "السوق", cosmetics_shop: "متجر المظاهر", progression_guide: "دليل التقدم",
   challenges: "التحديات",

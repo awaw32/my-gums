@@ -18,7 +18,8 @@ const TABS = [
   { id: "album", icon: "📖", img: MENU_ICON_IMG.album, label: "الألبوم" },
   { id: "wardrobe", icon: "🎭", img: "assets/images/cosmetics/title_s_dunes_p.webp", label: "الأشكال" },
 ];
-const TAB_BANNER = { boss: BANNER_IMG.world_boss, tribe: BANNER_IMG.tribe_war, album: BANNER_IMG.album };
+// الزعيم بلا لافتة: بطاقته تعرض صورة الزعيم الحالي نفسه (اللافتة العامة كانت عقربًا لكل الزعماء)
+const TAB_BANNER = { tribe: BANNER_IMG.tribe_war, album: BANNER_IMG.album };
 const REQUEST = { season: "season_pass_get", boss: "world_boss_get", tribe: "tribe_war_get", album: "album_get", wardrobe: "wardrobe_get" };
 const REASONS = {
   tier_locked: "لم تبلغ هذا المستوى بعد",
@@ -191,7 +192,7 @@ export class RetentionUI {
   renderSeason(s) {
     const pct = s.tier >= s.maxTier ? 100 : Math.round(((s.xp % s.xpPerTier) / s.xpPerTier) * 100);
     const claimable = s.tiers.some(t => t.tier <= s.tier && (!s.claimedFree.includes(t.tier) || (s.premiumUnlocked && !s.claimedPremium.includes(t.tier))));
-    const srcNames = { daily_login: "الدخول اليومي", mode_run: "جولة نمط", br_reward: "المعركة الملكية", pvp_win: "فوز PvP", monster_kill: "وحش على الخريطة", achievement: "إنجاز", weapon_upgrade: "ترقية سلاح", world_boss_attack: "ضربة الزعيم", alliance_raid: "غارة التحالف", album_entry: "اكتشاف في الألبوم" };
+    const srcNames = { daily_login: "الدخول اليومي", mode_run: "جولة نمط", br_reward: "المعركة الملكية", pvp_win: "فوز PvP", monster_kill: "وحش على الخريطة", achievement: "إنجاز", weapon_upgrade: "ترقية سلاح", world_boss_attack: "ضربة الزعيم", alliance_raid: "غارة التحالف", album_entry: "اكتشاف في الألبوم", daily_quest: "مهمة يومية" };
     const cell = (t, track) => {
       const rw = t[track];
       const claimed = (track === "free" ? s.claimedFree : s.claimedPremium).includes(t.tier);
@@ -211,10 +212,11 @@ export class RetentionUI {
           <div class="rt-hero-title">${escapeHtml(s.theme.name)}</div>
           <div class="rt-hero-sub">ينتهي بعد <b data-left="${s.endsAt}">${timeLeft(s.endsAt - Date.now())}</b> · أشكال وألقاب هذا الموسم لا تعود</div>
         </div>
-        <div class="rt-tier-badge"><small>المستوى</small><b>${s.tier}</b><small>/${s.maxTier}</small></div>
+        <div class="rt-tier-badge"><small>المستوى</small><b>${s.tier}</b><small>من ${s.maxTier}</small></div>
       </div>
       <div class="rt-xp"><div class="rt-xp-fill" style="width:${pct}%"></div><span>${s.tier >= s.maxTier ? "اكتملت التذكرة 👑" : `<bdi dir="ltr">${fmt(s.xp % s.xpPerTier)} / ${s.xpPerTier}</bdi> للمستوى التالي`}</span></div>
-      <div class="rt-note">نقاط اليوم: <b dir="ltr">${s.xpToday}/${s.dailyCap}</b> — تأتي من: ${Object.entries(s.sources).map(([k, v]) => `${srcNames[k] || k} +${v}`).join("، ")}</div>
+      <div class="rt-note rt-src-head">نقاط اليوم: <b dir="ltr">${s.xpToday}/${s.dailyCap}</b> — تأتي من:</div>
+      <div class="rt-src-chips">${Object.entries(s.sources).filter(([k]) => srcNames[k]).map(([k, v]) => `<span class="rt-src-chip">${srcNames[k]} <b>+${v}</b></span>`).join("")}</div>
       <div class="rt-actions">
         ${s.premiumUnlocked
           ? '<span class="rt-premium-on">✨ المسار المميز مفتوح</span>'
@@ -258,10 +260,17 @@ export class RetentionUI {
         <button type="button" class="rt-btn rt-btn-premium" data-act="attack-paid" ${my.freeLeft <= 0 && my.extraLeft > 0 ? "" : "disabled"}>💎 ضربة إضافية (${my.extraCost}) · ${my.extraLeft}</button>
       </div>`}
       ${typeof window !== "undefined" ? (window._rallyUI?.panelHtml?.(b) || "") : ""}
-      <div class="rt-note">ضربتك = قوة جيشك الموحدة (±10%، و10% فرصة ضربة حاسمة). ارفع قوتك لتضرب أقوى. الجوائز حسب الترتيب عند هزيمته أو نهاية الأسبوع، ونصفها إن نجا.</div>
       <div class="rt-sec">🏅 أفضل المقاتلين</div>
       <ol class="rt-rank">${(d.top || []).map(r => `<li class="${r.username === this.world?.username ? "me" : ""}"><span>${r.rank}</span><span>${escapeHtml(r.username)}</span><b>${fmt(r.damage)}</b></li>`).join("") || '<li class="empty">كن أول من يضربه!</li>'}</ol>
-      <div class="rt-note">الجوائز: الأول 150 💎 · الثاني والثالث 100 💎 · حتى العاشر 60 💎 ولقب «قاهر الزعماء» · أفضل ربع 30 💎 · كل مشارك 10 💎، مع ذهب حسب الضرر.</div>`;
+      <details class="rt-howto">
+        <summary>❔ كيف يعمل الزعيم وما الجوائز؟</summary>
+        <ul>
+          <li>ضربتك = قوة جيشك الموحدة (±10%، و10% فرصة ضربة حاسمة).</li>
+          <li>الجوائز حسب الترتيب عند هزيمته أو نهاية الأسبوع، ونصفها إن نجا.</li>
+          <li>الأول 150 💎 · الثاني والثالث 100 💎 · حتى العاشر 60 💎 ولقب «قاهر الزعماء».</li>
+          <li>أفضل ربع 30 💎 · كل مشارك 10 💎، مع ذهب حسب الضرر.</li>
+        </ul>
+      </details>`;
   }
 
   // ── ⚔️ حرب القبائل ──
@@ -591,7 +600,7 @@ export class RetentionUI {
     if (blocking.some(id => document.getElementById(id))) return true;
     const visible = (sel) => [...document.querySelectorAll(sel)].some(n => n.offsetParent !== null);
     // تظهر على الشاشة الرئيسية «أراضي» فقط، لا وسط الخريطة أو صفحة أخرى
-    if (!visible("#dk-icon-row")) return true;
+    if (!visible("#dk-hud-toggle")) return true;
     return visible("#confirm-overlay:not(.hidden), .story-overlay, .cinematic-overlay, #tutorial-overlay, .ftue-overlay");
   }
 

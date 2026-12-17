@@ -539,6 +539,13 @@ export class GameUI {
     this._chatPanel = document.getElementById("chat-panel");
     this._chatMessages = document.getElementById("chat-messages");
     this._lastPlayerList = [];
+    // 👥 قائمة المتصلين مطوية إلى شارة صغيرة حتى لا تغطي أعلى الخريطة؛ تُفتح بلمسة العنوان
+    const ppHead = this._playerPanel?.querySelector(".player-panel-header");
+    if (ppHead && !ppHead._ppBound) {
+      ppHead._ppBound = true;
+      ppHead.setAttribute("role", "button");
+      ppHead.addEventListener("click", () => this._playerPanel.classList.toggle("pp-open"));
+    }
     if (this.store) {
       this.store.on('players', (list) => {
         this._lastPlayerList = list;
@@ -926,11 +933,12 @@ export class GameUI {
       { icon: '📖', label: 'مشاهد القصة', value: (ach?.achievements.find(a => a.type === 'story_scenes')?.progress || 0).toLocaleString() },
       { icon: '🗡️', label: 'السلاح المجهز', value: w?._equippedWeapon ? (this.army?.weapons?.find(x => x.id === w._equippedWeapon)?.name || '—') : 'لا يوجد' },
     ];
-    container.innerHTML = `<div style="display:flex;flex-direction:column;gap:6px;padding:4px 0 80px">${
-      stats.map(s => `<div style="display:flex;align-items:center;gap:8px;background:var(--bg-card);border:1px solid var(--border-light);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow-card)">
-        <span style="font-size:1.2rem;width:32px;text-align:center">${s.icon}</span>
-        <span style="flex:1;font-size:0.75rem;color:var(--text-secondary)">${s.label}</span>
-        <span style="font-size:0.8rem;font-weight:800;color:var(--accent-gold)">${s.value}</span>
+    // أرقام بخط أكبر وأغمق، والكسور (الخبرة 12 / 100 …) باتجاه ثابت من اليسار لليمين
+    container.innerHTML = `<div class="mystats-list">${
+      stats.map(s => `<div class="mystats-row">
+        <span class="mystats-ic">${s.icon}</span>
+        <span class="mystats-label">${s.label}</span>
+        <bdi class="mystats-val" dir="${/^[\d+\-.,\s/]+$/.test(String(s.value)) ? 'ltr' : 'auto'}">${s.value}</bdi>
       </div>`).join('')
     }</div>`;
   }
@@ -1280,8 +1288,8 @@ export class GameUI {
         .filter(([k]) => k !== 'title')
         .map(([k, v]) => {
           const icons = { gold: '🪙', cash: '💵', gems: '💎', xp: '⭐', food: '🌾', heroXp: '🦸', unitLevels: '⚔️', trainingLevel: '🏋️', knowledgeLevel: '📚' };
-          return `${icons[k] || '•'} ${v}`;
-        }).join(' + ');
+          return `<span class="qs-rw-chip">${icons[k] || '•'} <b dir="ltr">${formatNumber(v)}</b></span>`;
+        }).join('');
       // السبب الحقيقي للتعذّر (قرية خاطئة / مباني / مستوى / زعيم) بدل رسالة المباني دائمًا
       const blockReason = storyManager.getChapterBlockReason();
       const completeBtnText = canCompleteStory ? 'أكمل الفصل ✓' : (blockReason?.text || 'ابنِ جميع المباني أولاً');
@@ -1290,7 +1298,8 @@ export class GameUI {
         <div class="quest-story-card">
           <div class="quest-story-header">📖 الفصل ${storyChapter.id}: ${storyChapter.title}</div>
           <div class="quest-story-desc">${storyChapter.description}</div>
-          <div class="quest-story-reward">المكافأة: ${rewardText}</div>
+          <div class="quest-story-reward">المكافأة:</div>
+          <div class="qs-rw-chips">${rewardText}</div>
           <button class="action-btn quest-advance-btn" id="quest-advance-btn" ${canCompleteStory ? '' : 'disabled'}>${completeBtnText}</button>
         </div>
       `;
@@ -1446,6 +1455,8 @@ export class GameUI {
     // اكتمال هذا المشهد (main.js)، فتجاهل التنقل هنا لا يفوّت شيئاً حقيقياً.
     if (window._newPlayerStoryPending) return;
     this.closeQuickPanel();
+    // 💬 الشات المفتوح من شريط «أراضي» لا يبقى فوق الصفحة التالية
+    document.getElementById("chat-panel")?.classList.add("hidden");
     // لوحة البطل عائمة فوق الشاشات: تُغلق عند الانتقال لشاشة أخرى بدل أن تبقى فوقها
     document.getElementById("hero-panel")?.classList.add("hidden");
     const canvas = document.getElementById("gameCanvas");
@@ -1869,16 +1880,16 @@ export class GameUI {
     const state = this.prestige.getState();
     container.innerHTML = `
       <div class="prestige-card">
-        <div class="prestige-level">${state.icon} المستوى ${state.level}/${state.maxLevel}</div>
-        <div class="prestige-title">اللقب: ${state.title}</div>
-        <div class="prestige-bonus">⚔️ ضرر ×${state.dmgMult.toFixed(1)}</div>
+        <div class="prestige-level">${state.level > 0 && state.icon && state.icon !== "—" ? `${state.icon} ` : ""}إعادة الميلاد <bdi dir="ltr">${state.level} / ${state.maxLevel}</bdi></div>
+        <div class="prestige-title">${state.level > 0 && state.title && state.title !== "—" ? `اللقب: ${state.title}` : "لم تولد من جديد بعد: أول ميلاد يمنحك لقبًا ذهبيًا"}</div>
+        <div class="prestige-bonus">${state.level > 0 ? `⚔️ ضربتك الآن ×${state.dmgMult.toFixed(1)}` : `⚔️ الميلاد الأول: ضرر ×${(this.prestige.getBonusForLevel?.(1)?.dmgMult ?? 1.5)}`}</div>
         <div class="prestige-desc">عند المستوى 110 تستطيع إعادة الميلاد: تبدأ من جديد وتحتفظ ببونص دائم.</div>
       </div>
     `;
     if (state.canPrestige) {
       const btn = document.createElement("button");
       btn.className = "action-btn prestige-btn";
-      btn.textContent = `🔄 Prestige الآن!`;
+      btn.textContent = `🔄 أعد الميلاد الآن!`;
       btn.addEventListener("click", () => {
         const nextLevel = state.level + 1;
         const nextBonus = this.prestige.getBonusForLevel(nextLevel);
@@ -2022,7 +2033,7 @@ export class GameUI {
             <div class="oasis-income">🪙 +${(o.incomePerMin || 0).toLocaleString()}/دقيقة</div>
             ${o.captured 
               ? '<div class="oasis-status">✅ مأسور</div>' 
-              : `<div class="oasis-req">⚔️ ${(o.capturePower || 0).toLocaleString()} 💪${o.gold ? ` · ${o.gold.toLocaleString()} 🪙` : ''}${o.captureWater ? ` · ${o.captureWater} 💧` : ''}</div>
+              : `<div class="oasis-req"><span class="oasis-req-h">يحتاج:</span> <span class="oasis-req-i">قوة <b>${(o.capturePower || 0).toLocaleString()}</b></span>${o.gold ? `<span class="oasis-req-i">ذهب <b>${o.gold.toLocaleString()}</b></span>` : ''}${o.captureWater ? `<span class="oasis-req-i">ماء <b>${o.captureWater}</b></span>` : ''}</div>
                  ${(() => { const r = this.oasisManager.getBlockReason(o.id); return r?.code === 'power_near' ? `<div class="oasis-near">🔥 ${r.text}</div>` : ''; })()}
                  <button class="action-btn oasis-capture-btn" data-oasis="${o.id}" data-idx="${i}">⚔️ احتل</button>`
             }
