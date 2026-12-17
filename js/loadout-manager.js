@@ -76,11 +76,11 @@ export class LoadoutManager {
 
   static BAG_STATS = {
     0: { maxWeapons: 0, maxItems: 0, name: "—", icon: "👜" },
-    1: { maxWeapons: 1, maxItems: 2, name: "شنطة جلدية", icon: "👜" },
-    2: { maxWeapons: 1, maxItems: 4, name: "شنطة مسافرة", icon: "👝" },
-    3: { maxWeapons: 2, maxItems: 6, name: "حقيبة قافلة", icon: "🧳" },
-    4: { maxWeapons: 2, maxItems: 8, name: "صندوق تاجر", icon: "📦" },
-    5: { maxWeapons: 3, maxItems: 10, name: "خزنة السلطان", icon: "👑" },
+    1: { maxWeapons: 1, maxItems: 2, name: "شنطة جلدية", icon: "👜", img: "assets/images/items/bag_1.webp" },
+    2: { maxWeapons: 1, maxItems: 4, name: "شنطة مسافرة", icon: "👝", img: "assets/images/items/bag_2.webp" },
+    3: { maxWeapons: 2, maxItems: 6, name: "حقيبة قافلة", icon: "🧳", img: "assets/images/items/bag_3.webp" },
+    4: { maxWeapons: 2, maxItems: 8, name: "صندوق تاجر", icon: "📦", img: "assets/images/items/bag_4.webp" },
+    5: { maxWeapons: 3, maxItems: 10, name: "خزنة السلطان", icon: "👑", img: "assets/images/items/bag_5.webp" },
   };
 
   /** تكاليف الصناعة لكل مستوى (من الموارد الخام) — منحنى تدريجي */
@@ -100,6 +100,8 @@ export class LoadoutManager {
   get maxItems()   { return this.stats.maxItems; }
   get bagName()    { return this.stats.name; }
   get bagIcon()    { return this.stats.icon; }
+  /** صورة الشنطة المرسومة لمستواها (لوحة 17 ديسمبر) أو null */
+  get bagImg()     { return this.stats.img || null; }
   get hasBag()     { return this.bagLevel >= 1; }
   get isMaxLevel() { return this.bagLevel >= 5; }
 

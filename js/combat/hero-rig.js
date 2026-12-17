@@ -6,7 +6,7 @@
  * ══════════════════════════════════════════════════════════════════
  *
  *  الملفات (قُصّت من لوحات صاحب المشروع، الخلفية البيضاء أزيلت):
- *   assets/images/map/heroes/hero-<prince|hooded|horned>.webp  شريط 16 إطارًا (256×256 لكل إطار)
+ *   assets/images/map/heroes/hero-<prince|hooded|horned|lion|ember>.webp  شريط 16 إطارًا (256×256 لكل إطار)
  *   assets/images/map/heroes/weapons.webp                       شريط 16 سلاحًا (256×256)
  *   assets/images/map/heroes/weapon-fx.webp                     شريط 16 أثرًا (128×128، خلفية سوداء → شفافية)
  *
@@ -30,7 +30,7 @@
  * ══════════════════════════════════════════════════════════════════
  */
 
-export const HERO_SHEETS = ["prince", "hooded", "horned"];
+export const HERO_SHEETS = ["prince", "hooded", "horned", "lion", "ember"];
 export const FRAMES = 16;
 export const CELL = 256;
 /** موضع القدمين داخل خلية البطل (نسبة من الأعلى) */
@@ -118,8 +118,11 @@ export const WEAPON_FRAME_RIG = {};
 
 /** سلاح اللعبة ← خانته في لوحة الأسلحة */
 export const GAME_WEAPON_CELL = { w1: 0, w2: 12, w3: 8, w4: 1, w5: 13, w6: 6 };
-/** سلاح اللعبة ← البطل: الثقيل للمحارب ذي القرون، الرماة للمقنّع، والخفيف (وبلا سلاح) للأمير */
-export const HERO_FOR_WEAPON = { w1: "prince", w2: "hooded", w3: "prince", w4: "horned", w5: "hooded", w6: "horned", "": "prince" };
+/**
+ * سلاح اللعبة ← البطل: المحطِّم لذي القرون، الرامي للمقنّع، الفارس الدمشقي لحارس الأسد،
+ * رامي اللهب للبدوية الحمراء، والخفيف (وبلا سلاح) للأمير. الرمّاح ينتظر لوحة «حارسة الواحة».
+ */
+export const HERO_FOR_WEAPON = { w1: "prince", w2: "hooded", w3: "prince", w4: "lion", w5: "ember", w6: "horned", "": "prince" };
 /** سلاح اللعبة ← أثر الضربة من لوحة الآثار (0 بريق أبيض، 1 أزرق، 2 بنفسجي، 3 ذهبي، 4 لهب، 8 إعصار رمل) */
 export const GAME_WEAPON_FX = { w1: 0, w2: 1, w3: 2, w4: 3, w5: 4, w6: 8 };
 

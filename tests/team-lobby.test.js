@@ -151,7 +151,7 @@ describe("🏕️ واجهة اللوبي", () => {
     expect(el.querySelectorAll(".lb-seats .lb-empty")).toHaveLength(2);
     const pal = el.querySelector('.lb-seat[data-voice-name="pal"]');
     expect(pal.classList.contains("ready")).toBe(true);
-    expect(pal.querySelector("canvas").dataset.hero).toBe("hooded");
+    expect(pal.querySelector("canvas").dataset.hero).toBe("ember");
     expect(el.querySelector('.lb-seat[data-voice-name="me"] .lb-crown')).toBeTruthy();
     // السلاح يُعرض فقط مع نجومه، والتغيير من مكتبة الأسلحة
     expect(el.querySelector('[data-act="lb-equip"]')).toBe(null);

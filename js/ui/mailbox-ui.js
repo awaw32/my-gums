@@ -9,6 +9,7 @@ import { escapeHtml } from "../dom-utils.js";
 import { bundleText } from "./retention-ui.js";
 import { openPlayerCard } from "./social-ui.js";
 import { openPlayerProfile } from "./player-profile.js";
+import { BANNER_IMG } from "./art-icons.js";
 
 const FILTERS = [
   { id: "all", label: "الكل" },
@@ -126,6 +127,7 @@ export class MailboxUI {
           <span class="rt-title">📬 البريد</span>
           <button class="rt-close" type="button" data-act="close" aria-label="إغلاق">✕</button>
         </div>
+        <div class="dk-page-banner rt-banner" style="background-image:url('${BANNER_IMG.mail}')" aria-hidden="true"></div>
         <div class="mb-filters" role="tablist">${FILTERS.map((f) => `<button type="button" class="mb-filter" data-filter="${f.id}">${f.label}</button>`).join("")}</div>
         <div class="rt-body" id="mb-body">${this._loaded ? "" : `<div class="rt-loading">⏳ جارٍ التحميل…</div>`}</div>
         <div class="mb-foot">

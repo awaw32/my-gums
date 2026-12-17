@@ -16,6 +16,7 @@ import { voiceLobbyHtml, paintVoiceLive } from "./voice-ui.js";
 import { WEAPON_LOOKS } from "../combat/hero-weapon-look.js";
 import { teamLobbyHtml, openPartiesHtml, animateLobbyHeroes, friendPresence } from "./team-lobby.js";
 import { isTeammate, startRevive } from "../team-revive.js";
+import { BANNER_IMG } from "./art-icons.js";
 
 const compact = (n) => formatCompact(Math.floor(Number(n) || 0));
 const FRAME_IRON = "assets/images/ui/profile/frame_iron.webp";
@@ -391,6 +392,7 @@ export function openFriendsSheet(world) {
         <span class="so-sheet-title">الأصدقاء والفريق</span>
         <button type="button" class="so-x" data-close aria-label="إغلاق">✕</button>
       </div>
+      <div class="dk-page-banner rt-banner" style="background-image:url('${BANNER_IMG.friends}')" aria-hidden="true"></div>
       <div class="so-sheet-body"></div>
     </div>`;
   overlay.addEventListener("click", (e) => {

@@ -18,6 +18,7 @@ const TABS = [
   { id: "album", icon: "📖", img: MENU_ICON_IMG.album, label: "الألبوم" },
   { id: "wardrobe", icon: "🎭", img: "assets/images/cosmetics/title_s_dunes_p.webp", label: "الأشكال" },
 ];
+const TAB_BANNER = { boss: BANNER_IMG.world_boss, tribe: BANNER_IMG.tribe_war, album: BANNER_IMG.album };
 const REQUEST = { season: "season_pass_get", boss: "world_boss_get", tribe: "tribe_war_get", album: "album_get", wardrobe: "wardrobe_get" };
 const REASONS = {
   tier_locked: "لم تبلغ هذا المستوى بعد",
@@ -171,7 +172,10 @@ export class RetentionUI {
     if (!body) return;
     const scroll = body.scrollTop;
     const r = { season: this.renderSeason, boss: this.renderBoss, tribe: this.renderTribe, album: this.renderAlbum, wardrobe: this.renderWardrobe }[this.tab];
-    body.innerHTML = r.call(this, this.data[this.tab]);
+    // 🖼️ لافتة مرسومة أعلى تبويبات الزعيم والقبائل والألبوم (الموسم له لافتته داخل بطاقته)
+    const banner = TAB_BANNER[this.tab];
+    body.innerHTML = (banner ? `<div class="dk-page-banner rt-banner" style="background-image:url('${banner}')" aria-hidden="true"></div>` : "")
+      + r.call(this, this.data[this.tab]);
     body.scrollTop = scroll;
     this.bind(body);
     this.renderDots();
@@ -201,7 +205,7 @@ export class RetentionUI {
       </button>`;
     };
     return `
-      <div class="rt-hero rt-hero-season${BANNER_IMG["season_" + s.theme?.id] ? " has-art" : ""}"${BANNER_IMG["season_" + s.theme?.id] ? ` style="background-image:url('${BANNER_IMG["season_" + s.theme.id]}')"` : ""}>
+      <div class="rt-hero rt-hero-season has-art" style="background-image:url('${BANNER_IMG["season_" + s.theme?.id] || BANNER_IMG.season_pass}')">
         <div class="rt-hero-ic">${artImg(REWARD_IMG.season_ticket, s.theme.icon)}</div>
         <div class="rt-hero-main">
           <div class="rt-hero-title">${escapeHtml(s.theme.name)}</div>

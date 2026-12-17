@@ -98,6 +98,11 @@
 @media (max-width: 380px) { .dk-page-banner { height: 98px; } }
 .hero-banner { height: 104px; margin: 0 0 8px; border-radius: 12px; }
 .rt-banner { height: 112px; margin: 0 12px 6px; }
+/* داخل نوافذ الساحة والبريد والأصدقاء: أقصر قليلًا حتى يبقى المحتوى ظاهرًا */
+.rt-card > .rt-banner, .so-sheet > .rt-banner { height: 96px; margin: 8px 12px 6px; }
+/* صور مظاهر المتجر والشنطة بدل الإيموجي */
+.shop-skin-img { width: 44px; height: 44px; object-fit: contain; display: block; margin: 0 auto; }
+.lod-bag-img { width: 34px; height: 34px; object-fit: contain; vertical-align: middle; }
 
 /* لافتة الموسم خلف بطاقة «الموسم» */
 .rt-hero-season.has-art {

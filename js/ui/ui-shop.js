@@ -11,13 +11,13 @@
  */
 
 const COSMETIC_CATALOG = [
-  { id: "sword_black", category: "sword", name: "جلد السيف الأسود", icon: "🗡️", price: 40, color: "#1a1a1a" },
-  { id: "sword_gold", category: "sword", name: "جلد السيف الذهبي", icon: "🗡️", price: 80, color: "#FFD700" },
-  { id: "camel_white", category: "camel", name: "جمل أبيض", icon: "🐪", price: 30, color: "#f5f5f5" },
-  { id: "camel_black", category: "camel", name: "جمل أسود", icon: "🐪", price: 30, color: "#2c2c2c" },
-  { id: "title_ruby", category: "title", name: "لقب ياقوتي", icon: "👑", price: 60, color: "#e74c3c" },
-  { id: "title_emerald", category: "title", name: "لقب زمرّدي", icon: "👑", price: 60, color: "#2ecc71" },
-  { id: "title_sapphire", category: "title", name: "لقب ياقوت أزرق", icon: "👑", price: 60, color: "#3498db" },
+  { id: "sword_black", img: "assets/images/cosmetics/sword_black.webp", category: "sword", name: "جلد السيف الأسود", icon: "🗡️", price: 40, color: "#1a1a1a" },
+  { id: "sword_gold", img: "assets/images/cosmetics/sword_gold.webp", category: "sword", name: "جلد السيف الذهبي", icon: "🗡️", price: 80, color: "#FFD700" },
+  { id: "camel_white", img: "assets/images/cosmetics/camel_white.webp", category: "camel", name: "جمل أبيض", icon: "🐪", price: 30, color: "#f5f5f5" },
+  { id: "camel_black", img: "assets/images/cosmetics/camel_black.webp", category: "camel", name: "جمل أسود", icon: "🐪", price: 30, color: "#2c2c2c" },
+  { id: "title_ruby", img: "assets/images/cosmetics/title_ruby.webp", category: "title", name: "لقب ياقوتي", icon: "👑", price: 60, color: "#e74c3c" },
+  { id: "title_emerald", img: "assets/images/cosmetics/title_emerald.webp", category: "title", name: "لقب زمرّدي", icon: "👑", price: 60, color: "#2ecc71" },
+  { id: "title_sapphire", img: "assets/images/cosmetics/title_sapphire.webp", category: "title", name: "لقب ياقوت أزرق", icon: "👑", price: 60, color: "#3498db" },
 ];
 
 const CATEGORY_LABELS = {
@@ -108,7 +108,7 @@ GameUI.prototype._renderCosmeticsShop = function(overlay) {
         (category === 'title' && equipped.titleColor === item.id);
       html += `
         <div style="display:flex;align-items:center;gap:10px;background:var(--bg-card,#1a1208);border:2px solid ${isEquipped ? item.color : 'var(--border-light,#3a2f1f)'};border-radius:12px;padding:10px">
-          <div style="font-size:1.6rem;width:36px;text-align:center">${item.icon}</div>
+          <div style="font-size:1.6rem;width:44px;text-align:center">${item.img ? `<img class="shop-skin-img" src="${item.img}" alt="${item.icon}" loading="lazy" decoding="async">` : item.icon}</div>
           <div style="flex:1">
             <div style="font-weight:700;font-size:0.8rem;color:${item.color}">${item.name}</div>
             <div style="font-size:0.65rem;color:#9a8a6a">${isOwned ? (isEquipped ? '✔ مجهّز حالياً' : 'مملوك') : `${item.price} 💎`}</div>
