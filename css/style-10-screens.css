@@ -643,7 +643,7 @@
   width: 1em;
   height: 1em;
   object-fit: contain;
-  mix-blend-mode: multiply;
+  /* الصور الآن بخلفية شفافة حقيقية؛ multiply كان يسوّدها على الخلفيات الداكنة (السوق، بطاقة الأنماط) */
   pointer-events: none;
 }
 

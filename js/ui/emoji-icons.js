@@ -17,7 +17,8 @@ const ICONS = 'assets/images/ui/icons/';
 
 const EMOJI_ICON = {
   // ── موارد واقتصاد ──
-  '💵': BASE + 'cash.png',
+  // نفس صورة المال في الشريط العلوي (كانت رزمة أوراق مختلفة الشكل)
+  '💵': 'assets/images/resources/money_32.png',
   '💰': 'assets/images/resources/money_32.png',
   '🪙': 'assets/images/resources/gold_32.png',
   '💎': 'assets/images/resources/gems_32.png',

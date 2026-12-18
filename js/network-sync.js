@@ -1214,6 +1214,8 @@ export class NetworkSync {
       case "market_list_response":
       case "market_buy_response":
       case "market_remove_response":
+      // 🔄 رد التبادل لم يكن يُمرَّر للسوق: الخادم يصرف والواجهة لا تتغير أبدًا
+      case "market_convert_response":
       case "market_sale_earned":
       case "market_sell_npc_response":
       case "market_goldpack_info_response":

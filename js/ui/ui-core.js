@@ -2409,12 +2409,22 @@ export class GameUI {
     ctx.stroke();
 
     // 🚪 بوابات الخروج ونقاط التسليم (الكهف / الاستخراج)
-    if (w._caveExit) {
-      ctx.fillStyle = "#2ecc71";
+    // (كان يقرأ w._caveExit غير الموجود، فلم تظهر البوابة على الخريطة المصغّرة أبدًا)
+    const caveExit = w._activeMode?.modeName === "cave" ? w._activeMode._caveExit : null;
+    if (caveExit) {
+      const m = w._activeMode;
+      const open = m._rareItemsCollected > 0 || m._caveVictoryAchieved;
+      const ex = caveExit.x * scaleX;
+      const ey = caveExit.y * scaleY;
+      ctx.fillStyle = open ? "#ffd75a" : "#9a8f86";
       ctx.strokeStyle = "#fff";
-      ctx.lineWidth = 1;
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.arc(w._caveExit.x * scaleX, w._caveExit.y * scaleY, 4, 0, Math.PI * 2);
+      ctx.moveTo(ex - 5, ey + 4);
+      ctx.lineTo(ex - 5, ey - 2);
+      ctx.arc(ex, ey - 2, 5, Math.PI, 0);
+      ctx.lineTo(ex + 5, ey + 4);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
     }

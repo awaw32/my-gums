@@ -78,26 +78,25 @@ GameUI.prototype.openMarket = function(opts = {}) {
       </div>
 
       <div id="market-tab-convert" class="market-tab-content" style="display:none">
-        <div class="market-convert-section">
-          <div style="font-weight:700;color:#ffd700;margin-bottom:10px;text-align:center">🔄 تبادل الموارد</div>
-          <div class="market-convert-row">
-            <select class="market-convert-select" id="convert-from">
-              <option value="cash">💵 المال</option>
-              <option value="gold">🪙 الذهب</option>
-              <option value="gems">💎 الجواهر</option>
-            </select>
-            <span class="market-convert-arrow">→</span>
-            <select class="market-convert-select" id="convert-to">
-              <option value="gold">🪙 الذهب</option>
-              <option value="cash">💵 المال</option>
-              <option value="gems">💎 الجواهر</option>
-            </select>
+        <div class="market-convert-section mx">
+          <div class="mx-title">🔄 تبادل الموارد</div>
+          <div class="mx-side">
+            <div class="mx-label">تدفع</div>
+            <div class="mx-pick" id="convert-from" role="radiogroup" aria-label="المورد الذي تدفعه"></div>
           </div>
-          <div class="market-convert-row">
-            <input class="market-convert-input" id="convert-amount" type="number" placeholder="الكمية" min="1" />
-            <span style="font-size:0.75rem;color:#9a8a6a" id="convert-preview"></span>
+          <button type="button" class="mx-swap" id="convert-swap" aria-label="اقلب الاتجاه">⇅</button>
+          <div class="mx-side">
+            <div class="mx-label">تأخذ</div>
+            <div class="mx-pick" id="convert-to" role="radiogroup" aria-label="المورد الذي تأخذه"></div>
           </div>
-          <button class="market-convert-btn" id="convert-execute-btn">🔄 تبادل الآن</button>
+          <div class="mx-amount">
+            <input class="market-convert-input mx-input" id="convert-amount" type="number" inputmode="numeric" placeholder="الكمية" min="1" />
+            <button type="button" class="mx-q" data-q="0.25">¼</button>
+            <button type="button" class="mx-q" data-q="0.5">½</button>
+            <button type="button" class="mx-q" data-q="1">الكل</button>
+          </div>
+          <div class="mx-preview" id="convert-preview"></div>
+          <button class="market-convert-btn mx-go" id="convert-execute-btn">تبادل الآن</button>
           <div class="market-convert-result" id="convert-result"></div>
         </div>
         <div class="market-goldpack-section" id="market-goldpack">
@@ -105,13 +104,7 @@ GameUI.prototype.openMarket = function(opts = {}) {
           <div style="font-size:0.72rem;color:#9a8a6a;text-align:center;margin-bottom:8px">السعر يرتفع مع كل حزمة اليوم ويعود غدًا</div>
           <div id="goldpack-rows"></div>
         </div>
-        <div style="padding:12px;font-size:0.75rem;color:#7a6a5a;text-align:center">
-          <div style="margin-bottom:6px;font-weight:600;color:#9a8a6a">أسعار الصرف الحالية:</div>
-          <div>💵 100 مال ← 🪙 20 ذهب</div>
-          <div>🪙 1 ذهب ← 💵 4 مال</div>
-          <div>💎 1 جوهرة ← 💵 80 مال</div>
-          <div>💎 1 جوهرة ← 🪙 15 ذهب</div>
-        </div>
+        <div class="mx-rates" id="convert-rates"></div>
       </div>
 
       <div id="market-tab-auction" class="market-tab-content" style="display:none">
@@ -480,32 +473,93 @@ GameUI.prototype._renderGoldPacks = function(overlay) {
   }).join('');
 };
 
+const MX_RES = {
+  cash: { name: "المال", img: "assets/images/resources/money_32.png" },
+  gold: { name: "الذهب", img: "assets/images/resources/gold_32.png" },
+  gems: { name: "الجواهر", img: "assets/images/resources/gems_32.png" },
+};
+const mxImg = (k) => `<img class="mx-ic" src="${MX_RES[k].img}" alt="" draggable="false">`;
+
 GameUI.prototype._bindConvert = function(overlay) {
-  const fromSelect = overlay.querySelector('#convert-from');
-  const toSelect = overlay.querySelector('#convert-to');
+  const fromBox = overlay.querySelector('#convert-from');
+  const toBox = overlay.querySelector('#convert-to');
   const amountInput = overlay.querySelector('#convert-amount');
   const previewEl = overlay.querySelector('#convert-preview');
   const resultEl = overlay.querySelector('#convert-result');
   const executeBtn = overlay.querySelector('#convert-execute-btn');
 
-  const rates = {
+  // نفس جدول الخادم (server/logic/market-manager.js) — للمعاينة فقط
+  const rates = this._tradeMarket?.constructor?.CONVERSION_RATES || {
     cash_to_gold: 0.2, gold_to_cash: 4,
     cash_to_gems: 0.01, gems_to_cash: 80,
     gold_to_gems: 0.05, gems_to_gold: 15,
   };
+  // 🔄 الاختيار بأزرار كبيرة بدل قائمة منسدلة (كانت متداخلة على الآيفون ولا تتبدل)
+  const sel = { from: 'cash', to: 'gold' };
+  const balance = (k) => Math.floor(Number(this.economy?.resources?.[k]) || 0);
 
-  const updatePreview = () => {
-    const from = fromSelect?.value;
-    const to = toSelect?.value;
-    const amount = parseInt(amountInput?.value) || 0;
-    const rate = rates[`${from}_to_${to}`];
-    if (rate && amount > 0) {
-      const result = Math.floor(amount * rate);
-      if (previewEl) previewEl.textContent = `← ${result} ${to === 'cash' ? '💵' : to === 'gold' ? '🪙' : '💎'}`;
-    } else {
-      if (previewEl) previewEl.textContent = '';
+  const renderPicks = () => {
+    for (const [box, side] of [[fromBox, 'from'], [toBox, 'to']]) {
+      if (!box) continue;
+      box.innerHTML = Object.keys(MX_RES).map((k) => {
+        const on = sel[side] === k;
+        return `<button type="button" class="mx-chip${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-side="${side}" data-res="${k}">
+          ${mxImg(k)}<span class="mx-chip-name">${MX_RES[k].name}</span>${side === 'from' ? `<small class="mx-chip-bal">${formatNumber(balance(k))}</small>` : ''}
+        </button>`;
+      }).join('');
     }
   };
+
+  const updatePreview = () => {
+    const amount = parseInt(amountInput?.value) || 0;
+    const rate = rates[`${sel.from}_to_${sel.to}`];
+    if (!previewEl) return;
+    if (rate && amount > 0) {
+      const result = Math.floor(amount * rate);
+      const poor = amount > balance(sel.from);
+      previewEl.innerHTML = `<span>ستحصل على</span> ${mxImg(sel.to)} <b>${formatNumber(result)}</b> ${MX_RES[sel.to].name}${poor ? `<em class="mx-poor">رصيدك ${formatNumber(balance(sel.from))} فقط</em>` : ''}`;
+      if (executeBtn) executeBtn.disabled = poor || result < 1;
+    } else {
+      previewEl.innerHTML = `<span class="mx-hint">1 ${MX_RES[sel.from].name} = ${rate} ${MX_RES[sel.to].name}</span>`;
+      if (executeBtn) executeBtn.disabled = true;
+    }
+  };
+
+  const renderRates = () => {
+    const box = overlay.querySelector('#convert-rates');
+    if (!box) return;
+    const rows = [['cash', 'gold', 100], ['gold', 'cash', 1], ['cash', 'gems', 100], ['gems', 'cash', 1], ['gems', 'gold', 1], ['gold', 'gems', 20]];
+    box.innerHTML = `<div class="mx-rates-title">أسعار الصرف</div>` + rows.map(([a, b, n]) =>
+      `<div class="mx-rate">${mxImg(a)}<b>${formatNumber(n)}</b><span class="mx-rate-eq">=</span>${mxImg(b)}<b>${formatNumber(Math.floor(n * (rates[`${a}_to_${b}`] || 0)))}</b></div>`).join('');
+  };
+
+  const pick = (side, res) => {
+    const other = side === 'from' ? 'to' : 'from';
+    if (sel[other] === res) sel[other] = sel[side]; // اختيار نفس المورد في الجهتين يقلبهما
+    sel[side] = res;
+    renderPicks();
+    updatePreview();
+  };
+
+  renderPicks();
+  renderRates();
+  updatePreview();
+
+  overlay.querySelector('#market-tab-convert')?.addEventListener('click', (e) => {
+    const chip = e.target.closest('.mx-chip');
+    if (chip) { pick(chip.dataset.side, chip.dataset.res); return; }
+    if (e.target.closest('#convert-swap')) {
+      [sel.from, sel.to] = [sel.to, sel.from];
+      renderPicks();
+      updatePreview();
+      return;
+    }
+    const q = e.target.closest('.mx-q');
+    if (q && amountInput) {
+      amountInput.value = String(Math.floor(balance(sel.from) * Number(q.dataset.q)) || '');
+      updatePreview();
+    }
+  });
 
   // 🪙 حزم مقايضة الذهب
   if (this._tradeMarket) {
@@ -529,14 +583,11 @@ GameUI.prototype._bindConvert = function(overlay) {
     });
   }
 
-  if (fromSelect) fromSelect.addEventListener('change', updatePreview);
-  if (toSelect) toSelect.addEventListener('change', updatePreview);
   if (amountInput) amountInput.addEventListener('input', updatePreview);
 
   if (executeBtn) {
     executeBtn.addEventListener('click', () => {
-      const from = fromSelect?.value;
-      const to = toSelect?.value;
+      const { from, to } = sel;
       const amount = parseInt(amountInput?.value) || 0;
       if (from === to) {
         this.showNotification("❌ لا يمكنك صرف مورد في نفسه");
@@ -548,6 +599,7 @@ GameUI.prototype._bindConvert = function(overlay) {
         this._tradeMarket._onConvertDone = (conversion) => {
           this.showNotification(`✅ تم الصرف! حصلت على ${conversion.toAmount} ${icons[conversion.to]}`);
           if (resultEl) resultEl.textContent = `✅ حصلت على ${conversion.toAmount} ${icons[conversion.to]}`;
+          renderPicks();
           updatePreview();
           this.updateTopBar();
         };

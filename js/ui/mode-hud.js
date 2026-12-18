@@ -48,7 +48,7 @@ export function mountModeHud(modeName) {
         <span class="mh-icon">${t.icon}</span>
         <span class="mh-name">${t.name}</span>
         <span class="mh-big-wrap"><span class="mh-big-label"></span><span class="mh-big"></span></span>
-        <button type="button" class="mh-toggle" aria-label="إخفاء أو إظهار التفاصيل والشنطة" title="إخفاء/إظهار">▾</button>
+        <button type="button" class="mh-toggle" aria-label="افتح الحقيبة" title="الحقيبة"><span class="mh-bag-ic">🎒</span><b class="mh-bag-n"></b><span class="mh-bag-caret">▾</span></button>
       </div>
       <div class="mh-bar"><div class="mh-bar-fill"></div></div>
       <div class="mh-objective"></div>
@@ -81,8 +81,10 @@ function applyCollapsed(on) {
   root.classList.toggle("mh-collapsed", !!on);
   const t = root.querySelector(".mh-toggle");
   if (t) {
-    t.textContent = on ? "🎒" : "▴";
     t.setAttribute("aria-expanded", String(!on));
+    t.setAttribute("aria-label", on ? "افتح الحقيبة" : "أغلق الحقيبة");
+    const caret = t.querySelector(".mh-bag-caret");
+    if (caret) caret.textContent = on ? "▾" : "▴";
   }
 }
 
@@ -187,7 +189,7 @@ export function drawPointer(ctx, cam, from, to, { icon = "📍", color = "#4cd96
   ctx.fillStyle = "#fff";
   ctx.strokeStyle = "rgba(0,0,0,0.75)";
   ctx.lineWidth = 3;
-  const label = String(Math.round(dist / 10));
+  const label = `${Math.round(dist / 10)}م`;
   ctx.strokeText(label, 0, 16);
   ctx.fillText(label, 0, 16);
   ctx.restore();
@@ -203,7 +205,7 @@ export function renderLootBar(bag, { onDrop, onSwap, label = "تُحسب عند 
   if (!bar) {
     bar = document.createElement("div");
     bar.className = "mh-loot";
-    bar.innerHTML = `<div class="mh-loot-slots"></div><div class="mh-loot-sum"></div><div class="mh-swap hidden"></div>`;
+    bar.innerHTML = `<div class="mh-loot-title">🎒 الحقيبة <small>المس أثرًا لترميه</small></div><div class="mh-loot-slots"></div><div class="mh-loot-sum"></div><div class="mh-swap hidden"></div>`;
     (root.querySelector(".mh-card") || root).appendChild(bar);
     bar.addEventListener("click", (e) => {
       const slot = e.target.closest(".mh-slot[data-idx]");
@@ -213,7 +215,22 @@ export function renderLootBar(bag, { onDrop, onSwap, label = "تُحسب عند 
   }
   const sig = JSON.stringify([bag.capacity, bag.items.map(i => i.type + i.value), bag.swapOffer?.until || 0]);
   if (bar._sig === sig) return;
+  const prevCount = bar._count ?? bag.items.length;
   bar._sig = sig;
+  bar._count = bag.items.length;
+  // 🎒 زر الحقيبة يعرض العدد دائمًا (حتى وهي مغلقة) وينبض عند التقاط أثر
+  root.classList.add("mh-has-bag");
+  const n = root.querySelector(".mh-bag-n");
+  if (n) n.textContent = `${bag.items.length}/${bag.capacity}`;
+  const tg = root.querySelector(".mh-toggle");
+  if (tg) {
+    tg.classList.toggle("full", bag.items.length >= bag.capacity);
+    if (bag.items.length > prevCount) {
+      tg.classList.remove("bump");
+      void tg.offsetWidth;
+      tg.classList.add("bump");
+    }
+  }
   const slots = [];
   for (let i = 0; i < bag.capacity; i++) {
     const it = bag.items[i];
