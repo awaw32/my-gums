@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint .",
+    "codemap": "node scripts/codemap.mjs",
     "build": "vite build && node scripts/postbuild.js",
     "vite:dev": "vite",
     "audit": "npm audit --audit-level=high",

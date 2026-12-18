@@ -17,6 +17,7 @@ import { weaponLook } from "../combat/hero-weapon-look.js";
 import { weaponArtSVG } from "../combat/weapon-art.js";
 import { lobbyState, seatHtml, weaponOf, starsOf, shortName, animateLobbyHeroes, LOBBY_SEATS } from "./team-lobby.js";
 import { lastSeen, relationButton } from "./social-ui.js";
+import { lobbyChatStripHtml, openLobbyChat, closeLobbyChat } from "./lobby-chat.js";
 
 /** أنماط الحرب: كلها متاحة وحدك، والفريق يلعب ما في PARTY_MODES فقط */
 export const WAR_LOBBY_MODES = [
@@ -159,7 +160,8 @@ function barHtml(world, connected) {
   const w = weaponOf(world, world?.username);
   const look = weaponLook(w);
   const a = mainAction(world, connected);
-  return `<div class="wl-hint" data-no-tr>${esc(a.hint || (mode ? mode.sub : ""))}</div>
+  return `${lobbyChatStripHtml(world?._ui)}
+    <div class="wl-hint" data-no-tr>${esc(a.hint || (mode ? mode.sub : ""))}</div>
     <div class="wl-bar">
       <button type="button" class="wl-side wl-mode" data-act="wl-modes" ${canPick ? "" : "disabled"} title="${canPick ? "اختر النمط" : "القائد يختار النمط"}">
         <span class="wl-ico" aria-hidden="true">${mode ? mode.icon : "🏜️"}</span><b>${mode ? mode.label : "النمط"}</b><small>${canPick ? "النمط" : "👑 القائد يختار"}</small></button>
@@ -238,6 +240,10 @@ export function openWarLobby(ui) {
   };
   root._wlPaint = paint;
   const unsubs = world?.store ? STORE_KEYS.map((k) => world.store.on(k, paint)) : [];
+  // 💬 آخر رسالة في شريط الشات: نحدّث الشريط وحده (لا إعادة رسم كاملة مع كل رسالة)
+  const onChat = () => { const s = root.querySelector(".wl-chat"); if (s) s.outerHTML = lobbyChatStripHtml(world?._ui); };
+  window.addEventListener("dk-chat", onChat);
+  unsubs.push(() => window.removeEventListener("dk-chat", onChat));
   // حالة المايك تتغير خارج المتجر أحيانًا: فحص خفيف كل نصف ثانية
   let vKey = "";
   const vTimer = setInterval(() => {
@@ -273,6 +279,7 @@ export function openWarLobby(ui) {
       case "wl-back": closeWarLobby(); ui?.showScreen?.("territories"); break;
       case "wl-details": closeWarLobby(); break; // تبقى صفحة الحرب القديمة بتفاصيلها تحته
       case "wl-friends": drop = false; openFriends(world); break;
+      case "wl-chat": openLobbyChat(ui); break;
       case "wl-invite": case "wl-fdrop": drop = !drop || b.dataset.act === "wl-invite"; if (drop) world?.requestFriends?.(); paint(); break;
       case "wl-finvite": world?.inviteToParty?.(b.dataset.name); b.disabled = true; b.textContent = "✓ أُرسلت"; break;
       case "wl-fadd": world?.friendAction?.("friend_request", b.dataset.name); b.disabled = true; break;
@@ -304,6 +311,7 @@ export function openWarLobby(ui) {
 }
 
 export function closeWarLobby() {
+  closeLobbyChat();
   const el = document.getElementById("war-lobby");
   el?._wlCleanup?.();
   el?.remove();
