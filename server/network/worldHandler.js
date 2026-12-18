@@ -13,6 +13,7 @@ const { plausibleBrClaim, MAX_MATCH_AGE_MS: BR_MATCH_TTL_MS } = require("../logi
 const raid = require("../logic/raidPvp");
 const { createPartyMatch, partyMembers, partyLooks, MAX_PARTY } = require("../logic/partyMatch");
 const { createPartyLobby } = require("../logic/partyLobby");
+const { inviteStatus, createTeamInvites } = require("../logic/teamInvite");
 const friendGifts = require("../logic/friendGifts");
 const { sanitizeHero, applyHeroChoice } = require("../logic/heroChoice");
 const PARTY_JOIN_MAX = 6; // حد الشات الصوتي المباشر
@@ -260,6 +261,13 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   // 👥 حالة الحزب لكل أعضائه (أسماء الأعضاء + الكود)
   const partyMatch = createPartyMatch();
   const partyLobby = createPartyLobby();
+  const teamInvites = createTeamInvites();
+  /** 👥 هل أدعوه لفريقي أم أطلب الانضمام لفريقه؟ (server/logic/teamInvite.js) */
+  const teamStatus = (from, to) => inviteStatus({
+    from, to, clients: worldClients, max: MAX_PARTY,
+    membersOf: (code) => partyMembers(worldClients, code),
+    isPending: teamInvites.isPending,
+  });
   const PARTY_START_MODES = new Set(["horde", "extraction"]);
 
   // 🐺🤝 وحوش الأنماط المشتركة على الخادم (server/logic/modeMonsters.js): غارة الذهب،
@@ -324,6 +332,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     modeOf: (n) => worldClients.get(n)?.mode || "",
     partyOf: (n) => worldClients.get(n)?.partyCode || null,
   });
+  const teamCard = (t) => ({ status: t.status, reason: t.reason, count: t.count, max: t.max });
   const sendPartyState = (code) => {
     if (!code) return;
     const members = partyMembers(worldClients, code);
@@ -347,6 +356,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   };
   const partyDisconnect = (name, code) => {
     partyMatch.cancel(name);
+    teamInvites.forget(name);
     if (code) sendPartyState(code);
   };
 
@@ -1480,7 +1490,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (!memStore.has(resolved)) { sendTo(username, { type: "player_card", username: target, missing: true }); return; }
           const pData = memStore.get(resolved);
           const tribe = pData?.allianceId ? (allianceManager?.getMyAlliance?.(resolved)?.name || "") : "";
-          sendTo(username, { type: "player_card", ...friends.summary(resolved, ctx), alliance: tribe || "", relation: friends.relation(username, resolved), kills: Math.floor(Number(pData?.kills) || 0) });
+          sendTo(username, { type: "player_card", ...friends.summary(resolved, ctx), alliance: tribe || "", relation: friends.relation(username, resolved), kills: Math.floor(Number(pData?.kills) || 0), team: teamCard(teamStatus(username, resolved)) });
         } else {
           const act = { friend_request: friends.request, friend_accept: friends.accept, friend_decline: friends.decline, friend_cancel: friends.cancel, friend_remove: friends.remove }[msg.type];
           const r = act(username, target);
@@ -1592,12 +1602,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (c?.partyCode) sendPartyState(c.partyCode);
         else sendTo(username, { type: "party_state", code: null, members: [] });
       } else if (msg.type === "party_invite" && username) {
-        // ✉️ دعوة لاعب متصل لحزبي (ينشئ حزبًا إن لم يكن لدي حزب)
+        // ✉️ دعوة لاعب متصل لفريقي (ينشئ فريقًا إن لم يكن لدي). كل الحالات من teamStatus:
+        // غير متصل، نفسي، معي، يلعب الآن، في فريق آخر (اطلب الانضمام)، فريقي مكتمل، دعوته قبل قليل
         const c = worldClients.get(username);
         const to = String(msg.to || "").slice(0, 40);
-        const target = worldClients.get(to);
-        if (!c || !target || target._disconnectedAt || to === username) {
-          sendTo(username, { type: "party_invite_failed", reason: "اللاعب غير متصل الآن" });
+        const t = teamStatus(username, to);
+        if (!c || t.kind !== "invite") {
+          const reason = t.status === "ask_join" ? "هو في فريق آخر: اطلب الانضمام لفريقه" : (t.reason || "تعذّرت الدعوة");
+          sendTo(username, { type: "party_invite_failed", reason, status: t.status, to });
           return;
         }
         if (!partyMatch.canInvite(username)) {
@@ -1610,8 +1622,63 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           setParty(c, code);
           sendTo(username, { type: "party_created", code });
         }
+        teamInvites.record(username, to, "invite", c.partyCode);
         sendTo(to, { type: "party_invite_received", from: username, code: c.partyCode });
         sendTo(username, { type: "party_invite_sent", to });
+      } else if (msg.type === "party_join_ask" && username) {
+        // 🙋 «هل أستطيع الانضمام لفريقك؟» لمن هو في فريق آخر فيه مكان
+        const to = String(msg.to || "").slice(0, 40);
+        const t = teamStatus(username, to);
+        if (t.kind !== "ask_join") {
+          const reason = t.status === "invite" ? "ليس في فريق: ادعه لفريقك" : (t.reason || "تعذّر الطلب");
+          sendTo(username, { type: "party_invite_failed", reason, status: t.status, to });
+          return;
+        }
+        if (!partyMatch.canInvite(username)) {
+          sendTo(username, { type: "party_invite_failed", reason: "انتظر لحظات قبل طلب جديد" });
+          return;
+        }
+        teamInvites.record(username, to, "ask_join", t.code);
+        sendTo(to, { type: "party_join_asked", from: username, count: t.count, max: t.max });
+        sendTo(username, { type: "party_join_ask_sent", to });
+      } else if (msg.type === "party_join_ask_reply" && username) {
+        // ✅/❌ ردّ من طُلب منه: القبول يُدخل الطالب فريقَ المجيب الحالي بعد تحقق جديد
+        const from = String(msg.from || "").slice(0, 40);
+        const req = teamInvites.take(from, username, "ask_join");
+        if (!req) return; // لا طلب (أو انتهى أو مزوّر): لا نُدخل أحدًا فريقًا لم يطلبه
+        const asker = worldClients.get(from);
+        const me = worldClients.get(username);
+        if (!msg.accept) {
+          sendTo(from, { type: "party_invite_failed", reason: `${username} اعتذر عن طلب الانضمام` });
+          return;
+        }
+        if (!asker || asker._disconnectedAt || !me) {
+          sendTo(username, { type: "party_invite_failed", reason: "اللاعب لم يعد متصلًا" });
+          return;
+        }
+        const askerMode = String(asker.mode || "campaign");
+        if (askerMode !== "campaign") {
+          sendTo(username, { type: "party_invite_failed", reason: `${from} دخل مباراة الآن` });
+          return;
+        }
+        if (!me.partyCode) {
+          const code = generatePartyCode();
+          setParty(me, code);
+          sendTo(username, { type: "party_created", code });
+        }
+        const code = me.partyCode;
+        const members = partyMembers(worldClients, code);
+        if (asker.partyCode === code) return;
+        if (members.length >= MAX_PARTY) {
+          const reason = "الفريق مكتمل العدد";
+          sendTo(username, { type: "party_invite_failed", reason });
+          sendTo(from, { type: "party_invite_failed", reason: `فريق ${username} مكتمل العدد` });
+          return;
+        }
+        setParty(asker, code);
+        const joinedMsg = JSON.stringify({ type: "party_member_joined", username: esc(from), code });
+        worldClients.forEach((cl) => { if (cl.partyCode === code && cl.ws.readyState === 1) cl.ws.send(joinedMsg); });
+        sendTo(from, { type: "party_join_ask_ok", by: username, code });
       } else if (msg.type === "party_invite_decline" && username) {
         // ❌ المدعو رفض: نخبر صاحب الدعوة (مرة لكل دعوة، وفقط إن كان ما زال في ذلك الفريق)
         const from = String(msg.from || "").slice(0, 40);

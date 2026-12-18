@@ -15,6 +15,7 @@ import { isPushAvailable, enablePushNotifications } from "../push-subscribe.js";
 import { shouldOfferInstall, promptInstall } from "../pwa-install.js";
 import { networkManager } from "../network-manager.js";
 import { escapeHtml } from "../dom-utils.js";
+import { unesc as unescChat } from "./lobby-chat.js";
 import { ENEMY_TYPES } from "../enemies.js";
 import { STORY_REWARDS } from "../story.js";
 import { formatEventRemaining } from "../events.js";
@@ -614,6 +615,8 @@ export class GameUI {
     this._chatMessageCache.push({ username, msg, channel, recruit });
     if (this._chatMessageCache.length > 200) this._chatMessageCache.shift();
     this._filterChatMessages();
+    // 💬 شات لوبي الحرب يستمع لهذا (js/ui/lobby-chat.js)
+    try { window.dispatchEvent(new CustomEvent("dk-chat")); } catch { /* بيئة بلا window */ }
     if (this._chatChannel !== channel) {
       const overlay = document.getElementById("chat-overlay-msg");
       if (overlay) overlay.textContent = `${username}: ${msg}`;
@@ -638,6 +641,12 @@ export class GameUI {
       author.className = "chat-author";
       author.style.color = isMe ? '#4cd964' : '#FFD700';
       author.textContent = `${m.username}: `;
+      // 👆 لمس اسم لاعب آخر يفتح بطاقته (ادعُ لفريقك / اطلب الانضمام / أضف صديقًا)
+      if (!isMe && m.username) {
+        author.classList.add("chat-author-tap");
+        author.setAttribute("role", "button");
+        author.addEventListener("click", () => this.world?.openPlayerCardByName?.(unescChat(m.username)));
+      }
       el.appendChild(author);
       el.appendChild(document.createTextNode(m.msg));
       // 📣 نداء تجنيد من قائد فريق: زر «انضم» يدخلك لوبي فريقه مباشرة

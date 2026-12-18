@@ -849,6 +849,15 @@ export class NetworkSync {
       case "party_invite_sent":
         if (w.store) w.store.set('notification', { text: `✉️ أُرسلت الدعوة إلى ${msg.to}`, t: Date.now() });
         break;
+      case "party_join_asked":
+        w._onPartyJoinAsked?.(msg.from, msg.count, msg.max);
+        break;
+      case "party_join_ask_sent":
+        if (w.store) w.store.set('notification', { text: `🙋 أُرسل طلب الانضمام إلى ${msg.to}`, t: Date.now() });
+        break;
+      case "party_join_ask_ok":
+        if (w.store) w.store.set('notification', { text: `✅ ${msg.by} قبلك في فريقه`, t: Date.now() });
+        break;
       case "party_invite_failed":
       case "quick_match_failed":
         if (w.store) w.store.set('notification', { text: `❌ ${msg.reason || 'تعذّر'}`, t: Date.now() });

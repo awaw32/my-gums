@@ -220,6 +220,36 @@ function searchResultsHtml(world, st) {
   return `<div class="so-list">${res.list.map((p) => rowHtml(p, relationButton(p))).join("")}</div>`;
 }
 
+/**
+ * 👥 زر الفريق في بطاقة اللاعب حسب حالته من الخادم (player_card.team، server/logic/teamInvite.js):
+ * ادعُ لفريقك · اطلب الانضمام لفريقه · فريقه مكتمل · يلعب الآن · غير متصل · فريقك مكتمل · بانتظار الرد.
+ * قبل وصول البطاقة يبقى «ادعُ» والخادم يرفض برسالة واضحة إن لم تصح الدعوة.
+ */
+export function teamButton(card) {
+  const t = card?.team;
+  const btn = (act, label) => `<button type="button" class="so-btn so-btn-big" data-act="${act}">${label}</button>`;
+  const off = (label, why) => `<button type="button" class="so-btn so-btn-big" disabled title="${esc(why || "")}">${label}</button>`;
+  const n = t && t.max ? ` ${Number(t.count) || 0}/${Number(t.max)}` : "";
+  switch (t?.status) {
+    case "self": return "";
+    case "mate": return `<span class="so-tag so-btn-big">👥 في فريقك</span>`;
+    case "ask_join": return btn("askjoin", `🙋 اطلب الانضمام لفريقه${n}`);
+    case "full": return off(`🔒 فريقه مكتمل${n}`, t.reason);
+    case "playing": return off("🎮 يلعب الآن", t.reason);
+    case "offline": return off("💤 غير متصل", t.reason);
+    case "my_full": return off(`🔒 فريقك مكتمل${n}`, t.reason);
+    case "invited": return off("⏳ بانتظار رده", t.reason);
+    default: return btn("invite", "👥 ادعُ لفريقك");
+  }
+}
+
+/** سبب تعطّل زر الفريق نصًّا تحت الأزرار (يلعب الآن في الحشد، فريقه مكتمل…) */
+export function teamNote(card, inMyParty = false) {
+  const t = card?.team;
+  if (inMyParty || !t || t.ok || !t.reason || t.status === "self" || t.status === "mate") return "";
+  return `<div class="so-card-note">👥 ${esc(t.reason)}</div>`;
+}
+
 export function relationButton(p, { big = false } = {}) {
   const n = esc(p.username);
   const cls = big ? " so-btn-big" : "";
@@ -491,6 +521,7 @@ export function openPlayerCard(world, target) {
       case "accept": world.friendAction?.("friend_accept", name); b.disabled = true; break;
       case "cancel": world.friendAction?.("friend_cancel", name); b.disabled = true; break;
       case "invite": world.inviteToParty?.(name); b.disabled = true; b.textContent = "✅ أُرسلت الدعوة"; break;
+      case "askjoin": world.askToJoinParty?.(name); b.disabled = true; b.textContent = "✅ أُرسل الطلب"; break;
       case "chat": closePlayerCard(world); uiOf(world)?.openWhisper?.(name); break;
     }
   });
@@ -549,10 +580,11 @@ function playerCardHtml(world, target, card, acts = cardActions(world, target)) 
     ? (acts.attack ? `<button type="button" class="so-btn so-btn-red so-btn-big" data-act="mode-attack" ${acts.attack.disabled ? "disabled" : ""}>${esc(acts.attack.label)}</button>` : "")
     : `<button type="button" class="so-btn so-btn-red so-btn-big" data-act="attack" ${block ? "disabled" : ""}>⚔️ هجوم</button>`}
         ${rel}
-        ${inMyParty ? `<span class="so-tag so-btn-big">👥 في فريقك</span>` : `<button type="button" class="so-btn so-btn-big" data-act="invite">👥 أضف للفريق</button>`}
+        ${inMyParty ? `<span class="so-tag so-btn-big">👥 في فريقك</span>` : teamButton(card)}
         <button type="button" class="so-btn so-btn-big" data-act="chat">💬 راسله</button>
         <button type="button" class="so-btn so-btn-big" data-act="profile">👤 الملف</button>
       </div>
       ${acts.note || (!acts.modeOwned && block) ? `<div class="so-card-note">${esc(acts.note || block)}</div>` : ""}
+      ${teamNote(card, inMyParty)}
     </div>`;
 }

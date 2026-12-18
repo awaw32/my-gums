@@ -86,6 +86,19 @@ export function injectPartyExtras(WorldMap) {
   WorldMap.prototype.inviteToParty = function (name) {
     if (name) this._sendWS({ type: "party_invite", to: name });
   };
+  /** 🙋 «هل أستطيع الانضمام لفريقك؟» لمن هو في فريق آخر (server/logic/teamInvite.js) */
+  WorldMap.prototype.askToJoinParty = function (name) {
+    if (name) this._sendWS({ type: "party_join_ask", to: name });
+  };
+  WorldMap.prototype._onPartyJoinAsked = function (from, count, max) {
+    if (!from) return;
+    showInviteToast(from, {
+      title: "🙋 طلب انضمام",
+      text: ` يريد الانضمام إلى فريقك${count && max ? ` (${count}/${max})` : ""}`,
+      onAccept: () => this._sendWS({ type: "party_join_ask_reply", from, accept: true }),
+      onDecline: () => this._sendWS({ type: "party_join_ask_reply", from, accept: false }),
+    });
+  };
 
   // 🎁 هدية صديق يومية (server/logic/friendGifts.js)
   WorldMap.prototype.requestGiftStatus = function () {
@@ -195,7 +208,7 @@ export const INVITE_TIMEOUT_S = 25;
  * ✉️ نافذة دعوة الفريق عند المدعو: من دعاك، وزرّا «قبول» و«رفض» واضحان، وعدّاد.
  * الرفض (أو انتهاء الوقت) يُبلغ صاحب الدعوة.
  */
-export function showInviteToast(from, { onAccept, onDecline } = {}) {
+export function showInviteToast(from, { onAccept, onDecline, title: titleText = "👥 دعوة للفريق", text = " يدعوك للانضمام إلى فريقه" } = {}) {
   document.getElementById("party-invite-toast")?.remove();
   const el = document.createElement("div");
   el.id = "party-invite-toast";
@@ -203,13 +216,13 @@ export function showInviteToast(from, { onAccept, onDecline } = {}) {
   el.setAttribute("role", "alertdialog");
   const title = document.createElement("div");
   title.className = "party-invite-title";
-  title.textContent = "👥 دعوة للفريق";
+  title.textContent = titleText;
   const txt = document.createElement("div");
   txt.className = "party-invite-text";
   const who = document.createElement("b");
   who.textContent = from;
   who.setAttribute("data-no-tr", "");
-  txt.append(who, document.createTextNode(" يدعوك للانضمام إلى فريقه"));
+  txt.append(who, document.createTextNode(text));
   const row = document.createElement("div");
   row.className = "party-invite-row";
   const yes = document.createElement("button");
