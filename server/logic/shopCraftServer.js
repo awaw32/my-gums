@@ -150,9 +150,16 @@ function applyBuyWeapon(playerData, weaponId, weaponDefs, requestId = null) {
   if (playerData.weapons.some(w => w.id === weaponId)) {
     return { ok: false, reason: "السلاح مملوك بالفعل" };
   }
+  // 🛡️ شرط المستوى نفسه الذي يعرضه العميل: «بيت الزعيم» = أعلى خيمة القائد وقصر الزعيم
+  const houseLevel = Math.max(1, Number(playerData.landsState?.b1?.level) || 1, Number(playerData.buildings?.chiefPalace) || 0);
+  const need = Number(def.requireLevel) || 1;
+  if (houseLevel < need) {
+    return { ok: false, code: "level", requireLevel: need, houseLevel, reason: `يحتاج خيمة القائد مستوى ${need} (مستواها الآن ${houseLevel})` };
+  }
   const cash = Number(playerData.cash) || 0;
   if (cash < def.cashPrice) {
-    return { ok: false, reason: `لا تملك ما يكفي من المال (${def.cashPrice})` };
+    const missing = Math.ceil(def.cashPrice - cash);
+    return { ok: false, code: "cash", missing, reason: `ينقصك ${missing} من المال (السعر ${def.cashPrice})` };
   }
   playerData.cash = cash - def.cashPrice;
   playerData.weapons.push({ id: weaponId, starLevel: 1, gemLevel: 1, level: 1, upgradeLevel: 1 });

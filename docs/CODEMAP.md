@@ -28,7 +28,8 @@
 | أراضي (القرية، المباني، شريط الشات) | `js/ui/desert-kingdom-ui.js` · `js/village.js` · `js/ui/lands-guide.js` | `renderTerritories` · `renderChatStrip` · `layoutLandsCanvas` |
 | لوبي الحرب (البطل، النمط، ابدأ، الأسلحة، الأصدقاء) | `js/ui/war-lobby.js` · `js/ui/team-lobby.js` · CSS `css/style-15-social.css` (`.wl-`) | `warLobbyHtml` · `barHtml` · `openWarLobby` · `seatHtml` |
 | شات لوبي الحرب (شريط + لوحة، لمس الاسم) | `js/ui/lobby-chat.js` · `css/style-21-lobby-chat.css` | `lobbyChatStripHtml` · `openLobbyChat` · حدث `dk-chat` |
-| صفحة الحرب القديمة (تفاصيل الأنماط) | `js/ui/ui-gameplay.js` | `renderWar` |
+| زر «الحرب» (يفتح اللوبي؛ الصفحة القديمة أُلغيت) | `js/ui/ui-gameplay.js` | `renderWar` |
+| اختيار البطل (شخصية مستقلة عن السلاح) | `js/combat/hero-rig.js` · `server/logic/heroChoice.js` · `js/world-party.js` | `HERO_CHOICES` · `HERO_IDS` · `set_hero` |
 | مكتبة الأسلحة (تجهيز/شراء/ترقية) | `js/ui/ui-promotion.js` | `_openWeaponsLibrary` |
 | الترقية والمعرفة | `js/ui/ui-promotion.js` · `js/ui/research-tree-ui.js` | `renderPromotion` |
 | السوق والمقايضة | `js/ui/ui-kingdom-screens.js` · `js/ui/ui-market.js` · `js/trade-market.js` · `server/logic/market-manager.js` | `renderMarket` |
@@ -67,6 +68,7 @@
 | واجهة النمط داخل الخريطة | `js/ui/mode-hud.js` · `js/ui/mode-end-screen.js` | |
 | وحوش العالم المفتوح / الأنماط | `server/logic/monsterSync.js` · `server/logic/modeMonsters.js` · `js/monster-sync.js` | `mon_pos` |
 | أحداث الخريطة (زعيم، قافلة، صناديق) | `js/map-events.js` · `server/logic/mapBoss.js` · `server/logic/mapChests.js` · `server/logic/caravan-manager.js` | `map_chest` · `caravan` |
+| صخور الخريطة (تطابق عميل/خادم) | `js/world.js` ↔ `server/logic/mapObstacles.js` | `MAP_OBSTACLES` |
 | مزامنة اللاعبين | `js/network-sync.js` · `js/net-interp.js` · `server/logic/playerSync.js` | `sendWSUpdate` · `wpos` |
 | PvP | `js/world-pvp-menu.js` · `js/world-pvp-combat.js` · `server/logic/combatResolver.js` · `server/logic/pvpOutcome.js` | `_pvpBlockReason` · `resolve_pvp` |
 | السقوط والإنعاش للفريق | `js/team-revive.js` · `js/world-wipe-hud.js` | |
