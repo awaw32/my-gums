@@ -14,6 +14,7 @@
  */
 
 const { pointInSafeZone } = require("./safeZone");
+const { MAP_OBSTACLES, nearObstacle } = require("./mapObstacles");
 
 const CHEST_COUNT = 8;
 const RESPAWN_MS = 90 * 1000;
@@ -21,8 +22,10 @@ const OPEN_RANGE = 70;
 const MIN_GAP = 160;
 const RARE_CHANCE = 0.12;
 const MARGIN = 150;
+/** فراغ حول كل صخرة: القائد (نصف قطره 16) يصل الصندوق من كل جهة */
+const ROCK_CLEARANCE = 45;
 
-function createMapChests({ W = 2400, H = 2400, safeZone = null, rand = Math.random, now = () => Date.now() } = {}) {
+function createMapChests({ W = 2400, H = 2400, safeZone = null, obstacles = MAP_OBSTACLES, rand = Math.random, now = () => Date.now() } = {}) {
   let seq = 0;
   /** id → { id, x, y, tier, openedAt } */
   const chests = new Map();
@@ -35,13 +38,18 @@ function createMapChests({ W = 2400, H = 2400, safeZone = null, rand = Math.rand
   }
 
   function place() {
-    let x = 0, y = 0;
-    for (let t = 0; t < 40; t++) {
+    let x = 0, y = 0, open = null;
+    for (let t = 0; t < 80; t++) {
       x = Math.round(MARGIN + rand() * (W - 2 * MARGIN));
       y = Math.round(MARGIN + rand() * (H - 2 * MARGIN));
-      const blocked = safeZone && (pointInSafeZone(safeZone, x, y) || pointInSafeZone(safeZone, x, y + 50));
-      if (!blocked && farFromOthers(x, y)) break;
+      const blocked = (safeZone && (pointInSafeZone(safeZone, x, y) || pointInSafeZone(safeZone, x, y + 50)))
+        || nearObstacle(x, y, ROCK_CLEARANCE, obstacles);
+      if (blocked) continue;
+      if (farFromOthers(x, y)) { open = null; break; }
+      if (!open) open = { x, y };
     }
+    // لم نجد مكانًا بعيدًا عن الصناديق الأخرى: نقبل القرب منها لا الصخور
+    if (open) ({ x, y } = open);
     const c = { id: `mc${++seq}`, x, y, tier: rand() < RARE_CHANCE ? "rare" : "common" };
     chests.set(c.id, c);
     return c;
@@ -97,4 +105,4 @@ function createMapChests({ W = 2400, H = 2400, safeZone = null, rand = Math.rand
   return { init, list, listMessage, check, take, step, get size() { return chests.size; } };
 }
 
-module.exports = { createMapChests, CHEST_COUNT, RESPAWN_MS, OPEN_RANGE, RARE_CHANCE };
+module.exports = { createMapChests, CHEST_COUNT, RESPAWN_MS, OPEN_RANGE, RARE_CHANCE, ROCK_CLEARANCE };

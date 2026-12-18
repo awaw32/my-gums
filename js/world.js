@@ -29,7 +29,7 @@ import { spriteFactory } from "./sprite-factory.js";
 import { IsometricSystem, DepthSorter } from "./isometric.js";
 import { SOLDIER_ROLES, sanitizeFormation, roleHitMultiplier, roleDodges } from "./army.js";
 import { getBossPhaseConfig, triggerBossPhase } from "./combat/epic-bosses.js";
-import { installMapEvents, queueMonsterDamage, sendMonsterKilled, clearMapEventUi, flushPendingLootCards } from "./map-events.js";
+import { installMapEvents, queueMonsterDamage, sendMonsterKilled, clearMapEventUi, flushPendingLootCards, chestInReach } from "./map-events.js";
 import { resetTeamRevive } from "./team-revive.js";
 import { injectPartyMethods, injectPartyExtras } from "./world-party.js";
 import { injectSocialMethods } from "./world-social.js";
@@ -1022,6 +1022,7 @@ export class WorldMap {
     if (this.running) return;
     this.running = true;
     // 🧱 عناصر الخريطة (لوحة الحدث، بطاقات الغنيمة، الإنعاش) تظهر فقط مع هذا الصنف
+    this._leavingMap = false;
     if (typeof document !== "undefined") document.body?.classList.add("dk-on-map");
     flushPendingLootCards(this);
     if (window._loadedPosition) {
@@ -1622,13 +1623,11 @@ export class WorldMap {
       }
     }
 
-    // 🎁 جمع تلقائي للصناديق عندما يمر القائد فوقها
+    // 🎁 جمع تلقائي للصناديق عندما يصلها القائد أو أحد جنوده
     for (let i = this.treasureChests.length - 1; i >= 0; i--) {
       const c = this.treasureChests[i];
-      if (c.opened) continue;
-      if (Math.hypot(c.x - this.leader.x, c.y - this.leader.y) < 35) {
-        this.openTreasureChest(i);
-      }
+      if (c.opened || c._pendingAt) continue;
+      if (chestInReach(c, this.leader, this.armyUnits)) this.openTreasureChest(i);
     }
     const h = this.leader;
     const history = h._posHistory;
@@ -2129,6 +2128,29 @@ export class WorldMap {
   async exitWorldMap() {
     // 🚪 الباب يظهر عند الرجوع فقط إن كانت الخريطة مفتوحة فعلًا (لا عند Escape في القرية)
     this._exitFromMap = !!this.running;
+    // انتظار رد المكافأة (حتى 2.5ث) والخريطة ما زالت ترسم: لا تظهر لوحة الحدث فيه
+    this._leavingMap = true;
+    clearMapEventUi(this);
+    // 🧱 أي خطأ قبل stop() كان يترك الخريطة تعمل خلف الأراضي (ومعها لوحة القافلة
+    // والزعيم فوق الموارد)، لأن goTo يكمل التنقل رغم الخطأ. الإيقاف مضمون الآن.
+    try {
+      await this._exitWorldMapBeforeStop();
+    } catch (e) {
+      console.warn("exitWorldMap:", e);
+    }
+    this.stop();
+    // 🌐 stop() يقطع اتصال WebSocket مع مغادرة الخريطة؛ نعيده فورًا كما عند الدخول للعبة،
+    // وإلا تتعطل بعد أول زيارة للخريطة كل ميزات شاشة القرية التي تعتمد عليه:
+    // مهام اليوم، مركز الأحداث، الأصدقاء والفريق، التحالف والدردشة.
+    if (this.netSync) this.netSync.start();
+    const canvas = document.getElementById("gameCanvas");
+    if (canvas) canvas.classList.add("hidden");
+    if (this.onExit) this.onExit();
+    if (this.store) this.store.set('players', []);
+  }
+
+  /** خطوات الخروج التي تسبق الإيقاف: إنهاء النمط، المكافآت المعلّقة، واجهة BR */
+  async _exitWorldMapBeforeStop() {
     this.exitCurrentMode();
     if (this._onBeforeExit) { try { this._onBeforeExit(); } catch {} }
     const pvpModal = document.getElementById("pvp-defeat-modal");
@@ -2142,7 +2164,11 @@ export class WorldMap {
       this.netSync.send({ type: "leave" }, { queueable: false });
       // 💰 مكافأة الخروج/نهاية الجولة طُلبت للتو: ننتظر ردها قبل قطع الاتصال، وإلا
       // ضاع الرد ولم تُضف لرصيدك (والحفظ التالي يعيده بدونها)
-      await Promise.all([this.netSync.sendPositionUpdate(), this.netSync.awaitRewardReplies?.(2500)]);
+      try {
+        await Promise.all([this.netSync.sendPositionUpdate(), this.netSync.awaitRewardReplies?.(2500)]);
+      } catch (e) {
+        console.warn("exitWorldMap net:", e);
+      }
     }
     this._pvpDisabled = false;
     if (this.mode === "battle_royale") {
@@ -2163,15 +2189,6 @@ export class WorldMap {
       this.brExtractionZone = null;
       this._brNearExtraction = false;
     }
-    this.stop();
-    // 🌐 stop() يقطع اتصال WebSocket مع مغادرة الخريطة؛ نعيده فورًا كما عند الدخول للعبة،
-    // وإلا تتعطل بعد أول زيارة للخريطة كل ميزات شاشة القرية التي تعتمد عليه:
-    // مهام اليوم، مركز الأحداث، الأصدقاء والفريق، التحالف والدردشة.
-    if (this.netSync) this.netSync.start();
-    const canvas = document.getElementById("gameCanvas");
-    if (canvas) canvas.classList.add("hidden");
-    if (this.onExit) this.onExit();
-    if (this.store) this.store.set('players', []);
   }
 }
 

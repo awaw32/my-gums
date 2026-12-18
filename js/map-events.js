@@ -183,6 +183,22 @@ function removeChest(w, id) {
   return c;
 }
 
+/** مدى الجمع التلقائي. صندوق الخادم يُفتح ممن يقف ضمن 70 (OPEN_RANGE)، فنطلبه
+ *  من 60 (هامش تأخر الموقع). كان 35 فقط: صندوق ملاصق لصخرة لا يبلغه القائد
+ *  (نصف قطره 16 والصخرة تصده) فيقف هو وجيشه عنده ولا يأخذه. */
+export const SRV_CHEST_REACH = 60;
+const LOCAL_CHEST_REACH = 35;
+const UNIT_CHEST_REACH = 30;
+
+/** هل يصل القائد (أو جندي، للصناديق المحلية) إلى الصندوق؟ */
+export function chestInReach(c, leader, units = []) {
+  if (!c || !leader) return false;
+  const d = Math.hypot(c.x - leader.x, c.y - leader.y);
+  if (c._srv) return d < SRV_CHEST_REACH;
+  if (d < LOCAL_CHEST_REACH) return true;
+  return (units || []).some((u) => u && !u.dead && u.hp !== 0 && Math.hypot(c.x - u.x, c.y - u.y) < UNIT_CHEST_REACH);
+}
+
 /** طلب فتح صندوق خادم: الصندوق يهتز ويلمع حتى يصل الرد */
 export function requestOpenChest(w, chest) {
   if (!chest || chest._pendingAt) return false;
@@ -198,7 +214,8 @@ function onChestResponse(w, msg) {
     if (chest) chest._pendingAt = 0;
     if (msg.reason === "gone") removeChest(w, msg.id);
     else if (msg.reason === "daily_cap_reached") w.store?.set("notification", { text: "⚠️ فتحت كل صناديق اليوم. تعود الصناديق غدًا", t: Date.now(), scope: "map" });
-    else if (chest && (msg.reason === "too_far" || msg.reason === "too_frequent")) chest._retryAfter = performance.now() + 1500;
+    // أي رفض آخر (بعيد، سريع، نمط آخر…) يُعاد بعد مهلة بدل طلب كل إطار
+    if (chest && msg.reason !== "gone") chest._retryAfter = performance.now() + (msg.reason === "daily_cap_reached" ? 60000 : 1500);
     return;
   }
   const at = chest ? { x: chest.x, y: chest.y } : (w.leader || { x: 0, y: 0 });
@@ -348,7 +365,7 @@ function ensureHud() {
 export function updateEventHud(w, now = Date.now()) {
   if (now - (w._hudAt || 0) < 250) return;
   w._hudAt = now;
-  const model = w.running === false ? null : eventHudModel(w, now);
+  const model = w.running === false || w._leavingMap ? null : eventHudModel(w, now);
   const el = model ? ensureHud() : doc()?.getElementById("dk-map-event");
   if (!el) return;
   if (!model) { el.classList.remove("show"); return; }

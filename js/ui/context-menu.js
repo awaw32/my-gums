@@ -70,6 +70,13 @@ export function showPvPDefeat(worldMap, killerName, killerPower, lootTaken, powe
  * تعرض إحصائيات ذات صلة بالنمط بدل الاعتماد على نص عائم يختفي خلال ثوانٍ.
  * opts: { won, icon, title, stats: [{label, value}], rewardLine }
  */
+/** «الخروج للقائمة»: خروج كامل يوقف الخريطة. onExit وحده كان يعرض الأراضي
+ *  والخريطة ما زالت تعمل خلفها، فتظهر لوحة القافلة/الزعيم فوق الموارد. */
+function exitToMenu(worldMap) {
+  if (typeof worldMap?.exitWorldMap === "function") worldMap.exitWorldMap();
+  else worldMap?.onExit?.();
+}
+
 export function showModeResultScreen(worldMap, opts) {
   const existing = document.getElementById("mode-result-overlay");
   if (existing) existing.remove();
@@ -93,7 +100,7 @@ export function showModeResultScreen(worldMap, opts) {
   document.getElementById("mode-result-close-btn").onclick = () => overlay.remove();
   document.getElementById("mode-result-exit-btn").onclick = () => {
     overlay.remove();
-    if (worldMap.onExit) worldMap.onExit();
+    exitToMenu(worldMap);
   };
 }
 
@@ -116,6 +123,6 @@ export function showWipeScreen(worldMap, lost, killed) {
   document.getElementById("wipe-return-btn").onclick = () => overlay.remove();
   document.getElementById("wipe-exit-btn").onclick = () => {
     overlay.remove();
-    if (worldMap.onExit) worldMap.onExit();
+    exitToMenu(worldMap);
   };
 }
