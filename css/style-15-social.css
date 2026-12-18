@@ -1088,3 +1088,50 @@ body:has(#party-overlay) .notification-container, body:has(#war-lobby) .notifica
 .wl-fdrop .so-tag, .wl-ftag { padding: 3px 10px; border-radius: 999px; background: #e6f6ec; color: #1f7a45; font: 800 0.7rem "Cairo", sans-serif; border: 0; }
 .wl-fempty { padding: 12px; text-align: center; font-size: 0.76rem; font-weight: 700; color: #8a7559; }
 .wl-fall { width: 100%; margin-top: 10px; height: 38px; border-radius: 12px; cursor: pointer; border: 1px solid #e3d3b1; background: #fff; color: #5a4226; font: 800 0.78rem "Cairo", sans-serif; }
+
+/* ═══ Dec 18: «الحرب» = هذا اللوبي وحده — بطل أنزل، بطاقات مصوّرة، واختيار البطل ═══ */
+/* البطل وقاعدته أنزل على الساحة المرصوفة في الخلفية (كان 15vh فوق الشريط) */
+.wl-stage { padding-bottom: 5vh; }
+@media (max-height: 640px) { .wl-stage { padding-bottom: 2vh; } }
+.wl-seats .lb-seat.me:not(.wl-add) { cursor: pointer; }
+
+/* زرا النمط والأسلحة: صورة حقيقية تملأ أعلى الإطار، والاسم تحتها */
+.wl-pic { justify-content: flex-start; gap: 2px; padding: 0 0 4px; overflow: hidden; }
+.wl-pic-art { width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; display: grid; place-items: center; background: #f6e7c4; box-shadow: inset 0 0 0 1px rgba(180, 120, 50, 0.35); }
+.wl-pic-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wl-pic-weap { background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--wc, #d9a85a) 38%, #fff8e6), #f3e1bb 72%); }
+.wl-pic-weap img { object-fit: contain; padding: 4px; filter: drop-shadow(0 3px 4px rgba(60, 30, 0, 0.35)); transform: rotate(-12deg); }
+.wl-pic-emoji { font-size: 1.7rem; line-height: 1; }
+.wl-pic b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
+.wl-st { color: #e39a12; letter-spacing: -1px; }
+
+/* نافذة النمط: بطاقة مصوّرة لكل نمط مع وسمه وأفضل رقم وتحدي اليوم */
+.wl-mcard { aspect-ratio: 3 / 4; border-width: 3px; box-shadow: 0 6px 16px rgba(90, 50, 0, 0.22); transition: transform 0.15s; }
+.wl-mcard:active:not(:disabled) { transform: scale(0.97); }
+.wl-mcard img { transition: transform 0.4s; }
+.wl-mcard.on img { transform: scale(1.06); }
+.wl-mtag { position: absolute; top: 8px; right: 8px; padding: 2px 9px; border-radius: 999px; font: 900 0.62rem "Cairo", sans-serif; color: #fff; background: rgba(40, 20, 0, 0.62); backdrop-filter: blur(2px); }
+.wl-ml { padding: 26px 8px 8px; text-align: right; gap: 2px; background: linear-gradient(180deg, transparent, rgba(30, 14, 0, 0.88) 45%); }
+.wl-ml b { font-size: 0.98rem; }
+.wl-ml em { margin-top: 3px; font: 800 0.62rem "Cairo", sans-serif; font-style: normal; color: #ffd76a; }
+.wl-mok { position: absolute; top: 8px; left: 8px; padding: 2px 9px; border-radius: 999px; font: 900 0.66rem "Cairo", sans-serif; color: #fff; background: #1f9d55; box-shadow: 0 2px 6px rgba(0, 80, 30, 0.4); }
+
+/* 🧍 زر «البطل» تحت «الأصدقاء» ونافذة اختيار الشخصية */
+.wl-hface { width: 46px; height: 46px; background: 0 0 / 1600% 100% no-repeat; }
+.wl-hnote { margin: -4px 0 10px; text-align: center; color: #7a5632; }
+.wl-heroes { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; }
+.wl-hcard {
+  position: relative; display: flex; flex-direction: column; align-items: center; padding: 6px 4px 8px; border-radius: 16px; cursor: pointer;
+  font-family: "Cairo", sans-serif; color: #3b2a17; background: linear-gradient(180deg, #fffaf0, #f3e3c2); border: 2px solid #e3c48a; box-shadow: 0 3px 8px rgba(90, 50, 0, 0.18);
+}
+.wl-hcard.on { border-color: #f0a92a; box-shadow: 0 0 0 3px rgba(240, 169, 42, 0.45), 0 3px 8px rgba(90, 50, 0, 0.18); }
+.wl-hcard canvas.lb-hero { width: 100%; height: auto; max-width: 150px; }
+.wl-hcard b { font-size: 0.86rem; font-weight: 900; }
+.wl-hcard small { font-size: 0.62rem; color: #7a5632; }
+
+/* غلاف صفحة «الحرب» تحت اللوبي */
+.war-lobby-host { min-height: 60vh; display: grid; place-items: center; }
+
+/* 🛒 مكتبة الأسلحة: سبب تعذّر الشراء بالضبط تحت الزر */
+.wl-why { flex-basis: 100%; margin-top: 4px; padding: 4px 8px; border-radius: 10px; font: 800 0.66rem "Cairo", sans-serif; color: #8a3a12; background: #fff1e0; border: 1px solid #f0c9a0; text-align: center; }
+.dk-weapon-actions:has(.wl-why) { flex-wrap: wrap; }

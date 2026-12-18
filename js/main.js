@@ -363,6 +363,7 @@ async function loadFromDatabase(economy, army, village, username) {
       window._loadedTutorial = data.tutorial || null;
       window._loadedStory = data.story || null;
       window._loadedEquippedWeapon = data.equippedWeapon || '';
+      window._loadedHeroId = typeof data.heroId === 'string' ? data.heroId : '';
       window._brWins = data.brWins ?? 0;
       window._brKills = data.brKills ?? 0;
       window._loadedHero = data.hero || null;
@@ -650,6 +651,9 @@ async function init() {
   delete window._loadedStory;
   delete window._loadedHero;
 
+  // 🧍 شخصية البطل المختارة (مستقلة عن السلاح)
+  world._heroId = window._loadedHeroId || '';
+  delete window._loadedHeroId;
   // 🆕 استعادة السلاح المجهز من قاعدة البيانات
   if (window._loadedEquippedWeapon) {
     world._equippedWeapon = window._loadedEquippedWeapon;
@@ -1040,7 +1044,7 @@ async function init() {
           economy.addRaw('cash', weapon.cashPrice || 0);
           world._equippedWeapon = prevEquipped || '';
           world.syncWeaponVisuals();
-          ui.showNotification('↩️ رُفض شراء السلاح — أُعيد المال');
+          ui.showNotification(`↩️ رُفض شراء السلاح${err.body?.reason ? `: ${err.body.reason}` : ''} — أُعيد المال`);
           ui.updateTopBar();
           if (onSync) onSync();
         }
@@ -1357,6 +1361,12 @@ async function init() {
       const wid = item.replace('buy_', '');
       const weapon = army.weapons.find(w => w.id === wid);
       if (weapon && !weapon.owned) {
+        // 🔒 نفس شرط الخادم: مستوى «بيت الزعيم» قبل خصم أي مال
+        const house = ui._houseLevel ? ui._houseLevel() : 1;
+        if (house < (weapon.requireLevel || 1)) {
+          ui.showNotification(`🔒 ${weapon.name} يحتاج خيمة القائد مستوى ${weapon.requireLevel} (مستواها الآن ${house})`);
+          return;
+        }
         const prevEq = world._equippedWeapon || '';
         if (weapon.buy(economy)) {
           audio.playSound('buy');
@@ -1372,7 +1382,8 @@ async function init() {
           persistGameSession(economy, village, army);
           ui.updateTopBar();
         } else {
-          ui.showNotification(`❌ المال غير كافٍ لشراء ${weapon.name}`);
+          const short = Math.max(0, Math.ceil((weapon.cashPrice || 0) - (economy.resources?.cash || 0)));
+          ui.showNotification(`❌ ينقصك ${short.toLocaleString('en')} 💵 لشراء ${weapon.name}`);
         }
       }
       return;

@@ -201,4 +201,21 @@ describe('⚔️ Batch C: Server actions (investments, upgradeTree, war double-d
     expect(p.equippedWeapon).toBe('w1');
     expect(applyBuyWeapon(p, 'w1', WEAPON_DEFS, 'bw-2').ok).toBe(false);
   });
+
+  it('applyBuyWeapon يرفض السلاح قبل مستوى خيمة القائد ويذكر السبب والنقص بالضبط', () => {
+    const { WEAPON_DEFS } = require('../server/db/databaseHelper.js');
+    const p = { username: 'shop_p2', cash: 100000, weapons: [], landsState: { b1: { level: 2 } } };
+    const lv = applyBuyWeapon(p, 'w3', WEAPON_DEFS, 'bw-3');
+    expect(lv).toMatchObject({ ok: false, code: 'level', requireLevel: 6, houseLevel: 2 });
+    expect(lv.reason).toContain('6');
+    expect(p.cash).toBe(100000);
+    p.cash = 300;
+    const cash = applyBuyWeapon(p, 'w2', WEAPON_DEFS, 'bw-4');
+    expect(cash).toMatchObject({ ok: false, code: 'level' });
+    p.landsState.b1.level = 3;
+    expect(applyBuyWeapon(p, 'w2', WEAPON_DEFS, 'bw-5')).toMatchObject({ ok: false, code: 'cash', missing: 200 });
+    // قصر الزعيم يُحتسب أيضًا كما على العميل
+    p.cash = 5000; p.buildings = { chiefPalace: 6 };
+    expect(applyBuyWeapon(p, 'w3', WEAPON_DEFS, 'bw-6').ok).toBe(true);
+  });
 });

@@ -1,4 +1,5 @@
 "use strict";
+const { sanitizeHero } = require("./heroChoice");
 
 /**
  * server/logic/partyMatch.js
@@ -83,7 +84,7 @@ function partyMembers(clients, code) {
 }
 
 /**
- * 🛡️ سلاح كل عضو ونجومه لعرض مظهره في لوبي الفريق: { اسم: { w, s } }.
+ * 🛡️ سلاح كل عضو ونجومه وبطله لعرض مظهره في لوبي الفريق: { اسم: { w, s, h } }.
  * القيم من حالة الخادم الموثوقة (c.equippedWeapon يُتحقق من ملكيته عند التجهيز).
  */
 function partyLooks(clients, members) {
@@ -92,7 +93,7 @@ function partyLooks(clients, members) {
     const c = clients.get(name);
     if (!c) continue;
     const w = typeof c.equippedWeapon === "string" && /^w[1-9]$/.test(c.equippedWeapon) ? c.equippedWeapon : "";
-    out[name] = { w, s: w ? Math.max(1, Math.min(5, Number(c.weaponStarLevel) || 1)) : 0 };
+    out[name] = { w, s: w ? Math.max(1, Math.min(5, Number(c.weaponStarLevel) || 1)) : 0, h: sanitizeHero(c.heroId) };
   }
   return out;
 }

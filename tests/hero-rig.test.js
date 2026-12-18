@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { readFileSync, existsSync } from "fs";
 import {
-  FRAMES, CELL, FRAME_RIG, KIND_RIG, WEAPON_RIG, HERO_SHEETS, GAME_WEAPON_CELL, HERO_FOR_WEAPON, GAME_WEAPON_FX,
+  FRAMES, CELL, FRAME_RIG, KIND_RIG, WEAPON_RIG, HERO_SHEETS, GAME_WEAPON_CELL, HERO_CHOICES, validHero, GAME_WEAPON_FX,
   MOVE_FRAME_RIG, MOVE_SHEETS, MOVE_FALLBACK, rigFor, heroFrame, heroLookFor, setOverride, clearOverrides, exportOverrides, drawRiggedHero, STATE_FRAMES,
 } from "../js/combat/hero-rig.js";
 
@@ -73,14 +73,25 @@ describe("🎬 اختيار الإطار والمظهر في اللعبة", () =
     expect(heroFrame({ downed: true })).toBe(STATE_FRAMES.down);
   });
 
-  it("كل سلاح في اللعبة له بطل وخانة سلاح وأثر، وبلا سلاح = الأمير بيدين خاليتين", () => {
+  it("البطل من اختيار اللاعب لا من سلاحه: تغيير السلاح لا يغيّر الشخصية", () => {
+    for (const h of HERO_CHOICES) {
+      expect(HERO_SHEETS).toContain(h.id);
+      for (const w of ["", "w1", "w2", "w6"]) expect(heroLookFor(w, h.id).hero).toBe(h.id);
+    }
+    // بلا اختيار = الأمير مهما كان السلاح
+    for (const w of ["w1", "w2", "w4", "w5", "w6"]) expect(heroLookFor(w).hero).toBe("prince");
+    expect(heroLookFor("w2", "<script>").hero).toBe("prince");
+    expect(validHero("lion")).toBe("lion");
+    expect(validHero("")).toBe("prince");
+  });
+
+  it("كل سلاح في اللعبة له خانة سلاح وأثر، وبلا سلاح = الأمير بيدين خاليتين", () => {
     for (const w of ["w1", "w2", "w3", "w4", "w5", "w6"]) {
       const l = heroLookFor(w);
       expect(HERO_SHEETS).toContain(l.hero);
       expect(l.weapon).toBe(GAME_WEAPON_CELL[w]);
       expect(l.fx).toBe(GAME_WEAPON_FX[w]);
     }
-    expect(heroLookFor("w2").hero).toBe(HERO_FOR_WEAPON.w2);
     expect(WEAPON_RIG[heroLookFor("w2").weapon].kind).toBe("bow");
     expect(WEAPON_RIG[heroLookFor("w6").weapon].kind).toBe("heavy");
     expect(heroLookFor("")).toEqual({ hero: "prince", weapon: -1, fx: -1 });

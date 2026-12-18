@@ -160,6 +160,8 @@ export class WorldMap {
     this._pvpDefeatShown = false;
     this._pvpProtectionTimer = 0; // حماية بعد الموت بالثواني
     this._equippedWeapon = "";
+    /** 🧍 البطل الذي اختاره اللاعب (js/combat/hero-rig.js HERO_CHOICES)، "" = الافتراضي */
+    this._heroId = "";
     this._weaponStarLevel = 0;
     this._weaponGemLevel = 0;
     this._glowTime = 0;

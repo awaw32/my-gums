@@ -531,7 +531,7 @@ export function injectEntitiesMethods(WorldMap) {
     const leaderKey = isAllyLeader ? "leader-ally" : "leader-enemy";
     // 🛡️ سلاحه المجهز يغيّر وقفته وما يحمله وحلقة لونه (يصل في world_players)
     const weaponId = p.equippedWeapon || "";
-    const look = heroLookFor(weaponId);
+    const look = heroLookFor(weaponId, p.heroId);
     const pose = stancePose(this._poseFor(p, p.radius || 16, leaderKey, !!heroSheet(look.hero)), weaponId);
     const foot = (p.radius || 16) * 0.6;
     const swing = (p._mo?.atk || 0) > 0 ? 1 - p._mo.atk : null;
