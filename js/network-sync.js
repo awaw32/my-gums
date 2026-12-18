@@ -367,6 +367,7 @@ export class NetworkSync {
         existing.knowledgeLevel = p.knowledgeLevel ?? existing.knowledgeLevel ?? 1;
         existing.knowledgeType = p.knowledgeType ?? existing.knowledgeType ?? "economic";
         existing.equippedWeapon = p.equippedWeapon ?? existing.equippedWeapon ?? "";
+        existing.heroId = p.heroId ?? existing.heroId ?? "";
         existing.weaponStarLevel = p.weaponStarLevel ?? existing.weaponStarLevel ?? 1;
         existing.weaponGemLevel = p.weaponGemLevel ?? existing.weaponGemLevel ?? 1;
         existing.repTitle = p.repTitle ?? existing.repTitle ?? "محايد";
@@ -395,6 +396,7 @@ export class NetworkSync {
           knowledgeLevel: p.knowledgeLevel || 1,
           knowledgeType: p.knowledgeType || "economic",
           equippedWeapon: p.equippedWeapon || "",
+          heroId: p.heroId || "",
           weaponStarLevel: p.weaponStarLevel || 1,
           weaponGemLevel: p.weaponGemLevel || 1,
           repTitle: p.repTitle || "محايد",
@@ -878,6 +880,15 @@ export class NetworkSync {
         }
         w._equippedWeapon = msg.weaponId || "";
         if (w.store) w.store.set('equippedWeapon', w._equippedWeapon);
+        break;
+      // 🧍 الخادم أكّد البطل المختار (لوبي الحرب ← «البطل»)
+      case "set_hero_ack":
+        if (msg.ok === false) {
+          if (w.store) w.store.set('notification', { text: `❌ ${msg.reason || 'تعذّر تغيير البطل'}`, t: Date.now() });
+          break;
+        }
+        w._heroId = msg.heroId || "";
+        if (w.store) w.store.set('heroId', w._heroId);
         break;
       case "upgrade_army_yard_ack":
         if (w.economy) w.economy.armyYardLevel = msg.armyYardLevel;

@@ -26,7 +26,7 @@ export function injectRenderMethods(WorldMap) {
     const useSprites = this._isometricEnabled && spriteFactory.isReady;
     const weaponId = this._equippedWeapon || "";
     // 🛡️ وقفة البطل حسب فئة سلاحه (js/combat/hero-weapon-look.js)
-    const look = heroLookFor(weaponId);
+    const look = heroLookFor(weaponId, this._heroId);
     const pose = stancePose(this._poseFor ? this._poseFor(l, l.radius, "leader-player", !!heroSheet(look.hero)) : null, weaponId);
     const foot = l.radius * 0.6;
     const swing = (l._mo?.atk || 0) > 0 ? 1 - l._mo.atk : null;

@@ -86,14 +86,14 @@ describe("🛡️ مظهر البطل يختلف بحسب السلاح", () => {
 describe("📡 سلاح كل عضو يصل للوبي الفريق من الخادم", () => {
   it("partyLooks يقرأ حالة الخادم الموثوقة ويقصّ القيم الغريبة", () => {
     const clients = new Map([
-      ["a", { equippedWeapon: "w4", weaponStarLevel: 3 }],
-      ["b", { equippedWeapon: "<img>", weaponStarLevel: 99 }],
+      ["a", { equippedWeapon: "w4", weaponStarLevel: 3, heroId: "lion" }],
+      ["b", { equippedWeapon: "<img>", weaponStarLevel: 99, heroId: "<img>" }],
       ["c", { equippedWeapon: "w2", weaponStarLevel: 42 }],
     ]);
     expect(partyLooks(clients, ["a", "b", "c", "gone"])).toEqual({
-      a: { w: "w4", s: 3 },
-      b: { w: "", s: 0 },
-      c: { w: "w2", s: 5 },
+      a: { w: "w4", s: 3, h: "lion" },
+      b: { w: "", s: 0, h: "" },
+      c: { w: "w2", s: 5, h: "" },
     });
   });
 
@@ -107,7 +107,7 @@ describe("📡 سلاح كل عضو يصل للوبي الفريق من الخا
     const w = new W();
     w._equippedWeapon = "w1";
     w._weaponStarLevel = 2;
-    w._onPartyState("AB12", ["me", "pal", "bare"], { pal: { w: "w6", s: 4 }, bare: { w: "", s: 0 } });
+    w._onPartyState("AB12", ["me", "pal", "bare"], { pal: { w: "w6", s: 4, h: "horned" }, bare: { w: "", s: 0 } });
     expect(memberWeapon(w, "pal")).toEqual({ w: "w6", s: 4 });
     expect(memberWeapon(w, "me")).toEqual({ w: "w1", s: 2 }); // أنا من حالتي المحلية
     expect(memberWeapon(w, "bare").w).toBe("");

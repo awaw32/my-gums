@@ -5,7 +5,10 @@
 //    بحد أقصى 4 على الشاشة؛ إن زادوا يظهر زر «تبديل» بين الصفحات.
 //  - الأسفل: يمين = النمط، وسط = «ابدأ المعركة» للقائد أو «جاهز» لمن انضم،
 //    يسار = الأسلحة (التغيير والترقية من مكتبة الأسلحة).
-//  - أزرار الصوت (السماعة والمايك) على يسار المنصة فوق الشريط السفلي.
+//  - أزرار الصوت (السماعة والمايك) ثم «الأصدقاء» ثم «البطل» عمودًا على يسار الساحة.
+//  - «البطل» (أو لمس بطلك) يفتح نافذة اختيار الشخصية: مستقلة عن السلاح، تُحفظ على الخادم
+//    (world.setHero ← set_hero) وتظهر للجميع في اللوبي والماب. القائمة في hero-rig.js HERO_CHOICES.
+//  - هذه الصفحة هي صفحة «الحرب» الوحيدة: صفحة الأنماط القديمة أُلغيت (ui.renderWar يفتحها).
 //  - القائد = صانع الغرفة؛ النمط والبدء بيده، ثم عدّ تنازلي يراه الجميع
 //    (server/logic/partyLobby.js). وحدك: تختار أي نمط وتدخل مباشرة.
 //  - z-index 300: فوق الشريطين العلوي (≤70) والسفلي (100)، وتحت مكتبة الأسلحة (500)
@@ -14,17 +17,36 @@
 import { esc } from "./player-profile.js";
 import { PARTY_MODES } from "../world-social.js";
 import { weaponLook } from "../combat/hero-weapon-look.js";
-import { weaponArtSVG } from "../combat/weapon-art.js";
 import { lobbyState, seatHtml, weaponOf, starsOf, shortName, animateLobbyHeroes, LOBBY_SEATS } from "./team-lobby.js";
+import { HERO_CHOICES, GAME_WEAPON_CELL, validHero } from "../combat/hero-rig.js";
 import { lastSeen, relationButton } from "./social-ui.js";
 
 /** أنماط الحرب: كلها متاحة وحدك، والفريق يلعب ما في PARTY_MODES فقط */
 export const WAR_LOBBY_MODES = [
-  { mode: "horde", icon: "🌊", label: "الحشد", sub: "موجات متصاعدة، اصمد حتى الموجة 20" },
-  { mode: "extraction", icon: "🪙", label: "غارة الذهب", sub: "اجمع الذهب وسلّمه قبل نفاد الوقت" },
-  { mode: "cave", icon: "🕯️", label: "الكهف", sub: "أنفاق مظلمة وكنوز نادرة" },
-  { mode: "royale", icon: "👑", label: "المعركة الملكية", sub: "المنطقة تضيق، كن آخر من يبقى" },
+  { mode: "horde", icon: "🌊", label: "الحشد", sub: "موجات متصاعدة، اصمد حتى الموجة 20", tag: "تعاوني" },
+  { mode: "extraction", icon: "🪙", label: "غارة الذهب", sub: "اجمع الذهب وسلّمه قبل نفاد الوقت", tag: "تعاوني" },
+  { mode: "cave", icon: "🕯️", label: "الكهف", sub: "أنفاق مظلمة وكنوز نادرة", tag: "استكشاف" },
+  { mode: "royale", icon: "👑", label: "المعركة الملكية", sub: "المنطقة تضيق، كن آخر من يبقى", tag: "ضد اللاعبين" },
 ];
+const WEAPON_NAMES = { w1: "سيف بدوي", w2: "قوس طويل", w3: "رمح حديدي", w4: "سيف دمشقي", w5: "قوس ناري", w6: "فأس معركة" };
+
+/** 🏆 أفضل رقم وتحدي اليوم لكل نمط (من شريط الأنماط في الصفحة القديمة) */
+export function modeRecord(mode) {
+  const win = typeof window !== "undefined" ? window : {};
+  if (mode === "royale") {
+    const w = Number(win._brWins) || 0;
+    return { best: w ? `🏆 ${w} فوز` : "", ch: "" };
+  }
+  const prog = win._loadoutManager?.progress;
+  if (!prog) return { best: "", ch: "" };
+  const st = prog.get?.(mode) || {};
+  const best = mode === "horde" ? (st.bestWave ? `🏆 موجة ${st.bestWave}` : "")
+    : mode === "cave" ? (st.bestDepth ? `🏆 طابق ${st.bestDepth}` : "")
+    : st.bestDeposited ? `🏆 ${Number(st.bestDeposited).toLocaleString("en")} 🪙` : "";
+  const c = (prog.getDailyChallenges?.() || []).find((x) => x.mode === mode);
+  const ch = c ? (c.claimed ? "🎯 تحدي اليوم ✓" : `🎯 ${c.progress}/${c.target}`) : "";
+  return { best, ch };
+}
 const MODE_KEY = "dk_war_lobby_mode";
 const PAGE = LOBBY_SEATS; // أقصى عدد على الشاشة
 
@@ -89,6 +111,8 @@ function toolsHtml(world, drop) {
     ${voiceHtml(world)}
     <button type="button" class="wl-fbtn${drop ? " on" : ""}" data-act="wl-fdrop" aria-expanded="${drop}" aria-label="الأصدقاء">
       <span class="wl-fico" aria-hidden="true">👥</span>${online ? `<b class="wl-fbadge">${online}</b>` : ""}<small>الأصدقاء</small></button>
+    <button type="button" class="wl-fbtn wl-hbtn" data-act="wl-heroes" aria-label="اختر بطلك">
+      <span class="wl-hface" style="background-image:url(assets/images/map/heroes/hero-${validHero(world?._heroId)}.webp)" aria-hidden="true"></span><small>البطل</small></button>
   </div>`;
 }
 
@@ -161,11 +185,13 @@ function barHtml(world, connected) {
   const a = mainAction(world, connected);
   return `<div class="wl-hint" data-no-tr>${esc(a.hint || (mode ? mode.sub : ""))}</div>
     <div class="wl-bar">
-      <button type="button" class="wl-side wl-mode" data-act="wl-modes" ${canPick ? "" : "disabled"} title="${canPick ? "اختر النمط" : "القائد يختار النمط"}">
-        <span class="wl-ico" aria-hidden="true">${mode ? mode.icon : "🏜️"}</span><b>${mode ? mode.label : "النمط"}</b><small>${canPick ? "النمط" : "👑 القائد يختار"}</small></button>
+      <button type="button" class="wl-side wl-mode wl-pic" data-act="wl-modes" ${canPick ? "" : "disabled"} title="${canPick ? "اختر النمط" : "القائد يختار النمط"}">
+        <span class="wl-pic-art" aria-hidden="true">${mode ? `<img src="assets/images/ui/war/${mode.mode}.webp" alt="" decoding="async">` : `<span class="wl-pic-emoji">🏜️</span>`}</span>
+        <b>${mode ? mode.label : "اختر النمط"}</b><small>${canPick ? "النمط ▾" : "👑 القائد يختار"}</small></button>
       <button type="button" class="wl-main${a.on ? " on" : ""}${a.act === "wl-ready" ? " is-ready" : ""}" data-act="${a.act}" ${a.enabled ? "" : "disabled"}>${a.label}</button>
-      <button type="button" class="wl-side wl-weap" data-act="wl-weapons" style="--wc:${look.color}" title="تغيير أو ترقية السلاح">
-        <span class="wl-ico" aria-hidden="true">${w ? weaponArtSVG(w, starsOf(world, world?.username), { size: 30 }) : "⚔️"}</span><b>الأسلحة</b><small>${w ? look.cls : "جهّز سلاحًا"}</small></button>
+      <button type="button" class="wl-side wl-weap wl-pic" data-act="wl-weapons" style="--wc:${look.color}" title="تغيير أو ترقية السلاح">
+        <span class="wl-pic-art wl-pic-weap" aria-hidden="true">${w ? `<img src="assets/images/weapons/${w}.webp" alt="" decoding="async">` : `<span class="wl-pic-emoji">⚔️</span>`}</span>
+        <b>${w ? WEAPON_NAMES[w] || "الأسلحة" : "الأسلحة"}</b><small>${w ? `${look.cls} <span class="wl-st">${"★".repeat(starsOf(world, world?.username))}</span>` : "جهّز سلاحًا"}</small></button>
     </div>`;
 }
 
@@ -179,7 +205,6 @@ export function warLobbyHtml(world, connected, page = 0, drop = false, q = "") {
       <div class="wl-title" data-no-tr>${title}</div>
       <div class="wl-tright">
         <button type="button" class="wl-tbtn" data-act="wl-friends" aria-label="الأصدقاء والفريق">👥</button>
-        <button type="button" class="wl-tbtn" data-act="wl-details" aria-label="تفاصيل الأنماط">📋</button>
       </div>
     </div>
     ${stageHtml(world, page)}
@@ -196,13 +221,32 @@ function modesSheetHtml(world) {
       <div class="wl-sheet-head"><b>اختر النمط</b><button type="button" class="wl-tbtn" data-act="wl-sheet-close" aria-label="إغلاق">✕</button></div>
       <div class="wl-modes">${WAR_LOBBY_MODES.map((m) => {
         const off = team && !partyModeOk(m.mode);
+        const rec = modeRecord(m.mode);
+        const stats = [rec.best, rec.ch].filter(Boolean).join(" · ");
         return `<button type="button" class="wl-mcard${m.mode === cur ? " on" : ""}" data-act="wl-pick" data-mode="${m.mode}" ${off ? "disabled" : ""}>
-          <img src="assets/images/ui/war/${m.mode}.webp" alt="" loading="lazy" decoding="async"><span class="wl-ml">${m.icon} ${m.label}<small>${off ? "وحدك فقط" : m.sub}</small></span>${m.mode === cur ? `<span class="lb-mok">✓</span>` : ""}</button>`;
+          <img src="assets/images/ui/war/${m.mode}.webp" alt="" loading="lazy" decoding="async">
+          <span class="wl-mtag">${off ? "🔒 وحدك فقط" : m.tag}</span>
+          <span class="wl-ml"><b>${m.icon} ${m.label}</b><small>${m.sub}</small>${stats ? `<em>${stats}</em>` : ""}</span>${m.mode === cur ? `<span class="wl-mok">✓ المختار</span>` : ""}</button>`;
       }).join("")}</div>
     </div></div>`;
 }
 
-const STORE_KEYS = ["partyCode", "partyMembers", "partyLooks", "partyLobby", "equippedWeapon", "voiceUI", "voiceRoster", "friends", "playerSearch"];
+/** 🧍 نافذة اختيار البطل: كل الشخصيات واقفة بسلاحك الحالي، والمختار عليه علامة */
+export function heroSheetHtml(world) {
+  const cur = validHero(world?._heroId);
+  const w = weaponOf(world, world?.username);
+  const cell = w ? GAME_WEAPON_CELL[w] : -1;
+  return `<div class="wl-sheet" role="dialog" aria-label="اختر بطلك">
+    <div class="wl-sheet-in">
+      <div class="wl-sheet-head"><b>اختر بطلك</b><button type="button" class="wl-tbtn" data-act="wl-sheet-close" aria-label="إغلاق">✕</button></div>
+      <div class="so-sub wl-hnote">الشخصية مظهر فقط: سلاحك وقوتك كما هما، ويراها فريقك واللاعبون في الماب.</div>
+      <div class="wl-heroes">${HERO_CHOICES.map((h) => `<button type="button" class="wl-hcard${h.id === cur ? " on" : ""}" data-act="wl-hero" data-hero="${h.id}" aria-pressed="${h.id === cur}">
+        <canvas class="lb-hero" width="150" height="180" data-hero="${h.id}" data-weapon="${cell}" data-fx="-1" data-stars="0" aria-hidden="true"></canvas>
+        <b>${h.name}</b><small>${h.sub}</small>${h.id === cur ? `<span class="wl-mok">✓ بطلك</span>` : ""}</button>`).join("")}</div>
+    </div></div>`;
+}
+
+const STORE_KEYS = ["partyCode", "partyMembers", "partyLooks", "partyLobby", "equippedWeapon", "heroId", "voiceUI", "voiceRoster", "friends", "playerSearch"];
 
 /** يفتح لوبي الحرب صفحة كاملة */
 export function openWarLobby(ui) {
@@ -226,7 +270,7 @@ export function openWarLobby(ui) {
     const typing = document.activeElement?.classList?.contains("wl-fsearch-input") && root.contains(document.activeElement);
     const caret = typing ? document.activeElement.selectionStart : null;
     const scroll = root.querySelector(".wl-fdrop")?.scrollTop || 0;
-    root.innerHTML = warLobbyHtml(world, connected(), page, drop, q) + (sheet ? modesSheetHtml(world) : "");
+    root.innerHTML = warLobbyHtml(world, connected(), page, drop, q) + (sheet === "hero" ? heroSheetHtml(world) : sheet ? modesSheetHtml(world) : "");
     const fd = root.querySelector(".wl-fdrop");
     if (fd) fd.scrollTop = scroll;
     if (typing) {
@@ -266,12 +310,14 @@ export function openWarLobby(ui) {
   root.addEventListener("click", (e) => {
     // لمسة خارج القائمة المنسدلة تغلقها
     if (drop && !e.target.closest(".wl-fdrop, [data-act=\"wl-fdrop\"]")) { drop = false; paint(); if (!e.target.closest("[data-act]")) return; }
+    // لمس بطلك على المنصة يفتح اختيار البطل
+    const mySeat = e.target.closest(".wl-seats .lb-seat.me");
+    if (mySeat && !e.target.closest("[data-act]")) { sheet = "hero"; paint(); return; }
     const b = e.target.closest("[data-act]");
     if (!b || b.disabled || b.tagName === "FORM") return;
     const st = lobbyState(world);
     switch (b.dataset.act) {
       case "wl-back": closeWarLobby(); ui?.showScreen?.("territories"); break;
-      case "wl-details": closeWarLobby(); break; // تبقى صفحة الحرب القديمة بتفاصيلها تحته
       case "wl-friends": drop = false; openFriends(world); break;
       case "wl-invite": case "wl-fdrop": drop = !drop || b.dataset.act === "wl-invite"; if (drop) world?.requestFriends?.(); paint(); break;
       case "wl-finvite": world?.inviteToParty?.(b.dataset.name); b.disabled = true; b.textContent = "✓ أُرسلت"; break;
@@ -281,6 +327,8 @@ export function openWarLobby(ui) {
       case "wl-page": page++; paint(); break;
       case "wl-modes": sheet = true; paint(); break;
       case "wl-sheet-close": sheet = false; paint(); break;
+      case "wl-heroes": sheet = "hero"; paint(); break;
+      case "wl-hero": world?.setHero?.(b.dataset.hero); sheet = false; paint(); break;
       case "wl-pick": {
         const m = b.dataset.mode;
         try { localStorage.setItem(MODE_KEY, m); } catch { /* خاص */ }
@@ -304,7 +352,7 @@ export function openWarLobby(ui) {
 }
 
 export function closeWarLobby() {
-  const el = document.getElementById("war-lobby");
+  const el = typeof document !== "undefined" ? document.getElementById("war-lobby") : null;
   el?._wlCleanup?.();
   el?.remove();
 }

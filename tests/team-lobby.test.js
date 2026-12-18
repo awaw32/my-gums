@@ -144,7 +144,7 @@ describe("🏕️ واجهة اللوبي", () => {
       { username: "free", online: true, mode: "campaign" },
       { username: "gone", online: false },
     ], incoming: [], outgoing: [] };
-    w._onPartyState("AB", ["me", "pal"], { pal: { w: "w5", s: 2 } }, { leader: "me", mode: "horde", ready: ["pal"], open: false });
+    w._onPartyState("AB", ["me", "pal"], { pal: { w: "w5", s: 2, h: "ember" } }, { leader: "me", mode: "horde", ready: ["pal"], open: false });
     let el = mount(w);
     const seats = el.querySelectorAll(".lb-seats .lb-seat");
     expect(seats).toHaveLength(4);

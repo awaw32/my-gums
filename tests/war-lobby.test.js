@@ -101,3 +101,47 @@ describe("⚔️ لوبي الحرب (صفحة كاملة)", () => {
     closeWarLobby();
   });
 });
+
+describe("🧍 اختيار البطل والصفحة الواحدة للحرب", () => {
+  beforeEach(() => { document.body.innerHTML = ""; localStorage.clear(); });
+
+  it("«البطل» يفتح كل الشخصيات، والاختيار يُرسل للخادم ويظهر على المنصة بسلاحي نفسه", () => {
+    const w = new W();
+    const root = openWarLobby({ world: w });
+    expect(root.querySelector('[data-act="wl-details"]')).toBe(null); // لا صفحة قديمة
+    root.querySelector('[data-act="wl-heroes"]').click();
+    const cards = root.querySelectorAll('[data-act="wl-hero"]');
+    expect(cards.length).toBe(5);
+    root.querySelector('[data-act="wl-hero"][data-hero="ember"]').click();
+    expect(w.sent.at(-1)).toEqual({ type: "set_hero", heroId: "ember" });
+    const seat = root.querySelector(".wl-seats .lb-seat.me canvas.lb-hero");
+    expect(seat.dataset.hero).toBe("ember");
+    // تغيير السلاح لا يغيّر الشخصية
+    w._equippedWeapon = "w6";
+    w.store.set("equippedWeapon", "w6");
+    expect(root.querySelector(".wl-seats .lb-seat.me canvas.lb-hero").dataset.hero).toBe("ember");
+    // لمس بطلي يفتح النافذة أيضًا
+    root.querySelector(".wl-seats .lb-seat.me .lb-name").click();
+    expect(root.querySelector(".wl-heroes")).toBeTruthy();
+    closeWarLobby();
+  });
+
+  it("بطل كل عضو في الفريق يأتي من party_state.looks.h", () => {
+    const w = new W();
+    w._onPartyState("AB", ["me", "pal"], { pal: { w: "w2", s: 1, h: "horned" } }, { leader: "me", mode: "", ready: [], open: false });
+    const root = openWarLobby({ world: w });
+    const pal = root.querySelector('.lb-seat[data-voice-name="pal"] canvas.lb-hero');
+    expect(pal.dataset.hero).toBe("horned");
+    closeWarLobby();
+  });
+
+  it("زرا النمط والأسلحة بصور حقيقية، ونافذة النمط فيها وسم كل نمط", () => {
+    const w = new W();
+    const root = openWarLobby({ world: w });
+    expect(root.querySelector('.wl-weap img').getAttribute("src")).toBe("assets/images/weapons/w1.webp");
+    expect(root.querySelector('.wl-mode img').getAttribute("src")).toMatch(/assets\/images\/ui\/war\/horde\.webp/);
+    root.querySelector('[data-act="wl-modes"]').click();
+    expect(root.querySelectorAll(".wl-mcard .wl-mtag").length).toBe(4);
+    closeWarLobby();
+  });
+});

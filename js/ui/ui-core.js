@@ -1409,9 +1409,8 @@ export class GameUI {
         // الضغط على زر الشريط السفلي يعيد دائمًا إلى الصفحة الرئيسية للقسم
         // (كان الضغط على «الترقية» داخل شجرة المعرفة يُبقي اللاعب فيها)
         if (screen === "promotion") this._promoSubPage = null;
+        // ⚔️ «الحرب» يفتح لوبي الحرب صفحة كاملة (renderWar ← js/ui/war-lobby.js)
         if (screen) this.showScreen(screen);
-        // ⚔️ «الحرب» يفتح لوبي الحرب صفحة كاملة (js/ui/war-lobby.js)؛ «📋» فيه يعرض صفحة التفاصيل تحته
-        if (screen === "war") import("./war-lobby.js").then((m) => m.openWarLobby(this)).catch(() => {});
       });
     });
   }

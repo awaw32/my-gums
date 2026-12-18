@@ -527,41 +527,14 @@ GameUI.prototype.renderWarPartyBar = function() {
   }
 };
 
+/**
+ * ⚔️ «الحرب» = لوبي الحرب وحده (js/ui/war-lobby.js): البطل على المنصة، النمط، الأسلحة، الدعوات.
+ * صفحة الأنماط القديمة أُلغيت؛ «الغزو القبلي» انتقل إلى صفحة التحالف، وتذكرة الموسم في قائمة الأراضي.
+ */
 GameUI.prototype.renderWar = function() {
-  // بطاقة تذكرة الموسم (موسم واحد للعبة كلها) تُحدَّث في كل فتح للصفحة
-  this.renderWarSeason();
-  this.renderWarPartyBar();
-  this.world?._sendWS?.({ type: "retention_summary" });
-  if (this._warListenersAttached) return;
-  this._warListenersAttached = true;
-  const modes = ['extraction', 'horde', 'cave'];
-  const selectMode = (mode) => {
-    for (const m of modes) {
-      const btn = document.querySelector(`.war-mode-btn[data-mode="${m}"]`);
-      const detail = document.getElementById(`war-detail-${m}`);
-      if (btn) btn.classList.toggle('war-mode-active', m === mode);
-      if (detail) detail.classList.toggle('hidden', m !== mode);
-    }
-  };
-  for (const m of modes) {
-    const btn = document.querySelector(`.war-mode-btn[data-mode="${m}"]`);
-    if (btn) {
-      btn.addEventListener('click', () => selectMode(m));
-    }
-  }
-  selectMode('extraction');
-  const extractionBtn = document.getElementById("war-start-extraction");
-  const hordeBtn = document.getElementById("war-start-horde");
-  const caveBtn = document.getElementById("war-start-cave");
-  if (extractionBtn) extractionBtn.addEventListener('click', () => this.enterExtraction());
-  if (hordeBtn) hordeBtn.addEventListener('click', () => this.enterHorde());
-  if (caveBtn) caveBtn.addEventListener('click', () => this.enterCave());
-  document.getElementById("war-start-royale")?.addEventListener('click', () => {
-    document.getElementById('br-enter-btn')?.click();
-  });
-
-  // ==================== ⚜️ قسم الحرب القبلية ====================
-  this._renderTribalWarSection();
+  const content = this.els?.content;
+  if (content && content.style.display === "none") return; // الماب أو نمط مفتوح: يُفتح اللوبي عند الرجوع
+  import("./war-lobby.js").then((m) => { if (this.currentScreen === "war") m.openWarLobby(this); }).catch(() => {});
 };
 
 /** 🎟️ بطاقة مختصرة لتذكرة الموسم: جولات الأنماط تمنح نقاطها هناك.

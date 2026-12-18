@@ -63,11 +63,6 @@ function costList(cost) {
     .join("");
 }
 
-function sceneURI(svgInner) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 170" preserveAspectRatio="xMidYMid slice">${svgInner}</svg>`;
-  return `url('data:image/svg+xml,${encodeURIComponent(svg)}')`;
-}
-
 /**
  * 📐 هندسة الأحواض لكل قرية داخل صورة خلفيتها.
  * القيم نِسَب مئوية من الصورة نفسها، حتى يبقى كل مبنى داخل حوضه على أي مقاس شاشة.
@@ -363,90 +358,6 @@ function mountWalletButton(ui) {
   });
   bar.appendChild(btn);
 }
-/** مشاهد أنماط الحرب، مرسومة بنفس لوحة اللعبة */
-const SCENES = {
-  extraction: sceneURI(`
-    <defs>
-      <linearGradient id="s1" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#ffd08a"/><stop offset="45%" stop-color="#f2a04a"/>
-        <stop offset="100%" stop-color="#c9713a"/>
-      </linearGradient>
-    </defs>
-    <rect width="320" height="170" fill="url(#s1)"/>
-    <circle cx="248" cy="46" r="26" fill="#fff2c4" opacity="0.85"/>
-    <path d="M0 118 C60 100 110 132 170 118 C230 104 275 128 320 116 L320 170 L0 170 Z" fill="#b9783c"/>
-    <path d="M0 138 C70 122 120 148 190 136 C250 126 290 144 320 136 L320 170 L0 170 Z" fill="#8f5525"/>
-    <g fill="#5a3418" opacity="0.9">
-      <path d="M120 106 l14 0 l-2 -10 l-3 0 l0 -6 l-4 0 l0 6 l-3 0 z"/>
-      <path d="M96 112 l12 0 l-2 -9 l-2 0 l0 -5 l-4 0 l0 5 l-2 0 z"/>
-    </g>
-    <g fill="#6b4a24">
-      <rect x="60" y="96" width="26" height="16" rx="3"/>
-      <path d="M60 96 q13 -12 26 0 z" fill="#8a5b25"/>
-    </g>
-    <g fill="#ffe08a">
-      <circle cx="74" cy="92" r="3"/><circle cx="82" cy="88" r="2.2"/><circle cx="66" cy="86" r="2"/>
-    </g>`),
-  horde: sceneURI(`
-    <defs>
-      <linearGradient id="s2" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#7d2b23"/><stop offset="50%" stop-color="#c25a2c"/>
-        <stop offset="100%" stop-color="#e08a44"/>
-      </linearGradient>
-    </defs>
-    <rect width="320" height="170" fill="url(#s2)"/>
-    <circle cx="96" cy="52" r="22" fill="#ffd9a0" opacity="0.55"/>
-    <path d="M0 0 L70 0 L48 170 L0 170 Z" fill="#4a1f18" opacity="0.85"/>
-    <path d="M320 0 L250 0 L276 170 L320 170 Z" fill="#4a1f18" opacity="0.85"/>
-    <path d="M0 132 C60 118 120 144 180 130 C240 118 290 138 320 130 L320 170 L0 170 Z" fill="#8a4425"/>
-    <g stroke="#3a1a12" stroke-width="3" stroke-linecap="round">
-      <path d="M120 126 L128 96"/><path d="M150 130 L158 100"/><path d="M186 128 L194 98"/><path d="M214 132 L222 104"/>
-    </g>
-    <g fill="#2c120d">
-      <circle cx="128" cy="92" r="4"/><circle cx="158" cy="96" r="4"/><circle cx="194" cy="94" r="4"/><circle cx="222" cy="100" r="4"/>
-      <path d="M118 140 q10 -14 20 0 z"/><path d="M148 144 q10 -14 20 0 z"/><path d="M184 142 q10 -14 20 0 z"/>
-    </g>`),
-  cave: sceneURI(`
-    <defs>
-      <linearGradient id="s3" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#2b2233"/><stop offset="60%" stop-color="#4a2c22"/>
-        <stop offset="100%" stop-color="#1b1210"/>
-      </linearGradient>
-      <radialGradient id="f3" cx="0.5" cy="0.5" r="0.5">
-        <stop offset="0%" stop-color="#ffb347" stop-opacity="0.9"/>
-        <stop offset="100%" stop-color="#ffb347" stop-opacity="0"/>
-      </radialGradient>
-    </defs>
-    <rect width="320" height="170" fill="url(#s3)"/>
-    <path d="M0 0 L0 170 L46 170 C60 120 60 60 30 0 Z" fill="#140e0c"/>
-    <path d="M320 0 L320 170 L268 170 C256 118 258 58 288 0 Z" fill="#140e0c"/>
-    <path d="M92 170 C96 118 130 92 160 92 C192 92 226 118 230 170 Z" fill="#0d0908"/>
-    <ellipse cx="118" cy="120" rx="42" ry="42" fill="url(#f3)"/>
-    <ellipse cx="212" cy="118" rx="38" ry="38" fill="url(#f3)"/>
-    <g fill="#ffe08a">
-      <circle cx="118" cy="116" r="4"/><circle cx="212" cy="114" r="3.6"/>
-    </g>
-    <g fill="#5ee0d8" opacity="0.9">
-      <path d="M150 150 l6 -14 l6 14 z"/><path d="M172 152 l5 -11 l5 11 z"/>
-    </g>`),
-  royale: sceneURI(`
-    <defs>
-      <linearGradient id="s4" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#3b1d3f"/><stop offset="55%" stop-color="#a8462e"/>
-        <stop offset="100%" stop-color="#e2a35a"/>
-      </linearGradient>
-    </defs>
-    <rect width="320" height="170" fill="url(#s4)"/>
-    <ellipse cx="160" cy="132" rx="150" ry="40" fill="#c0392b" opacity="0.28"/>
-    <ellipse cx="160" cy="132" rx="96" ry="26" fill="none" stroke="#ffd36b" stroke-width="3" stroke-dasharray="8 6"/>
-    <path d="M0 140 C70 126 120 150 190 138 C250 128 290 146 320 138 L320 170 L0 170 Z" fill="#8f5525"/>
-    <g fill="#2c120d">
-      <path d="M126 128 l6 -22 l6 22 z"/><circle cx="132" cy="102" r="4"/>
-      <path d="M182 130 l6 -22 l6 22 z"/><circle cx="188" cy="104" r="4"/>
-      <path d="M154 124 l6 -24 l6 24 z"/><circle cx="160" cy="96" r="4.4"/>
-    </g>
-    <g fill="#ffe08a"><path d="M150 84 l4 -8 l3 6 l3 -6 l4 8 z"/></g>`),
-};
 
 /* ══════════════════════════════════════════════════════════════════
    1) شاشة أراضي — خريطة + شرائح مهام + مباني ثابتة + لوحة سفلية
@@ -1070,67 +981,21 @@ function openBuildingSheet(ui, id) {
 }
 
 /* ══════════════════════════════════════════════════════════════════
-   2) شاشة حرب — بطاقات مصوّرة كبيرة
+   2) شاشة حرب — غلاف لوبي الحرب
    ══════════════════════════════════════════════════════════════════ */
 
-const WAR_MODES = [
-  {
-    id: "extraction",
-    title: "استخراج",
-    sub: "وحوش الصحراء — اجمع الذهب وسلّمه قبل نفاد الوقت",
-    scene: `url(assets/images/ui/war/extraction.webp), ${SCENES.extraction}`,
-    alert: false,
-  },
-  {
-    id: "horde",
-    title: "حشد",
-    sub: "موجات متصاعدة من قطّاع الطرق — اصمد حتى الموجة 20",
-    scene: `url(assets/images/ui/war/horde.webp), ${SCENES.horde}`,
-    alert: true,
-  },
-  {
-    id: "cave",
-    title: "كهف",
-    sub: "أنفاق مظلمة وكنوز نادرة — خذ ضوءك معك",
-    scene: `url(assets/images/ui/war/cave.webp), ${SCENES.cave}`,
-    alert: false,
-  },
-  {
-    // المعركة الملكية كانت تُفتح من قائمة الأيقونات وحدها، بعيدًا عن بقية أنماط القتال
-    id: "royale",
-    title: "المعركة الملكية",
-    sub: "المنطقة تضيق — كن آخر من يبقى أو اهرب من نقطة الإخلاء",
-    scene: `url(assets/images/ui/war/royale.webp), ${SCENES.royale}`,
-    alert: false,
-  },
-];
-
+/**
+ * ⚔️ صفحة «الحرب» صارت لوبي الحرب وحده (js/ui/war-lobby.js يُفتح فوقها صفحة كاملة).
+ * هذا الغلاف يبقى تحته فقط: إن أُغلق اللوبي دون مغادرة القسم يظهر زر يعيده.
+ */
 function buildWarScreen() {
+  const ui = this;
   const div = document.createElement("div");
-  div.className = "screen-panel dk-screen";
-  div.innerHTML = `
-    ${titleBar("حرب")}
-    <div id="war-season-card" class="war-season-card"></div>
-    <div id="war-party-bar" class="war-party-bar"></div>
-    <div id="war-mode-details">
-      ${WAR_MODES.map(m => `
-        <div class="dk-card dk-war-card war-mode-btn" data-mode="${m.id}">
-          <div class="dk-card-art" style="background-image:${m.scene}">
-            ${m.alert ? `<span class="dk-alert">!</span>` : ""}
-            <div class="dk-card-text">
-              <div class="dk-card-title">${m.title}</div>
-              <div class="dk-card-sub">${m.sub}</div>
-              <div class="dk-card-best" id="war-best-${m.id}"></div>
-            </div>
-            <button class="dk-cta dk-card-cta" type="button" id="war-start-${m.id}">الدخول</button>
-          </div>
-        </div>`).join("")}
-    </div>
-    <div class="dk-campaign">
-      <div class="dk-campaign-title">⚜️ الغزو القبلي</div>
-      <div id="war-tribal-content"></div>
-    </div>
-  `;
+  div.className = "screen-panel dk-screen war-lobby-host";
+  div.innerHTML = `<button type="button" class="dk-cta war-reopen" data-act="war-reopen">⚔️ ساحة الحرب</button>`;
+  div.querySelector(".war-reopen").addEventListener("click", () => {
+    import("./war-lobby.js").then((m) => m.openWarLobby(ui)).catch(() => {});
+  });
   return div;
 }
 
@@ -1439,13 +1304,30 @@ function renderArmyYard(ui) {
     });
   });
 }
+/**
+ * 🛒 لماذا لا يستطيع شراء السلاح؟ نص دقيق: المستوى المطلوب، أو كم ينقصه من المال بالضبط.
+ * @returns {{ok:boolean, reason:""|"level"|"cash", text:string}}
+ */
+export function weaponBuyBlock(w, eco, houseLevel) {
+  if (w.owned) return { ok: false, reason: "", text: "" };
+  if (houseLevel < w.requireLevel) {
+    return { ok: false, reason: "level", text: `🔒 يحتاج خيمة القائد مستوى ${w.requireLevel} (مستواها الآن ${houseLevel})` };
+  }
+  const cash = Math.floor(Number(eco?.resources?.cash) || 0);
+  if (cash < w.cashPrice) {
+    return { ok: false, reason: "cash", text: `💵 ينقصك ${formatNumber(w.cashPrice - cash)} من المال (معك ${formatNumber(cash)} من ${formatNumber(w.cashPrice)})` };
+  }
+  return { ok: true, reason: "", text: "" };
+}
+
 function renderWeaponsLibrary(ui) {
   const container = document.getElementById("weapon-grid");
   if (!container) return;
 
   const eco = ui.economy;
   const weapons = ui.army?.weapons || [];
-  const houseLevel = ui._landsState?.["b1"]?.level || 1;
+  // نفس مستوى «بيت الزعيم» الذي يتحقق منه الخادم عند الشراء والترقية
+  const houseLevel = ui._houseLevel ? ui._houseLevel() : (ui._landsState?.["b1"]?.level || 1);
   const equippedId = ui.world?._equippedWeapon || "";
   const owned = weapons.filter(w => w.owned);
 
@@ -1512,9 +1394,10 @@ function renderWeaponsLibrary(ui) {
 
         <div class="dk-weapon-actions">
           ${!w.owned ? `
-            <button class="dk-mini-btn ${canBuy ? "" : "ghost"}" data-act="buy" data-wid="${w.id}" ${canBuy ? "" : lockedByLevel ? "disabled" : needAttr(eco, { cash: w.cashPrice }) + ` data-need-title="شراء ${w.name}"`}>
-              ${lockedByLevel ? `🔒 يحتاج بيت الزعيم Lv.${w.requireLevel}` : canBuy ? `شراء · ${formatNumber(w.cashPrice)} 💵` : "مال غير كافٍ · من أين؟"}
+            <button class="dk-mini-btn wl-buy ${canBuy ? "" : "ghost"}" data-act="buy" data-wid="${w.id}" ${canBuy ? "" : lockedByLevel ? "disabled" : needAttr(eco, { cash: w.cashPrice }) + ` data-need-title="شراء ${w.name}"`}>
+              🛒 شراء · ${formatNumber(w.cashPrice)} 💵
             </button>
+            ${canBuy ? "" : `<div class="wl-why">${weaponBuyBlock(w, eco, houseLevel).text}</div>`}
           ` : `
             ${w.id !== equippedId
               ? `<button class="dk-mini-btn" data-act="equip" data-wid="${w.id}">تجهيز</button>`

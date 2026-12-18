@@ -59,6 +59,13 @@ export function injectPartyExtras(WorldMap) {
   WorldMap.prototype.setPartyReady = function (ready) {
     if (this.partyCode) this._sendWS({ type: "party_ready", ready: !!ready });
   };
+  /** 🧍 اختيار شخصية البطل (مستقلة عن السلاح): تظهر فورًا، والخادم يحفظها ويبثها للآخرين */
+  WorldMap.prototype.setHero = function (heroId) {
+    const id = String(heroId || "");
+    this._heroId = id;
+    this.store?.set?.("heroId", id);
+    this._sendWS({ type: "set_hero", heroId: id });
+  };
   WorldMap.prototype.setPartyMode = function (mode) {
     if (this.partyCode && mode) this._sendWS({ type: "party_set_mode", mode });
   };

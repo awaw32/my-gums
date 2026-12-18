@@ -166,10 +166,24 @@ export const WEAPON_FRAME_RIG = {};
 /** سلاح اللعبة ← خانته في لوحة الأسلحة */
 export const GAME_WEAPON_CELL = { w1: 0, w2: 12, w3: 8, w4: 1, w5: 13, w6: 6 };
 /**
- * سلاح اللعبة ← البطل: المحطِّم لذي القرون، الرامي للمقنّع، الفارس الدمشقي لحارس الأسد،
- * رامي اللهب للبدوية الحمراء، والخفيف (وبلا سلاح) للأمير. الرمّاح ينتظر لوحة «حارسة الواحة».
+ * 🧍 الأبطال الذين يختار اللاعب منهم شخصيته (لوبي الحرب ← «البطل»). الشخصية مستقلة عن
+ * السلاح: تغيير السلاح يغيّر ما في اليد فقط. يُحفظ الاختيار على الخادم (heroId، رسالة set_hero
+ * في server/network/worldHandler.js) ويصل للآخرين في world_players وparty_state.looks.
+ * لإضافة بطل: ضع hero-<id>.webp (و-move) في assets/images/map/heroes/ ثم أضفه هنا وفي
+ * HERO_SHEETS/MOVE_SHEETS وفي HERO_IDS على الخادم (server/logic/heroChoice.js).
  */
-export const HERO_FOR_WEAPON = { w1: "prince", w2: "hooded", w3: "prince", w4: "lion", w5: "ember", w6: "horned", "": "prince" };
+export const HERO_CHOICES = [
+  { id: "prince", name: "الأمير", sub: "فارس الواحة الشاب" },
+  { id: "hooded", name: "المقنّع", sub: "صيّاد الظلال" },
+  { id: "horned", name: "ذو القرنين", sub: "المحطِّم الجبلي" },
+  { id: "lion", name: "حارس الأسد", sub: "فارس دمشقي مدرّع" },
+  { id: "ember", name: "البدوية الحمراء", sub: "رامية اللهب" },
+];
+export const DEFAULT_HERO = "prince";
+/** بطل صالح أو الافتراضي (يحمي من قيم غريبة تصل من الشبكة) */
+export function validHero(id) {
+  return HERO_CHOICES.some((h) => h.id === id) ? id : DEFAULT_HERO;
+}
 /** سلاح اللعبة ← أثر الضربة من لوحة الآثار (0 بريق أبيض، 1 أزرق، 2 بنفسجي، 3 ذهبي، 4 لهب، 8 إعصار رمل) */
 export const GAME_WEAPON_FX = { w1: 0, w2: 1, w3: 2, w4: 3, w5: 4, w6: 8 };
 
@@ -249,11 +263,11 @@ export function heroFrame(ent, now = 0) {
   return idle[Math.floor(now / 700) % idle.length];
 }
 
-/** مظهر لاعب حسب سلاحه: أي بطل، وأي خانة سلاح، وأي أثر */
-export function heroLookFor(weaponId) {
+/** مظهر لاعب: البطل من اختياره (heroId)، وخانة السلاح وأثره من سلاحه */
+export function heroLookFor(weaponId, heroId) {
   const id = GAME_WEAPON_CELL[weaponId] !== undefined ? weaponId : "";
   return {
-    hero: HERO_FOR_WEAPON[id] || "prince",
+    hero: validHero(heroId),
     weapon: id ? GAME_WEAPON_CELL[id] : -1,
     fx: id ? GAME_WEAPON_FX[id] : -1,
   };

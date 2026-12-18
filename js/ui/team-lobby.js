@@ -1,8 +1,8 @@
 // ═══════════════════════════════════════════════════════════════════
 //  🏕️ لوبي الفريق: منصة مشرقة يقف عليها محاربو الفريق، ثم خطوات حتى البدء
 //
-//  - كل لاعب واقف على منصّته بلا مربعات: بطله المركّب (js/combat/hero-rig.js)
-//    بحسب سلاحه، وتحته اسمه (يُختصر إن طال)، وهالة خاصة بسلاحه تكبر مع نجوم الترقية.
+//  - كل لاعب واقف على منصّته بلا مربعات: بطله المركّب (js/combat/hero-rig.js) الذي
+//    اختاره بنفسه وفي يده سلاحه، وتحته اسمه (يُختصر إن طال)، وهالة خاصة بسلاحه تكبر مع نجوم الترقية.
 //  - القائد = صانع الغرفة (أول من دعا): هو وحده يختار النمط ويبدأ، ثم عدّ تنازلي 3..1
 //    يراه الجميع (server/logic/partyLobby.js). أي «إلغاء جاهز» أو مغادرة يلغي العدّ.
 //  - السلاح لا يُغيَّر هنا: زر «تغيير/ترقية السلاح» يفتح مكتبة الأسلحة، والتجهيز من هناك.
@@ -41,6 +41,11 @@ export function weaponOf(world, name) {
   return WEAPON_LOOKS[w] ? w : "";
 }
 
+/** 🧍 بطل العضو (شخصيته المختارة، مستقلة عن سلاحه): لي من حالتي، وللآخرين من party_state.looks */
+export function heroOf(world, name) {
+  return name === world?.username ? world?._heroId || "" : world?.partyLooks?.[name]?.h || "";
+}
+
 /** نجوم ترقية سلاح العضو (1..5): تكبّر هالته */
 export function starsOf(world, name) {
   let s;
@@ -75,7 +80,7 @@ export function seatHtml(world, name, st, { w: cw = 132, h: ch = 168 } = {}) {
   const me = world?.username;
   const w = weaponOf(world, name);
   const look = weaponLook(w);
-  const hero = heroLookFor(w);
+  const hero = heroLookFor(w, heroOf(world, name));
   const stars = w ? starsOf(world, name) : 0;
   const ready = st.ready.has(name);
   const leader = st.leader === name;

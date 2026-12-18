@@ -14,6 +14,7 @@ const raid = require("../logic/raidPvp");
 const { createPartyMatch, partyMembers, partyLooks, MAX_PARTY } = require("../logic/partyMatch");
 const { createPartyLobby } = require("../logic/partyLobby");
 const friendGifts = require("../logic/friendGifts");
+const { sanitizeHero, applyHeroChoice } = require("../logic/heroChoice");
 const PARTY_JOIN_MAX = 6; // حد الشات الصوتي المباشر
 
 /** مجموعة المعركة الملكية: أعضاء نفس الحفلة. من لا حفلة له (null) ينتمي للساحة
@@ -475,6 +476,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         knowledgeLevel: c.knowledgeLevel || 1,
         knowledgeType: c.knowledgeType || "economic",
         equippedWeapon: c.equippedWeapon || "",
+        heroId: c.heroId || "",
         weaponStarLevel: c.weaponStarLevel || 1,
         weaponGemLevel: c.weaponGemLevel || 1,
         repTitle: c.repTitle || "محايد",
@@ -631,6 +633,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           knowledgeLevel: persisted?.knowledgeLevel || 1,
           knowledgeType: persisted?.knowledgeType || "economic",
           equippedWeapon: trustedEquipped,
+          heroId: sanitizeHero(persisted?.heroId),
           weapons: trustedWeapons,
           weaponStarLevel: equippedDef?.starLevel || 1,
           weaponGemLevel: equippedDef?.gemLevel || 1,
@@ -1938,6 +1941,19 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           // 🛡️ لوبي الفريق يعرض سلاح كل عضو: يتحدث فورًا عند تغييره
           if (c.partyCode) { partyLobby.unready(c.partyCode, username); sendPartyState(c.partyCode); }
         }
+      } else if (msg.type === "set_hero" && username) {
+        // 🧍 شخصية البطل: اختيار شكلي مستقل عن السلاح، يُحفظ ويُبث للجميع
+        const c = worldClients.get(username);
+        if (c) {
+          const pData = memStore.get(username);
+          const r = applyHeroChoice(c, pData, typeof msg.heroId === "string" ? msg.heroId : "");
+          if (r.ok && pData) { memStore.set(username, pData); markDirty(username); }
+          if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ type: "set_hero_ack", ...r }));
+          if (r.ok) {
+            broadcastWorld(ws);
+            if (c.partyCode) sendPartyState(c.partyCode);
+          }
+        }
       } else if (msg.type === "upgrade_army_yard" && username) {
         const c = worldClients.get(username);
         if (c) {
@@ -2220,6 +2236,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         knowledgeLevel: c.knowledgeLevel || 1,
         knowledgeType: c.knowledgeType || "economic",
         equippedWeapon: c.equippedWeapon || "",
+        heroId: c.heroId || "",
         weaponStarLevel: c.weaponStarLevel || 1,
         weaponGemLevel: c.weaponGemLevel || 1,
         repTitle: c.repTitle || "محايد",

@@ -68,8 +68,11 @@ export function installAllianceUI(GameUI) {
     if (!container) return;
     const am = this.allianceManager;
     if (!am) { container.innerHTML = ""; return; }
-    if (!am.tribeName) renderOnboarding(this, container, am);
-    else renderRoster(this, container, am);
+    if (!am.tribeName) { renderOnboarding(this, container, am); return; }
+    renderRoster(this, container, am);
+    // ⚜️ الغزو القبلي (كان في صفحة «الحرب» القديمة): مكانه مع قبيلتك
+    container.insertAdjacentHTML("beforeend", `<section class="rk-board al-card al-tribal-war"><div class="dk-campaign-title">⚜️ الغزو القبلي</div><div id="war-tribal-content"></div></section>`);
+    this._renderTribalWarSection?.();
   };
   GameUI.prototype._renderAllianceOnboarding = function (container, am) { renderOnboarding(this, container, am); };
   GameUI.prototype._renderAllianceRoster = function (container, am) { renderRoster(this, container, am); };
