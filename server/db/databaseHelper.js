@@ -202,9 +202,14 @@ try {
   // كانت ستنشئ ملفات نسخ احتياطية فعلية على القرص كأثر جانبي غير مقصود.
   if (!process.env.VITEST && process.env.NODE_ENV !== "test") {
     const runBackup = () => {
-      runBackupNow().catch(() => { /* مسجّل في runBackupNow */ });
+      runBackupNow().catch((e) => {
+        // أخطاء ما قبل try داخل runBackupNow (مثل sqlite_unavailable) كانت تُبتلع بصمت
+        logger.warn({ err: e?.message || String(e) }, "SQLite backup failed before start");
+      });
     };
-    runBackup();
+    // أول نسخة بعد اكتمال تحميل الموديول: backupStatus يُهيَّأ أسفله، والنداء المباشر
+    // هنا كان يرمي ReferenceError داخل async فيُبتلع بصمت ولا تُنشأ نسخة عند الإقلاع.
+    setImmediate(runBackup);
     setInterval(runBackup, 24 * 60 * 60 * 1000);
   }
 
