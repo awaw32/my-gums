@@ -19,7 +19,8 @@ const { applyShopExchange, applyCraftRecipe, applyBuyWeapon } = require("../logi
 const metrics = require("../metrics");
 const achievementStats = require("../logic/achievementStats");
 const { makeRateLimiter } = require("../network/rateLimiter");
-const { TRUST_PROXY, BUILD_DIR } = require("../config");
+const { getClientIp, BUILD_DIR } = require("../config");
+const crypto = require("crypto");
 const path = require("path");
 const fs = require("fs");
 
@@ -38,15 +39,9 @@ function getBuildInfo() {
   return _buildInfo;
 }
 
-/** عنوان IP الحقيقي للطلب — لا يثق بـ X-Forwarded-For إلا إذا TRUST_PROXY=true
- *  صراحة (يعني وجود reverse proxy موثوق يُصفّي هذا الهيدر من الزوار فعلياً).
- *  بدون هذا الشرط، أي زائر يزوّر الهيدر ليحصل على حد rate limit جديد كل مرة. */
-function getClientIp(req) {
-  if (TRUST_PROXY) {
-    const forwarded = req.headers["x-forwarded-for"]?.split(",")[0]?.trim();
-    if (forwarded) return forwarded;
-  }
-  return req.socket.remoteAddress;
+/** فك ترميز مكوّن المسار بأمان: عنوان بترميز % خاطئ يرجع null بدل استثناء يوقف العملية. */
+function safeDecodeComponent(value) {
+  try { return decodeURIComponent(value); } catch { return null; }
 }
 
 const loginLimiters = new Map();
@@ -481,9 +476,9 @@ function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty
     // 💰 أفعال الاستثمار وشجرة الترقيات والجيش والبطل والمتجر والتصنيع الموثوقة على الخادم
     const actionMatch = req.url.match(/^\/api\/players\/([a-zA-Z0-9_\-\.%\u0600-\u06FF]+)\/(invest|upgrade-tree|army-upgrade|hero-ability|shop-exchange|craft|buy-weapon)$/);
     if (actionMatch && req.method === "POST") {
-      const raw = decodeURIComponent(actionMatch[1]);
+      const raw = safeDecodeComponent(actionMatch[1]);
       const actionKind = actionMatch[2];
-      if (/[\/:;<>"']/.test(raw)) {
+      if (raw === null || /[\/:;<>"']/.test(raw)) {
         res.writeHead(400, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: "invalid username" }));
         return true;
@@ -576,8 +571,8 @@ function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty
     // 🌙 المطالبة بمكافآت اللعب أثناء الغياب (حساب وصرف على الخادم مع منع التكرار)
     const offlineMatch = req.url.match(/^\/api\/players\/([a-zA-Z0-9_\-\.%\u0600-\u06FF]+)\/claim-offline$/);
     if (offlineMatch && req.method === "POST") {
-      const raw = decodeURIComponent(offlineMatch[1]);
-      if (/[\/:;<>"']/.test(raw)) {
+      const raw = safeDecodeComponent(offlineMatch[1]);
+      if (raw === null || /[\/:;<>"']/.test(raw)) {
         res.writeHead(400, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: "invalid username" }));
         return true;
@@ -678,8 +673,8 @@ function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty
 
     const playerMatch = req.url.match(/^\/api\/players\/([a-zA-Z0-9_\-\.%\u0600-\u06FF]+)$/);
     if (playerMatch) {
-      const raw = decodeURIComponent(playerMatch[1]);
-      if (/[\/:;<>"']/.test(raw)) {
+      const raw = safeDecodeComponent(playerMatch[1]);
+      if (raw === null || /[\/:;<>"']/.test(raw)) {
         res.writeHead(400, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: "invalid username" }));
         return true;
@@ -978,7 +973,26 @@ function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty
 
     const rewardStatusMatch = req.url.match(/^\/api\/rewards\/status\/([a-zA-Z0-9_\-\.%\u0600-\u06FF]+)$/);
     if (rewardStatusMatch && req.method === "GET") {
-      const uname = decodeURIComponent(rewardStatusMatch[1]);
+      const uname = safeDecodeComponent(rewardStatusMatch[1]);
+      if (uname === null) { res.writeHead(400, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "invalid username" })); return true; }
+      const authHeader = req.headers["authorization"];
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Authentication required" }));
+        return true;
+      }
+      const { verifyToken, isTokenCurrent } = require("../network/auth");
+      const tokenResult = verifyToken(authHeader.slice(7));
+      if (!tokenResult.valid || tokenResult.username !== uname) {
+        res.writeHead(403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Forbidden" }));
+        return true;
+      }
+      if (!isTokenCurrent(tokenResult, memStore.get(uname))) {
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "token revoked" }));
+        return true;
+      }
       const pData = memStore.get(uname) || getDefaultPlayer(uname);
       const { canClaimReward } = require("../logic/rewards");
       const canClaim = canClaimReward(pData);
@@ -990,18 +1004,24 @@ function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty
 
     const rewardClaimMatch = req.url.match(/^\/api\/rewards\/claim\/([a-zA-Z0-9_\-\.%\u0600-\u06FF]+)$/);
     if (rewardClaimMatch && req.method === "POST") {
-      const uname = decodeURIComponent(rewardClaimMatch[1]);
+      const uname = safeDecodeComponent(rewardClaimMatch[1]);
+      if (uname === null) { res.writeHead(400, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "invalid username" })); return true; }
       const authHeader = req.headers["authorization"];
       if (!authHeader || !authHeader.startsWith("Bearer ")) {
         res.writeHead(401, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: "Authentication required" }));
         return true;
       }
-      const { verifyToken } = require("../network/auth");
+      const { verifyToken, isTokenCurrent } = require("../network/auth");
       const tokenResult = verifyToken(authHeader.slice(7));
       if (!tokenResult.valid || tokenResult.username !== uname) {
         res.writeHead(403, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: "Forbidden" }));
+        return true;
+      }
+      if (!isTokenCurrent(tokenResult, memStore.get(uname))) {
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "token revoked" }));
         return true;
       }
       const pData = memStore.get(uname) || getDefaultPlayer(uname);
@@ -1015,18 +1035,24 @@ function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty
 
     const achClaimMatch = req.url.match(/^\/api\/players\/([a-zA-Z0-9_\-\.%\u0600-\u06FF]+)\/claim-achievement$/);
     if (achClaimMatch && req.method === "POST") {
-      const uname = decodeURIComponent(achClaimMatch[1]);
+      const uname = safeDecodeComponent(achClaimMatch[1]);
+      if (uname === null) { res.writeHead(400, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "invalid username" })); return true; }
       const authHeader = req.headers["authorization"];
       if (!authHeader || !authHeader.startsWith("Bearer ")) {
         res.writeHead(401, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: "Authentication required" }));
         return true;
       }
-      const { verifyToken } = require("../network/auth");
+      const { verifyToken, isTokenCurrent } = require("../network/auth");
       const tokenResult = verifyToken(authHeader.slice(7));
       if (!tokenResult.valid || tokenResult.username !== uname) {
         res.writeHead(403, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: "Forbidden" }));
+        return true;
+      }
+      if (!isTokenCurrent(tokenResult, memStore.get(uname))) {
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "token revoked" }));
         return true;
       }
       let body = "";
@@ -1102,11 +1128,16 @@ function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty
         res.end(JSON.stringify({ error: "auth required" }));
         return true;
       }
-      const { verifyToken } = require("../network/auth");
+      const { verifyToken, isTokenCurrent } = require("../network/auth");
       const auth = verifyToken(authHeader.slice(7));
       if (!auth.valid) {
         res.writeHead(403, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: "forbidden" }));
+        return true;
+      }
+      if (!isTokenCurrent(auth, memStore.get(auth.username))) {
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "token revoked" }));
         return true;
       }
       let body = "";
@@ -1211,7 +1242,9 @@ function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty
         }
       } else {
         const authHeader = req.headers["authorization"];
-        if (!authHeader || authHeader !== `Bearer ${adminKey}`) {
+        const given = Buffer.from(String(authHeader || ""));
+        const want = Buffer.from(`Bearer ${adminKey}`);
+        if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) {
           res.writeHead(401, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ error: "admin key required" }));
           return true;

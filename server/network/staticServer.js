@@ -42,14 +42,28 @@ async function computeETag(filePath) {
 
 // 🚀 قراءة الملفات غير متزامنة — القراءة المتزامنة كانت توقف حلقة الحدث
 // الوحيدة لـ Node (بما فيها منطق اللعبة الحي عبر WebSocket) أثناء كل قراءة قرص.
+/** هل المسار داخل المجلد الجذر فعلاً؟ startsWith وحده يقبل مجلداً شقيقاً بنفس البادئة (dist-old). */
+function isInsideRoot(root, target) {
+  const rel = path.relative(root, target);
+  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+}
+
 async function serveStatic(rawUrl, req, res) {
-  const url = decodeURIComponent(rawUrl.split("?")[0]);
+  let url;
+  try {
+    url = decodeURIComponent(rawUrl.split("?")[0]);
+  } catch {
+    // عنوان بترميز % خاطئ: 400 بدل استثناء يوقف العملية (كان Unhandled Rejection)
+    res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Bad Request");
+    return true;
+  }
   const isRoot = url === "/";
   const ext = isRoot ? ".html" : path.extname(url).toLowerCase();
   if (!STATIC_EXTS[ext]) return false;
   const cleanPath = isRoot ? "index.html" : url.replace(/^\//, "");
   const safePath = path.resolve(rootDir, cleanPath);
-  if (!safePath.startsWith(rootDir)) {
+  if (!isInsideRoot(rootDir, safePath)) {
     res.writeHead(403); res.end("Forbidden"); return true;
   }
   let filePath = safePath;
@@ -58,7 +72,7 @@ async function serveStatic(rawUrl, req, res) {
     content = await fs.readFile(safePath);
   } catch {
     const pubPath = path.resolve(rootDir, "public", cleanPath);
-    if (pubPath.startsWith(rootDir)) {
+    if (isInsideRoot(rootDir, pubPath)) {
       try { content = await fs.readFile(pubPath); filePath = pubPath; } catch {}
     }
     if (!content) return false;

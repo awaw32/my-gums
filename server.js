@@ -438,6 +438,22 @@ const handleAdminStats = createAdminStatsRoutes({
 });
 
 server.on("request", async (req, res) => {
+  try {
+    await handleHttpRequest(req, res);
+  } catch (err) {
+    logger.error({ err: err?.message || err, url: req.url }, "HTTP request handler error");
+    try {
+      if (!res.headersSent) {
+        res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+        res.end("500 Internal Server Error");
+      } else if (!res.writableEnded) {
+        res.end();
+      }
+    } catch { /* الاستجابة قد تكون أُغلقت */ }
+  }
+});
+
+async function handleHttpRequest(req, res) {
   // www → النطاق الأساسي: كان www يخدم 200 بمحتوى مكرر بلا أي تحويل
   const hostHeader = String(req.headers.host || "");
   if (hostHeader.toLowerCase().startsWith("www.")) {
@@ -469,7 +485,7 @@ server.on("request", async (req, res) => {
     res.writeHead(404, { "Content-Type": "text/plain" });
     res.end("404 Not Found");
   }
-});
+}
 
 server.listen(PORT, () => {
   const mode = USE_HTTPS ? "HTTPS + WSS" : "HTTP + WS";
