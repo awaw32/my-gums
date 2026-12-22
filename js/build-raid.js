@@ -42,7 +42,7 @@
     }
     const leftBtn = mkBtn("◀", function () { move(-1); });
     const rightBtn = mkBtn("▶", function () { move(1); });
-    const closeBtn = mkBtn("✕", close);
+    const closeBtn = mkBtn("✕", function () { close(true); });
     ctrl.appendChild(leftBtn); ctrl.appendChild(rightBtn); ctrl.appendChild(closeBtn);
     card.appendChild(ctrl);
 
@@ -54,9 +54,10 @@
     let archers = function () { return [playerLane].concat(helpers); };
     let barrels = [];
     let arrows = [];
-    let score = 0, target = 18, lives = 3;
+    let score = 0, target = 14, lives = 3;
     let running = true, raf = null, last = 0;
     let spawnAcc = 0, fireAcc = 0;
+    let finished = false;
 
     function move(dir) {
       playerLane = Math.max(0, Math.min(2, playerLane + dir));
@@ -64,9 +65,9 @@
 
     function spawnBarrel() {
       const lane = Math.floor(Math.random() * 3);
-      const x2 = Math.random() < 0.45;
-      const tough = !x2 && Math.random() < 0.3;
-      barrels.push({ lane: lane, y: -40, speed: 1.1 + Math.random() * 0.9, health: tough ? 5 : 1, maxHealth: tough ? 5 : 1, x2: x2, tough: tough });
+      const x2 = Math.random() < 0.4;
+      const tough = !x2 && Math.random() < 0.25;
+      barrels.push({ lane: lane, y: -40, speed: 1.0 + Math.random() * 0.7, health: tough ? 4 : 1, maxHealth: tough ? 4 : 1, x2: x2, tough: tough });
     }
 
     function fireArrows() {
@@ -96,41 +97,51 @@
     const keyHandler = function (e) {
       if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") { move(-1); e.preventDefault(); }
       if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") { move(1); e.preventDefault(); }
+      if (e.key === "Escape") { close(true); e.preventDefault(); }
     };
+    overlay.addEventListener("click", function (e) { if (e.target === overlay) close(true); });
     window.addEventListener("keydown", keyHandler);
 
-    function close() {
+    function close(cancelled) {
+      if (finished) return;
       running = false;
       if (raf) cancelAnimationFrame(raf);
       window.removeEventListener("keydown", keyHandler);
       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      if (cancelled) {
+        finished = true;
+        try { onLose(); } catch { /* ignore */ }
+      }
     }
 
     function win() {
+      if (finished) return;
+      finished = true;
       running = false;
       if (raf) cancelAnimationFrame(raf);
       window.removeEventListener("keydown", keyHandler);
-      // small delay
       setTimeout(function () {
         if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-        try { onWin(); } catch (e) { console.error(e); }
+        try { onWin(); } catch { /* ignore */ }
       }, 600);
     }
     function lose() {
+      if (finished) return;
+      finished = true;
       running = false;
       if (raf) cancelAnimationFrame(raf);
       window.removeEventListener("keydown", keyHandler);
       setTimeout(function () {
         if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-        try { onLose(); } catch (e) { console.error(e); }
+        try { onLose(); } catch { /* ignore */ }
       }, 600);
     }
 
     function update(dt) {
       spawnAcc += dt;
-      if (spawnAcc > 900) { spawnAcc = 0; spawnBarrel(); }
+      if (spawnAcc > 1000) { spawnAcc = 0; spawnBarrel(); }
       fireAcc += dt;
-      if (fireAcc > 420) { fireAcc = 0; fireArrows(); }
+      if (fireAcc > 380) { fireAcc = 0; fireArrows(); }
 
       // arrows
       for (let i = arrows.length - 1; i >= 0; i--) {
@@ -147,7 +158,7 @@
               score++;
               if (b.x2) addHelper();
               barrels.splice(j, 1);
-              if (window._audio && window._audio.playSound) { try { window._audio.playSound("pvp_win"); } catch (_) {} }
+              if (window._audio && window._audio.playSound) { try { window._audio.playSound("pvp_win"); } catch { /* ignore */ } }
               if (score >= target) win();
             }
             break;

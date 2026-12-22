@@ -1864,14 +1864,25 @@ GameUI.prototype.doFight = function(b, card) {
     return;
   }
   const enemyPower = b.currentMonsterPower;
-  // 🏗️ فوز على الحارس: الخادم يخصم تكلفة البناء أولًا، ثم يبدأ البناء هنا
+  // 🎮 غارة البناء (mini-game): تُلعب قبل خصم تكلفة البناء، حتى لا يُخصم المورد إن ألغى اللاعب
+  if (!b._raidWon && typeof window.showBuildRaid === "function") {
+    window.showBuildRaid({
+      onWin: () => { b._raidWon = true; this.doFight(b, card); },
+      onLose: () => {
+        showBattleScene({ enemyName: b.monsterName, enemyPower, playerPower, won: false,
+          title: "قوّ جيشك ثم عد", onDone: () => { this.renderPromotion(); this.updateTopBar(); this._renderLandsBuildings(); } });
+      },
+    });
+    return;
+  }
+  if (b._raidWon) b._raidWon = false;
+  // 🏗️ فوز على الحارس: الخادم يخصم تكلفة البناء، ثم يبدأ البناء هنا
   if (playerPower >= enemyPower && b.state === "locked" && !b._serverBuildOk) {
     if (b._buildPending) return;
     b._buildPending = true;
     this._villageAction("build", { villageId: b.villageId, buildingId: b.id }, (msg) => {
       b._buildPending = false;
       if (msg.already) {
-        // الخادم بناه سابقًا (طلب مكرر): نتبنى حالته بلا دفع مرة ثانية
         b.state = "ready";
         b.level = Math.max(1, Number(msg.level) || 1);
         if (this._landsState?.[b.id]) Object.assign(this._landsState[b.id], { state: "built", level: b.level, unlocked: true });
@@ -1884,18 +1895,6 @@ GameUI.prototype.doFight = function(b, card) {
     return;
   }
   b._serverBuildOk = false;
-  // 🎮 غارة البناء (mini-game): عند أوّل محاولة نفتح الغارة؛ عند الفوز نتابع بناء الخادم
-  if (!b._raidWon && typeof window.showBuildRaid === "function") {
-    window.showBuildRaid({
-      onWin: () => { b._raidWon = true; this.doFight(b, card); },
-      onLose: () => {
-        showBattleScene({ enemyName: b.monsterName, enemyPower, playerPower, won: false,
-          title: "قوّ جيشك ثم عد", onDone: () => { this.renderPromotion(); this.updateTopBar(); this._renderLandsBuildings(); } });
-      },
-    });
-    return;
-  }
-  if (b._raidWon) b._raidWon = false;
   const won = b.fight(playerPower, this.economy);
   const refresh = () => {
     this.renderPromotion();
