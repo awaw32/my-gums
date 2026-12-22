@@ -1,0 +1,34 @@
+name: Uptime
+
+# مراقبة خارجية: تعمل على خوادم GitHub لا على خادم اللعبة.
+# عند فشل الفحص يفشل التشغيل ويُرسل GitHub بريدًا لمالك المستودع (حسب إعدادات الإشعارات).
+# يمكن إضافة سرّ المستودع ALERT_WEBHOOK_URL لإرسال تنبيه Discord/Slack أيضًا.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  check-production:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check https://d-king.online
+        run: |
+          set -euo pipefail
+          health="$(curl -fsS --max-time 20 https://d-king.online/health)"
+          echo "$health"
+          echo "$health" | grep -q '"status":"ok"'
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://d-king.online/)"
+          echo "home=$code"
+          [ "$code" = "200" ]
+      - name: Send alert webhook
+        if: failure()
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: |
+          if [ -n "${ALERT_WEBHOOK_URL:-}" ]; then
+            content='⚠️ ملك الصحراء: الموقع لا يستجيب أو /health ليس ok — https://d-king.online'
+            curl -sS --max-time 20 -X POST -H 'Content-Type: application/json' \
+              -d "$(printf '{"content":"%s","text":"%s"}' "$content" "$content")" \
+              "$ALERT_WEBHOOK_URL" || true
+          fi

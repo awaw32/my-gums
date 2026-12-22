@@ -359,7 +359,7 @@ function verifyBackup(backupPath) {
 }
 
 // 📋 حالة آخر نسخة (تعرضها صفحة /admin/stats وحقل backup في /health)
-const backupStatus = { lastAt: 0, lastOk: null, lastError: "", lastPlayers: 0, lastSize: 0 };
+const backupStatus = { lastAt: 0, lastOk: null, lastError: "", lastPlayers: 0, lastSize: 0, offsiteLastAt: 0, offsiteLastOk: null, offsiteLastError: "" };
 let _onBackupFailed = null;
 
 /** نسخة الآن + تحقق من سلامتها. يرمي عند الفشل بعد تسجيله */
@@ -375,6 +375,22 @@ async function runBackupNow() {
     backupStatus.lastPlayers = v.players;
     try { backupStatus.lastSize = fs.statSync(backupPath).size; } catch { backupStatus.lastSize = 0; }
     logger.info({ backupPath, removedOld: removed, players: v.players }, "SQLite backup completed");
+    // ☁️ نسخة خارج الخادم (اختيارية): فشلها لا يُلغي نجاح النسخة المحلية
+    try {
+      const offsite = require("../logic/offsiteBackup");
+      if (offsite.isConfigured()) {
+        backupStatus.offsiteLastAt = Date.now();
+        const up = await offsite.uploadBackup(backupPath);
+        backupStatus.offsiteLastOk = true;
+        backupStatus.offsiteLastError = "";
+        logger.info({ bucket: up.bucket, key: up.key, size: up.size }, "Offsite backup uploaded");
+      }
+    } catch (e) {
+      backupStatus.offsiteLastAt = Date.now();
+      backupStatus.offsiteLastOk = false;
+      backupStatus.offsiteLastError = String(e?.message || e).slice(0, 200);
+      logger.warn({ err: backupStatus.offsiteLastError }, "Offsite backup failed");
+    }
     return { backupPath: path.basename(backupPath), players: v.players, size: backupStatus.lastSize };
   } catch (e) {
     backupStatus.lastOk = false;

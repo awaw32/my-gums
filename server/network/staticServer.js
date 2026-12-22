@@ -25,7 +25,11 @@ function encodeCached(cache, key, content, enc) {
   return buf;
 }
 
-function cachePolicy(ext) {
+// ملفات Vite المجزّأة (اسم يحتوي بصمة المحتوى) لا تتغيّر أبدًا لنفس الاسم:
+// كاش سنة كاملة بلا طلب إعادة تحقق يسرّع الزيارات المتكررة على الجوال.
+const HASHED_BUILD_ASSET_RE = /^\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.(?:js|css)$/;
+function cachePolicy(ext, url = "") {
+  if (HASHED_BUILD_ASSET_RE.test(url)) return "public, max-age=31536000, immutable";
   if (ext === ".html") return "no-cache, must-revalidate";
   if (ext === ".js" || ext === ".css") return "public, max-age=0, must-revalidate";
   return "public, max-age=86400, must-revalidate";
@@ -95,7 +99,7 @@ async function serveStatic(rawUrl, req, res) {
   }
   const headers = {
     "Content-Type": STATIC_EXTS[ext],
-    "Cache-Control": cachePolicy(ext),
+    "Cache-Control": cachePolicy(ext, url),
     "X-Content-Type-Options": "nosniff"
   };
   if (etag) headers["ETag"] = etag;
@@ -111,4 +115,4 @@ async function serveStatic(rawUrl, req, res) {
   return true;
 }
 
-module.exports = { serveStatic };
+module.exports = { serveStatic, cachePolicy };

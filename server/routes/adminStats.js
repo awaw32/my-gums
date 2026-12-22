@@ -8,10 +8,26 @@
 
 const crypto = require("crypto");
 const { computePlayerStats } = require("../logic/opsMonitor");
+const { powerCeiling } = require("../validation/saveClamps");
 
 const ADMIN_STATS_PAGE = "/admin/stats";
 const ADMIN_STATS_API = "/api/admin/stats";
 const ADMIN_BACKUP_API = "/api/admin/backup";
+
+// ⚠️ لاعبون فوق سقف القوة الطبيعي لمستواهم (بيانات قديمة أو تلاعب) — للعرض والمراجعة فقط.
+function findPowerAnomalies(players, ratio = 1.05) {
+  const out = [];
+  for (const p of players) {
+    if (!p || !p.username) continue;
+    const power = Number(p.army_power) || 0;
+    const level = Math.max(1, Math.floor(Number(p.level) || 1));
+    const ceiling = powerCeiling(level, p.prestigeLevel);
+    if (power > ceiling * ratio) {
+      out.push({ name: p.username, level, power: Math.floor(power), ceiling });
+    }
+  }
+  return out.sort((a, b) => b.power - a.power).slice(0, 20);
+}
 
 function sendJson(res, code, obj) {
   res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" });
@@ -39,6 +55,7 @@ function createAdminStatsRoutes({
       players: computePlayerStats(memStore.values(), {
         now, online: getOnline(), stored: databaseHelper.countStoredPlayers?.() ?? memStore.size,
       }),
+      powerAnomalies: findPowerAnomalies(memStore.values()),
       server: {
         uptimeSec: Math.round(process.uptime()),
         rssMb: Math.round(mem.rss / 1048576),
@@ -132,9 +149,11 @@ h+='<section><h2>⭐ توزيع المستويات</h2><table>'+p.levels.map(fun
 h+='<section><h2>🏆 الأقوى</h2><table><tr><th>اللاعب</th><th>المستوى</th><th>القوة</th></tr>'+p.top.map(function(x){return '<tr><td>'+esc(x.name)+'</td><td>'+x.level+'</td><td>'+n(x.power)+'</td></tr>';}).join('')+'</table></section>';
 h+='<section><h2>🖥️ الخادم</h2><div class="cards">'+card(esc(s.build).slice(0,7),'رقم النسخة')+card(Math.round(s.uptimeSec/3600)+' س','يعمل منذ')+card(s.rssMb+' MB','الذاكرة')+card(esc(s.storage),'التخزين')+card(s.p95LatencyMs==null?'—':s.p95LatencyMs+' ms','زمن الاستجابة p95')+card(esc(s.node),'Node')+'</div></section>';
 var st=b.lastOk===true?'<span class="ok">✅ سليمة</span>':b.lastOk===false?'<span class="bad">❌ فشلت: '+esc(b.lastError)+'</span>':'—';
-h+='<section><h2>💾 النسخ الاحتياطية</h2><div>آخر نسخة: '+ago(b.lastAt)+' — '+st+(b.lastPlayers?' — '+b.lastPlayers+' لاعب':'')+'</div><table>'+(b.files||[]).slice(0,10).map(function(f){return '<tr><td>'+esc(f.name)+'</td><td>'+(f.size/1048576).toFixed(1)+' MB</td><td>'+ago(f.at)+'</td></tr>';}).join('')+'</table></section>';
+var off=b.offsiteLastAt?('<div>النسخة الخارجية: '+ago(b.offsiteLastAt)+' — '+(b.offsiteLastOk===true?'<span class="ok">✅ رُفعت</span>':b.offsiteLastOk===false?'<span class="bad">❌ فشلت: '+esc(b.offsiteLastError)+'</span>':'—')+'</div>'):'';
+h+='<section><h2>💾 النسخ الاحتياطية</h2><div>آخر نسخة: '+ago(b.lastAt)+' — '+st+(b.lastPlayers?' — '+b.lastPlayers+' لاعب':'')+'</div>'+off+'<table>'+(b.files||[]).slice(0,10).map(function(f){return '<tr><td>'+esc(f.name)+'</td><td>'+(f.size/1048576).toFixed(1)+' MB</td><td>'+ago(f.at)+'</td></tr>';}).join('')+'</table></section>';
 var ev=d.events||{};
 h+='<section><h2>📈 أحداث اليوم (تحليل مجهول)</h2><table>'+Object.keys(ev).map(function(x){return '<tr><td>'+esc(x)+'</td><td>'+ev[x]+'</td></tr>';}).join('')+'</table></section>';
+h+='<section><h2>⚠️ فوق سقف القوة</h2>'+((d.powerAnomalies&&d.powerAnomalies.length)?'<table><tr><th>اللاعب</th><th>المستوى</th><th>القوة</th><th>السقف</th></tr>'+d.powerAnomalies.map(function(a){return '<tr><td>'+esc(a.name)+'</td><td>'+a.level+'</td><td>'+n(a.power)+'</td><td>'+n(a.ceiling)+'</td></tr>';}).join('')+'</table>':'<div class="ok">لا حالات 👍</div>')+'</section>';
 h+='<section><h2>🐞 أخطاء أجهزة اللاعبين (24 ساعة)</h2>'+(d.clientErrors.length?'<table><tr><th>الخطأ</th><th>المرات</th><th>آخرها</th></tr>'+d.clientErrors.map(function(e){return '<tr><td>'+esc(e.message)+'</td><td>'+e.count+'</td><td>'+ago(e.lastAt)+'</td></tr>';}).join('')+'</table>':'<div class="ok">لا أخطاء 👍</div>')+'</section>';
 out.innerHTML=h;}
 function load(){msg.textContent='…';fetch('/api/admin/stats',{headers:auth()}).then(function(r){if(r.status===401){throw new Error('المفتاح غير صحيح');}if(!r.ok){throw new Error('تعذّر التحميل');}return r.json();}).then(function(d){msg.textContent='';render(d);}).catch(function(e){msg.textContent=e.message;});}
@@ -144,4 +163,4 @@ if(k.value)load();setInterval(function(){if(k.value&&!document.hidden)load();},6
 })();
 </script></body></html>`;
 
-module.exports = { createAdminStatsRoutes, ADMIN_STATS_PAGE, ADMIN_STATS_API, ADMIN_BACKUP_API };
+module.exports = { createAdminStatsRoutes, findPowerAnomalies, ADMIN_STATS_PAGE, ADMIN_STATS_API, ADMIN_BACKUP_API };
