@@ -17,6 +17,8 @@ const { inviteStatus, createTeamInvites } = require("../logic/teamInvite");
 const friendGifts = require("../logic/friendGifts");
 const { sanitizeHero, applyHeroChoice } = require("../logic/heroChoice");
 const PARTY_JOIN_MAX = 6; // حد الشات الصوتي المباشر
+// 🛡️ لاعبون تحت هذا المستوى لا يمكن مهاجمتهم في PvP (حماية خادم للاعب الجديد)
+const PVP_NEWBIE_PROTECT_LEVEL = 5;
 
 /** مجموعة المعركة الملكية: أعضاء نفس الحفلة. من لا حفلة له (null) ينتمي للساحة
  *  العامة المشتركة، وهذا مقصود (انظر tests/matchmaking.test.js). */
@@ -1070,6 +1072,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         }
         if (tc.protectedUntil && now < tc.protectedUntil) {
           if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "🛡️ الخصم محمي بعد هزيمته — لا يمكن مهاجمته الآن" }));
+          return;
+        }
+        // 🛡️ حماية اللاعب الجديد من PvP (كان درع الدقيقتين في العميل فقط فيتجاوزه أي عميل معدّل).
+        // الخسارة = 3% من قوة الخاسر نقدًا، أي رصيد المبتدئ الترحيبي كله تقريبًا،
+        // ولاعب قوي يستطيع مطاردة المبتدئين خارج الواحة. المستوى يُقرأ من الحفظ الموثوق.
+        const defPvPLevel = Number(memStore.get(tc.username)?.level ?? tc.level) || 1;
+        if (defPvPLevel < PVP_NEWBIE_PROTECT_LEVEL) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: `🛡️ لاعب جديد — الحماية من الهجوم مفعّلة حتى المستوى ${PVP_NEWBIE_PROTECT_LEVEL}` }));
           return;
         }
         const lastPvP = Math.max(_pvpCooldowns.get(username) || 0, _pvpCooldownByUser.get(username) || 0);

@@ -9,8 +9,9 @@ import { updateAmbience, drawAmbienceWorld, drawAmbienceScreen } from "./world-a
 import { queueMonsterDamage, sendMonsterKilled, updateMapEvents } from "./map-events.js";
 import { tickTeamRevive, drawTeamRevive } from "./team-revive.js";
 
-// 🏜️ معدلات استنزاف العطش/الحرارة خارج الواحة — يفرغ العطش خلال ~125 ثانية تقريباً
-const THIRST_DRAIN_PER_SEC = 0.8;
+// 🏜️ معدلات استنزاف العطش/الحرارة خارج الواحة — يفرغ العطش خلال ~200 ثانية تقريباً
+// (كان 0.8/ث = 125 ثانية فقط، فيرى اللاعب نفسه فجأة بطيئاً ومشوَّشاً قبل أن يكمل نزهة قصيرة)
+const THIRST_DRAIN_PER_SEC = 0.5;
 const HEAT_GAIN_BASE_PER_SEC = 0.5;
 const HEAT_GAIN_DEHYDRATED_PER_SEC = 1.2;
 

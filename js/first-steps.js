@@ -20,6 +20,7 @@ export class FirstStepsManager {
     // بالتنقل الفعلي (فتح مكتبة الأسلحة، اللوحة السريعة، خريطة العالم..)
     this._onGoto = null;
     this._load();
+    if (typeof document !== "undefined") this.render();
   }
 
   /** رد الخادم: أضف ما منحه فعلًا */
@@ -69,8 +70,52 @@ export class FirstStepsManager {
     this.render();
   }
 
-  /** بانر الهدف الحالي أسفل الشاشة — معطّل */
+  /**
+   * بانر الهدف الحالي أسفل الشاشة (أو أعلاها/يمينها حسب الشاشة — CSS يتولى المكان).
+   * أُعيد تفعيله بعد أن أظهرت بيانات الإنتاج أن أغلب اللاعبين الجدد يتوقفون
+   * تحت المستوى 6: هدف واحد واضح في كل مرة، يختفي نهائياً بعد الخطوات الثلاث.
+   */
   render() {
+    if (typeof document === "undefined") return;
     document.getElementById("first-steps-banner")?.remove();
+    const step = this.current;
+    if (!step || !document.body) return;
+    const banner = document.createElement("div");
+    banner.id = "first-steps-banner";
+    banner.className = "first-steps-banner";
+    // خطوة القتال تظهر داخل الخريطة فقط، وغيرها في شاشات القوائم (CSS)
+    banner.dataset.scope = step.id === "kill" ? "world" : "village";
+    banner.setAttribute("role", "button");
+    banner.setAttribute("tabindex", "0");
+
+    const icon = document.createElement("span");
+    icon.className = "fs-icon";
+    icon.textContent = step.icon;
+
+    const text = document.createElement("span");
+    text.className = "fs-text";
+    const goal = document.createElement("span");
+    goal.className = "fs-goal";
+    goal.textContent = step.goal;
+    const reward = document.createElement("span");
+    reward.className = "fs-reward";
+    reward.textContent = step.rewardLabel;
+    goal.appendChild(reward);
+    const hint = document.createElement("span");
+    hint.className = "fs-hint";
+    hint.textContent = step.hint;
+    text.append(goal, hint);
+
+    const progress = document.createElement("span");
+    progress.className = "fs-progress";
+    progress.textContent = `${this.stepIndex + 1}/${FIRST_STEPS.length}`;
+
+    banner.append(icon, text, progress);
+    const go = () => this._onGoto?.(step.id);
+    banner.addEventListener("click", go);
+    banner.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); }
+    });
+    document.body.appendChild(banner);
   }
 }

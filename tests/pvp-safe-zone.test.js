@@ -38,7 +38,7 @@ function createTestEnv({ players = {}, monsters = [] } = {}) {
     deathManager: isInSafeZone ? { isInSafeZone } : null,
   });
 
-  return { worldClients, handleWorldConnection };
+  return { worldClients, handleWorldConnection, memStore };
 }
 
 function join(handleWorldConnection, username, x, y) {
@@ -119,6 +119,35 @@ describe('🛡️ resolve_pvp — حراس المنطقة الآمنة والت�
     attacker.send({ type: 'resolve_pvp', target: 'prot_vic', won: true, attackerHpAfter: 120 });
     expect(attacker.ws.received.find(m => m.type === 'error')?.message).toContain('الخصم محمي');
     expect(victim.ws.received.find(m => m.type === 'pvp_result')).toBeUndefined();
+  });
+
+  it('يحمي اللاعب الجديد (مستواه أقل من 5) من الهجوم', () => {
+    const { handleWorldConnection, memStore } = createTestEnv();
+    memStore.set('newbie_def', { username: 'newbie_def', level: 2, army_power: 11480, cash: 350, gold: 150 });
+    const attacker = join(handleWorldConnection, 'veteran_atk', 500, 500);
+    const victim = join(handleWorldConnection, 'newbie_def', 520, 500);
+
+    attacker.send({ type: 'resolve_pvp', target: 'newbie_def' });
+
+    const err = attacker.ws.received.find(m => m.type === 'error');
+    expect(err).toBeTruthy();
+    expect(err.message).toContain('لاعب جديد');
+    expect(attacker.ws.received.find(m => m.type === 'pvp_result')).toBeUndefined();
+    expect(victim.ws.received.find(m => m.type === 'pvp_result')).toBeUndefined();
+    expect(memStore.get('newbie_def').cash).toBe(350);
+  });
+
+  it('يسمح بمهاجمة لاعب مستواه 5 أو أكثر', () => {
+    const { handleWorldConnection, memStore } = createTestEnv();
+    memStore.set('ok_def', { username: 'ok_def', level: 5, army_power: 11480, cash: 350 });
+    const attacker = join(handleWorldConnection, 'ok_atk', 500, 500);
+    const victim = join(handleWorldConnection, 'ok_def', 520, 500);
+
+    attacker.send({ type: 'resolve_pvp', target: 'ok_def' });
+
+    expect(attacker.ws.received.find(m => m.type === 'error')).toBeUndefined();
+    expect(attacker.ws.received.find(m => m.type === 'pvp_result')).toBeTruthy();
+    expect(victim.ws.received.find(m => m.type === 'pvp_result')).toBeTruthy();
   });
 
   it('يرفض قتل وحوش من داخل المنطقة الآمنة (لا زرع/غنائم من الواحة)', () => {

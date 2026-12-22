@@ -2271,7 +2271,9 @@ async function init() {
     const endurancePercent = researchTree ? researchTree.getEffects().endurancePercent : 0;
     if (world.leader && world.running) {
       const aliveUnits = world.armyUnits.filter(u => u.hp > 0).length;
-      const foodCost = Math.ceil(aliveUnits * 0.5 * (1 - Math.min(0.5, endurancePercent / 100)));
+      // 0.25 لكل وحدة (كان 0.5): 8 وحدات = 8 طعام/دقيقة بدل 16، حتى لا ينفد رصيد
+      // الطعام الترحيبي في ~12 دقيقة ويفقد الجيش صحته قبل أن يبني اللاعب مصدر طعام
+      const foodCost = Math.ceil(aliveUnits * 0.25 * (1 - Math.min(0.5, endurancePercent / 100)));
       if (economy.food >= foodCost) {
         economy.addRaw("food", -foodCost);
       } else {
