@@ -59,6 +59,18 @@ export class EventManager {
 
   getActiveEvents() { return this.events.filter(e => e.active); }
 
+  /**
+   * الأحداث المؤهلة للدوران العشوائي كل 5 دقائق.
+   * تستبعد أحداث القوة الطويلة (24 ساعة) حتى لا ترتفع قوة اللاعب أو تنخفض فجأة
+   * بلا اختياره، ولا تتراكم (×1.5 × ×2 = ×3) فوق حدث الأسبوع. تبقى هذه الأحداث
+   * في دوران «حدث الأسبوع» الحتمي فقط (نفسها للجميع).
+   */
+  getRandomPool() {
+    return this.events.filter(e =>
+      !e.active && !e._isWeekly && e.type !== "mult_power"
+    );
+  }
+
   getMult(type) {
     let mult = 1;
     for (const e of this.events) {

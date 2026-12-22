@@ -2202,7 +2202,7 @@ async function init() {
     if (eventTimer > 300) {
       eventTimer = 0;
       if (events.getActiveEvents().length === 0) {
-        const available = events.getAll().filter(e => !e.active);
+        const available = events.getRandomPool();
         if (available.length > 0) {
           const pick = available[Math.floor(Math.random() * available.length)];
           events.startEvent(pick.id);
