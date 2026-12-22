@@ -55,6 +55,11 @@
     let barrels = [];
     let arrows = [];
     let score = 0, target = 14, lives = 3;
+
+    // 📈 تطور الصعوبة: كلما اقتربت من الفوز، تسقط براميل أسرع وأكثر صلابة
+    function progress() { return Math.min(1, score / target); }
+    function spawnEvery() { return Math.max(420, 1000 - progress() * 580); }
+    function fireEvery() { return Math.min(520, 380 + progress() * 140); }
     let running = true, raf = null, last = 0;
     let spawnAcc = 0, fireAcc = 0;
     let finished = false;
@@ -65,9 +70,11 @@
 
     function spawnBarrel() {
       const lane = Math.floor(Math.random() * 3);
-      const x2 = Math.random() < 0.4;
-      const tough = !x2 && Math.random() < 0.25;
-      barrels.push({ lane: lane, y: -40, speed: 1.0 + Math.random() * 0.7, health: tough ? 4 : 1, maxHealth: tough ? 4 : 1, x2: x2, tough: tough });
+      const p = progress();
+      const x2 = Math.random() < (0.4 - p * 0.1);
+      const tough = !x2 && Math.random() < (0.25 + p * 0.4);
+      const speedBase = 1.0 + p * 0.9;
+      barrels.push({ lane: lane, y: -40, speed: speedBase + Math.random() * (0.7 + p * 0.6), health: tough ? 4 : 1, maxHealth: tough ? 4 : 1, x2: x2, tough: tough });
     }
 
     function fireArrows() {
@@ -139,9 +146,9 @@
 
     function update(dt) {
       spawnAcc += dt;
-      if (spawnAcc > 1000) { spawnAcc = 0; spawnBarrel(); }
+      if (spawnAcc > spawnEvery()) { spawnAcc = 0; spawnBarrel(); }
       fireAcc += dt;
-      if (fireAcc > 380) { fireAcc = 0; fireArrows(); }
+      if (fireAcc > fireEvery()) { fireAcc = 0; fireArrows(); }
 
       // arrows
       for (let i = arrows.length - 1; i >= 0; i--) {

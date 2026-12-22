@@ -1865,7 +1865,7 @@ GameUI.prototype.doFight = function(b, card) {
   }
   const enemyPower = b.currentMonsterPower;
   // 🎮 غارة البناء (mini-game): تُلعب قبل خصم تكلفة البناء، حتى لا يُخصم المورد إن ألغى اللاعب
-  if (!b._raidWon && typeof window.showBuildRaid === "function") {
+  if (!b._raidWon && !b._serverBuildOk && typeof window.showBuildRaid === "function") {
     window.showBuildRaid({
       onWin: () => { b._raidWon = true; this.doFight(b, card); },
       onLose: () => {
