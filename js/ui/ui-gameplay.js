@@ -1884,6 +1884,18 @@ GameUI.prototype.doFight = function(b, card) {
     return;
   }
   b._serverBuildOk = false;
+  // 🎮 غارة البناء (mini-game): عند أوّل محاولة نفتح الغارة؛ عند الفوز نتابع بناء الخادم
+  if (!b._raidWon && typeof window.showBuildRaid === "function") {
+    window.showBuildRaid({
+      onWin: () => { b._raidWon = true; this.doFight(b, card); },
+      onLose: () => {
+        showBattleScene({ enemyName: b.monsterName, enemyPower, playerPower, won: false,
+          title: "قوّ جيشك ثم عد", onDone: () => { this.renderPromotion(); this.updateTopBar(); this._renderLandsBuildings(); } });
+      },
+    });
+    return;
+  }
+  if (b._raidWon) b._raidWon = false;
   const won = b.fight(playerPower, this.economy);
   const refresh = () => {
     this.renderPromotion();
