@@ -1887,7 +1887,26 @@ export class GameUI {
       : '';
     // 🏆 مسابقة الأسبوع (من الخادم) أعلى الصفحة، ثم مضاعفات الحدث المحلية
     const we = window._weeklyEventUI;
-    list.innerHTML = (we ? `<div id="we-mini-box">${we.cardHtml()}</div>` : "") + activeHtml + nextHtml;
+    const raidDevHtml = (typeof window.showBuildRaid === "function")
+      ? `<div class="event-card event-active" style="border:1px dashed #c9a227">
+          <div class="event-icon">🎮</div>
+          <div class="event-info">
+            <div class="event-title">غارة البناء <span class="event-live">● تطوير</span></div>
+            <div class="event-desc">3 مسارات · رماة · براميل ×2 — قابلة للعب بلا حدود</div>
+          </div>
+          <button type="button" class="action-btn" data-raid-dev style="margin-right:auto">▶️ لعب</button>
+        </div>`
+      : "";
+    list.innerHTML = (we ? `<div id="we-mini-box">${we.cardHtml()}</div>` : "") + raidDevHtml + activeHtml + nextHtml;
+    if (raidDevHtml) {
+      const self = this;
+      list.querySelector("[data-raid-dev]")?.addEventListener("click", () => {
+        window.showBuildRaid({
+          onWin: () => { try { self.showNotification("🎉 فوز في غارة البناء!"); } catch { /* ignore */ } },
+          onLose: () => { try { self.showNotification("❌ خسارة في غارة البناء"); } catch { /* ignore */ } },
+        });
+      });
+    }
     if (we && !list._weBound) {
       list._weBound = true;
       list.addEventListener("click", (e) => { if (e.target.closest("[data-we-open]")) window._weeklyEventUI?.open(); });

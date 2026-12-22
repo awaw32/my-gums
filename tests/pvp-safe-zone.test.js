@@ -35,7 +35,7 @@ function createTestEnv({ players = {}, monsters = [] } = {}) {
     applyBuildingUpgrade: () => ({ ok: false }), BUILDING_DEFS: [],
     applyResearchUpgrade: () => ({ ok: false }), warManager: { handleMessage: () => null },
     broadcastBus: null,
-    deathManager: isInSafeZone ? { isInSafeZone } : null,
+    deathManager: isInSafeZone ? { isInSafeZone, getActiveCrates: () => [] } : null,
   });
 
   return { worldClients, handleWorldConnection, memStore };

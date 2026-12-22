@@ -133,10 +133,12 @@ async function getOrPromptUsername() {
       <button type="button" id="lang-btn" class="login-lang" data-no-tr>${getLang() === "en" ? "🌐 العربية" : "🌐 English"}</button>
       <h1 class="sr-only">ملك الصحراء</h1>
       <p class="name-overlay-sub login-sub" id="login-subtitle">ادخل مملكتك وابدأ الغزو</p>
+      <form id="login-form" class="login-form" onsubmit="event.preventDefault();" autocomplete="on">
       <label class="login-field"><span class="login-field-ic" aria-hidden="true">👤</span>
         <input type="text" id="name-input" class="name-input" placeholder="اسم المستخدم" maxlength="20" dir="auto" autocomplete="username" autofocus /></label>
       <label class="login-field"><span class="login-field-ic" aria-hidden="true">🔒</span>
         <input type="password" id="password-input" class="name-input" placeholder="كلمة المرور (4 أحرف على الأقل)" maxlength="128" dir="auto" autocomplete="current-password" /></label>
+      </form>
       <div id="login-error" class="login-error-msg"></div>
       <button id="login-btn" class="name-submit-btn login-primary">⚔️ دخول المملكة</button>
       <div class="login-row">
