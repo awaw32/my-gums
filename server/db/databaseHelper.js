@@ -201,16 +201,37 @@ try {
   // هذا الموديول يفتح ./data الحقيقية، وبلا هذا الشرط كل تشغيلة npm test
   // كانت ستنشئ ملفات نسخ احتياطية فعلية على القرص كأثر جانبي غير مقصود.
   if (!process.env.VITEST && process.env.NODE_ENV !== "test") {
-    const runBackup = () => {
+    // نسخة واحدة كل ~23 ساعة على الأكثر: فحص عند الإقلاع ثم كل ساعة.
+    // كان كل إقلاع ينشئ نسخة جديدة فتتراكم النسخ مع تكرار إعادة تشغيل PM2،
+    // وكانت النسخة عند الإقلاع تفشل صامتةً لأن backupStatus يُعرَّف أسفل الملف.
+    const ensureBackup = () => {
+      try {
+        const newest = getBackupStatus().files[0];
+        if (newest && Date.now() - newest.at < BACKUP_MIN_INTERVAL_MS) {
+          if (!backupStatus.lastAt) {
+            // إعادة تشغيل: نعرض حالة أحدث نسخة موجودة بدل "pending"
+            try {
+              const v = verifyBackup(path.join(DATA_DIR, "backups", newest.name));
+              backupStatus.lastAt = newest.at;
+              backupStatus.lastOk = v.ok;
+              backupStatus.lastError = v.ok ? "" : `backup_check_failed: ${v.check}`;
+              backupStatus.lastPlayers = v.players;
+              backupStatus.lastSize = newest.size;
+            } catch (e) {
+              backupStatus.lastOk = false;
+              backupStatus.lastError = String(e?.message || e).slice(0, 200);
+            }
+          }
+          return;
+        }
+      } catch { /* نتجاوز فحص الملفات ونكمل بالنسخ */ }
       runBackupNow().catch((e) => {
         // أخطاء ما قبل try داخل runBackupNow (مثل sqlite_unavailable) كانت تُبتلع بصمت
         logger.warn({ err: e?.message || String(e) }, "SQLite backup failed before start");
       });
     };
-    // أول نسخة بعد اكتمال تحميل الموديول: backupStatus يُهيَّأ أسفله، والنداء المباشر
-    // هنا كان يرمي ReferenceError داخل async فيُبتلع بصمت ولا تُنشأ نسخة عند الإقلاع.
-    setImmediate(runBackup);
-    setInterval(runBackup, 24 * 60 * 60 * 1000);
+    setImmediate(ensureBackup);
+    setInterval(ensureBackup, 60 * 60 * 1000);
   }
 
   // ── حفظ البيانات المتسخة عند إيقاف السيرفر ──
@@ -288,6 +309,7 @@ function evictInactivePlayers(store, dirtyUsernames, now = Date.now(), maxAgeMs 
 //  الرسمية لـ better-sqlite3 (نسخ متسق حتى أثناء كتابة متزامنة، بلا قفل).
 // ═══════════════════════════════════════════════════════════════════
 const BACKUP_RETENTION_MS = 7 * 24 * 60 * 60 * 1000; // الاحتفاظ بأسبوع من النسخ
+const BACKUP_MIN_INTERVAL_MS = 23 * 60 * 60 * 1000; // لا نسخة جديدة إن كانت الأحدث أقل من 23 ساعة
 
 function pruneOldBackups(fs, path, backupDir, now = Date.now(), maxAgeMs = BACKUP_RETENTION_MS) {
   let removed = 0;

@@ -134,7 +134,7 @@ h+='<section><h2>🖥️ الخادم</h2><div class="cards">'+card(esc(s.build)
 var st=b.lastOk===true?'<span class="ok">✅ سليمة</span>':b.lastOk===false?'<span class="bad">❌ فشلت: '+esc(b.lastError)+'</span>':'—';
 h+='<section><h2>💾 النسخ الاحتياطية</h2><div>آخر نسخة: '+ago(b.lastAt)+' — '+st+(b.lastPlayers?' — '+b.lastPlayers+' لاعب':'')+'</div><table>'+(b.files||[]).slice(0,10).map(function(f){return '<tr><td>'+esc(f.name)+'</td><td>'+(f.size/1048576).toFixed(1)+' MB</td><td>'+ago(f.at)+'</td></tr>';}).join('')+'</table></section>';
 var ev=d.events||{};
-h+='<section><h2>📈 أحداث منذ آخر تشغيل</h2><table>'+Object.keys(ev).map(function(x){return '<tr><td>'+esc(x)+'</td><td>'+ev[x]+'</td></tr>';}).join('')+'</table></section>';
+h+='<section><h2>📈 أحداث اليوم (تحليل مجهول)</h2><table>'+Object.keys(ev).map(function(x){return '<tr><td>'+esc(x)+'</td><td>'+ev[x]+'</td></tr>';}).join('')+'</table></section>';
 h+='<section><h2>🐞 أخطاء أجهزة اللاعبين (24 ساعة)</h2>'+(d.clientErrors.length?'<table><tr><th>الخطأ</th><th>المرات</th><th>آخرها</th></tr>'+d.clientErrors.map(function(e){return '<tr><td>'+esc(e.message)+'</td><td>'+e.count+'</td><td>'+ago(e.lastAt)+'</td></tr>';}).join('')+'</table>':'<div class="ok">لا أخطاء 👍</div>')+'</section>';
 out.innerHTML=h;}
 function load(){msg.textContent='…';fetch('/api/admin/stats',{headers:auth()}).then(function(r){if(r.status===401){throw new Error('المفتاح غير صحيح');}if(!r.ok){throw new Error('تعذّر التحميل');}return r.json();}).then(function(d){msg.textContent='';render(d);}).catch(function(e){msg.textContent=e.message;});}

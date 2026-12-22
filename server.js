@@ -135,7 +135,8 @@ if (process.env.NODE_ENV !== "production" && Number(process.env.MAP_BOSS_SOON_MS
 
 // 📊 تحليلات مجهولة الهوية — لا اسم مستخدم ولا IP، فقط أحداث لمعرفة نقاط ترك اللعب
 const { createAnalytics } = require("./server/logic/analytics");
-const analytics = createAnalytics();
+const { getGlobalStateStore } = require("./server/db/globalState");
+const analytics = createAnalytics({ stateStore: getGlobalStateStore() });
 
 // 💀 عقوبة الموت خارج الواحة — سيرفر-موثوق بالكامل (لا economy.add على العميل)
 const { createDeathManager } = require("./server/logic/death-manager");
@@ -224,7 +225,6 @@ const achievementRewards = createAchievementRewards({
 });
 
 const { createRetentionHub } = require("./server/logic/retention/hub");
-const { getGlobalStateStore } = require("./server/db/globalState");
 const retentionHub = createRetentionHub({
   memStore, markDirty, worldClients, seasonPass: seasonPassManager, cosmeticsShop,
   stateStore: getGlobalStateStore(), getAlliance,
