@@ -33,7 +33,7 @@ import { drawFlashed } from "./sprite-flash.js";
  * ══════════════════════════════════════════════════════════════════
  */
 
-export const HERO_SHEETS = ["prince", "hooded", "horned", "lion", "ember"];
+export const HERO_SHEETS = ["prince", "hooded", "horned", "lion", "ember", "warden", "sorcerer", "duelist"];
 export const FRAMES = 16;
 export const CELL = 256;
 /** موضع القدمين داخل خلية البطل (نسبة من الأعلى) */
@@ -178,6 +178,9 @@ export const HERO_CHOICES = [
   { id: "horned", name: "ذو القرنين", sub: "المحطِّم الجبلي" },
   { id: "lion", name: "حارس الأسد", sub: "فارس دمشقي مدرّع" },
   { id: "ember", name: "البدوية الحمراء", sub: "رامية اللهب" },
+  { id: "warden", name: "حارسة الواحة", sub: "درع الواحة" },
+  { id: "sorcerer", name: "الساحر", sub: "سيد الرمل والرعد" },
+  { id: "duelist", name: "المبارز الأسود", sub: "ظل السيفين" },
 ];
 export const DEFAULT_HERO = "prince";
 /** بطل صالح أو الافتراضي (يحمي من قيم غريبة تصل من الشبكة) */
@@ -290,7 +293,7 @@ export function heroSheet(hero) { return load("hero-" + hero); }
 /** لوحة الحركة الإضافية للبطل (null حتى تُحمّل أو إن لم توجد) */
 export function moveSheet(hero) { return MOVE_SHEETS.has(hero) ? load("hero-" + hero + "-move") : null; }
 /** الأبطال الذين لهم لوحة حركة إضافية */
-export const MOVE_SHEETS = new Set(["prince", "hooded", "horned", "lion", "ember"]);
+export const MOVE_SHEETS = new Set(["prince", "hooded", "horned", "lion", "ember", "warden", "sorcerer", "duelist"]);
 export function weaponSheet() { return load("weapons"); }
 export function fxSheet() { return load("weapon-fx"); }
 

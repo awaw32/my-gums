@@ -138,3 +138,35 @@
 .wl-cost { display: inline-flex; align-items: center; gap: 2px; font-weight: 900; direction: ltr; }
 .wl-cost img { width: 16px; height: 16px; object-fit: contain; }
 .wl-cost.short { color: #b02a1a; }
+
+/* ====== 📱 توحيد صفحات السوق ومكتبة الأسلحة على الجوال ====== */
+@media (max-width: 600px) {
+  .market-overlay { align-items: flex-end; }
+  .market-panel {
+    width: 100% !important; max-width: 100% !important; max-height: 94vh !important;
+    border-radius: 20px 20px 0 0 !important; padding: 14px 10px 12px !important;
+  }
+  .market-tabs { gap: 2px; }
+  .market-tab { font-size: 0.72rem; padding: 7px 2px; }
+  .market-listings { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; }
+  .weapons-library {
+    max-width: 100% !important; width: 100% !important; max-height: 94vh !important;
+    border-radius: 20px 20px 0 0 !important; padding: 14px 10px 20px !important;
+  }
+  .shop-weapon-card { padding: 10px !important; }
+  .shop-weapon-card > div { flex-wrap: wrap; }
+}
+
+/* ====== 📱 توحيد طبقات rt-overlay (بريد/احتفالات/… ) على الجوال ====== */
+@media (max-width: 600px) {
+  .rt-overlay { align-items: flex-end; padding: 0; }
+  .rt-card { width: 100% !important; max-width: 100% !important; max-height: 92vh !important;
+    border-radius: 20px 20px 0 0 !important; }
+}
+
+/* ====== 📱 توحيد بطاقة نتيجة PvP على الجوال ====== */
+@media (max-width: 600px) {
+  .pvr-overlay { align-items: flex-end; padding: 0; }
+  .pvr-card { width: 100% !important; max-width: 100% !important; max-height: 92vh !important;
+    border-radius: 20px 20px 0 0 !important; }
+}

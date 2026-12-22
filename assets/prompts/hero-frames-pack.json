@@ -1,0 +1,306 @@
+{
+  "schema": 1,
+  "project": "Desert Kingdom / ملك الصحراء",
+  "description": "Hero sprite sheet frames (32 per hero: 16 base + 16 move)",
+  "style": "clean line art, flat colors, no shading gradients, transparent background",
+  "frame_size": "256x256",
+  "sheet_size": "4096x256",
+  "heroes": [
+    "warden"
+  ],
+  "counts": {
+    "heroes": 1,
+    "frames_per_hero": 32,
+    "total_frames": 32
+  },
+  "items": [
+    {
+      "hero": "warden",
+      "frame": 0,
+      "sheet": "base",
+      "pose": "idle-1",
+      "filename": "warden_frame_00.png",
+      "path": "_generated/hero-frames/warden_frame_00.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, standing idle, relaxed upright pose, weapon at side, slight weight shift to left leg, calm breathing, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 0 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 1,
+      "sheet": "base",
+      "pose": "idle-2",
+      "filename": "warden_frame_01.png",
+      "path": "_generated/hero-frames/warden_frame_01.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, standing idle, slight breathing motion, chest expanded, weapon at side, subtle body sway, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 1 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 2,
+      "sheet": "base",
+      "pose": "walk-1",
+      "filename": "warden_frame_02.png",
+      "path": "_generated/hero-frames/warden_frame_02.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, walking pose, left foot forward stepping, right arm swinging forward, weapon following motion, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 2 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 3,
+      "sheet": "base",
+      "pose": "walk-2",
+      "filename": "warden_frame_03.png",
+      "path": "_generated/hero-frames/warden_frame_03.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, walking pose, right foot forward stepping, left arm swinging forward, weapon following motion, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 3 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 4,
+      "sheet": "base",
+      "pose": "run-1",
+      "filename": "warden_frame_04.png",
+      "path": "_generated/hero-frames/warden_frame_04.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, running pose, dynamic forward lean, left leg extended back, right leg forward, arms pumping, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 4 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 5,
+      "sheet": "base",
+      "pose": "run-2",
+      "filename": "warden_frame_05.png",
+      "path": "_generated/hero-frames/warden_frame_05.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, running pose, dynamic forward lean, right leg extended back, left leg forward, arms pumping, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 5 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 6,
+      "sheet": "base",
+      "pose": "ready",
+      "filename": "warden_frame_06.png",
+      "path": "_generated/hero-frames/warden_frame_06.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, ready stance, weapon raised diagonally in front, knees bent, weight centered, alert eyes, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 6 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 7,
+      "sheet": "base",
+      "pose": "jump",
+      "filename": "warden_frame_07.png",
+      "path": "_generated/hero-frames/warden_frame_07.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, jumping pose, both legs bent upward, arms raised for balance, weapon trailing behind, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 7 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 8,
+      "sheet": "base",
+      "pose": "windup",
+      "filename": "warden_frame_08.png",
+      "path": "_generated/hero-frames/warden_frame_08.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, windup pose, weapon drawn back behind shoulder, body coiled, preparing to strike, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 8 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 9,
+      "sheet": "base",
+      "pose": "strike",
+      "filename": "warden_frame_09.png",
+      "path": "_generated/hero-frames/warden_frame_09.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, strike pose, weapon extended forward horizontally, body lunging forward, full arm extension, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 9 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 10,
+      "sheet": "base",
+      "pose": "follow",
+      "filename": "warden_frame_10.png",
+      "path": "_generated/hero-frames/warden_frame_10.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, follow-through pose, weapon sweeping downward past target, body rotating, momentum carrying, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 10 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 11,
+      "sheet": "base",
+      "pose": "guard",
+      "filename": "warden_frame_11.png",
+      "path": "_generated/hero-frames/warden_frame_11.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, guard pose, weapon raised vertically in front of face, knees bent, defensive stance, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 11 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 12,
+      "sheet": "base",
+      "pose": "hurt",
+      "filename": "warden_frame_12.png",
+      "path": "_generated/hero-frames/warden_frame_12.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, hurt pose, recoiling backward, weapon dropped low, body flinching, pained expression, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 12 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 13,
+      "sheet": "base",
+      "pose": "down",
+      "filename": "warden_frame_13.png",
+      "path": "_generated/hero-frames/warden_frame_13.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, downed pose, kneeling on one knee, weapon on ground, head bowed, exhausted, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 13 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 14,
+      "sheet": "base",
+      "pose": "throw",
+      "filename": "warden_frame_14.png",
+      "path": "_generated/hero-frames/warden_frame_14.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, throwing pose, weapon arm extended forward releasing projectile, body following through, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 14 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 15,
+      "sheet": "base",
+      "pose": "victory",
+      "filename": "warden_frame_15.png",
+      "path": "_generated/hero-frames/warden_frame_15.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, victory pose, weapon raised high overhead, triumphant stance, chest out, proud, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 15 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 16,
+      "sheet": "move",
+      "pose": "run-cycle-1",
+      "filename": "warden_frame_16_move.png",
+      "path": "_generated/hero-frames/warden_frame_16_move.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, running cycle frame 1, left foot touching ground, body mid-stride, arms in motion, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 16 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 17,
+      "sheet": "move",
+      "pose": "run-cycle-2",
+      "filename": "warden_frame_17_move.png",
+      "path": "_generated/hero-frames/warden_frame_17_move.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, running cycle frame 2, left foot planted, body lowering, arms swinging, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 17 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 18,
+      "sheet": "move",
+      "pose": "run-cycle-3",
+      "filename": "warden_frame_18_move.png",
+      "path": "_generated/hero-frames/warden_frame_18_move.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, running cycle frame 3, right foot lifting, body rising, arms crossing, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 18 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 19,
+      "sheet": "move",
+      "pose": "run-cycle-4",
+      "filename": "warden_frame_19_move.png",
+      "path": "_generated/hero-frames/warden_frame_19_move.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, running cycle frame 4, right foot airborne, body highest, arms extended, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 19 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 20,
+      "sheet": "move",
+      "pose": "walk-cycle-1",
+      "filename": "warden_frame_20_move.png",
+      "path": "_generated/hero-frames/warden_frame_20_move.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, walking cycle frame 1, left heel striking ground, arms natural swing, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 20 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 21,
+      "sheet": "move",
+      "pose": "walk-cycle-2",
+      "filename": "warden_frame_21_move.png",
+      "path": "_generated/hero-frames/warden_frame_21_move.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, walking cycle frame 2, left foot flat, body passing over, arms swinging, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 21 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 22,
+      "sheet": "move",
+      "pose": "walk-cycle-3",
+      "filename": "warden_frame_22_move.png",
+      "path": "_generated/hero-frames/warden_frame_22_move.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, walking cycle frame 3, right heel striking, arms natural swing, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 22 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 23,
+      "sheet": "move",
+      "pose": "walk-cycle-4",
+      "filename": "warden_frame_23_move.png",
+      "path": "_generated/hero-frames/warden_frame_23_move.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, walking cycle frame 4, right foot flat, body passing over, arms swinging, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 23 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 24,
+      "sheet": "move",
+      "pose": "brake",
+      "filename": "warden_frame_24_move.png",
+      "path": "_generated/hero-frames/warden_frame_24_move.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, braking pose, leaning back, heels digging in, arms out for balance, weapon trailing, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 24 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 25,
+      "sheet": "move",
+      "pose": "start",
+      "filename": "warden_frame_25_move.png",
+      "path": "_generated/hero-frames/warden_frame_25_move.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, starting pose, leaning forward, pushing off ground, first step, explosive motion, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 25 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 26,
+      "sheet": "move",
+      "pose": "windup-low",
+      "filename": "warden_frame_26_move.png",
+      "path": "_generated/hero-frames/warden_frame_26_move.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, low windup pose, weapon drawn back low, body crouching, preparing for heavy strike, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 26 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 27,
+      "sheet": "move",
+      "pose": "mid-swing",
+      "filename": "warden_frame_27_move.png",
+      "path": "_generated/hero-frames/warden_frame_27_move.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, mid-swing pose, weapon at peak arc, body rotating, maximum power position, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 27 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 28,
+      "sheet": "move",
+      "pose": "slam",
+      "filename": "warden_frame_28_move.png",
+      "path": "_generated/hero-frames/warden_frame_28_move.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, slam pose, weapon striking downward, body bent forward, impact moment, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 28 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 29,
+      "sheet": "move",
+      "pose": "recover",
+      "filename": "warden_frame_29_move.png",
+      "path": "_generated/hero-frames/warden_frame_29_move.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, recovery pose, rising from strike, weapon pulling back, regaining balance, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 29 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 30,
+      "sheet": "move",
+      "pose": "knockback",
+      "filename": "warden_frame_30_move.png",
+      "path": "_generated/hero-frames/warden_frame_30_move.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, knockback pose, body thrown backward, limbs flailing, weapon flying, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 30 of 16 in sprite sheet"
+    },
+    {
+      "hero": "warden",
+      "frame": 31,
+      "sheet": "move",
+      "pose": "fallen",
+      "filename": "warden_frame_31_move.png",
+      "path": "_generated/hero-frames/warden_frame_31_move.png",
+      "prompt": "2D game sprite, single character, side view facing right, A female desert guardian warrior, tall and athletic build, wearing light sand-colored scale armor over a cream linen tunic, a flowing white veil covering hair and lower face, gold-trimmed bracers and greaves, carrying a curved scimitar at her hip, determined amber eyes, intricate henna patterns on hands, fallen pose, lying on ground, weapon beside body, defeated position, wearing sand armor #ca9a55, cream veil #f5d7aa, gold trim #d6994b, teal accent #2a9d8f, deep brown #4b2c13, , full body visible, character centered in frame, transparent background, clean line art, flat colors, no shading gradients, no black outline, hard edges, desert fantasy theme, 256x256 pixels, no text, no letters, no logo, no watermark, no border, no frame, no UI, no background scenery, no shadows on ground frame 31 of 16 in sprite sheet"
+    }
+  ]
+}
