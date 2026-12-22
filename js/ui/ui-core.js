@@ -1063,6 +1063,10 @@ export class GameUI {
           <span>💾 حذف الحفظ</span>
           <button class="action-btn danger-btn" id="reset-game-btn">🗑️ حذف كل شيء</button>
         </div>
+        <div class="setting-row">
+          <span>🚪 تسجيل الخروج</span>
+          <button class="action-btn" id="logout-btn">🚪 خروج من الحساب</button>
+        </div>
       </div>
     `;
     // ربط الأحداث
@@ -1139,6 +1143,10 @@ export class GameUI {
     container.querySelector('#reset-game-btn')?.addEventListener('click', () => {
       this.showConfirmDialog({ icon: '🗑️', title: 'حذف الحفظ', desc: 'سيتم حذف جميع التقدم! هل أنت متأكد؟', onConfirm: () => { localStorage.clear(); location.reload(); } });
     });
+    container.querySelector('#logout-btn')?.addEventListener('click', () => {
+      if (typeof window.dkLogout === 'function') window.dkLogout();
+      else { localStorage.removeItem('player_token'); localStorage.removeItem('player_username'); location.reload(); }
+    });
     container.querySelector('#pwa-install-btn')?.addEventListener('click', async () => {
       const r = await promptInstall();
       if (r === 'accepted') this.notifier?.show?.('📲 تم تثبيت اللعبة على شاشتك الرئيسية');
@@ -1167,6 +1175,10 @@ export class GameUI {
     const openBtn = document.getElementById('market-open-btn');
     if (openBtn) {
       openBtn.addEventListener('click', () => this.openMarket());
+    }
+    // فتح المتجر (صفحة واحدة) تلقائيًا عند دخول شاشة السوق
+    if (this._tradeMarket) {
+      try { this.openMarket(); } catch { /* ignore */ }
     }
     // تحديث الإحصائيات
     if (this._tradeMarket) {
