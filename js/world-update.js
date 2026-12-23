@@ -6,6 +6,7 @@ import { updateCombatAudio } from "./combat/combat-audio.js";
 import { heroicTimeScale, updateHeroic } from "./combat/heroic-moments.js";
 import { updateLootFx, drawLootFly } from "./combat/loot-fx.js";
 import { updateAmbience, drawAmbienceWorld, drawAmbienceScreen } from "./world-ambience.js";
+import { updateScenery, drawSceneryGround, drawSceneryFx, drawSceneryScreen } from "./map-scenery.js";
 import { queueMonsterDamage, sendMonsterKilled, updateMapEvents } from "./map-events.js";
 import { tickTeamRevive, drawTeamRevive } from "./team-revive.js";
 
@@ -84,6 +85,7 @@ export function injectUpdateMethods(WorldMap) {
     updateHeroic(this, dt);
     updateLootFx(this, dt);
     updateAmbience(this, dt, cam);
+    updateScenery(this, dt); // 🌿 الشجيرات المتحركة والاختباء (js/map-scenery.js)
     this._updatePoisonEffects(dt);
     updateMapEvents(this, dt);
 
@@ -227,6 +229,7 @@ export function injectUpdateMethods(WorldMap) {
       ctx.fillRect(0, 0, this.W, this.H);
     }
 
+    drawSceneryGround(this, ctx); // 🏝️ بركة الواحة، ختم الحلبة، مخلوقات الأرض
     this.drawSandParticles(ctx);
     this.drawMapObstacles(ctx);
     // 🛡️ الواحة الآمنة تحت الكيانات وفوق الأرضية — كانت الدالة مكتوبة وغير مستدعاة
@@ -243,6 +246,7 @@ export function injectUpdateMethods(WorldMap) {
     // 🛡️ السور الأمامي وأبراجه ولافتة الواحة فوق الكائنات (منظور 2.5D)
     this.drawSafeZone(ctx, "front");
 
+    drawSceneryFx(this, ctx); // 🍃 أوراق تتطاير عند دخول شجيرة + فراشات
     this.drawPvPParticles(ctx);
     drawLootFly(this, ctx, dt);
     drawAmbienceWorld(this, ctx, cam);
@@ -256,6 +260,7 @@ export function injectUpdateMethods(WorldMap) {
     ctx.restore();
 
     drawAmbienceScreen(this, ctx, cam);
+    drawSceneryScreen(this, ctx); // 🌿 إطار الأوراق وشارة «مختبئ»
     this.drawArmyHUD(dt, ctx);
     this.drawDehydrationVignette(ctx);
     this.drawSandstormOverlay(ctx);

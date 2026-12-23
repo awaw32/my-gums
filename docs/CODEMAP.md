@@ -68,6 +68,8 @@
 | واجهة النمط داخل الخريطة | `js/ui/mode-hud.js` · `js/ui/mode-end-screen.js` | |
 | وحوش العالم المفتوح / الأنماط | `server/logic/monsterSync.js` · `server/logic/modeMonsters.js` · `js/monster-sync.js` | `mon_pos` |
 | أحداث الخريطة (زعيم، قافلة، صناديق) | `js/map-events.js` · `server/logic/mapBoss.js` · `server/logic/mapChests.js` · `server/logic/caravan-manager.js` | `map_chest` · `caravan` |
+| الاختباء في الشجيرات (تطابق عميل/خادم) | `js/map-cover.js` ↔ `server/logic/mapCover.js` · `server/network/worldHandler.js` | `MAP_COVERS` · `cover_state` · `cover_rustle` |
+| ديكور الأنماط 2.5D والحركة | `js/map-scenery.js` (يُستدعى من `js/world-update.js` و`js/world-entities.js`) | `SCENERY` · `addSceneryToSorter` |
 | صخور الخريطة (تطابق عميل/خادم) | `js/world.js` ↔ `server/logic/mapObstacles.js` | `MAP_OBSTACLES` |
 | مزامنة اللاعبين | `js/network-sync.js` · `js/net-interp.js` · `server/logic/playerSync.js` | `sendWSUpdate` · `wpos` |
 | PvP | `js/world-pvp-menu.js` · `js/world-pvp-combat.js` · `server/logic/combatResolver.js` · `server/logic/pvpOutcome.js` | `_pvpBlockReason` · `resolve_pvp` |

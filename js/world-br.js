@@ -1,3 +1,5 @@
+import { drawSandstormWall } from "./map-scenery.js";
+
 // ==================== Battle Royale Methods ====================
 // BR constants: map size 2000px, zone starts at 45% of map, min zone 100px,
 // shrink every 30s, extraction zone radius 70px, spawn margin 120px
@@ -352,6 +354,8 @@ export function injectBRMethods(WorldMap) {
     if (this.zone.radius <= 200) ctx.setLineDash([8, 4]);
     ctx.stroke();
     ctx.setLineDash([]);
+    // 🌪️ جدار عاصفة رملية متحرك على حافة الدائرة
+    drawSandstormWall(ctx, this.zone.x, this.zone.y, this.zone.radius);
     ctx.restore();
     // رسم نقطة الإخلاء (هليكوبتر)
     if (this.brExtractionZone) {

@@ -1,3 +1,4 @@
+import { drawLavaArt, drawTunnelArt } from "../map-scenery.js";
 import { calculateEnemyPower } from "../enemies.js";
 import { showModeEndScreen, RES_IMG } from "../ui/mode-end-screen.js";
 import { updateModeHud, showModeBanner, drawPointer, renderLootBar } from "../ui/mode-hud.js";
@@ -449,8 +450,8 @@ export class CaveMode {
     // 🪨 أرضية دهاليز صخرية مجسمة
     ctx.fillStyle = "#262330";
     ctx.fillRect(0, 0, w.W, w.H);
+    // 🪨 البلورات والصواعد والفطر صارت عناصر بعمقها (js/map-scenery.js)
     const painted = w._fillGround?.(ctx, "cave");
-    if (painted) w._drawGroundProps?.(ctx, "cave", ["crystal", "lava", "rocks"], 0.6);
 
     // بلاطات حجرية أرضية وتصدعات الكهف (فقط إن لم تُحمَّل الأرضية المرسومة)
     ctx.save();
@@ -483,15 +484,22 @@ export class CaveMode {
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
       ctx.fill();
 
-      // قلب الحمم
-      ctx.fillStyle = `rgba(255, 165, 0, ${0.3 + Math.sin(p.pulse * 1.5) * 0.2})`;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.radius * 0.4, 0, Math.PI * 2);
-      ctx.fill();
+      // قلب الحمم: فقاعات متحركة من رسومات صاحب المشروع، وإلا دائرة متوهجة
+      if (!drawLavaArt(ctx, p.x, p.y, p.radius)) {
+        ctx.fillStyle = `rgba(255, 165, 0, ${0.3 + Math.sin(p.pulse * 1.5) * 0.2})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // نقاط الأنفاق
     for (const link of this._tunnelLinks) {
+      // 🕳️ فتحة نفق مرسومة عند المدخل والمخرج
+      if (drawTunnelArt(ctx, link.entrance.x, link.entrance.y)) {
+        drawTunnelArt(ctx, link.exit.x, link.exit.y);
+        continue;
+      }
       ctx.fillStyle = "rgba(155, 89, 182, 0.4)";
       ctx.beginPath();
       ctx.arc(link.entrance.x, link.entrance.y, 25, 0, Math.PI * 2);
