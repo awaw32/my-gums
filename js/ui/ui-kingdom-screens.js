@@ -167,8 +167,10 @@ export function injectKingdomScreens(GameUI) {
     `;
     const body = div.querySelector('#s10-body');
     body.innerHTML = `
-      <div class="s10-section">أحدث المعروضات</div>
-      <div class="s10-market-grid" id="market-content"></div>
+      <div class="s10-empty" style="grid-column:1/-1">
+        <div class="s10-empty-icon">🏪</div>
+        <div>اضغط «دخول السوق» لشراء العناصر وبيعها وصرف العملات في صفحة واحدة</div>
+      </div>
     `;
     return div;
   };
@@ -176,7 +178,6 @@ export function injectKingdomScreens(GameUI) {
   const originalRenderMarket = GameUI.prototype.renderMarket;
   GameUI.prototype.renderMarket = function () {
     if (originalRenderMarket) originalRenderMarket.call(this);
-    this._renderMarketInlinePreview();
   };
 
   /** معاينة مدمجة: أول 6 معروضات ببطاقات عاجية + زر شراء مباشر */

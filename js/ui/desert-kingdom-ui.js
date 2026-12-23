@@ -133,6 +133,8 @@ function uniformArtH(plots) {
 
 /** يضبط لوحة الخريطة على مقاس المساحة المتاحة تماماً (بلا قصّ ولا فراغ) */
 function layoutLandsCanvas() {
+  // مؤقتات resize/orientation قد تعمل بعد إغلاق الصفحة أو بيئة الاختبار
+  if (typeof document === "undefined") return;
   const stage = document.getElementById("dk-lands-stage");
   const canvas = document.getElementById("dk-lands-canvas");
   if (!stage || !canvas) return;

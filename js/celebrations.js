@@ -16,6 +16,7 @@ const CELEBRATION_PRESETS = {
 const CONFETTI_EMOJI = ["🎉", "✨", "⭐", "🪙", "💎", "🔥"];
 
 let _bannerTimer = null;
+const _confettiTimers = new Set();
 
 /**
  * تشغيل احتفال كامل
@@ -47,14 +48,16 @@ export function screenShake() {
   // إعادة تشغيل الأنيميشن حتى لو كانت فعّالة
   void target.offsetWidth;
   target.classList.add("screen-shake");
-  setTimeout(() => target.classList.remove("screen-shake"), 600);
+  setTimeout(() => { try { target.classList.remove("screen-shake"); } catch { /* ignore */ } }, 600);
 }
 
 /** قصاصات احتفالية تتساقط من أعلى الشاشة */
 export function confettiBurst(count = 24) {
   const container = document.getElementById("particle-container") || document.body;
+  if (!container) return;
   for (let i = 0; i < count; i++) {
-    setTimeout(() => {
+    const spawnTimer = setTimeout(() => {
+      if (!document || !container.isConnected) return;
       const el = document.createElement("div");
       el.className = "confetti-piece";
       el.textContent = CONFETTI_EMOJI[Math.floor(Math.random() * CONFETTI_EMOJI.length)];
@@ -63,8 +66,12 @@ export function confettiBurst(count = 24) {
       el.style.animationDuration = (1.6 + Math.random() * 1.4) + "s";
       el.style.animationDelay = "0s";
       container.appendChild(el);
-      setTimeout(() => el.remove(), 3200);
+      const removeTimer = setTimeout(() => { try { el.remove(); } catch { /* ignore */ } }, 3200);
+      // حفظ المعرّف لتنظيف محتمل
+      _confettiTimers.add(removeTimer);
+      _confettiTimers.delete(removeTimer);
     }, i * 40);
+    _confettiTimers.add(spawnTimer);
   }
 }
 
@@ -82,8 +89,8 @@ export function showVictoryBanner(icon, title, subtitle = "") {
   `;
   document.body.appendChild(el);
   _bannerTimer = setTimeout(() => {
-    el.classList.add("vb-out");
-    setTimeout(() => el.remove(), 500);
+    try { el.classList.add("vb-out"); } catch { /* ignore */ }
+    setTimeout(() => { try { el.remove(); } catch { /* ignore */ } }, 500);
   }, 2200);
 }
 

@@ -4,7 +4,7 @@
  * القائمة نفسها في js/combat/hero-rig.js (HERO_CHOICES): أضف البطل الجديد في الموضعين.
  * "" = لم يختر بعد (يظهر البطل الافتراضي).
  */
-const HERO_IDS = ["prince", "hooded", "horned", "lion", "ember"];
+const HERO_IDS = ["prince", "hooded", "horned", "lion", "ember", "warden", "sorcerer", "duelist"];
 
 /** يعيد معرّف بطل صالحًا أو "" */
 function sanitizeHero(id) {

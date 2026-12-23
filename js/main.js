@@ -133,10 +133,12 @@ async function getOrPromptUsername() {
       <button type="button" id="lang-btn" class="login-lang" data-no-tr>${getLang() === "en" ? "🌐 العربية" : "🌐 English"}</button>
       <h1 class="sr-only">ملك الصحراء</h1>
       <p class="name-overlay-sub login-sub" id="login-subtitle">ادخل مملكتك وابدأ الغزو</p>
+      <form id="login-form" class="login-form" onsubmit="event.preventDefault();" autocomplete="on">
       <label class="login-field"><span class="login-field-ic" aria-hidden="true">👤</span>
         <input type="text" id="name-input" class="name-input" placeholder="اسم المستخدم" maxlength="20" dir="auto" autocomplete="username" autofocus /></label>
       <label class="login-field"><span class="login-field-ic" aria-hidden="true">🔒</span>
         <input type="password" id="password-input" class="name-input" placeholder="كلمة المرور (4 أحرف على الأقل)" maxlength="128" dir="auto" autocomplete="current-password" /></label>
+      </form>
       <div id="login-error" class="login-error-msg"></div>
       <button id="login-btn" class="name-submit-btn login-primary">⚔️ دخول المملكة</button>
       <div class="login-row">
@@ -2202,7 +2204,7 @@ async function init() {
     if (eventTimer > 300) {
       eventTimer = 0;
       if (events.getActiveEvents().length === 0) {
-        const available = events.getAll().filter(e => !e.active);
+        const available = events.getRandomPool();
         if (available.length > 0) {
           const pick = available[Math.floor(Math.random() * available.length)];
           events.startEvent(pick.id);
@@ -2271,7 +2273,9 @@ async function init() {
     const endurancePercent = researchTree ? researchTree.getEffects().endurancePercent : 0;
     if (world.leader && world.running) {
       const aliveUnits = world.armyUnits.filter(u => u.hp > 0).length;
-      const foodCost = Math.ceil(aliveUnits * 0.5 * (1 - Math.min(0.5, endurancePercent / 100)));
+      // 0.25 لكل وحدة (كان 0.5): 8 وحدات = 8 طعام/دقيقة بدل 16، حتى لا ينفد رصيد
+      // الطعام الترحيبي في ~12 دقيقة ويفقد الجيش صحته قبل أن يبني اللاعب مصدر طعام
+      const foodCost = Math.ceil(aliveUnits * 0.25 * (1 - Math.min(0.5, endurancePercent / 100)));
       if (economy.food >= foodCost) {
         economy.addRaw("food", -foodCost);
       } else {

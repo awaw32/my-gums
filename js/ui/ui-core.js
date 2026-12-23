@@ -1063,6 +1063,10 @@ export class GameUI {
           <span>💾 حذف الحفظ</span>
           <button class="action-btn danger-btn" id="reset-game-btn">🗑️ حذف كل شيء</button>
         </div>
+        <div class="setting-row">
+          <span>🚪 تسجيل الخروج</span>
+          <button class="action-btn" id="logout-btn">🚪 خروج من الحساب</button>
+        </div>
       </div>
     `;
     // ربط الأحداث
@@ -1139,6 +1143,10 @@ export class GameUI {
     container.querySelector('#reset-game-btn')?.addEventListener('click', () => {
       this.showConfirmDialog({ icon: '🗑️', title: 'حذف الحفظ', desc: 'سيتم حذف جميع التقدم! هل أنت متأكد؟', onConfirm: () => { localStorage.clear(); location.reload(); } });
     });
+    container.querySelector('#logout-btn')?.addEventListener('click', () => {
+      if (typeof window.dkLogout === 'function') window.dkLogout();
+      else { localStorage.removeItem('player_token'); localStorage.removeItem('player_username'); location.reload(); }
+    });
     container.querySelector('#pwa-install-btn')?.addEventListener('click', async () => {
       const r = await promptInstall();
       if (r === 'accepted') this.notifier?.show?.('📲 تم تثبيت اللعبة على شاشتك الرئيسية');
@@ -1167,6 +1175,10 @@ export class GameUI {
     const openBtn = document.getElementById('market-open-btn');
     if (openBtn) {
       openBtn.addEventListener('click', () => this.openMarket());
+    }
+    // فتح المتجر (صفحة واحدة) تلقائيًا عند دخول شاشة السوق
+    if (this._tradeMarket) {
+      try { this.openMarket(); } catch { /* ignore */ }
     }
     // تحديث الإحصائيات
     if (this._tradeMarket) {
@@ -1875,7 +1887,26 @@ export class GameUI {
       : '';
     // 🏆 مسابقة الأسبوع (من الخادم) أعلى الصفحة، ثم مضاعفات الحدث المحلية
     const we = window._weeklyEventUI;
-    list.innerHTML = (we ? `<div id="we-mini-box">${we.cardHtml()}</div>` : "") + activeHtml + nextHtml;
+    const raidDevHtml = (typeof window.showBuildRaid === "function")
+      ? `<div class="event-card event-active" style="border:1px dashed #c9a227">
+          <div class="event-icon">🎮</div>
+          <div class="event-info">
+            <div class="event-title">غارة البناء <span class="event-live">● تطوير</span></div>
+            <div class="event-desc">3 مسارات · رماة · براميل ×2 — قابلة للعب بلا حدود</div>
+          </div>
+          <button type="button" class="action-btn" data-raid-dev style="margin-right:auto">▶️ لعب</button>
+        </div>`
+      : "";
+    list.innerHTML = (we ? `<div id="we-mini-box">${we.cardHtml()}</div>` : "") + raidDevHtml + activeHtml + nextHtml;
+    if (raidDevHtml) {
+      const self = this;
+      list.querySelector("[data-raid-dev]")?.addEventListener("click", () => {
+        window.showBuildRaid({
+          onWin: () => { try { self.showNotification("🎉 فوز في غارة البناء!"); } catch { /* ignore */ } },
+          onLose: () => { try { self.showNotification("❌ خسارة في غارة البناء"); } catch { /* ignore */ } },
+        });
+      });
+    }
     if (we && !list._weBound) {
       list._weBound = true;
       list.addEventListener("click", (e) => { if (e.target.closest("[data-we-open]")) window._weeklyEventUI?.open(); });

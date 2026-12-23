@@ -201,11 +201,37 @@ try {
   // هذا الموديول يفتح ./data الحقيقية، وبلا هذا الشرط كل تشغيلة npm test
   // كانت ستنشئ ملفات نسخ احتياطية فعلية على القرص كأثر جانبي غير مقصود.
   if (!process.env.VITEST && process.env.NODE_ENV !== "test") {
-    const runBackup = () => {
-      runBackupNow().catch(() => { /* مسجّل في runBackupNow */ });
+    // نسخة واحدة كل ~23 ساعة على الأكثر: فحص عند الإقلاع ثم كل ساعة.
+    // كان كل إقلاع ينشئ نسخة جديدة فتتراكم النسخ مع تكرار إعادة تشغيل PM2،
+    // وكانت النسخة عند الإقلاع تفشل صامتةً لأن backupStatus يُعرَّف أسفل الملف.
+    const ensureBackup = () => {
+      try {
+        const newest = getBackupStatus().files[0];
+        if (newest && Date.now() - newest.at < BACKUP_MIN_INTERVAL_MS) {
+          if (!backupStatus.lastAt) {
+            // إعادة تشغيل: نعرض حالة أحدث نسخة موجودة بدل "pending"
+            try {
+              const v = verifyBackup(path.join(DATA_DIR, "backups", newest.name));
+              backupStatus.lastAt = newest.at;
+              backupStatus.lastOk = v.ok;
+              backupStatus.lastError = v.ok ? "" : `backup_check_failed: ${v.check}`;
+              backupStatus.lastPlayers = v.players;
+              backupStatus.lastSize = newest.size;
+            } catch (e) {
+              backupStatus.lastOk = false;
+              backupStatus.lastError = String(e?.message || e).slice(0, 200);
+            }
+          }
+          return;
+        }
+      } catch { /* نتجاوز فحص الملفات ونكمل بالنسخ */ }
+      runBackupNow().catch((e) => {
+        // أخطاء ما قبل try داخل runBackupNow (مثل sqlite_unavailable) كانت تُبتلع بصمت
+        logger.warn({ err: e?.message || String(e) }, "SQLite backup failed before start");
+      });
     };
-    runBackup();
-    setInterval(runBackup, 24 * 60 * 60 * 1000);
+    setImmediate(ensureBackup);
+    setInterval(ensureBackup, 60 * 60 * 1000);
   }
 
   // ── حفظ البيانات المتسخة عند إيقاف السيرفر ──
@@ -283,6 +309,7 @@ function evictInactivePlayers(store, dirtyUsernames, now = Date.now(), maxAgeMs 
 //  الرسمية لـ better-sqlite3 (نسخ متسق حتى أثناء كتابة متزامنة، بلا قفل).
 // ═══════════════════════════════════════════════════════════════════
 const BACKUP_RETENTION_MS = 7 * 24 * 60 * 60 * 1000; // الاحتفاظ بأسبوع من النسخ
+const BACKUP_MIN_INTERVAL_MS = 23 * 60 * 60 * 1000; // لا نسخة جديدة إن كانت الأحدث أقل من 23 ساعة
 
 function pruneOldBackups(fs, path, backupDir, now = Date.now(), maxAgeMs = BACKUP_RETENTION_MS) {
   let removed = 0;
@@ -332,7 +359,7 @@ function verifyBackup(backupPath) {
 }
 
 // 📋 حالة آخر نسخة (تعرضها صفحة /admin/stats وحقل backup في /health)
-const backupStatus = { lastAt: 0, lastOk: null, lastError: "", lastPlayers: 0, lastSize: 0 };
+const backupStatus = { lastAt: 0, lastOk: null, lastError: "", lastPlayers: 0, lastSize: 0, offsiteLastAt: 0, offsiteLastOk: null, offsiteLastError: "" };
 let _onBackupFailed = null;
 
 /** نسخة الآن + تحقق من سلامتها. يرمي عند الفشل بعد تسجيله */
@@ -348,6 +375,22 @@ async function runBackupNow() {
     backupStatus.lastPlayers = v.players;
     try { backupStatus.lastSize = fs.statSync(backupPath).size; } catch { backupStatus.lastSize = 0; }
     logger.info({ backupPath, removedOld: removed, players: v.players }, "SQLite backup completed");
+    // ☁️ نسخة خارج الخادم (اختيارية): فشلها لا يُلغي نجاح النسخة المحلية
+    try {
+      const offsite = require("../logic/offsiteBackup");
+      if (offsite.isConfigured()) {
+        backupStatus.offsiteLastAt = Date.now();
+        const up = await offsite.uploadBackup(backupPath);
+        backupStatus.offsiteLastOk = true;
+        backupStatus.offsiteLastError = "";
+        logger.info({ bucket: up.bucket, key: up.key, size: up.size }, "Offsite backup uploaded");
+      }
+    } catch (e) {
+      backupStatus.offsiteLastAt = Date.now();
+      backupStatus.offsiteLastOk = false;
+      backupStatus.offsiteLastError = String(e?.message || e).slice(0, 200);
+      logger.warn({ err: backupStatus.offsiteLastError }, "Offsite backup failed");
+    }
     return { backupPath: path.basename(backupPath), players: v.players, size: backupStatus.lastSize };
   } catch (e) {
     backupStatus.lastOk = false;

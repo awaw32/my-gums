@@ -153,8 +153,8 @@ describe('⚔️ القتال بين اللاعبين', () => {
 
   it('الربح لا يتجاوز ما خسره الخاسر فعلاً (خصم مفلس = لا ربح)', () => {
     const { handle, memStore } = makeEnv({
-      rich: { username: 'rich', army_power: 900000, cash: 1000 },
-      broke: { username: 'broke', army_power: 5000, cash: 0 },
+      rich: { username: 'rich', level: 10, army_power: 900000, cash: 1000 },
+      broke: { username: 'broke', level: 10, army_power: 5000, cash: 0 },
     });
     const a = join(handle, 'rich', 500, 500);
     join(handle, 'broke', 520, 500);
@@ -169,8 +169,8 @@ describe('⚔️ القتال بين اللاعبين', () => {
 
   it('الطرفان يتلقيان نتيجة كاملة (قتلى وضرر وغنائم)، والذهب ينتقل من الخاسر للفائز', () => {
     const { handle, memStore } = makeEnv({
-      strong: { username: 'strong', army_power: 900000, cash: 100, gold: 100 },
-      weak: { username: 'weak', army_power: 5000, cash: 20000, gold: 5000 },
+      strong: { username: 'strong', level: 10, army_power: 900000, cash: 100, gold: 100 },
+      weak: { username: 'weak', level: 10, army_power: 5000, cash: 20000, gold: 5000 },
     });
     const a = join(handle, 'strong', 500, 500);
     const d = join(handle, 'weak', 520, 500);

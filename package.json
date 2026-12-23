@@ -30,7 +30,6 @@
     "@sentry/node": "^10.65.0",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^12.11.1",
-    "compression": "^1.8.1",
     "dotenv": "^17.4.2",
     "ioredis": "^5.11.1",
     "jsonwebtoken": "^9.0.3",

@@ -17,6 +17,8 @@ const { inviteStatus, createTeamInvites } = require("../logic/teamInvite");
 const friendGifts = require("../logic/friendGifts");
 const { sanitizeHero, applyHeroChoice } = require("../logic/heroChoice");
 const PARTY_JOIN_MAX = 6; // حد الشات الصوتي المباشر
+// 🛡️ لاعبون تحت هذا المستوى لا يمكن مهاجمتهم في PvP (حماية خادم للاعب الجديد)
+const PVP_NEWBIE_PROTECT_LEVEL = 5;
 
 /** مجموعة المعركة الملكية: أعضاء نفس الحفلة. من لا حفلة له (null) ينتمي للساحة
  *  العامة المشتركة، وهذا مقصود (انظر tests/matchmaking.test.js). */
@@ -38,6 +40,14 @@ function playerColor(username) {
 const WORLD_MODES = new Set(["campaign", "battle_royale", "cave", "horde", "extraction", "story"]);
 function normalizeMode(mode, fallback = "campaign") {
   return typeof mode === "string" && WORLD_MODES.has(mode) ? mode : (fallback || "campaign");
+}
+
+/** رقم صحيح محدود لحقول العرض (الصحة والقتلى) القادمة من العميل — لا تُقبل قيم شاذة. */
+function displayInt(value, fallback, min, max) {
+  if (value === undefined || value === null) return fallback;
+  const n = Math.floor(Number(value));
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
 }
 
 // 🏕️ نقطة الإحياء بعد الهزيمة: مركز الواحة (js/world-wipe-hud.js → W/2, H/2)
@@ -645,11 +655,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             existing.mode = normalizeMode(msg.mode, existing.mode);
           }
           // 🛡️ قوة الجيش/المستوى تبقى كما كانت وقت الانقطاع (من الخادم) — لا تُقرأ من رسالة العميل
-          existing.hp = msg.hp ?? existing.hp;
-          existing.maxHp = msg.maxHp ?? existing.maxHp;
-          existing.armyAlive = msg.armyAlive ?? existing.armyAlive;
-          existing.kills = msg.kills ?? existing.kills;
-          existing.coinsEarned = msg.coinsEarned ?? existing.coinsEarned;
+          existing.maxHp = displayInt(msg.maxHp, existing.maxHp ?? 120, 1, 10_000_000);
+          existing.hp = displayInt(msg.hp, existing.hp ?? existing.maxHp, 0, existing.maxHp);
+          existing.armyAlive = displayInt(msg.armyAlive, existing.armyAlive ?? 8, 0, 1000);
+          existing.kills = displayInt(msg.kills, existing.kills || 0, 0, 1e9);
+          existing.coinsEarned = displayInt(msg.coinsEarned, existing.coinsEarned || 0, 0, 1e15);
           ws.send(JSON.stringify(monsterSync.fullRosterMessage(worldMonsters)));
           ws.send(JSON.stringify({ type: "world_drops", list: worldDrops }));
           broadcastWorld();
@@ -658,8 +668,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         }
 
         const color = playerColor(username);
-        const initHP = msg.hp ?? 120;
-        const initMaxHP = msg.maxHp ?? 120;
+        const initMaxHP = displayInt(msg.maxHp, 120, 1, 10_000_000);
+        const initHP = displayInt(msg.hp, initMaxHP, 0, initMaxHP);
         const { clampPosition } = require("../validation/movement");
         const initPos = clampPosition(msg.x_position || 1200, msg.y_position || 1200);
         // 🛡️ كل إحصائيات القوة القتالية (الأسلحة، قوة الجيش، المستويات) تُقرأ من
@@ -679,10 +689,10 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           mode: normalizeMode(msg.mode),
           _lastMoveTs: Date.now(),
           army_power: persisted?.army_power || 5000,
-          kills: msg.kills || 0,
-          coinsEarned: msg.coinsEarned || 0,
+          kills: displayInt(msg.kills, 0, 0, 1e9),
+          coinsEarned: displayInt(msg.coinsEarned, 0, 0, 1e15),
           unitLevel: persisted?.unitLevel || 1,
-          armyAlive: msg.armyAlive ?? 8,
+          armyAlive: displayInt(msg.armyAlive, 8, 0, 1000),
           hp: initHP,
           maxHp: initMaxHP,
           level: persisted?.level || 1,
@@ -903,22 +913,16 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           }
           // ❤️ صحة القائد للعرض فقط (شريط الصحة عند الآخرين): لا يستعملها الخادم في
           // أي حسم. كانت تُقرأ عند الدخول فقط فيبقى شريطه عند الآخرين ثابتًا طوال الجلسة.
-          if (msg.maxHp !== undefined) {
-            const mh = Math.floor(Number(msg.maxHp));
-            if (Number.isFinite(mh) && mh > 0) c.maxHp = Math.min(mh, 10_000_000);
-          }
+          if (msg.maxHp !== undefined) c.maxHp = displayInt(msg.maxHp, c.maxHp || 120, 1, 10_000_000);
           if (msg.hp !== undefined) {
-            const hp = Math.floor(Number(msg.hp));
-            if (Number.isFinite(hp)) {
-              const nextHp = Math.max(0, Math.min(hp, c.maxHp || hp));
-              // 🌿 من تلقى ضررًا ينكشف من شجيرته (ولا يختبئ وسط القتال)
-              if (Number.isFinite(c.hp) && nextHp < c.hp) mapCover.reveal(c, now);
-              c.hp = nextHp;
-            }
+            const nextHp = displayInt(msg.hp, c.hp, 0, c.maxHp || 120);
+            // 🌿 من تلقى ضررًا ينكشف من شجيرته (ولا يختبئ وسط القتال)
+            if (Number.isFinite(c.hp) && nextHp < c.hp) mapCover.reveal(c, now);
+            c.hp = nextHp;
           }
-          c.kills = msg.kills ?? c.kills;
-          c.coinsEarned = msg.coinsEarned ?? c.coinsEarned;
-          c.armyAlive = msg.armyAlive ?? c.armyAlive;
+          c.kills = displayInt(msg.kills, c.kills || 0, 0, 1e9);
+          c.coinsEarned = displayInt(msg.coinsEarned, c.coinsEarned || 0, 0, 1e15);
+          c.armyAlive = displayInt(msg.armyAlive, c.armyAlive ?? 8, 0, 1000);
           // 🛡️ لا نثق بـ level/army_power/allianceId من رسالة update — تبقى كما
           // حُدّدت عند join (من memStore الموثوق) لمنع تضخيم القوة القتالية أو
           // انتحال عضوية قبيلة حياً أثناء الجلسة. عضوية القبيلة تتغيّر فقط عبر
@@ -1127,6 +1131,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         }
         if (tc.protectedUntil && now < tc.protectedUntil) {
           if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "🛡️ الخصم محمي بعد هزيمته — لا يمكن مهاجمته الآن" }));
+          return;
+        }
+        // 🛡️ حماية اللاعب الجديد من PvP (كان درع الدقيقتين في العميل فقط فيتجاوزه أي عميل معدّل).
+        // الخسارة = 3% من قوة الخاسر نقدًا، أي رصيد المبتدئ الترحيبي كله تقريبًا،
+        // ولاعب قوي يستطيع مطاردة المبتدئين خارج الواحة. المستوى يُقرأ من الحفظ الموثوق.
+        const defPvPLevel = Number(memStore.get(tc.username)?.level ?? tc.level) || 1;
+        if (defPvPLevel < PVP_NEWBIE_PROTECT_LEVEL) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: `🛡️ لاعب جديد — الحماية من الهجوم مفعّلة حتى المستوى ${PVP_NEWBIE_PROTECT_LEVEL}` }));
           return;
         }
         const lastPvP = Math.max(_pvpCooldowns.get(username) || 0, _pvpCooldownByUser.get(username) || 0);
@@ -2244,24 +2256,6 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (requestId) saveIdempotentResult(username, `wu:${requestId}`, replyObj);
           const reply = JSON.stringify(replyObj);
           if (c.ws.readyState === 1) c.ws.send(reply);
-        }
-      } else if (msg.type === "equip_weapon" && username) {
-        const c = worldClients.get(username);
-        if (c) {
-          const wid = typeof msg.weaponId === "string" ? msg.weaponId : "";
-          const pData = memStore.get(username);
-          const hasWeapon = wid && (pData?.weapons || []).some(w => w.id === wid);
-          c.equippedWeapon = hasWeapon ? wid : "";
-          if (hasWeapon) {
-            const wDef = (pData?.weapons || []).find(w => w.id === wid);
-            c.weaponStarLevel = wDef?.starLevel || Math.max(1, wDef?.level || 1);
-            c.weaponGemLevel = wDef?.gemLevel || 1;
-          }
-          if (pData) {
-            pData.equippedWeapon = c.equippedWeapon;
-            memStore.set(username, pData);
-            markDirty(username);
-          }
         }
       } else if (msg.type === "upgrade_building" && username) {
         const c = worldClients.get(username);

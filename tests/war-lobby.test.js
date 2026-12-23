@@ -111,7 +111,7 @@ describe("🧍 اختيار البطل والصفحة الواحدة للحرب"
     expect(root.querySelector('[data-act="wl-details"]')).toBe(null); // لا صفحة قديمة
     root.querySelector('[data-act="wl-heroes"]').click();
     const cards = root.querySelectorAll('[data-act="wl-hero"]');
-    expect(cards.length).toBe(5);
+    expect(cards.length).toBe(8);
     root.querySelector('[data-act="wl-hero"][data-hero="ember"]').click();
     expect(w.sent.at(-1)).toEqual({ type: "set_hero", heroId: "ember" });
     const seat = root.querySelector(".wl-seats .lb-seat.me canvas.lb-hero");
