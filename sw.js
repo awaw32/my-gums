@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v29';
+const CACHE_VERSION = 'v30';
 const CACHE_NAME = `desert-kingdom-${CACHE_VERSION}`;
 
 const STATIC_ASSETS = [
@@ -7,7 +7,6 @@ const STATIC_ASSETS = [
   '/sw.js',
   '/config/images.js',
   '/config/storage-guard.js',
-  '/js/build-raid.js',
   '/manifest.json',
   '/assets/images/icons/icon-192.png',
   '/assets/images/icons/icon-512.png',
