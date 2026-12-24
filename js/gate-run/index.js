@@ -3,22 +3,16 @@
  * القواعد في sim.js والرسم في scene.js (يُحمَّل مع Three.js عند أول فتح فقط).
  *
  * تُلعب قبل فتح مبنى جديد (ui-gameplay.js → doFight) ومن صفحة الأحداث كتحدٍّ متدرّج.
- * لا تعطي موارد: الخادم وحده يخصم تكلفة البناء ويوافق عليه.
+ * لا تعطي موارد بنفسها: الخادم يخصم تكلفة البناء ويمنح جوائز المراحل (progress.js).
  */
 import { currentPerf } from "../perf-mode.js";
-import { GATE_Z, MAX_LEVEL, ROWS, createSim } from "./sim.js";
+import { claimStage, gateRunState, rewardText, startStage } from "./progress.js";
+import { GATE_Z, ROWS, createSim } from "./sim.js";
 
-const BEST_KEY = "dk_gate_run_best";
 const TUTORIAL_KEY = "dk_gate_run_seen";
 const STEP = 1 / 60;
 
 let openEl = null;
-
-/** أعلى مرحلة تدريب مفتوحة (1..25) */
-export function getTrainingLevel() {
-  const n = Number(localStorage.getItem(BEST_KEY)) || 0;
-  return Math.max(1, Math.min(MAX_LEVEL, n + 1));
-}
 
 /** مدافع البداية من قوة جيشك مقابل قوة الحارس: كل ضعف يعطي مدفعًا (حتى 4) */
 export function startCannonsFor(playerPower, enemyPower) {
@@ -45,6 +39,9 @@ export function cannonsText(n, sign = "") {
  * @param {number} [o.startCannons]
  * @param {string} o.winLabel زر الفوز
  * @param {Function} o.onWin بعد ضغط زر الفوز
+ * @param {string} [o.prize] نص الجائزة في بطاقة الفوز
+ * @param {Function} [o.onRound] بداية كل محاولة
+ * @param {Function} [o.onVictory] (النجوم، تغيير نص الجائزة) لحظة الفوز
  * @param {Function} [o.onCancel] خروج بلا نتيجة (ليس خسارة)
  * @param {Function} [o.onUnavailable] الجهاز لا يدعم الرسم ثلاثي الأبعاد
  */
@@ -164,6 +161,7 @@ export async function openGateRun(o) {
     $(".gr-help").hidden = started;
     $(".gr-result").hidden = true;
     $(".gr-top").classList.remove("gr-off");
+    o.onRound?.();
     if (window.__gateRunDebug) window.__gateRunDebug({ sim, view, setTarget: (x) => { target = x; } });
   }
 
@@ -244,7 +242,8 @@ export async function openGateRun(o) {
         ${won ? `<div class="gr-stars" aria-label="${stars} من 3">${[1, 2, 3].map((i) => `<i class="${i <= stars ? "on" : ""}">★</i>`).join("")}</div>` : ""}
         ${o.image ? `<img src="${esc(o.image)}" alt="">` : ""}
         <h3>${won ? "سقط الزعيم!" : "وصل الحشد إلى البوابة"}</h3>
-        <p>${won ? esc(o.winText || "الطريق مفتوح") : "اجمع +1 أولًا، ثم اكسر البراميل ليكبر رقم ×. الحشد أضعف قليلًا في المحاولة القادمة."}</p>
+        <p>${won ? esc(o.winText ?? "الطريق مفتوح") : "اجمع +1 أولًا، ثم اكسر البراميل ليكبر رقم ×. الحشد أضعف قليلًا في المحاولة القادمة."}</p>
+        ${won && o.prize ? `<div class="gr-prize">${esc(o.prize)}</div>` : ""}
         <button type="button" class="gr-main">${won ? esc(o.winLabel) : "حاول مجددًا"}</button>
         ${won ? "" : '<button type="button" class="gr-second">خروج</button>'}
       </div>`;
@@ -254,7 +253,11 @@ export async function openGateRun(o) {
       newRound();
     });
     box.querySelector(".gr-second")?.addEventListener("click", cancel);
-    if (won) o.onVictory?.(stars);
+    if (won) o.onVictory?.(stars, (text, bad) => {
+      const p = box.querySelector(".gr-prize");
+      if (p) { p.textContent = text; p.classList.toggle("gr-bad", !!bad); }
+      if (bad) box.querySelector(".gr-main").textContent = "أعد المرحلة";
+    });
   }
 
   try {
@@ -270,21 +273,33 @@ export async function openGateRun(o) {
   raf = requestAnimationFrame(frame);
 }
 
-/** تحدي صفحة الأحداث: 25 مرحلة متتالية تُحفظ على الجهاز */
-export function openTraining({ notify, onProgress } = {}) {
-  const level = getTrainingLevel();
+const CLAIM_FAIL = {
+  offline: "لا اتصال بالخادم، فلم تُحفظ المرحلة. أعدها بعد عودة الاتصال",
+  not_started: "انقطع الاتصال أثناء الجولة، فلم تُحفظ المرحلة. أعدها لتأخذ جائزتها",
+};
+
+/** تحدي صفحة الأحداث: 25 مرحلة، لكل مرحلة جائزة واحدة يمنحها الخادم */
+export function openTraining({ notify } = {}) {
+  const { next: level, best, stages, reward } = gateRunState();
+  const last = level >= stages;
+  let claim = null;
   return openGateRun({
     level,
     theme: Math.floor((level - 1) / 5),
     title: `المرحلة ${level}`,
     startCannons: 1,
-    winLabel: level < MAX_LEVEL ? "المرحلة التالية" : "العب مجددًا",
-    winText: level < MAX_LEVEL ? `فُتحت المرحلة ${level + 1}` : "أكملت كل المراحل",
-    onVictory: () => {
-      localStorage.setItem(BEST_KEY, String(Math.max(Number(localStorage.getItem(BEST_KEY)) || 0, level)));
-      onProgress?.();
+    winLabel: last ? "العب مجددًا" : "المرحلة التالية",
+    winText: best >= stages ? "أكملت كل المراحل" : "",
+    prize: rewardText(reward),
+    onRound: () => startStage(level),
+    onVictory: (_stars, setPrize) => {
+      claim = claimStage(level).then((r) => {
+        if (!r.ok) setPrize(CLAIM_FAIL[r.reason] || CLAIM_FAIL.not_started, true);
+        return r;
+      });
     },
-    onWin: () => openTraining({ notify, onProgress }),
+    // ينتظر رد الخادم كي تُفتح المرحلة الصحيحة
+    onWin: () => claim.then(() => openTraining({ notify })),
     onUnavailable: () => notify?.("جهازك لا يدعم الرسم ثلاثي الأبعاد لهذه اللعبة"),
   });
 }

@@ -56,6 +56,9 @@
 .gr-event-info { flex: 1; min-width: 0; }
 .gr-event-title { display: block; font-weight: 900; font-size: 1.02rem; }
 .gr-event-desc { display: block; font-size: 0.76rem; line-height: 1.6; color: #ffe4b5; }
+.gr-event-prize { display: block; font-size: 0.76rem; line-height: 1.7; font-weight: 800; color: #ffd86b; }
+.gr-prize { margin: 0 0 14px; padding: 9px 12px; border-radius: 12px; background: #ffe2a0; font-weight: 800; font-size: 0.95rem; line-height: 1.7; }
+.gr-prize.gr-bad { background: #ffd3c4; color: #8c2510; font-size: 0.85rem; }
 .gr-event-go { flex: none; background: #ffc63a; color: #4a2511; font-weight: 900; font-size: 0.85rem; padding: 9px 12px; border-radius: 12px; }
 
 @media (prefers-reduced-motion: reduce) { .gr-hand, .gr-warn { animation: none; } }

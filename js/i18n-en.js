@@ -3841,5 +3841,10 @@ export default {
   "جهازك لا يدعم الرسم ثلاثي الأبعاد لهذه اللعبة": "Your device can't run this 3D game",
   "ضاعف جيشك واكسر الحشد قبل أن يصل إليك": "Multiply your army and break the horde before it reaches you",
   "ابدأ البناء": "Start building",
+  "أعد المرحلة": "Replay stage",
+  "فلم تُحفظ المرحلة": "so the stage was not saved",
+  "أعدها بعد عودة الاتصال": "Replay it once you are back online",
+  "انقطع الاتصال أثناء الجولة": "Connection dropped during the round",
+  "أعدها لتأخذ جائزتها": "Replay it to get its reward",
   "الأرض جاهزة لبناء": "The land is ready for",
 };
