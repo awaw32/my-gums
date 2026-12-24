@@ -5,6 +5,9 @@ import { escapeHtml } from "../dom-utils.js";
 import { MODE_GUIDES, EXTRACTION_UPGRADES } from "../mode-progress.js";
 import { showResourceSources, showPowerSources } from "./resource-sources.js";
 import { VILLAGE_FAIL_TEXT } from "../village-sync.js";
+import { STORY_VILLAGES } from "../story.js";
+import { openGateRun, startCannonsFor } from "../gate-run/index.js";
+import { levelForBuilding } from "../gate-run/sim.js";
 
 export function injectGameplayMethods(GameUI) {
 
@@ -1864,18 +1867,24 @@ GameUI.prototype.doFight = function(b, card) {
     return;
   }
   const enemyPower = b.currentMonsterPower;
-  // 🎮 غارة البناء (mini-game): تُلعب قبل خصم تكلفة البناء، حتى لا يُخصم المورد إن ألغى اللاعب
-  if (!b._raidWon && !b._serverBuildOk && typeof window.showBuildRaid === "function") {
-    window.showBuildRaid({
-      onWin: () => { b._raidWon = true; this.doFight(b, card); },
-      onLose: () => {
-        showBattleScene({ enemyName: b.monsterName, enemyPower, playerPower, won: false,
-          title: "قوّ جيشك ثم عد", onDone: () => { this.renderPromotion(); this.updateTopBar(); this._renderLandsBuildings(); } });
-      },
+  // 🚪 طريق البوابات (js/gate-run): تُلعب قبل خصم التكلفة. الخروج منها ليس خسارة،
+  // والفوز يبقى محفوظًا للمبنى حتى يوافق الخادم فلا تُعاد الجولة إن انقطع الاتصال.
+  if (playerPower >= enemyPower && b.state === "locked" && !b._raidWon) {
+    const slot = (this.village?.buildings || []).indexOf(b);
+    const theme = Math.max(0, STORY_VILLAGES.findIndex((v) => v.id === b.villageId));
+    openGateRun({
+      level: levelForBuilding(theme, slot),
+      theme,
+      title: b.name,
+      image: b.img?.built || "",
+      startCannons: startCannonsFor(playerPower, enemyPower),
+      winLabel: "ابدأ البناء",
+      winText: `هزمت ${b.monsterName}. الأرض جاهزة لبناء ${b.name}`,
+      onWin: () => { b._raidWon = "played"; this.doFight(b, card); },
+      onUnavailable: () => { b._raidWon = "skipped"; this.doFight(b, card); },
     });
     return;
   }
-  if (b._raidWon) b._raidWon = false;
   // 🏗️ فوز على الحارس: الخادم يخصم تكلفة البناء، ثم يبدأ البناء هنا
   if (playerPower >= enemyPower && b.state === "locked" && !b._serverBuildOk) {
     if (b._buildPending) return;
@@ -1895,7 +1904,9 @@ GameUI.prototype.doFight = function(b, card) {
     return;
   }
   b._serverBuildOk = false;
+  const playedRun = b._raidWon === "played";
   const won = b.fight(playerPower, this.economy);
+  if (won) b._raidWon = false;
   const refresh = () => {
     this.renderPromotion();
     this.updateTopBar();
@@ -1912,6 +1923,13 @@ GameUI.prototype.doFight = function(b, card) {
   }
   window._audio?.playSound?.('pvp_win');
   refresh();
+  if (playedRun) {
+    // لعب المعركة بنفسه قبل لحظة: لا نعرض مشهد القتال القديم فوقها
+    this.showNotification(`🏗️ بدأ بناء ${b.name} (${b.constructDuration} ث) · ⭐ +50 خبرة`);
+    this.economy.addXp(50);
+    refresh();
+    return;
+  }
   showBattleScene({
     enemyName: b.monsterName, enemyPower, playerPower, won: true,
     title: `هزمت ${b.monsterName}`,

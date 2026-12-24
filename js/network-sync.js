@@ -1,4 +1,5 @@
 import { onCoverState, onCoverRustle } from "./map-scenery.js";
+import { onGateRunMessage } from "./gate-run/progress.js";
 import { onTeamDownAck, onAllyDowned, onAllyUp, onTeamRevived, onReviveOk } from "./team-revive.js";
 import { celebrate } from "./celebrations.js";
 import { pushSnap, createClock, remoteToLocal, touchClock } from "./net-interp.js";
@@ -775,6 +776,11 @@ export class NetworkSync {
       case "weekly_event_ready":
       case "weekly_event_claim_response":
         if (typeof window !== "undefined") window._weeklyEventUI?.onMessage(msg);
+        break;
+      // 🚪 مراحل طريق البوابات (js/gate-run/progress.js)
+      case "gate_run_state":
+      case "gate_run_claim_response":
+        onGateRunMessage(msg);
         break;
       // 🌱 حدث الأسبوع الأول (js/ui/newbie-ui.js)
       case "newbie_state":
