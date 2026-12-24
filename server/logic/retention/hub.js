@@ -19,6 +19,7 @@ const { createTribeWar } = require("./tribeWar");
 const { createCollections } = require("./collections");
 const { createDailyQuests } = require("./dailyQuests");
 const { createNewbieEvent } = require("./newbieEvent");
+const { createGateRun } = require("./gateRun");
 const { createWeeklyEvent } = require("./weeklyEvent");
 const { COSMETIC_ITEMS } = require("../cosmetics-shop");
 
@@ -30,6 +31,7 @@ const TYPES = new Set([
   "wardrobe_get", "wardrobe_equip", "wardrobe_unequip",
   "daily_quests_get", "daily_quests_claim",
   "newbie_get", "newbie_claim",
+  "gate_run_get", "gate_run_start", "gate_run_claim",
   "weekly_event_get", "weekly_event_claim",
   "retention_summary",
 ]);
@@ -44,6 +46,7 @@ function createRetentionHub(deps) {
   const collections = createCollections({ memStore, markDirty });
   const dailyQuests = createDailyQuests({ memStore, markDirty });
   const newbie = createNewbieEvent({ memStore, markDirty });
+  const gateRun = createGateRun({ memStore, markDirty });
   let mailboxRef = deps.mailbox || null;
   const weeklyEvent = createWeeklyEvent({ memStore, markDirty, stateStore, getMailbox: () => mailboxRef });
 
@@ -231,6 +234,17 @@ function createRetentionHub(deps) {
         send({ type: "newbie_claim_response", ...r, state: newbie.getState(username) });
         break;
       }
+      case "gate_run_get":
+        send({ type: "gate_run_state", state: gateRun.getState(username) });
+        break;
+      case "gate_run_start":
+        gateRun.start(username, msg.level);
+        break;
+      case "gate_run_claim": {
+        const r = gateRun.claim(username, msg.level);
+        send({ type: "gate_run_claim_response", ...r, state: gateRun.getState(username) });
+        break;
+      }
       case "weekly_event_get":
         send({ type: "weekly_event_state", ...weeklyEvent.getState(username) });
         break;
@@ -278,7 +292,7 @@ function createRetentionHub(deps) {
 
   function setMailbox(m) { mailboxRef = m; }
 
-  return { handles, handle, onEvent, onJoin, start, summary, worldBoss, tribeWar, collections, dailyQuests, newbie, weeklyEvent, setMailbox };
+  return { handles, handle, onEvent, onJoin, start, summary, worldBoss, tribeWar, collections, dailyQuests, newbie, gateRun, weeklyEvent, setMailbox };
 }
 
 module.exports = { createRetentionHub, RETENTION_TYPES: TYPES };

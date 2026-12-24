@@ -8,6 +8,7 @@
 
 1. اقرأ `AGENTS.md` (التشغيل، النشر، الملفات الممنوع لمسها: `js/pathfinding.js` و`js/world-interaction.js` و`js/engine.js`).
 2. شغّل محليًا: `PORT=3311 NODE_ENV=development node server.js` ثم افتح `http://localhost:3311` وادخل كضيف.
+   لعبة «طريق البوابات» تحتاج نسخة مبنية (Three.js من npm): `npm run build` ثم أضف `BUILD_DIR=./dist` للأمر نفسه؛ بدونها يظهر مشهد القتال القديم.
 3. الخادم هو المرجع في كل ما يمسّ الاقتصاد والقتال: `server/network/worldHandler.js` (رسائل WebSocket)
    و`server/logic/*` (الحسابات). العميل يعرض ويرسل طلبات فقط.
 4. الأونلاين: العميل يرسل موقعه ووضعه (`mode`) كل 50ms عبر `js/network-sync.js`، والخادم يتحقق من السرعة
@@ -31,6 +32,7 @@
 |---|---|---|
 | ضبط أرقام الأحداث بلعب حقيقي | صحة الزعيم العالمي (600 ألف لكل لاعب نشط)، وسقف نقاط الموسم اليومي (700)، وحد حكم القرية (50 نقطة) تقديرية، ومثلها أحداث الخريطة الجديدة: صحة زعيم الخريطة وضربته وجائزته (`server/logic/mapBoss.js`)، وصحة القافلة وسرعة قطاع الطرق وجائزة المرافقة (`server/logic/caravan-manager.js`)، وسقف دلو الضرر `DPS_HEADROOM` (`server/logic/monsterCombat.js`)، وفرص وسقوف مواد البناء من الوحوش (`server/logic/monsterMaterials.js`)؛ تُراجع بعد أسبوعين من البيانات الحقيقية. وحوش ألبوم «العرش» تظهر على الخريطة فقط حين يرتفع متوسط مستوى اللاعبين | `server/logic/season-pass.js` · `server/logic/retention/*` |
 | أبطال جدد للوبي والخريطة | حارسة الواحة (`warden`) والساحر (`sorcerer`) والمبارز الأسود (`duelist`) مخفيون: لوحاتهم الحالية فيها أرقام وإطارات مطبوعة وسلاح مرسوم في اليد. حين يرسل صاحب المشروع لوحات نظيفة (النصوص في `art/hero-new-2026-12-24` بملفات المشروع) تُستبدل ملفات `hero-<id>.webp` و`hero-<id>-move.webp`، ويُعاد المعرّف إلى `HERO_CHOICES` وإلى `HERO_IDS` في `server/logic/heroChoice.js`، ثم تُضبط القبضة بأداة `?rigtuner=1` | `js/combat/hero-rig.js` · `js/ui/war-lobby.js` |
+| توازن «طريق البوابات» | صلابة الحشد وأرقام البوابات لكل مبنى (`levelConfig`) ضُبطت بلاعب آلي لا بلاعبين حقيقيين | `js/gate-run/sim.js` |
 
 ## 3. أولوية منخفضة
 

@@ -1,0 +1,65 @@
+/* 🚪 طريق البوابات (js/gate-run) */
+.gate-run { position: fixed; inset: 0; z-index: 9700; background: #e9bd74; direction: rtl; overflow: hidden; user-select: none; -webkit-user-select: none; font-family: inherit; }
+.gr-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.gr-input { z-index: 1; cursor: grab; }
+.gate-run [hidden] { display: none !important; }
+
+.gr-top { position: absolute; z-index: 3; top: calc(var(--safe-t, 0px) + 10px); right: 12px; left: 12px; display: flex; align-items: center; gap: 10px; pointer-events: none; transition: opacity 0.2s; }
+.gr-top.gr-off { opacity: 0; }
+.gr-exit { pointer-events: auto; width: 44px; height: 44px; flex: none; border-radius: 14px; border: 2px solid #ffdf8f; background: #5a2f14; color: #fff3d6; font-size: 1.05rem; font-weight: 900; cursor: pointer; }
+.gr-top.gr-off .gr-exit { pointer-events: none; }
+.gr-goal { flex: 1; min-width: 0; background: rgba(66, 31, 12, 0.82); border-radius: 14px; padding: 6px 12px 8px; }
+.gr-goal-name { color: #ffe9b8; font-weight: 800; font-size: 0.86rem; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gr-bar { position: relative; height: 16px; border-radius: 8px; background: #2b1208; overflow: hidden; }
+.gr-bar i { position: absolute; inset-block: 0; right: 0; width: 100%; background: linear-gradient(#ff6a4f, #cf2318); border-radius: 8px; transition: width 0.15s linear; }
+.gr-bar span { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 0.72rem; font-weight: 900; line-height: 1; direction: ltr; text-shadow: 0 1px 2px #000; }
+.gr-goal-img { width: 58px; height: 58px; flex: none; object-fit: contain; filter: drop-shadow(0 3px 3px rgba(60, 25, 5, 0.5)); }
+
+.gr-warn { position: absolute; z-index: 2; top: calc(var(--safe-t, 0px) + 84px); left: 50%; transform: translateX(-50%); white-space: nowrap; background: #c4231a; color: #fff; font-weight: 900; font-size: 0.9rem; padding: 6px 16px; border-radius: 999px; animation: gr-pulse 0.5s ease-in-out infinite alternate; pointer-events: none; }
+@keyframes gr-pulse { to { background: #ff5b3d; } }
+.gr-toast { position: absolute; z-index: 2; left: 0; right: 0; bottom: 13%; text-align: center; font-weight: 900; font-size: 1.7rem; color: #fff; -webkit-text-stroke: 6px #14304f; paint-order: stroke fill; opacity: 0; transform: translateY(12px) scale(0.85); transition: opacity 0.15s, transform 0.15s; pointer-events: none; }
+.gr-toast.gr-show { opacity: 1; transform: none; }
+.gr-toast.gr-t-mult { -webkit-text-stroke-color: #4c0f80; color: #ffe27a; }
+
+.gr-loading { position: absolute; z-index: 4; inset: 0; display: grid; place-items: center; font-weight: 800; color: #5a2f14; background: #ffdf9f; }
+
+.gr-help { position: absolute; z-index: 2; right: 0; left: 0; bottom: calc(var(--safe-b, 0px) + 14px); padding: 0 14px; pointer-events: none; text-align: center; }
+/* بين البوابة والمدفع: لا تغطي أيًّا منهما */
+.gr-help-lanes { position: absolute; left: 14px; right: 14px; bottom: calc(100% + 118px); direction: ltr; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.gr-help-lanes > div { background: rgba(66, 31, 12, 0.86); border-radius: 14px; padding: 8px 6px 9px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.gr-help-lanes span { direction: rtl; color: #fff3d6; font-size: 0.74rem; font-weight: 700; line-height: 1.45; }
+.gr-c-plus, .gr-c-mult, .gr-c-barrel { direction: ltr; display: inline-grid; place-items: center; min-width: 52px; height: 28px; padding: 0 8px; border-radius: 6px; color: #fff; font-weight: 900; font-size: 1.05rem; line-height: 1; }
+.gr-c-plus { background: #0b84c4; }
+.gr-c-mult { background: #8b22e0; }
+.gr-c-barrel { background: #8d4f1c; }
+.gr-hand { width: 34px; height: 34px; margin: 0 auto 4px; border-radius: 50%; background: rgba(255, 255, 255, 0.9); border: 4px solid #5a2f14; animation: gr-swipe 1.5s ease-in-out infinite alternate; }
+@keyframes gr-swipe { from { transform: translateX(-90px); } to { transform: translateX(90px); } }
+.gr-help-tip { color: #fff; font-weight: 900; font-size: 1.1rem; -webkit-text-stroke: 5px #5a2f14; paint-order: stroke fill; }
+
+.gr-result { position: absolute; z-index: 5; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(43, 18, 8, 0.55); animation: confirm-fadein 0.25s ease; }
+.gr-card { width: min(340px, 100%); background: #fff4d9; border: 3px solid #d99a2b; border-radius: 22px; padding: 20px 18px 18px; text-align: center; color: #4a2511; }
+.gr-card img { width: 170px; max-height: 150px; object-fit: contain; }
+.gr-lost img { filter: grayscale(0.8) opacity(0.75); }
+.gr-card h3 { margin: 6px 0 4px; font-size: 1.35rem; font-weight: 900; color: #4a2511; }
+.gr-card p { margin: 0 0 14px; font-size: 0.9rem; line-height: 1.7; color: #6d4526; }
+.gr-card button { width: 100%; min-height: 48px; border: 0; border-radius: 14px; font: inherit; font-weight: 900; font-size: 1.05rem; cursor: pointer; }
+.gr-main { background: #1c8a4a; color: #fff; }
+.gr-lost .gr-main { background: #b8481a; }
+.gr-card .gr-second { background: none; color: #6d4526; margin-top: 4px; font-size: 0.95rem; }
+.gr-stars { direction: ltr; font-size: 2.3rem; line-height: 1; }
+.gr-stars i { font-style: normal; color: #dcc9a0; }
+.gr-stars i.on { color: #f5a300; }
+
+.gr-event { width: 100%; display: flex; align-items: center; gap: 12px; text-align: right; font: inherit; cursor: pointer; border: 2px solid #d99a2b; border-radius: 18px; padding: 12px; margin-bottom: 10px; background: linear-gradient(100deg, #6b3514, #a9592c); color: #fff3d6; }
+.gr-event-gates { flex: none; display: grid; gap: 3px; }
+.gr-event-gates b { height: 20px; font-size: 0.82rem; }
+.gr-event-info { flex: 1; min-width: 0; }
+.gr-event-title { display: block; font-weight: 900; font-size: 1.02rem; }
+.gr-event-desc { display: block; font-size: 0.76rem; line-height: 1.6; color: #ffe4b5; }
+.gr-event-prize { display: block; font-size: 0.76rem; line-height: 1.7; font-weight: 800; color: #ffd86b; }
+.gr-prize { margin: 0 0 14px; padding: 9px 12px; border-radius: 12px; background: #ffe2a0; font-weight: 800; font-size: 0.95rem; line-height: 1.7; }
+.gr-prize.gr-bad { background: #ffd3c4; color: #8c2510; font-size: 0.85rem; }
+.gr-event-go { flex: none; background: #ffc63a; color: #4a2511; font-weight: 900; font-size: 0.85rem; padding: 9px 12px; border-radius: 12px; }
+
+@media (prefers-reduced-motion: reduce) { .gr-hand, .gr-warn { animation: none; } }
+body:has(.gate-run) .notification-container { display: none !important; }

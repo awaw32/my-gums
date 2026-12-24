@@ -84,6 +84,7 @@
 | الموارد والدخل | `js/economy.js` | |
 | القوة الموحّدة UPS | `js/power-score.js` (المصدر الوحيد) | |
 | مباني القرية | `js/village.js` · `js/village-sync.js` · `server/logic/villageServer.js` · `js/village-costs.js` | |
+| طريق البوابات (قبل فتح مبنى + صفحة الأحداث) | `js/gate-run/sim.js` (القواعد والتوازن) · `js/gate-run/scene.js` و`js/gate-run/models.js` (رسم Three.js) · `js/gate-run/index.js` (الشاشة) · `js/gate-run/progress.js` ↔ `server/logic/retention/gateRun.js` (جوائز المراحل) · `css/style-22-gate-run.css` | `doFight` · `levelConfig` |
 | مباني المملكة | `js/kingdom-buildings.js` ↔ `server/db/buildings.js` (تطابق مختبَر) | |
 | الواحات | `js/oasis-manager.js` | |
 | الاستثمار (النقد) | `js/investments.js` · `js/ui/ui-invest.js` · `server/logic/investmentServer.js` | |
