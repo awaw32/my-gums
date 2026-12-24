@@ -178,9 +178,8 @@ export const HERO_CHOICES = [
   { id: "horned", name: "ذو القرنين", sub: "المحطِّم الجبلي" },
   { id: "lion", name: "حارس الأسد", sub: "فارس دمشقي مدرّع" },
   { id: "ember", name: "البدوية الحمراء", sub: "رامية اللهب" },
-  { id: "warden", name: "حارسة الواحة", sub: "درع الواحة" },
-  { id: "sorcerer", name: "الساحر", sub: "سيد الرمل والرعد" },
-  { id: "duelist", name: "المبارز الأسود", sub: "ظل السيفين" },
+  // warden و sorcerer و duelist مخفيون: لوحاتهم فيها أرقام وإطارات مطبوعة وسلاح مرسوم.
+  // يعودون هنا وفي server/logic/heroChoice.js حين تصل لوحات نظيفة (docs/ROADMAP.md)
 ];
 export const DEFAULT_HERO = "prince";
 /** بطل صالح أو الافتراضي (يحمي من قيم غريبة تصل من الشبكة) */

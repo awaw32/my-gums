@@ -152,8 +152,8 @@ function modeStepHtml(world, connected, st) {
       ${art ? `<img src="${art}" alt="" loading="lazy" decoding="async">` : ""}<span class="lb-ml">${m.icon} ${m.label}</span>${on ? `<span class="lb-mok">✓ المختار</span>` : ""}</button>`;
   }).join("");
   const note = isLeader ? "👑 أنت القائد: اختر النمط ثم ابدأ"
-    : `👑 القائد ${esc(shortName(st.leader, 14))} (صانع الغرفة) يختار النمط${st.mode ? "" : "… بانتظاره"}`;
-  return `<div class="lb-modes">${cards}</div><div class="so-sub lb-mnote" data-no-tr>${note}</div>`;
+    : `👑 القائد <span data-no-tr>${esc(shortName(st.leader, 14))}</span> (صانع الغرفة) يختار النمط${st.mode ? "" : "… بانتظاره"}`;
+  return `<div class="lb-modes">${cards}</div><div class="so-sub lb-mnote">${note}</div>`;
 }
 
 /** شريط الجاهزية والبدء تحت المنصة مباشرة */
@@ -168,7 +168,7 @@ function goBarHtml(world, connected, st) {
   const hint = counting ? "⏳ المعركة تبدأ…"
     : members.length < 2 ? "ادعُ صديقًا واحدًا على الأقل"
     : !st.mode ? (isLeader ? "اختر النمط بالأسفل" : "بانتظار القائد ليختار النمط")
-    : waiting.length ? `بانتظار: ${waiting.map((n) => (n === me ? "أنت" : shortName(n))).map(esc).join("، ")}`
+    : waiting.length ? `بانتظار: ${waiting.map((n) => (n === me ? "أنت" : `<span data-no-tr>${esc(shortName(n))}</span>`)).join("، ")}`
     : isLeader ? "الكل جاهز! اضغط ابدأ" : "الكل جاهز: بانتظار القائد ليبدأ";
   const start = isLeader
     ? `<button type="button" class="so-btn so-btn-gold lb-start" data-act="start" data-mode="${st.mode}" ${canStart ? "" : "disabled"}>⚔️ ابدأ المعركة</button>`
@@ -177,7 +177,7 @@ function goBarHtml(world, connected, st) {
       <button type="button" class="lb-ready-btn${mineReady ? " on" : ""}" data-act="lb-ready" aria-pressed="${mineReady}" ${connected && !counting ? "" : "disabled"}>${mineReady ? "✓ أنا جاهز" : "✋ جاهز"}</button>
       ${start}
     </div>
-    <div class="so-sub lb-hint" data-no-tr>${hint}</div>`;
+    <div class="so-sub lb-hint">${hint}</div>`;
 }
 
 /**

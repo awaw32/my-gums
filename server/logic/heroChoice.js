@@ -2,9 +2,11 @@
 /**
  * 🧍 شخصية البطل التي يختارها اللاعب في لوبي الحرب (مستقلة عن السلاح).
  * القائمة نفسها في js/combat/hero-rig.js (HERO_CHOICES): أضف البطل الجديد في الموضعين.
+ * حارسة الواحة والساحر والمبارز الأسود مخفيون حتى تصل لوحات نظيفة (docs/ROADMAP.md): من اختار
+ * أحدهم يظهر بالبطل الافتراضي، ويبقى اختياره محفوظًا فيعود حين يُعاد معرّفه هنا.
  * "" = لم يختر بعد (يظهر البطل الافتراضي).
  */
-const HERO_IDS = ["prince", "hooded", "horned", "lion", "ember", "warden", "sorcerer", "duelist"];
+const HERO_IDS = ["prince", "hooded", "horned", "lion", "ember"];
 
 /** يعيد معرّف بطل صالحًا أو "" */
 function sanitizeHero(id) {

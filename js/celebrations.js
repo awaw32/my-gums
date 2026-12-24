@@ -16,7 +16,6 @@ const CELEBRATION_PRESETS = {
 const CONFETTI_EMOJI = ["🎉", "✨", "⭐", "🪙", "💎", "🔥"];
 
 let _bannerTimer = null;
-const _confettiTimers = new Set();
 
 /**
  * تشغيل احتفال كامل
@@ -56,7 +55,7 @@ export function confettiBurst(count = 24) {
   const container = document.getElementById("particle-container") || document.body;
   if (!container) return;
   for (let i = 0; i < count; i++) {
-    const spawnTimer = setTimeout(() => {
+    setTimeout(() => {
       if (!document || !container.isConnected) return;
       const el = document.createElement("div");
       el.className = "confetti-piece";
@@ -66,12 +65,8 @@ export function confettiBurst(count = 24) {
       el.style.animationDuration = (1.6 + Math.random() * 1.4) + "s";
       el.style.animationDelay = "0s";
       container.appendChild(el);
-      const removeTimer = setTimeout(() => { try { el.remove(); } catch { /* ignore */ } }, 3200);
-      // حفظ المعرّف لتنظيف محتمل
-      _confettiTimers.add(removeTimer);
-      _confettiTimers.delete(removeTimer);
+      setTimeout(() => { try { el.remove(); } catch { /* ignore */ } }, 3200);
     }, i * 40);
-    _confettiTimers.add(spawnTimer);
   }
 }
 

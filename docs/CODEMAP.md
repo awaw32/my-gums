@@ -32,6 +32,7 @@
 | اختيار البطل (شخصية مستقلة عن السلاح) | `js/combat/hero-rig.js` · `server/logic/heroChoice.js` · `js/world-party.js` | `HERO_CHOICES` · `HERO_IDS` · `set_hero` |
 | مكتبة الأسلحة (تجهيز/شراء/ترقية) | `js/ui/ui-promotion.js` | `_openWeaponsLibrary` |
 | الترقية والمعرفة | `js/ui/ui-promotion.js` · `js/ui/research-tree-ui.js` | `renderPromotion` |
+| خطوات اللاعب الجديد (درّب، اقتل، جهّز) | `js/first-steps.js` · `js/ui/lands-guide.js` (`withFirstStep`) · `js/main.js` | `guideCard` · `_onGoto` |
 | السوق والمقايضة | `js/ui/ui-kingdom-screens.js` · `js/ui/ui-market.js` · `js/trade-market.js` · `server/logic/market-manager.js` | `renderMarket` |
 | الحقيبة | `js/ui/ui-kingdom-screens.js` · `js/inventory.js` | `renderInventory` |
 | الترتيب | `js/ui/ranking-ui.js` | `renderRanking` |

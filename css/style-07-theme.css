@@ -975,13 +975,8 @@ button {
    شاشات القوائم (التحالف • الحرب • الترتيب • الترقية …)
    ══════════════════════════════════════════════════════════════════ */
 
-/* «خطواتك الأولى» تظهر في مكانها الصحيح فقط:
-   مهام القرية/التدريب على شاشات القوائم، ومهام القتال داخل الماب. */
-body:has(#gameCanvas.hidden) #first-steps-banner[data-scope="world"] {
-  display: none !important;
-}
-
-body:has(#gameCanvas:not(.hidden)) #first-steps-banner:not([data-scope="world"]) {
+/* بانر «خطواتك الأولى» داخل الماب فقط؛ خارجه بطاقة في صف «ماذا تبقّى لك» */
+body:has(#gameCanvas.hidden) #first-steps-banner {
   display: none !important;
 }
 
@@ -1194,9 +1189,9 @@ body:has(#gameCanvas:not(.hidden)) #first-steps-banner:not([data-scope="world"])
   z-index: 92 !important;
 }
 
-/* شريط المهمة داخل الماب: شريط صغير على اليمين لا يغطي أي صندوق معلومات */
+/* شريط المهمة داخل الماب: على اليمين تحت زر «المتصلون» ولوحة حدث الخريطة */
 body:has(#gameCanvas:not(.hidden)) .first-steps-banner {
-  top: calc(var(--safe-t) + 102px) !important;
+  top: calc(var(--safe-t) + 148px) !important;
   bottom: auto !important;
   right: 10px !important;
   left: auto !important;
@@ -1204,18 +1199,6 @@ body:has(#gameCanvas:not(.hidden)) .first-steps-banner {
   width: max-content !important;
   max-width: min(62vw, 232px) !important;
   z-index: 91 !important;
-}
-
-/* على شاشات القوائم: أسفل الشاشة فوق شريط التنقل */
-body:has(#gameCanvas.hidden) .first-steps-banner {
-  top: auto !important;
-  bottom: calc(var(--bottom-h) + var(--safe-b) + 12px) !important;
-  right: 50% !important;
-  left: auto !important;
-  transform: translateX(50%) !important;
-  width: max-content !important;
-  max-width: min(92vw, 340px) !important;
-  z-index: 950 !important;
 }
 
 /* الإشعارات: فوق شريط الشات وأزرار التنقل + إشعار واحد في المرة.

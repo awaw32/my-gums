@@ -2,6 +2,9 @@ import { computePath } from "./pathfinding.js";
 import { drawPathLine } from "./combat/combat-effects.js";
 import { showPvPMenu, hidePvPMenu } from "./ui/context-menu.js";
 
+/** مطابق لـ PVP_NEWBIE_PROTECT_LEVEL في server/network/worldHandler.js */
+export const PVP_NEWBIE_LEVEL = 5;
+
 export function injectPvPMenuMethods(WorldMap) {
   /**
    * 🛡️ بوابة PvP الموحّدة — نقطة واحدة تحكم كل مسارات بدء القتال
@@ -22,6 +25,11 @@ export function injectPvPMenuMethods(WorldMap) {
     }
     if (target && typeof this.isInSafeZone === "function" && this.isInSafeZone(target.x, target.y)) {
       return "🛡️ الخصم داخل المنطقة الآمنة — لا يمكن مهاجمته";
+    }
+    // 🛡️ حماية المبتدئ في الاتجاهين (العالم المفتوح): نفس قاعدة الخادم PVP_NEWBIE_PROTECT_LEVEL
+    if (target && this.mode !== "battle_royale" && !this._activeMode) {
+      if ((Number(this.economy?.level) || 1) < PVP_NEWBIE_LEVEL) return `🛡️ حماية المبتدئ: تستطيع مهاجمة اللاعبين من المستوى ${PVP_NEWBIE_LEVEL}`;
+      if (Number(target.level) > 0 && target.level < PVP_NEWBIE_LEVEL) return `🛡️ لاعب جديد — الحماية من الهجوم مفعّلة حتى المستوى ${PVP_NEWBIE_LEVEL}`;
     }
     return "";
   };

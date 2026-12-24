@@ -20,7 +20,8 @@ function createTestEnv() {
   const combatSystem = { initWorldMonsters: () => {} };
   // 🛡️ القوة الحقيقية المخزَّنة سيرفرياً للمهاجم — مختلفة عمداً عن أي رقم قد يدّعيه العميل
   const getDefaultPlayer = (username) => ({ username, army_power: 5000 });
-  memStore.set('attacker1', { username: 'attacker1', army_power: 7777 });
+  memStore.set('attacker1', { username: 'attacker1', level: 10, army_power: 7777 });
+  memStore.set('victim1', { username: 'victim1', level: 10, army_power: 5000 });
   const markDirty = () => {};
   const noopCost = () => ({ cash: 0, gold: 0, hammers: 0 });
   const noopStats = () => ({ maxTroops: 8, hpBonus: 0 });

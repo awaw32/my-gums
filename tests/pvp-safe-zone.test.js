@@ -124,6 +124,7 @@ describe('🛡️ resolve_pvp — حراس المنطقة الآمنة والت�
   it('يحمي اللاعب الجديد (مستواه أقل من 5) من الهجوم', () => {
     const { handleWorldConnection, memStore } = createTestEnv();
     memStore.set('newbie_def', { username: 'newbie_def', level: 2, army_power: 11480, cash: 350, gold: 150 });
+    memStore.set('veteran_atk', { username: 'veteran_atk', level: 20, army_power: 90000 });
     const attacker = join(handleWorldConnection, 'veteran_atk', 500, 500);
     const victim = join(handleWorldConnection, 'newbie_def', 520, 500);
 
@@ -137,9 +138,26 @@ describe('🛡️ resolve_pvp — حراس المنطقة الآمنة والت�
     expect(memStore.get('newbie_def').cash).toBe(350);
   });
 
+  it('المبتدئ المحمي لا يهاجم غيره ولا يصل إنذار هجوم للخصم', () => {
+    const { handleWorldConnection, memStore } = createTestEnv();
+    memStore.set('newbie_atk', { username: 'newbie_atk', level: 4, army_power: 90000 });
+    memStore.set('old_def', { username: 'old_def', level: 9, army_power: 5000, cash: 5000 });
+    const attacker = join(handleWorldConnection, 'newbie_atk', 500, 500);
+    const victim = join(handleWorldConnection, 'old_def', 520, 500);
+
+    attacker.send({ type: 'pvp_attack', target: 'old_def' });
+    attacker.send({ type: 'resolve_pvp', target: 'old_def' });
+
+    expect(attacker.ws.received.find(m => m.type === 'error')?.message).toContain('حماية المبتدئ');
+    expect(attacker.ws.received.find(m => m.type === 'pvp_result')).toBeUndefined();
+    expect(victim.ws.received.find(m => m.type === 'pvp_notify' || m.type === 'pvp_result')).toBeUndefined();
+    expect(memStore.get('old_def').cash).toBe(5000);
+  });
+
   it('يسمح بمهاجمة لاعب مستواه 5 أو أكثر', () => {
     const { handleWorldConnection, memStore } = createTestEnv();
     memStore.set('ok_def', { username: 'ok_def', level: 5, army_power: 11480, cash: 350 });
+    memStore.set('ok_atk', { username: 'ok_atk', level: 5, army_power: 11480 });
     const attacker = join(handleWorldConnection, 'ok_atk', 500, 500);
     const victim = join(handleWorldConnection, 'ok_def', 520, 500);
 
