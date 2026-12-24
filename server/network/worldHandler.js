@@ -1000,14 +1000,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         // العميل يستطيع إرسال أي رقم هنا لتضليل الضحية نفسياً/اجتماعياً
         // (لا تأثير اقتصادي مباشر، لكنه لا يزال ادّعاءً كاذباً غير موثوق).
         const ac = worldClients.get(attacker);
+        // 🛡️ لا إنذار هجوم لمعركة سترفضها حماية المبتدئ
+        if (ac && tc && (ac.mode || "campaign") === "campaign" && newbieShieldReason(pvpLevel(ac), pvpLevel(tc))) return;
         // 🛡️ إشعار الهجوم فقط لخصم قريب في نفس الوضع — كان يصل لأي لاعب في أي مكان
         // فيُستغل لإزعاج اللاعبين بإشعارات هجوم وهمية.
         const sameMode = (ac?.mode || "campaign") === (tc?.mode || "campaign");
         const near = ac && tc && Math.hypot(ac.x - tc.x, ac.y - tc.y) <= 260;
         const lastNotify = ac?._lastPvpNotifyAt || 0;
         if (!ac || !sameMode || !near || Date.now() - lastNotify < 2000) return;
-        // 🛡️ لا إنذار هجوم لمعركة سترفضها حماية المبتدئ
-        if ((ac.mode || "campaign") === "campaign" && newbieShieldReason(pvpLevel(ac), pvpLevel(tc))) return;
         ac._lastPvpNotifyAt = Date.now();
         if (tc && tc.ws.readyState === 1) {
           tc.ws.send(JSON.stringify({ type: "pvp_notify", attacker: esc(attacker), power: ac?.army_power || 0 }));
