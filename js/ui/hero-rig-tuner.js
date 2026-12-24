@@ -14,7 +14,7 @@ import {
 // البطل في منتصف اللوحة بمساحة تتسع للسلاح الطويل حوله
 const H_BODY = 250;
 const H_FOOT = 400;
-const HERO_NAMES = { prince: "الأمير", hooded: "المقنّع", horned: "ذو القرون", lion: "حارس الأسد", ember: "البدوية الحمراء" };
+const HERO_NAMES = { prince: "الأمير", hooded: "المقنّع", horned: "ذو القرون", lion: "حارس الأسد", ember: "البدوية الحمراء", warden: "حارسة الواحة", sorcerer: "الساحر", duelist: "المبارز الأسود" };
 const FIELDS = [
   { k: "x", label: "اليد ←→", min: 0, max: 1, step: 0.005 },
   { k: "y", label: "اليد ↑↓", min: 0, max: 1, step: 0.005 },
@@ -74,7 +74,7 @@ export function openHeroRigTuner(doc = document) {
   const $ = (s) => el.querySelector(s);
 
   const syncInputs = () => {
-    const r = st.weapon >= 0 ? rigFor(st.frame, st.weapon) : null;
+    const r = st.weapon >= 0 ? rigFor(st.frame, st.weapon, st.hero) : null;
     for (const f of FIELDS) {
       const inp = $(`input[data-k="${f.k}"]`);
       inp.disabled = !r;
@@ -95,7 +95,7 @@ export function openHeroRigTuner(doc = document) {
     if (!ok) { ctx.fillStyle = "#ffe08a"; ctx.fillText("…جارٍ التحميل", 220, 256); }
     // علامة اليد
     if (st.weapon >= 0 && ok) {
-      const r = rigFor(st.frame, st.weapon);
+      const r = rigFor(st.frame, st.weapon, st.hero);
       const size = H_BODY / HERO_BODY;
       const x = 256 - size / 2 + r.x * size, y = H_FOOT - size * HERO_FOOT + r.y * size;
       ctx.strokeStyle = "#4cd964"; ctx.lineWidth = 2;

@@ -298,8 +298,9 @@ export function animateLobbyHeroes(doc = document) {
       // 🎞️ تنفّس وتبديل وضعيات ناعم بدل القفز بين الإطارات
       const tw = frameTween(cv, frame, t, frame <= 1 ? 600 : 220);
       const weapon = Number(cv.dataset.weapon);
-      const rig = weapon >= 0 && tw.prevFrame >= 0 ? blendRig(rigFor(tw.prevFrame, weapon), rigFor(tw.frame, weapon), tw.blend) : null;
-      drawRiggedHero(ctx, { hero: cv.dataset.hero || "prince", weapon, frame: tw.frame, prevFrame: tw.prevFrame, blend: tw.blend, rig, height: h });
+      const hero = cv.dataset.hero || "prince";
+      const rig = weapon >= 0 && tw.prevFrame >= 0 ? blendRig(rigFor(tw.prevFrame, weapon, hero), rigFor(tw.frame, weapon, hero), tw.blend) : null;
+      drawRiggedHero(ctx, { hero, weapon, frame: tw.frame, prevFrame: tw.prevFrame, blend: tw.blend, rig, height: h });
       ctx.restore();
     }
     // ⏳ الرقم الكبير للعدّ التنازلي

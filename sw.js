@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v30';
+const CACHE_VERSION = 'v31';
 const CACHE_NAME = `desert-kingdom-${CACHE_VERSION}`;
 
 const STATIC_ASSETS = [

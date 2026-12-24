@@ -29,7 +29,7 @@
 | لوبي الحرب (البطل، النمط، ابدأ، الأسلحة، الأصدقاء) | `js/ui/war-lobby.js` · `js/ui/team-lobby.js` · CSS `css/style-15-social.css` (`.wl-`) | `warLobbyHtml` · `barHtml` · `openWarLobby` · `seatHtml` |
 | شات لوبي الحرب (شريط + لوحة، لمس الاسم) | `js/ui/lobby-chat.js` · `css/style-21-lobby-chat.css` | `lobbyChatStripHtml` · `openLobbyChat` · حدث `dk-chat` |
 | زر «الحرب» (يفتح اللوبي؛ الصفحة القديمة أُلغيت) | `js/ui/ui-gameplay.js` | `renderWar` |
-| اختيار البطل (شخصية مستقلة عن السلاح) | `js/combat/hero-rig.js` · `server/logic/heroChoice.js` · `js/world-party.js` | `HERO_CHOICES` · `HERO_IDS` · `set_hero` |
+| اختيار البطل (شخصية مستقلة عن السلاح) | `js/combat/hero-rig.js` · `server/logic/heroChoice.js` · `js/world-party.js` | `HERO_CHOICES` · `HERO_IDS` · `HERO_FRAME_RIG` · `set_hero` |
 | مكتبة الأسلحة (تجهيز/شراء/ترقية) | `js/ui/ui-promotion.js` | `_openWeaponsLibrary` |
 | الترقية والمعرفة | `js/ui/ui-promotion.js` · `js/ui/research-tree-ui.js` | `renderPromotion` |
 | خطوات اللاعب الجديد (درّب، اقتل، جهّز) | `js/first-steps.js` · `js/ui/lands-guide.js` (`withFirstStep`) · `js/main.js` | `guideCard` · `_onGoto` |

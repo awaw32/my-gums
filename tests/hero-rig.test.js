@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { readFileSync, existsSync } from "fs";
 import {
   FRAMES, CELL, FRAME_RIG, KIND_RIG, WEAPON_RIG, HERO_SHEETS, GAME_WEAPON_CELL, HERO_CHOICES, validHero, GAME_WEAPON_FX,
-  MOVE_FRAME_RIG, MOVE_SHEETS, MOVE_FALLBACK, rigFor, heroFrame, heroLookFor, setOverride, clearOverrides, exportOverrides, drawRiggedHero, STATE_FRAMES,
+  MOVE_FRAME_RIG, HERO_FRAME_RIG, ALL_FRAMES, MOVE_SHEETS, MOVE_FALLBACK, rigFor, heroFrame, heroLookFor, setOverride, clearOverrides, exportOverrides, drawRiggedHero, STATE_FRAMES,
 } from "../js/combat/hero-rig.js";
 
 const webpSize = (path) => {
@@ -57,6 +57,20 @@ describe("🦾 لوحات الأبطال والأسلحة", () => {
     // إطار خارج المدى يُقصّ
     expect(rigFor(99, 0)).toEqual(MOVE_FRAME_RIG[15]);
     expect(rigFor(16, 0)).toEqual(MOVE_FRAME_RIG[0]);
+  });
+  it("قبضة البطل الخاصة تعلو الأساس ولا تغيّر غيره، وزاوية نوع السلاح تعلوها", () => {
+    for (const [hero, frames] of Object.entries(HERO_FRAME_RIG)) {
+      expect(HERO_SHEETS).toContain(hero);
+      for (const [f, r] of Object.entries(frames)) {
+        expect(Number(f)).toBeLessThan(ALL_FRAMES);
+        expect(r.x).toBeGreaterThan(0); expect(r.x).toBeLessThan(1);
+        expect(r.y).toBeGreaterThan(0); expect(r.y).toBeLessThan(1);
+      }
+    }
+    expect(rigFor(10, 0, "warden")).toEqual({ ...FRAME_RIG[10], ...HERO_FRAME_RIG.warden[10] });
+    expect(rigFor(10, 0, "lion")).toEqual(FRAME_RIG[10]);
+    expect(rigFor(10, 8, "warden").angle).toBe(KIND_RIG.pole[10].angle);
+    expect(rigFor(10, 8, "warden").x).toBe(HERO_FRAME_RIG.warden[10].x);
   });
 });
 
