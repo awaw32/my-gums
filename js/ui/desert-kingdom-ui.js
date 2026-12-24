@@ -19,7 +19,7 @@
 import { formatNumber, RESOURCE_TYPES } from "../economy.js";
 import { weaponTier, weaponTierName } from "../combat/weapon-art.js";
 import { WEAPON_COMBAT_STATS } from "../combat-engine.js";
-import { computeLandsGuide } from "./lands-guide.js";
+import { computeLandsGuide, withFirstStep } from "./lands-guide.js";
 import { computeToday } from "./today-panel.js";
 import { MENU_ICON_IMG, BANNER_IMG } from "./art-icons.js";
 import { needAttr, setNeed } from "./resource-sources.js";
@@ -544,7 +544,9 @@ function renderMissionChips(ui) {
   const row = document.getElementById("dk-guide");
   if (!row || !ui.village) return;
   row._ui = ui;
-  const steps = computeLandsGuide({ village: ui.village, economy: ui.economy, storyManager: window._storyManager });
+  const steps = withFirstStep(
+    computeLandsGuide({ village: ui.village, economy: ui.economy, storyManager: window._storyManager }),
+    window._firstSteps?.guideCard?.(), ui.village);
   const sig = JSON.stringify(steps);
   if (row._sig === sig) return;
   row._sig = sig;
@@ -569,6 +571,7 @@ function renderMissionChips(ui) {
       const a = c.action || {};
       if (a.type === "building" && a.id) ui._onLandsBuildingClick(a.id);
       else if (a.type === "upgrade" && a.id) ui._openLandsUpgradeModal(a.id);
+      else if (a.type === "first_step") window._firstSteps?.goto();
       else if (a.type === "campaign") ui.showNotification?.(c.need);
       else if (a.type === "move") {
         const nextBtn = document.getElementById("lands-next-village-btn");

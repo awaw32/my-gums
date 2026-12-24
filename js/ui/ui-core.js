@@ -1174,7 +1174,7 @@ export class GameUI {
     // ربط زر فتح السوق
     const openBtn = document.getElementById('market-open-btn');
     if (openBtn) {
-      openBtn.addEventListener('click', () => this.openMarket());
+      openBtn.onclick = () => this.openMarket();
     }
     // فتح المتجر (صفحة واحدة) تلقائيًا عند دخول شاشة السوق
     if (this._tradeMarket) {
@@ -1485,6 +1485,8 @@ export class GameUI {
     if (worldButtons) worldButtons.classList.add("hidden");
     const miniMap = document.getElementById("mini-map");
     if (miniMap) miniMap.classList.add("hidden");
+    // زر إغلاق السوق يعيد اللاعب إلى الصفحة التي جاء منها (js/ui/ui-market.js)
+    if (name === "market" && this.currentScreen !== "market") this._marketPrevScreen = this.currentScreen;
     this.currentScreen = name;
     // درس «هذه قريتك» يظهر في القرية فقط: يختفي عند تركها ويعود عند الرجوع
     if (this.tutorial?.current?.id === "territories" && document.getElementById("tutorial-overlay")?.style.display === "flex") {

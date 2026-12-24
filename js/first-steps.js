@@ -1,13 +1,14 @@
 // ═══════════════════════════════════════════════════════════════════
 //  🧭 خطواتك الأولى — توجيه اللاعب الجديد في دقائقه الخمس الأولى
 //  سلسلة أهداف قصيرة بمكافآت فورية كبيرة: تدريب ← قتال ← تجهيز سلاح
-//  تظهر كبانر هدف ثابت أسفل الشاشة وتختفي نهائياً بعد الإكمال
+//  تظهر كبطاقة في صف «ماذا تبقّى لك» على شاشة أراضي (guideCard)، وخطوة القتال تظهر
+//  أيضًا كبانر صغير داخل الخريطة (render). تختفي نهائياً بعد الإكمال
 // ═══════════════════════════════════════════════════════════════════
 
 const FIRST_STEPS = [
-  { id: "train",  icon: "⚔️", goal: "درّب جيشك",   hint: "القائمة السريعة أسفل الشاشة", reward: { cash: 300 },  rewardLabel: "+300 💵" },
-  { id: "kill",   icon: "🗡️", goal: "اقتل أول وحش",  hint: "اضغط هنا للدخول لخريطة العالم", reward: { gems: 20 },  rewardLabel: "+20 💎" },
-  { id: "equip",  icon: "🛡️", goal: "جهّز سلاحاً",   hint: "الترقية ← الأسلحة", reward: { cash: 500, gems: 10 }, rewardLabel: "+500 💵 +10 💎" },
+  { id: "train",  icon: "⚔️", goal: "درّب جيشك",   hint: "رقِّ الجنود في ساحة الجيش", reward: { cash: 300 },  rewardLabel: "+300 💵" },
+  { id: "kill",   icon: "🗡️", goal: "اقتل أول وحش",  hint: "ادخل خريطة العالم", reward: { gems: 20 },  rewardLabel: "+20 💎" },
+  { id: "equip",  icon: "🛡️", goal: "جهّز سلاحاً",   hint: "من مكتبة الأسلحة", reward: { cash: 500, gems: 10 }, rewardLabel: "+500 💵 +10 💎" },
 ];
 
 const STORAGE_KEY = "first_steps_v1";
@@ -70,23 +71,37 @@ export class FirstStepsManager {
     this.render();
   }
 
+  /** 🧭 بطاقة الخطوة الحالية في صف «ماذا تبقّى لك» (null بعد الإكمال) */
+  guideCard() {
+    const step = this.current;
+    if (!step) return null;
+    return {
+      key: "first_step", step: "★", icon: step.icon, title: step.goal, need: `${step.rewardLabel} · ${step.hint}`,
+      val: `${this.stepIndex + 1}/${FIRST_STEPS.length}`,
+      pct: Math.round((this.stepIndex / FIRST_STEPS.length) * 100),
+      ready: true, locked: false, action: { type: "first_step" },
+    };
+  }
+
+  /** الانتقال لمكان الخطوة الحالية (main.js يربط _onGoto) */
+  goto() {
+    if (this.current) this._onGoto?.(this.current.id);
+  }
+
   /**
-   * بانر الهدف الحالي أسفل الشاشة (أو أعلاها/يمينها حسب الشاشة — CSS يتولى المكان).
-   * أُعيد تفعيله بعد أن أظهرت بيانات الإنتاج أن أغلب اللاعبين الجدد يتوقفون
-   * تحت المستوى 6: هدف واحد واضح في كل مرة، يختفي نهائياً بعد الخطوات الثلاث.
+   * بانر خطوة القتال داخل الخريطة فقط (CSS يخفيه خارجها). خطوات التدريب والتجهيز بطاقات
+   * في شاشة أراضي: البانر العائم كان يغطي زر «ابدأ المعركة» وبطاقات الصفحات الأخرى.
    */
   render() {
     if (typeof document === "undefined") return;
     document.getElementById("first-steps-banner")?.remove();
     const step = this.current;
-    if (!step || !document.body) return;
+    if (!step || step.id !== "kill" || !document.body) return;
     const banner = document.createElement("div");
     banner.id = "first-steps-banner";
     banner.className = "first-steps-banner";
-    // خطوة القتال تظهر داخل الخريطة فقط، وغيرها في شاشات القوائم (CSS)
-    banner.dataset.scope = step.id === "kill" ? "world" : "village";
-    banner.setAttribute("role", "button");
-    banner.setAttribute("tabindex", "0");
+    banner.dataset.scope = "world";
+    banner.setAttribute("role", "status");
 
     const icon = document.createElement("span");
     icon.className = "fs-icon";
@@ -103,7 +118,7 @@ export class FirstStepsManager {
     goal.appendChild(reward);
     const hint = document.createElement("span");
     hint.className = "fs-hint";
-    hint.textContent = step.hint;
+    hint.textContent = "المس وحشًا قريبًا لتهاجمه";
     text.append(goal, hint);
 
     const progress = document.createElement("span");
@@ -111,11 +126,6 @@ export class FirstStepsManager {
     progress.textContent = `${this.stepIndex + 1}/${FIRST_STEPS.length}`;
 
     banner.append(icon, text, progress);
-    const go = () => this._onGoto?.(step.id);
-    banner.addEventListener("click", go);
-    banner.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); }
-    });
     document.body.appendChild(banner);
   }
 }

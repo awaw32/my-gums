@@ -20,6 +20,14 @@ const PARTY_JOIN_MAX = 6; // حد الشات الصوتي المباشر
 // 🛡️ لاعبون تحت هذا المستوى لا يمكن مهاجمتهم في PvP (حماية خادم للاعب الجديد)
 const PVP_NEWBIE_PROTECT_LEVEL = 5;
 
+/** سبب منع القتال الحر لحماية المبتدئ ("" = مسموح). الحماية في الاتجاهين: المحمي لا
+ *  يُهاجَم ولا يهاجم، وإلا هاجم غيره وهو آمن من الرد. */
+function newbieShieldReason(attackerLevel, defenderLevel) {
+  if (attackerLevel < PVP_NEWBIE_PROTECT_LEVEL) return `🛡️ حماية المبتدئ: تستطيع مهاجمة اللاعبين من المستوى ${PVP_NEWBIE_PROTECT_LEVEL}`;
+  if (defenderLevel < PVP_NEWBIE_PROTECT_LEVEL) return `🛡️ لاعب جديد — الحماية من الهجوم مفعّلة حتى المستوى ${PVP_NEWBIE_PROTECT_LEVEL}`;
+  return "";
+}
+
 /** مجموعة المعركة الملكية: أعضاء نفس الحفلة. من لا حفلة له (null) ينتمي للساحة
  *  العامة المشتركة، وهذا مقصود (انظر tests/matchmaking.test.js). */
 function inSameBrGroup(c, brClient) {
@@ -97,6 +105,8 @@ const MONSTER_SPAWN_GRACE_MS = 800;
 const MONSTER_DMG_MAX_ROWS = 16;
 
 function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null, allianceHelp = null, modeKills = null, mapBoss = null, mapChests = null, partyCountdownMs = 3000 }) {
+  /** المستوى من الحفظ الموثوق لا من رسالة العميل */
+  const pvpLevel = (cl) => Number(memStore.get(cl.username)?.level ?? cl.level) || 1;
 
   // ⚔️ دلو ضرر لكل لاعب من إحصاءاته الموثوقة (server/logic/monsterCombat.js)
   const damageLedger = monsterCombat.createDamageLedger({
@@ -996,6 +1006,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const near = ac && tc && Math.hypot(ac.x - tc.x, ac.y - tc.y) <= 260;
         const lastNotify = ac?._lastPvpNotifyAt || 0;
         if (!ac || !sameMode || !near || Date.now() - lastNotify < 2000) return;
+        // 🛡️ لا إنذار هجوم لمعركة سترفضها حماية المبتدئ
+        if ((ac.mode || "campaign") === "campaign" && newbieShieldReason(pvpLevel(ac), pvpLevel(tc))) return;
         ac._lastPvpNotifyAt = Date.now();
         if (tc && tc.ws.readyState === 1) {
           tc.ws.send(JSON.stringify({ type: "pvp_notify", attacker: esc(attacker), power: ac?.army_power || 0 }));
@@ -1077,9 +1089,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         // 🛡️ حماية اللاعب الجديد من PvP (كان درع الدقيقتين في العميل فقط فيتجاوزه أي عميل معدّل).
         // الخسارة = 3% من قوة الخاسر نقدًا، أي رصيد المبتدئ الترحيبي كله تقريبًا،
         // ولاعب قوي يستطيع مطاردة المبتدئين خارج الواحة. المستوى يُقرأ من الحفظ الموثوق.
-        const defPvPLevel = Number(memStore.get(tc.username)?.level ?? tc.level) || 1;
-        if (defPvPLevel < PVP_NEWBIE_PROTECT_LEVEL) {
-          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: `🛡️ لاعب جديد — الحماية من الهجوم مفعّلة حتى المستوى ${PVP_NEWBIE_PROTECT_LEVEL}` }));
+        const shield = newbieShieldReason(pvpLevel(c), pvpLevel(tc));
+        if (shield) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: shield }));
           return;
         }
         const lastPvP = Math.max(_pvpCooldowns.get(username) || 0, _pvpCooldownByUser.get(username) || 0);

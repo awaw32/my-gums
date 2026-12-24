@@ -149,3 +149,12 @@ export function computeLandsGuide({ village, economy, storyManager = null } = {}
 
   return steps.map((s, i) => ({ ...s, step: i + 1 }));
 }
+
+/**
+ * يضيف خطوة اللاعب الجديد (js/first-steps.js) إلى الصف بعد بناء أول مبنى، فلا تزاحم «ابنِ خيمة
+ * القائد». الصف يتسع لثلاث بطاقات: تأخذ مكان البطاقة المقفلة الأخيرة.
+ */
+export function withFirstStep(steps, card, village) {
+  if (!card || !village?.buildings?.some((b) => b.state === "ready")) return steps;
+  return [card, ...steps.slice(0, 2)];
+}

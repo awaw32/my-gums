@@ -799,17 +799,10 @@ async function init() {
   });
   setTimeout(() => storyManager.flushClaims(), 5000);
   setInterval(() => storyManager.flushClaims(), 45000);
-  firstSteps._onGoto = (stepId) => {
-    if (stepId === "equip") {
-      ui.showScreen("promotion");
-      ui._openWeaponsLibrary();
-    } else if (stepId === "kill") {
-      world.enterWorldMap();
-    } else if (stepId === "train") {
-      document.getElementById("quick-panel")?.classList.add("open");
-      document.getElementById("panel-toggle")?.classList.add("open");
-      ui.updateQuickUpgrades();
-    }
+  const FIRST_STEP_DEST = { train: "army", kill: "map", equip: "weapons" };
+  firstSteps._onGoto = async (stepId) => {
+    const { goTo } = await import("./ui/goto.js");
+    goTo(ui, FIRST_STEP_DEST[stepId]);
   };
   world.onExit = () => ui.exitWorldMap();
   world._onBeforeExit = () => { saveToDB(); persistGameSession(economy, village, army); };
@@ -1113,6 +1106,14 @@ async function init() {
       achievements.setProgress('army_level', this.unitLevel); // مستوى مطلق لا مجموع مستويات
       window._firstSteps?.notify('train');
     }
+    return result;
+  };
+
+  // زر «تطوير التدريب» في ساحة الجيش تدريب أيضًا: يُنجز خطوة «درّب جيشك»
+  const origTraining = army.upgradeTraining.bind(army);
+  army.upgradeTraining = function () {
+    const result = origTraining();
+    if (result) window._firstSteps?.notify('train');
     return result;
   };
 

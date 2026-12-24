@@ -88,7 +88,7 @@ export function mainAction(world, connected) {
   const waiting = members.filter((n) => n !== me && !st.ready.has(n));
   const hint = !st.mode ? "اختر النمط من اليمين"
     : waiting.length ? `بانتظار: ${waiting.map((n) => shortName(n)).join("، ")}` : "الكل جاهز!";
-  return { act: "wl-start", label: "ابدأ المعركة", enabled: connected && !!st.mode && !waiting.length, hint };
+  return { act: "wl-start", label: "ابدأ المعركة", enabled: connected && !!st.mode && !waiting.length, hint, names: !!st.mode && waiting.length > 0 };
 }
 
 function voiceState() {
@@ -185,7 +185,7 @@ function barHtml(world, connected) {
   const look = weaponLook(w);
   const a = mainAction(world, connected);
   return `${lobbyChatStripHtml(world?._ui)}
-    <div class="wl-hint" data-no-tr>${esc(a.hint || (mode ? mode.sub : ""))}</div>
+    <div class="wl-hint"${a.names ? " data-no-tr" : ""}>${esc(a.hint || (mode ? mode.sub : ""))}</div>
     <div class="wl-bar">
       <button type="button" class="wl-side wl-mode wl-pic" data-act="wl-modes" ${canPick ? "" : "disabled"} title="${canPick ? "اختر النمط" : "القائد يختار النمط"}">
         <span class="wl-pic-art" aria-hidden="true">${mode ? `<img src="assets/images/ui/war/${mode.mode}.webp" alt="" decoding="async">` : `<span class="wl-pic-emoji">🏜️</span>`}</span>
@@ -201,10 +201,10 @@ function barHtml(world, connected) {
 export function warLobbyHtml(world, connected, page = 0, drop = false, q = "") {
   const team = isTeam(world);
   const st = lobbyState(world);
-  const title = team ? (st.leader === world?.username ? "👑 أنت القائد" : `👑 ${esc(shortName(st.leader, 12))}`) : "⚔️ ساحة الحرب";
+  const title = team ? (st.leader === world?.username ? "👑 أنت القائد" : `👑 <span data-no-tr>${esc(shortName(st.leader, 12))}</span>`) : "⚔️ ساحة الحرب";
   return `<div class="wl-top">
       <button type="button" class="wl-tbtn" data-act="wl-back" aria-label="رجوع إلى الأراضي">➜</button>
-      <div class="wl-title" data-no-tr>${title}</div>
+      <div class="wl-title">${title}</div>
       <div class="wl-tright">
         <button type="button" class="wl-tbtn" data-act="wl-friends" aria-label="الأصدقاء والفريق">👥</button>
       </div>

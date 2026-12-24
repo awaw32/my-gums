@@ -15,15 +15,6 @@ import { escapeHtml } from "../dom-utils.js";
 import { itemIconSrc } from "./ui-item-icons.js";
 import { ITEM_DEFS } from "../inventory.js";
 
-/** أيقونة العنصر: صورة حقيقية إن توفّرت، وإلا إيموجي العنصر كخطة بديلة */
-function itemVisual(listing) {
-  const src = itemIconSrc(listing.itemId || listing.itemName);
-  if (src) {
-    return `<img src="${src}" alt="${escapeHtml(listing.itemName || '')}" loading="lazy" draggable="false">`;
-  }
-  return `<span class="s10-market-emoji">${escapeHtml(listing.itemIcon || '📦')}</span>`;
-}
-
 const BANNERS = {
   market: 'screenMarket',
   quests: 'screenQuests',
@@ -169,62 +160,10 @@ export function injectKingdomScreens(GameUI) {
     body.innerHTML = `
       <div class="s10-empty" style="grid-column:1/-1">
         <div class="s10-empty-icon">🏪</div>
-        <div>اضغط «دخول السوق» لشراء العناصر وبيعها وصرف العملات في صفحة واحدة</div>
+        <div>شراء وبيع وصرف عملات في صفحة واحدة</div>
       </div>
     `;
     return div;
-  };
-
-  const originalRenderMarket = GameUI.prototype.renderMarket;
-  GameUI.prototype.renderMarket = function () {
-    if (originalRenderMarket) originalRenderMarket.call(this);
-  };
-
-  /** معاينة مدمجة: أول 6 معروضات ببطاقات عاجية + زر شراء مباشر */
-  GameUI.prototype._renderMarketInlinePreview = function () {
-    const grid = document.getElementById('market-content');
-    if (!grid) return;
-    const tm = this._tradeMarket;
-    const chip = document.getElementById('s10-market-chip');
-    if (!tm) {
-      grid.innerHTML = `<div class="s10-empty" style="grid-column:1/-1"><div class="s10-empty-icon">🏪</div><div>السوق غير متاح حالياً</div></div>`;
-      return;
-    }
-    let listings = [];
-    try {
-      listings = tm.getFilteredListings?.() || tm.getListings?.() || [];
-    } catch {
-      listings = [];
-    }
-    if (chip) chip.innerHTML = `<span dir="ltr">${listings.length}</span>`;
-    if (!listings.length) {
-      grid.innerHTML = `<div class="s10-empty" style="grid-column:1/-1"><div class="s10-empty-icon">🏜️</div><div>لا توجد عناصر معروضة — كن أول من يعرض!</div></div>`;
-      return;
-    }
-    const top = listings.slice(0, 6);
-    grid.innerHTML = top.map(l => `
-      <div class="s10-market-card">
-        <div class="s10-market-icon">${itemVisual(l)}</div>
-        <div class="s10-market-name">${escapeHtml(l.itemName || '—')}</div>
-        <div class="s10-market-meta">
-          <span>Lv.${Number(l.level) || 1}</span>
-          <span>×${Number(l.quantity) || 1}</span>
-        </div>
-        <div class="s10-market-price">${Number(l.pricePerUnit).toLocaleString()} 💵</div>
-        <button class="s10-market-buy" data-listing-id="${escapeHtml(String(l.id))}" type="button">🛒 شراء</button>
-      </div>
-    `).join('');
-
-    grid.querySelectorAll('.s10-market-buy').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const id = btn.dataset.listingId;
-        const listing = top.find(l => String(l.id) === id);
-        if (!listing) return;
-        // نفس مسار السوق الكامل: نفتح الطبقة وننتقل لتبويب الشراء
-        this.openMarket?.();
-      });
-    });
   };
 
   /* ───────────────────────── المخزون والتصنيع ───────────────────────── */
