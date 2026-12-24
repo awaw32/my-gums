@@ -334,8 +334,8 @@ export class HordeMode {
     // 🏛️ أرضية ساحة معركة قديمة مجسمة (ألواح صخرية رملية)
     ctx.fillStyle = "#E5D2B0";
     ctx.fillRect(0, 0, w.W, w.H);
+    // 🏛️ بلاط حلبة الأطلال؛ الأعمدة والمجامر والبوابات عناصر بعمقها (js/map-scenery.js)
     const painted = w._fillGround?.(ctx, "horde");
-    if (painted) w._drawGroundProps?.(ctx, "horde", ["bones", "deadtree", "rocks", "crates", "campfire"], 0.8);
 
     // شبكة الألواح الحجرية الكبيرة (فقط إن لم تُحمَّل الأرضية المرسومة)
     const tileSize = painted ? Infinity : 160;
@@ -355,7 +355,8 @@ export class HordeMode {
       ctx.stroke();
     }
 
-    // دائرة الحلبة المركزية
+    // دائرة الحلبة المركزية (ختم الحلبة المرسوم يغني عنها)
+    if (painted) { ctx.restore(); return; }
     const cx = w.W / 2;
     const cy = w.H / 2;
     ctx.strokeStyle = "rgba(185, 120, 60, 0.35)";

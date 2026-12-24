@@ -1,3 +1,4 @@
+import { onCoverState, onCoverRustle } from "./map-scenery.js";
 import { onGateRunMessage } from "./gate-run/progress.js";
 import { onTeamDownAck, onAllyDowned, onAllyUp, onTeamRevived, onReviveOk } from "./team-revive.js";
 import { celebrate } from "./celebrations.js";
@@ -374,6 +375,7 @@ export class NetworkSync {
         existing.repTitle = p.repTitle ?? existing.repTitle ?? "محايد";
         existing.repIcon = p.repIcon ?? existing.repIcon ?? "😐";
         existing.downed = !!p.downed;
+        existing.hidden = !!p.hid;
       } else {
         const ent = w.otherPlayers.set(name, {
           username: name,
@@ -405,6 +407,7 @@ export class NetworkSync {
           prestigeLevel: p.prestigeLevel || 0,
           cosmetics: p.cosmetics || null,
           downed: !!p.downed,
+          hidden: !!p.hid,
         }).get(name);
         ingestPlayerSnap(ent, p, x, y, arrival);
       }
@@ -542,6 +545,13 @@ export class NetworkSync {
         break;
       case "wpos":
         this.syncPlayerPositions(msg.p || []);
+        break;
+      // 🌿 الاختباء: حالتي عند الخادم، واهتزاز شجيرة يتحرك فيها مختبئ لا نراه
+      case "cover_state":
+        onCoverState(w, msg);
+        break;
+      case "cover_rustle":
+        onCoverRustle(w, msg);
         break;
       case "world_monsters":
         // 🔬 أول رد بعد join: نطلب حالة البحث الموثوقة من الخادم

@@ -1,4 +1,5 @@
 "use strict";
+const mapCover = require("./mapCover");
 
 /**
  * server/logic/monsterCombat.js
@@ -157,7 +158,8 @@ function eligiblePlayers(worldClients, safeZone) {
     if (Number(c.downedUntil) > Date.now()) return; // 💀 الساقط ينتظر فريقه: الوحوش تتركه
     if (!Number.isFinite(c.x) || !Number.isFinite(c.y)) return;
     if (pointInSafeZone(safeZone, c.x, c.y)) return;
-    out.push({ name, x: c.x, y: c.y });
+    // 🌿 المختبئ في شجيرة لا يراه الوحش العادي (server/logic/mapCover.js)
+    out.push({ name, x: c.x, y: c.y, hiddenFrom: (m) => mapCover.hiddenFromMonster(c, m) });
   });
   return out;
 }
@@ -195,10 +197,11 @@ function pickTarget(m, players, now, aggroRange = AGGRO_RANGE, leash = LEASH_RAN
   if (home > leash) return null;
   if (m._aggro && m._aggro.until > now) {
     const p = players.find((q) => q.name === m._aggro.username);
-    if (p && Math.hypot(p.x - m.x, p.y - m.y) < leash) return p;
+    if (p && !p.hiddenFrom?.(m) && Math.hypot(p.x - m.x, p.y - m.y) < leash) return p;
   }
   let best = null, bestD = aggroRange;
   for (const p of players) {
+    if (p.hiddenFrom?.(m)) continue;
     const d = Math.hypot(p.x - m.x, p.y - m.y);
     if (d < bestD) { best = p; bestD = d; }
   }

@@ -1,3 +1,4 @@
+import { addSceneryToSorter, leaderHidden } from "./map-scenery.js";
 import { drawWeaponGlow, drawWeaponStarIcons, drawWeaponSpecialEffect, WEAPON_ICONS } from "./combat/weapon-visuals.js";
 import { stancePose, drawHeldWeapon, drawClassRing, drawSpeakingRing, isSpeaking } from "./combat/hero-weapon-look.js";
 import { currentPerf } from "./perf-mode.js";
@@ -184,7 +185,8 @@ export function injectEntitiesMethods(WorldMap) {
     // إضافة اللاعبين الآخرين
     for (const [, p] of this.otherPlayers) {
       if (!this._isEntityVisible(p.x, p.y, (p.radius || 20) + 100)) continue;
-      ds.add(p.x, p.y, (c) => this._drawOtherPlayerEntity(c, p));
+      // 🌿 رفيق مختبئ (يصل بعلامة hid من الخادم) يُرسم شفافًا
+      ds.add(p.x, p.y, (c) => { if (p.hidden) c.globalAlpha = 0.5; this._drawOtherPlayerEntity(c, p); });
       // ⚔️ جنوده كيانات مستقلة بعمقها الخاص (يمشون خلفه ويندفعون للقتال)
       for (const t of p._troops || []) ds.add(t.x, t.y, (c) => this._drawRemoteTroop(c, p, t));
     }
@@ -208,8 +210,13 @@ export function injectEntitiesMethods(WorldMap) {
       }
     }
 
-    // إضافة القائد (دائماً في الأعلى — بلا حجب، يبقى ظاهراً دوماً)
-    ds.add(this.leader.x, this.leader.y + 1000, (c) => this.drawHero(c));
+    // 🌴 النباتات والعناصر الطويلة مع الشخصيات حسب العمق (js/map-scenery.js):
+    // ما يقف بطلك خلفه يصبح شفافًا فلا يضيع
+    addSceneryToSorter(this, ds);
+
+    // إضافة القائد بعمقه الحقيقي؛ مختبئًا يُرسم شفافًا
+    const hidden = leaderHidden(this);
+    ds.add(this.leader.x, this.leader.y + 0.5, (c) => { if (hidden) c.globalAlpha = 0.55; this.drawHero(c); });
 
     ds.drawAll(ctx);
   };

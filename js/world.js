@@ -1,3 +1,4 @@
+import { noteOutgoing, leaderHiddenFromMonster } from "./map-scenery.js";
 import { GameEngine } from "./engine.js";
 import { sampleSnap, TELEPORT_DIST, renderTime, smoothToward } from "./net-interp.js";
 import { monsterClock } from "./monster-sync.js";
@@ -284,7 +285,13 @@ export class WorldMap {
   }
 
   _sendWS(data) {
+    noteOutgoing(this, data); // 🌿 الهجوم وفتح الصناديق يكشفان المختبئ محليًا (كما في الخادم)
     if (this.netSync) this.netSync.send(data);
+  }
+
+  /** 🍃 حفيف أوراق عند دخول شجيرة قريبة */
+  _sceneryRustleSound(x, y) {
+    combatSound(this, "rustle", { x, y, vol: 0.8 });
   }
 
   /** يُستدعى من handleNetMessage عند وصول pve_claim_reward_response — يُطبِّق
@@ -1813,8 +1820,13 @@ export class WorldMap {
 
       let target = this.leader;
       let minDist = Math.hypot(m.x - this.leader.x, m.y - this.leader.y);
+      // 🌿 بطلي مختبئ في شجيرة: الوحش العادي لا يراه ولا يرى جنوده حوله
+      // (الزعيم لا يُخدع، ومن يلامس الشجيرة يراه — js/map-scenery.js)
+      const hiddenFromMe = leaderHiddenFromMonster(this, m);
+      if (hiddenFromMe) minDist = Infinity;
 
       for (const u of this.armyUnits) {
+        if (hiddenFromMe && Math.hypot(u.x - this.leader.x, u.y - this.leader.y) < 160) continue;
         const d = Math.hypot(m.x - u.x, m.y - u.y);
         if (d < minDist) {
           minDist = d;

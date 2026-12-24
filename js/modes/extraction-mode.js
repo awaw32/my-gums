@@ -1,3 +1,4 @@
+import { drawDepositArt } from "../map-scenery.js";
 import { showModeEndScreen, RES_IMG } from "../ui/mode-end-screen.js";
 import { updateModeHud, showModeBanner, formatClock, drawPointer, renderLootBar } from "../ui/mode-hud.js";
 import { RelicBag } from "./relic-loot.js";
@@ -166,8 +167,8 @@ export class ExtractionMode {
     grad.addColorStop(1, "#DCBE86");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w.W, w.H);
+    // 🏜️ أرض سوق القافلة؛ الخيام والنخيل والشجيرات صارت عناصر بعمقها (js/map-scenery.js)
     const painted = w._fillGround?.(ctx, "extraction");
-    if (painted) w._drawGroundProps?.(ctx, "extraction", ["palm", "rocks", "tent", "crates", "bones"], 0.7);
 
     // خطوط وتموجات الكثبان الرملية
     ctx.save();
@@ -184,7 +185,7 @@ export class ExtractionMode {
     // رسم منطقة التسليم (وعربة القافلة في وسطها)
     this.drawDepositZone(ctx);
     const z = this._depositZone;
-    if (z) {
+    if (z && !drawDepositArt(ctx, z.x, z.y)) {
       ctx.save();
       ctx.translate(z.x, z.y);
       w._drawMapSprite?.(ctx, "prop-cart", 96, 30);

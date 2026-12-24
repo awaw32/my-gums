@@ -509,7 +509,8 @@ class DepthSorter {
    * @param {function} drawFn - function to call for drawing
    */
   add(x, y, drawFn) {
-    this._entities.push({ x, y, drawFn, depth: x + y });
+    // الخريطة تُرى من أعلى بزاوية (3/4): الأقرب لأسفل الشاشة يُرسم أمام غيره
+    this._entities.push({ x, y, drawFn, depth: y });
   }
 
   /**

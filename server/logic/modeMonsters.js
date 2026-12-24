@@ -1,4 +1,5 @@
 "use strict";
+const mapCover = require("./mapCover");
 /**
  * =============================================================================
  *  🐺🤝 وحوش الأنماط المشتركة: الخادم هو المرجع الوحيد
@@ -262,7 +263,8 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
       if (!c || c._disconnectedAt) continue;
       if (Number(c.downedUntil) > t) continue;
       if (!Number.isFinite(c.x) || !Number.isFinite(c.y)) continue;
-      out.push({ name, x: c.x, y: c.y, carry: Number(c.raidCarry) || 0 });
+      const kind = kindOf(inst.key);
+      out.push({ name, x: c.x, y: c.y, carry: Number(c.raidCarry) || 0, hiddenFrom: (m) => mapCover.hiddenFromMonster(c, m, t, kind) });
     }
     return out;
   }
@@ -270,6 +272,7 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
   /** الوحش المسالم يلاحظ من اقترب منه (أبعد كلما ثقلت حقيبته) أو من ضربه */
   function peacefulCandidates(cfg, m, players, t) {
     return players.filter((p) => {
+      if (p.hiddenFrom?.(m)) return false;
       if (m._aggro && m._aggro.until > t && m._aggro.username === p.name) return true;
       const notice = cfg.noticeR * (1 + Math.min(1, p.carry / 500));
       return Math.hypot(p.x - m.x, p.y - m.y) < notice;

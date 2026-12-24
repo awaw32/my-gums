@@ -82,6 +82,12 @@ function streakSting(c, o, t, tier) {
 }
 
 export const RECIPES = {
+  // 🍃 حفيف أوراق عند دخول شجيرة أو عشب طويل (js/map-scenery.js)
+  "rustle": (c, o, t) => {
+    for (let i = 0; i < 4; i++) {
+      noise(c, o, t + i * 0.055, { dur: 0.08, type: "bandpass", f0: 3600 - i * 350, f1: 2400, q: 0.7, vol: 0.07, attack: 0.012 });
+    }
+  },
   // ── الضربات حسب نوع السلاح (أسماؤها = kind في HIT_STYLES) ──
   "hit-punch": (c, o, t, s) => {
     thump(c, o, t, s, 0.6);

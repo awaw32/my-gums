@@ -80,6 +80,9 @@ let _dropIdCounter = 0;
 const DROP_CLEANUP_MS = 60000;
 
 const proximity = require("../logic/proximity");
+const mapCover = require("../logic/mapCover");
+const COVER_REVEAL_TYPES = new Set(["monster_dmg", "mode_mon_dmg", "map_chest_open", "chest_open", "pvp_attack", "raid_attack",
+  "resolve_pvp", "death_crate_claim", "coop_horde_boss_hit"]);
 const playerSync = require("../logic/playerSync");
 const { createCoopHorde, COOP_MODE } = require("../logic/coopHorde");
 const { pvpReport } = require("../logic/mailbox");
@@ -458,6 +461,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   // ثابت يؤخر كل موضع 0–50ms عشوائيًا (متوسط 25ms) فيزيد التأخير والاهتزاز معًا.
   let _worldDirty = false;
   let _lastFlushAt = 0;
+  let _hiddenSig = "";
+  let _settleTimer = null;
   let _flushTimer = null;
   function runFlush() {
     _flushTimer = null;
@@ -517,7 +522,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         last_active: Date.now()
       });
     });
-    const { full, moved } = planPlayers(list, Date.now());
+    let { full, moved } = planPlayers(list, nowFlush);
     const viewers = [];
     const entries = [];
     listClients.forEach((c, i) => {
@@ -527,16 +532,57 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     const crowded = list.length >= proximity.PROX_MIN_CLIENTS;
     const allianceOf = (c) => memStore?.get?.(c.username)?.allianceId || c.allianceId || "";
     const strip = ({ _c, ...rest }) => rest;
+    // 🌿 الاختباء (server/logic/mapCover.js): المختبئ لا يصل موضعه لعدوّ لا يراه أبدًا،
+    // ورفاقه يستلمونه بعلامة hid فيرسمونه شفافًا. تغيّر من هو مختبئ = قائمة كاملة جديدة.
+    const hiddenSig = mapCover.hiddenSignature(listClients, nowFlush);
+    if (hiddenSig !== _hiddenSig) { _hiddenSig = hiddenSig; full = true; }
+    let settling = false;
+    for (const c of listClients) {
+      const h = mapCover.isHidden(c, nowFlush);
+      if (!h && c._hide) settling = true; // داخل شجيرة ولم يُحتسب مختبئًا بعد: دورة لاحقة تحسمه
+
+      if (h !== !!c._hiddenSent && !c._disconnectedAt && c.ws.readyState === 1) {
+        c._hiddenSent = h;
+        c.ws.send(JSON.stringify({ type: "cover_state", hidden: h, block: Math.max(0, (c._hideBlockUntil || 0) - nowFlush) }));
+      }
+    }
+    if (settling && !_settleTimer) {
+      _settleTimer = setTimeout(() => { _settleTimer = null; broadcastWorld(); }, 250);
+      if (_settleTimer.unref) _settleTimer.unref();
+    }
+    const isMate = (v, c) => (!!v.partyCode && c.partyCode === v.partyCode) || (!!allianceOf(v) && allianceOf(v) === allianceOf(c));
+    const coverFilter = (v, es) => {
+      const out = [];
+      for (const e of es) {
+        if (e._c === v) { out.push(e); continue; }
+        const mate = isMate(v, e._c);
+        if (!mapCover.canSee(v, e._c, nowFlush, mate)) continue;
+        out.push(mate && mapCover.isHidden(e._c, nowFlush) ? Object.assign({}, e, { hid: 1 }) : e);
+      }
+      return out;
+    };
+    const filterFor = (crowded || hiddenSig)
+      ? (v, es) => coverFilter(v, crowded ? proximity.visibleFor(v, es, allianceOf) : es)
+      : null;
     if (full) {
       // 📡 بث حسب القرب عند كثرة اللاعبين (server/logic/proximity.js)
-      const msg = crowded ? null : JSON.stringify({ type: "world_players", list, online: list.length });
+      const msg = filterFor ? null : JSON.stringify({ type: "world_players", list, online: list.length });
       for (const c of viewers) {
-        c.ws.send(msg || JSON.stringify({ type: "world_players", list: proximity.visibleFor(c, entries, allianceOf).map(strip), online: list.length }));
+        c.ws.send(msg || JSON.stringify({ type: "world_players", list: filterFor(c, entries).map(strip), online: list.length }));
       }
     } else if (moved.size) {
-      const byViewer = playerSync.positionMessages(viewers, entries, moved,
-        crowded ? (v, es) => proximity.visibleFor(v, es, allianceOf) : null);
+      const byViewer = playerSync.positionMessages(viewers, entries, moved, filterFor);
       for (const [c, msg] of byViewer) if (msg) c.ws.send(msg);
+    }
+    // 🌿 حركة مختبئ داخل شجيرته (أو طول بقائه فيها) تهزّها عند من يشاركه الخريطة — بلا اسم
+    for (const r of mapCover.rustles(listClients, nowFlush)) {
+      const text = JSON.stringify({ type: "cover_rustle", m: r.key, i: r.idx });
+      for (const v of viewers) {
+        if (v === r.c || mapCover.mapKeyForMode(v.mode) !== r.key) continue;
+        if (r.key === "br" && v._activeBrMatchId !== r.c._activeBrMatchId) continue;
+        if (r.key === "horde" && (!v.partyCode || v.partyCode !== r.c.partyCode)) continue;
+        v.ws.send(text);
+      }
     }
     // 🏴 الغارة: كل لاعب يعرف من حلفاؤه فيها (بلا كشف أكواد الفرق للآخرين)،
     // ويُرسل فقط عند التغيّر
@@ -592,6 +638,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       // عميل واحد). الآن يُسجَّل ويُرسَل لـ Sentry مع نوع الرسالة، والاتصال
       // نفسه فقط يتأثر (بقية اللاعبين والخادم يستمران بلا انقطاع).
       try {
+
+      // 🌿 الهجوم وفتح الصناديق يكشفان المختبئ (server/logic/mapCover.js)
+      if (username && COVER_REVEAL_TYPES.has(msg.type)) mapCover.reveal(worldClients.get(username), now);
 
       if (msg.type === "join") {
         username = msg.username;
@@ -875,7 +924,12 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           // ❤️ صحة القائد للعرض فقط (شريط الصحة عند الآخرين): لا يستعملها الخادم في
           // أي حسم. كانت تُقرأ عند الدخول فقط فيبقى شريطه عند الآخرين ثابتًا طوال الجلسة.
           if (msg.maxHp !== undefined) c.maxHp = displayInt(msg.maxHp, c.maxHp || 120, 1, 10_000_000);
-          if (msg.hp !== undefined) c.hp = displayInt(msg.hp, c.hp, 0, c.maxHp || 120);
+          if (msg.hp !== undefined) {
+            const nextHp = displayInt(msg.hp, c.hp, 0, c.maxHp || 120);
+            // 🌿 من تلقى ضررًا ينكشف من شجيرته (ولا يختبئ وسط القتال)
+            if (Number.isFinite(c.hp) && nextHp < c.hp) mapCover.reveal(c, now);
+            c.hp = nextHp;
+          }
           c.kills = displayInt(msg.kills, c.kills || 0, 0, 1e9);
           c.coinsEarned = displayInt(msg.coinsEarned, c.coinsEarned || 0, 0, 1e15);
           c.armyAlive = displayInt(msg.armyAlive, c.armyAlive ?? 8, 0, 1000);
@@ -1008,6 +1062,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const near = ac && tc && Math.hypot(ac.x - tc.x, ac.y - tc.y) <= 260;
         const lastNotify = ac?._lastPvpNotifyAt || 0;
         if (!ac || !sameMode || !near || Date.now() - lastNotify < 2000) return;
+        if (!mapCover.canSee(ac, tc, Date.now())) return; // 🌿 لا يُهاجَم من لا يُرى
         ac._lastPvpNotifyAt = Date.now();
         if (tc && tc.ws.readyState === 1) {
           tc.ws.send(JSON.stringify({ type: "pvp_notify", attacker: esc(attacker), power: ac?.army_power || 0 }));
@@ -1021,6 +1076,10 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (!c || !tc) return;
         if (tc._disconnectedAt) {
           if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "الخصم غادر العالم" }));
+          return;
+        }
+        if (!mapCover.canSee(c, tc, now)) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "🌿 الخصم مختبئ" }));
           return;
         }
         // 👑 مبارزة داخل المعركة الملكية: الخادم يحسمها، والخاسر يخرج من المباراة
@@ -1175,7 +1234,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const c = worldClients.get(username);
         const tc = worldClients.get(String(msg.target || ""));
         if (!c) return;
-        const block = tc ? raid.raidAttackBlock(c, tc, now, memStore) : "الخصم غادر";
+        const block = !tc ? "الخصم غادر"
+          : !mapCover.canSee(c, tc, now) ? "الخصم مختبئ"
+            : raid.raidAttackBlock(c, tc, now, memStore);
         if (block) {
           if (ws.readyState === 1) ws.send(JSON.stringify({ type: "raid_attack_failed", target: esc(String(msg.target || "")), reason: block }));
           return;
