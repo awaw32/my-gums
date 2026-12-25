@@ -2,6 +2,8 @@ import { computePvPDamage, computePlayerMaxHp, computePlayerDamage } from "./com
 import { kickAttack, kickHit } from "./combat/entity-motion.js";
 import { playChargeCry } from "./combat/remote-army.js";
 import { spawnPvPParticles, updatePvPParticles, drawPvPParticles, spawnHitEffect } from "./combat/combat-effects.js";
+import { AMBUSH_MULT, canAmbush } from "./map-cover.js";
+import { ambushText } from "./map-scenery.js";
 import { showPvPResult } from "./ui/pvp-result.js";
 
 // مطابق لـ PVP_ARMY_HP_FACTOR في server/logic/combatResolver.js: الجيش يحمل الضربات
@@ -60,6 +62,7 @@ export function injectPvPCombatMethods(WorldMap) {
       // ونُبلغ الخصم (pvp_attack) فيرى جيشنا يهجم على شاشته أيضًا
       if (!this._isPvPEngaged) {
         playChargeCry(this, target.x, target.y);
+        const ambush = canAmbush(this._scn?.tracker, Date.now()); // قبل الإرسال: الهجوم يكشفني
         this._sendWS?.({ type: "pvp_attack", target: target.username });
         // 🛡️ الخادم يحسم الفائز من البداية، والمعركة المرئية تنتهي بنتيجته (لا «صحّح الخادم»)
         if (this.mode !== "battle_royale" && this._sendWS) {
@@ -70,7 +73,8 @@ export function injectPvPCombatMethods(WorldMap) {
         const myPower = this.economy ? this.economy.power : 5000;
         const hpRatio = Math.max(0.05, (this.leader.hp || 1) / (this.leader.maxHp || me.maxHp || 120));
         const foe = estimateEnemyBattle(target);
-        this._pvpPool = { me: (me.maxHp + Math.floor(myPower * PVP_ARMY_HP_FACTOR)) * hpRatio, meMax: me.maxHp + Math.floor(myPower * PVP_ARMY_HP_FACTOR), foe: foe.pool, foeMax: foe.pool, foeHit: foe.hit };
+        if (ambush) ambushText(this);
+        this._pvpPool = { me: (me.maxHp + Math.floor(myPower * PVP_ARMY_HP_FACTOR)) * hpRatio, meMax: me.maxHp + Math.floor(myPower * PVP_ARMY_HP_FACTOR), foe: foe.pool, foeMax: foe.pool, foeHit: foe.hit, opening: ambush ? AMBUSH_MULT : 1 };
       }
       this._isPvPEngaged = true;
     }
@@ -102,10 +106,11 @@ export function injectPvPCombatMethods(WorldMap) {
       const enemyStats = this.estimateEnemyStats(target);
       const crit = this._rollCrit();
 
-      const myDmg = computePvPDamage(Math.floor(myStats.totalDamage * PVP_HIT_FACTOR), crit, myStats.weaponStats.weaponDamage);
+      let myDmg = computePvPDamage(Math.floor(myStats.totalDamage * PVP_HIT_FACTOR), crit, myStats.weaponStats.weaponDamage);
       // ⚖️ نفس نموذج الخادم (simulatePvPFull): صحة القائد + 30% من قوة الجيش لكل طرف،
       // فتطول المعركة جولات مرئية ويتوقع العميل الفائز نفسه غالبًا (كان يحسمها من ضربة واحدة)
       const pool = this._pvpPool || (this._pvpPool = { me: this.leader.hp, meMax: this.leader.maxHp || 120, foe: enemyStats.maxHp, foeMax: enemyStats.maxHp, foeHit: Math.floor(enemyStats.damage * PVP_HIT_FACTOR) });
+      if (!pool.ticks) myDmg = Math.floor(myDmg * (pool.opening || 1)); // 🌿 ضربة الكمين الأولى
       pool.foe = Math.max(0, pool.foe - myDmg);
       pool.me = Math.max(0, pool.me - pool.foeHit * (0.9 + Math.random() * 0.2));
       // نتيجة الخادم معروفة: المعركة المرئية تتجه إليها (الخاسر يسقط، الفائز يبقى واقفًا)

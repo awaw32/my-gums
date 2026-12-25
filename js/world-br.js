@@ -454,7 +454,7 @@ export function injectBRMethods(WorldMap) {
       if (!msg.ok) { note(`⚔️ ${msg.reason || "تعذر الهجوم"}`); return; }
       if (msg.won) {
         if (this.leader && this.leader.hp <= 0) this.leader.hp = Math.round((this.leader.maxHp || 120) * 0.3);
-        note(`⚔️ هزمت ${msg.opponent}!`);
+        note(`${msg.ambush ? "🌿 كمين! " : ""}⚔️ هزمت ${msg.opponent}!`);
       }
     }
   };

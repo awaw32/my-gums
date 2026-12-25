@@ -1,4 +1,4 @@
-import { noteOutgoing, leaderHiddenFromMonster } from "./map-scenery.js";
+import { noteOutgoing, leaderHiddenFromMonster, ambushStrike } from "./map-scenery.js";
 import { GameEngine } from "./engine.js";
 import { sampleSnap, TELEPORT_DIST, renderTime, smoothToward } from "./net-interp.js";
 import { monsterClock } from "./monster-sync.js";
@@ -30,7 +30,7 @@ import { spriteFactory } from "./sprite-factory.js";
 import { IsometricSystem, DepthSorter } from "./isometric.js";
 import { SOLDIER_ROLES, sanitizeFormation, roleHitMultiplier, roleDodges } from "./army.js";
 import { getBossPhaseConfig, triggerBossPhase } from "./combat/epic-bosses.js";
-import { installMapEvents, queueMonsterDamage, sendMonsterKilled, clearMapEventUi, flushPendingLootCards, chestInReach } from "./map-events.js";
+import { installMapEvents, queueMonsterDamage, sendMonsterKilled, isServerMonster, clearMapEventUi, flushPendingLootCards, chestInReach } from "./map-events.js";
 import { resetTeamRevive } from "./team-revive.js";
 import { injectPartyMethods, injectPartyExtras } from "./world-party.js";
 import { injectSocialMethods } from "./world-social.js";
@@ -261,9 +261,6 @@ export class WorldMap {
     this._monsterAbilityTimers = {};
     this._sandstormActive = false;
     this._sandstormTimer = 0;
-    // 🏜️ عاصفة رملية عالمية (تختلف عن _sandstormActive أعلاه وهو تأثير قدرة وحش/زعيم
-    // ضيق) — حالة عالمية يبثّها السيرفر لكل اللاعبين معاً كل 20 دقيقة لمدة 90 ثانية.
-    this._globalSandstormActive = false;
     this._stompSlowTimer = 0;
     this._telegraphs = [];
 
@@ -2014,6 +2011,8 @@ export class WorldMap {
 
     // ⚔️ وحش العالم: الضرر يُرسل للخادم دفعات فيطرحه من الصحة المشتركة (js/map-events.js)
     queueMonsterDamage(this, monster, Math.min(dmg, Math.max(0, monster.hp)));
+    // 🌿 أول ضربة من الاختباء أقوى. الخادم يضاعف الدفعة نفسها، فنرسل له الضرر الأصلي
+    dmg = Math.floor(dmg * ambushStrike(this, isServerMonster(this, monster)));
     monster.hp -= dmg;
     monster._aggroTimer = 10; // رد فعل هجومي فوري للوحوش الدفاعية
     monster._selfHitAt = performance.now(); // صحته المحلية تبقى ظاهرة رغم مزامنة الخادم

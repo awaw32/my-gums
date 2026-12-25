@@ -116,24 +116,6 @@ export function injectWipeHudMethods(WorldMap) {
     ctx.restore();
   };
 
-  /**
-   * 🏜️ عاصفة رملية عالمية — تعتيم بني شفاف (رؤية -70%) فوق الشاشة بالكامل،
-   * تختلف عن drawDehydrationVignette (تدرج شعاعي محلي حول اللاعب) بأنها تغطية
-   * مسطحة كاملة الشاشة تعكس حالة عالمية يبثّها السيرفر لكل اللاعبين معاً.
-   */
-  WorldMap.prototype.drawSandstormOverlay = function (ctx) {
-    if (!this._globalSandstormActive) return;
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const dpr = window.devicePixelRatio || 1;
-    ctx.scale(dpr, dpr);
-    const cw = ctx.canvas.width / dpr;
-    const ch = ctx.canvas.height / dpr;
-    ctx.fillStyle = "rgba(120, 90, 40, 0.5)";
-    ctx.fillRect(0, 0, cw, ch);
-    ctx.restore();
-  };
-
   WorldMap.prototype.drawPvPMenu = function (ctx, cam) {
     const target = this._pvpTarget;
     if (!target) return;

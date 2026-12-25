@@ -1,4 +1,5 @@
 import { onCoverState, onCoverRustle } from "./map-scenery.js";
+import { syncWorldClock } from "./world-clock.js";
 import { onGateRunMessage } from "./gate-run/progress.js";
 import { onTeamDownAck, onAllyDowned, onAllyUp, onTeamRevived, onReviveOk } from "./team-revive.js";
 import { celebrate } from "./celebrations.js";
@@ -671,7 +672,7 @@ export class NetworkSync {
         break;
       }
       case "pvp_notify": {
-        if (w.store) w.store.set('notification', { text: `⚔️ ${msg.attacker} هاجمك بقوة ${msg.power}!`, t: Date.now() });
+        if (w.store) w.store.set('notification', { text: `${msg.ambush ? "🌿 كمين! " : ""}⚔️ ${msg.attacker} هاجمك بقوة ${msg.power}!`, t: Date.now() });
         // جيش المهاجم يندفع نحو جيشي على شاشتي، مع صيحة الهجوم
         const atk = w.otherPlayers?.get(msg.attacker);
         if (atk) {
@@ -1231,16 +1232,20 @@ export class NetworkSync {
         if (window._achievements?.syncClaimed) window._achievements.syncClaimed(msg.ids);
         break;
       // ==================== 🏜️ العاصفة الرملية العالمية ====================
+      // 🕰️ ساعة الخادم: الليل والنهار والعاصفة تُحسب منها (js/world-clock.js)
+      case "world_clock":
+        syncWorldClock(msg.now);
+        break;
       case "sandstorm_warning":
-        if (w.store) w.store.set('notification', { text: `🏜️ عاصفة رملية قادمة! احتموا!`, t: Date.now() });
+        syncWorldClock(msg.now);
+        if (w.store) w.store.set('notification', { text: `🏜️ عاصفة رملية قادمة! احتموا!`, t: Date.now(), scope: "map" });
         break;
       case "sandstorm_start":
-        w._globalSandstormActive = true;
-        if (w.store && msg.durationMs > 0) w.store.set('notification', { text: `🏜️ العاصفة الرملية بدأت! رؤيتك محدودة والوحوش النادرة تكثر`, t: Date.now() });
+        syncWorldClock(msg.now);
+        if (w.store) w.store.set('notification', { text: `🏜️ العاصفة الرملية بدأت! لا يُرى البعيد، والوحوش تعود أسرع`, t: Date.now(), scope: "map" });
         break;
       case "sandstorm_end":
-        w._globalSandstormActive = false;
-        if (w.store) w.store.set('notification', { text: `☀️ انتهت العاصفة الرملية`, t: Date.now() });
+        if (w.store) w.store.set('notification', { text: `☀️ انتهت العاصفة الرملية`, t: Date.now(), scope: "map" });
         break;
       // ==================== 🏪 رسائل السوق ====================
       case "market_listing_new":

@@ -51,7 +51,7 @@ export function showPvPResult(r, opts = {}) {
     <div class="pvr-card" role="dialog" aria-label="نتيجة المعركة">
       <div class="pvr-banner">${r.won ? "🏆 نصر" : "💀 هزيمة"}</div>
       <div class="pvr-title">${titleHtml(r)}</div>
-      <div class="pvr-sub">${r.side === "defense" ? "أنت المدافع" : "أنت المهاجم"} · ⏱️ ${fmt(r.rounds)} جولة</div>
+      <div class="pvr-sub">${r.side === "defense" ? "أنت المدافع" : "أنت المهاجم"} · ⏱️ ${fmt(r.rounds)} جولة${r.ambush ? " · 🌿 كمين" : ""}</div>
       <div class="pvr-sides">
         <div class="pvr-side"><b>أنت</b><span>⚔️ ${fmt(r.myPower)}</span>
           <div class="pvr-bar"><i style="width:${me}%"></i></div><small>بقي ${me}% من جيشك</small></div>

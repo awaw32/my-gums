@@ -4,7 +4,9 @@ const { pointInSafeZone } = require("./safeZone");
 const { getEnemyForLevel, calculateEnemyPower } = require("../data/enemies");
 const metrics = require("../metrics");
 const { MONSTER_TICK_MS, createMonsterBroadcaster, wantsWorldMonsters } = require("./monsterSync");
-const { eligiblePlayers, stepWildMonster, stepCaravanGuard, resetCombatState } = require("./monsterCombat");
+const { AGGRO_RANGE, eligiblePlayers, stepWildMonster, stepCaravanGuard, resetCombatState } = require("./monsterCombat");
+const { stormAt, STORM_AGGRO_MULT } = require("./worldClock");
+const mapCover = require("./mapCover");
 
 /** وحوش لا تُحيا بعد موتها: تنتهي بنهاية حدثها (قافلة/زعيم الخريطة) */
 function isEventMonster(m) {
@@ -19,16 +21,12 @@ function attacksMessage(events, now = Date.now()) {
   };
 }
 
-// 🏜️ عاصفة رملية عالمية — كل 20 دقيقة لمدة 90 ثانية، رؤية أقل ووحوش نادرة x2
-const SANDSTORM_INTERVAL_MS = 20 * 60 * 1000;
-const SANDSTORM_DURATION_MS = 90 * 1000;
-const SANDSTORM_WARNING_MS = 15 * 1000; // تحذير قبل 15 ثانية من البدء
-
 function createCombatLoop(deps) {
   const { TICK_MS, worldMonsters, worldClients, SAFE_ZONE, WORLD_W2, WORLD_H2, broadcastBus, isOwner = true, caravanManager = null, mapBoss = null, mapChests = null } = deps;
 
   let lastTickTime = performance.now();
   let globalSandstormActive = false;
+  let stormPhase = null; // آخر مرحلة أُعلنت (null = لم تبدأ الدورات بعد)
 
   function getAveragePlayerLevel() {
     const clients = Array.from(worldClients.values());
@@ -130,9 +128,23 @@ function createCombatLoop(deps) {
     if (broadcastBus) broadcastBus.publish(out.type, out);
   }
 
+  /** 🏜️ العاصفة الرملية من ساعة العالم (server/logic/worldClock.js): تُعلن عند تغيّر مرحلتها */
+  function stepSandstorm(now) {
+    const st = stormAt(now);
+    globalSandstormActive = st.phase === "active";
+    if (st.phase === stormPhase) return;
+    const prev = stormPhase;
+    stormPhase = st.phase;
+    if (st.phase === "warning") sendAll({ type: "sandstorm_warning", startsAt: st.startsAt, now });
+    else if (st.phase === "active") sendAll({ type: "sandstorm_start", durationMs: st.endsAt - now, now });
+    else if (prev === "active") sendAll({ type: "sandstorm_end", now });
+  }
+
   /** دورة وحوش واحدة (10/ث). مفصولة عن المؤقّت لتُختبر مباشرة. */
   function monsterStep(dt = DT, now = Date.now()) {
     const events = [];
+    stepSandstorm(now);
+    const aggro = globalSandstormActive ? AGGRO_RANGE * STORM_AGGRO_MULT : AGGRO_RANGE;
     // 🐫 القافلة: حراسها يتحركون كوحدة A→B، وقطاع الطرق يهاجمونها
     if (caravanManager) {
       const ev = caravanManager.stepCaravanGuards(dt, now);
@@ -157,8 +169,13 @@ function createCombatLoop(deps) {
         if (ev) events.push(ev);
       } else {
         // ⚔️ يطارد أقرب لاعب متصل (أو من ضربه) ويضربه، ويعود لموطنه إن ابتعد
-        const ev = stepWildMonster(m, players, dt, now, SAFE_ZONE);
+        const ev = stepWildMonster(m, players, dt, now, SAFE_ZONE, Math.random, aggro);
         if (ev) events.push(ev);
+      }
+      // 👹 الزعيم يزأر فيكشف المختبئين حوله (server/logic/mapCover.js)
+      if (m.alive && m.isBoss) {
+        const roar = mapCover.bossRoar(m, players.map((p) => p.c), now);
+        if (roar) events.push(roar);
       }
       if (m._shieldTimer !== undefined) m._shieldTimer = Math.max(0, m._shieldTimer - dt);
       if (m._phaseTimer !== undefined) m._phaseTimer = Math.max(0, m._phaseTimer - dt);
@@ -200,28 +217,6 @@ function createCombatLoop(deps) {
       }
     });
   }, 300) : null;
-
-  // 🏜️ عاصفة رملية عالمية — تبث لجميع المتصلين، وتُدار على النسخة المالكة فقط
-  function broadcastToAll(message) {
-    const msg = JSON.stringify(message);
-    worldClients.forEach((c) => { if (c.ws.readyState === 1) c.ws.send(msg); });
-  }
-
-  function scheduleNextSandstorm() {
-    setTimeout(() => {
-      broadcastToAll({ type: "sandstorm_warning" });
-      setTimeout(() => {
-        globalSandstormActive = true;
-        broadcastToAll({ type: "sandstorm_start", durationMs: SANDSTORM_DURATION_MS });
-        setTimeout(() => {
-          globalSandstormActive = false;
-          broadcastToAll({ type: "sandstorm_end" });
-          scheduleNextSandstorm();
-        }, SANDSTORM_DURATION_MS);
-      }, SANDSTORM_WARNING_MS);
-    }, SANDSTORM_INTERVAL_MS - SANDSTORM_WARNING_MS);
-  }
-  if (isOwner) scheduleNextSandstorm();
 
   function isSandstormActive() {
     return globalSandstormActive;
