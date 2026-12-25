@@ -179,10 +179,10 @@ export function rigAnimate(ent, now, height = 52, weapon = -1, hero = null) {
   // السلاح ينتقل بين وضعيتي الإطارين؛ الضربة بتجاوز خفيف (نصل «يلسع» ثم يستقر)
   let rig = null;
   if (weapon >= 0) {
-    const rb = rigFor(r.cur, weapon);
+    const rb = rigFor(r.cur, weapon, hero || undefined);
     if (r.prev >= 0 && raw < 1) {
       const wt = r.kind === "attack" ? easeOutBack(raw) : blend;
-      rig = blendRig(rigFor(r.prev, weapon), rb, wt);
+      rig = blendRig(rigFor(r.prev, weapon, hero || undefined), rb, wt);
     } else rig = rb;
   }
 

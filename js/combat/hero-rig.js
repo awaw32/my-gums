@@ -96,6 +96,36 @@ export const MOVE_FRAME_RIG = [
   { x: 0.56, y: 0.86, angle: -8, scale: 0.42, inFront: false },  // 31 ملقى
 ];
 
+/**
+ * قبضة كل بطل حين تختلف وضعيات لوحته عن المقاس الأساسي (الأمير): HERO_FRAME_RIG[بطل][إطار].
+ * تُدمج فوق FRAME_RIG/MOVE_FRAME_RIG وتحت KIND_RIG، فتبقى زوايا الرمح والقوس كما هي.
+ */
+export const HERO_FRAME_RIG = {
+  warden: {
+    6: { x: 0.55, y: 0.73, angle: -20 }, 7: { x: 0.71, y: 0.49 }, 8: { x: 0.37, y: 0.215 }, 9: { x: 0.87, y: 0.325 },
+    10: { x: 0.83, y: 0.41, angle: 20 }, 12: { x: 0.38, y: 0.47 }, 13: { x: 0.41, y: 0.59 }, 14: { x: 0.73, y: 0.27, angle: -55 },
+    15: { x: 0.57, y: 0.105 }, 17: { x: 0.73, y: 0.40 }, 18: { x: 0.73, y: 0.41 }, 19: { x: 0.72, y: 0.445 },
+    26: { x: 0.31, y: 0.485 }, 27: { x: 0.80, y: 0.33, angle: -20 }, 29: { x: 0.70, y: 0.34, angle: -85 },
+    30: { x: 0.41, y: 0.58 }, 31: { x: 0.64, y: 0.85 },
+  },
+  sorcerer: {
+    5: { x: 0.77, y: 0.455 }, 6: { x: 0.57, y: 0.72, angle: -20 }, 7: { x: 0.70, y: 0.47 }, 8: { x: 0.32, y: 0.245 },
+    9: { x: 0.85, y: 0.34 }, 10: { x: 0.80, y: 0.415, angle: 20 }, 11: { x: 0.69, y: 0.34 }, 12: { x: 0.42, y: 0.54 },
+    13: { x: 0.41, y: 0.64 }, 14: { x: 0.74, y: 0.30, angle: -55 }, 15: { x: 0.36, y: 0.13 }, 17: { x: 0.73, y: 0.45 },
+    18: { x: 0.75, y: 0.55 }, 19: { x: 0.73, y: 0.55 }, 21: { x: 0.70, y: 0.60 }, 22: { x: 0.72, y: 0.575 },
+    26: { x: 0.24, y: 0.35, angle: -145 }, 27: { x: 0.84, y: 0.345, angle: -20 }, 28: { x: 0.78, y: 0.68 },
+    29: { x: 0.76, y: 0.40, angle: -85 }, 30: { x: 0.41, y: 0.56 },
+  },
+  duelist: {
+    5: { x: 0.77, y: 0.44 }, 6: { x: 0.55, y: 0.72, angle: -20 }, 7: { x: 0.74, y: 0.455 }, 8: { x: 0.36, y: 0.20 },
+    9: { x: 0.895, y: 0.34 }, 10: { x: 0.835, y: 0.425, angle: 20 }, 11: { x: 0.66, y: 0.34 }, 12: { x: 0.42, y: 0.47 },
+    13: { x: 0.34, y: 0.62 }, 14: { x: 0.73, y: 0.33, angle: -55 }, 15: { x: 0.41, y: 0.10 }, 18: { x: 0.705, y: 0.475 },
+    19: { x: 0.765, y: 0.55 }, 21: { x: 0.71, y: 0.56 }, 22: { x: 0.65, y: 0.54 }, 25: { x: 0.77, y: 0.48 },
+    26: { x: 0.38, y: 0.25, angle: -145 }, 27: { x: 0.88, y: 0.355, angle: -20 }, 29: { x: 0.725, y: 0.345, angle: -85 },
+    30: { x: 0.455, y: 0.485 },
+  },
+};
+
 /** تعديلات حسب نوع السلاح (تُدمج فوق FRAME_RIG) */
 export const KIND_RIG = {
   blade: {},
@@ -170,7 +200,8 @@ export const GAME_WEAPON_CELL = { w1: 0, w2: 12, w3: 8, w4: 1, w5: 13, w6: 6 };
  * السلاح: تغيير السلاح يغيّر ما في اليد فقط. يُحفظ الاختيار على الخادم (heroId، رسالة set_hero
  * في server/network/worldHandler.js) ويصل للآخرين في world_players وparty_state.looks.
  * لإضافة بطل: ضع hero-<id>.webp (و-move) في assets/images/map/heroes/ ثم أضفه هنا وفي
- * HERO_SHEETS/MOVE_SHEETS وفي HERO_IDS على الخادم (server/logic/heroChoice.js).
+ * HERO_SHEETS/MOVE_SHEETS وفي HERO_IDS على الخادم (server/logic/heroChoice.js)، وإن اختلفت
+ * وضعيات يده عن الأمير فاضبط قبضته في HERO_FRAME_RIG.
  */
 export const HERO_CHOICES = [
   { id: "prince", name: "الأمير", sub: "فارس الواحة الشاب" },
@@ -178,8 +209,9 @@ export const HERO_CHOICES = [
   { id: "horned", name: "ذو القرنين", sub: "المحطِّم الجبلي" },
   { id: "lion", name: "حارس الأسد", sub: "فارس دمشقي مدرّع" },
   { id: "ember", name: "البدوية الحمراء", sub: "رامية اللهب" },
-  // warden و sorcerer و duelist مخفيون: لوحاتهم فيها أرقام وإطارات مطبوعة وسلاح مرسوم.
-  // يعودون هنا وفي server/logic/heroChoice.js حين تصل لوحات نظيفة (docs/ROADMAP.md)
+  { id: "warden", name: "حارسة الواحة", sub: "درع الواحة" },
+  { id: "sorcerer", name: "الساحر", sub: "سيد الرمل والرعد" },
+  { id: "duelist", name: "المبارز الأسود", sub: "ظل السيفين" },
 ];
 export const DEFAULT_HERO = "prince";
 /** بطل صالح أو الافتراضي (يحمي من قيم غريبة تصل من الشبكة) */
@@ -225,14 +257,15 @@ export function clearOverrides() {
 }
 export function exportOverrides() { return JSON.stringify(overrides(), null, 1); }
 
-/** الإعداد النهائي لسلاح في إطار (FRAME_RIG ← KIND_RIG ← WEAPON_FRAME_RIG ← تعديلات الضبط الحي) */
-export function rigFor(frame, weaponIdx) {
+/** الإعداد النهائي لسلاح في إطار (FRAME_RIG ← HERO_FRAME_RIG ← KIND_RIG ← WEAPON_FRAME_RIG ← تعديلات الضبط الحي) */
+export function rigFor(frame, weaponIdx, hero = DEFAULT_HERO) {
   const f = Math.max(0, Math.min(ALL_FRAMES - 1, frame | 0));
   const w = WEAPON_RIG[weaponIdx];
   const kind = w?.kind || "blade";
   const o = overrides();
   return {
     ...(f >= MOVE_BASE ? MOVE_FRAME_RIG[f - MOVE_BASE] : FRAME_RIG[f]),
+    ...(HERO_FRAME_RIG[hero]?.[f] || {}),
     ...(KIND_RIG[kind]?.[f] || {}),
     ...(WEAPON_FRAME_RIG[weaponIdx]?.[f] || {}),
     ...(o.frame?.[f] || {}),
@@ -349,7 +382,7 @@ export function drawRiggedHero(ctx, { hero, weapon = -1, fx = -1, frame = 0, hei
   const cx = -size / 2, cy = -size * HERO_FOOT;
   const f = cur.f;
   if (!mImg && frame >= MOVE_BASE) rig = null; // الإعداد المنتقل يخص إطار الحركة الغائب
-  const r = weapon >= 0 ? (rig || rigFor(f, weapon)) : null;
+  const r = weapon >= 0 ? (rig || rigFor(f, weapon, hero)) : null;
   let tip = null;
   if (wImg && r && !r.inFront) tip = drawRigWeapon(ctx, wImg, weapon, f, cx, cy, size, r);
   // 🎞️ انتقال ناعم: الإطار السابق يتلاشى تحت الجديد (كأنه طيف حركة) بدل القفز بين الوضعيات
