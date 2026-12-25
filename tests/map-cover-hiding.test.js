@@ -25,7 +25,11 @@ describe("🗺️ أماكن الاختباء", () => {
       expect(cli.mapKeyForMode(m)).toBe(srv.mapKeyForMode(m));
     }
     expect(cli.HIDE_SETTLE_MS).toBe(srv.HIDE_SETTLE_MS);
-    expect(cli.REVEAL_BLOCK_MS).toBe(srv.REVEAL_BLOCK_MS);
+    for (const k of ["REVEAL_BLOCK_MS", "CAMP_MS", "HIDE_MAX_MS", "COVER_REST_MS", "AMBUSH_MULT", "AMBUSH_GRACE_MS",
+      "ROAR_R", "ROAR_FIRST_MS", "ROAR_EVERY_MS", "ROAR_WINDUP_MS"]) {
+      expect(srv[k], k).toBeGreaterThan(0);
+      expect(cli[k], k).toBe(srv[k]);
+    }
   });
 
   it("كل خريطة فيها أماكن اختباء، والمعركة الملكية أكثرها", () => {
@@ -141,7 +145,7 @@ describe("👁️ قواعد الاختباء", () => {
     expect(srv.rustles([p], 1100)).toHaveLength(1);
     p.x -= 10;
     expect(srv.rustles([p], 1300)).toHaveLength(0); // أقل من 0.7ث
-    expect(srv.rustles([p], 31000)).toHaveLength(1); // تخييم
+    expect(srv.rustles([p], 22000)).toHaveLength(1); // تخييم
   });
 
   it("المتتبع المحلي يتبع القواعد نفسها", () => {

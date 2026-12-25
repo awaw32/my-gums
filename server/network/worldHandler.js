@@ -73,6 +73,9 @@ const CAMPAIGN_RETURN_TOLERANCE = 80;
 // 📶 من انقطع اتصاله يبقى ظاهرًا (واقفًا) عند الآخرين هذه المدة قبل أن يختفي
 const DISCONNECT_GRACE_MS = 4000;
 
+// 🌿 ضربة الكمين تبقى محفوظة حتى نهاية المعركة المرئية (المعركة الملكية تُحسم بعدها)
+const AMBUSH_PVP_MS = 12000;
+
 // ⏳ تبريد PvP لكل اسم مستخدم (كان لكل اتصال، فإعادة الاتصال تصفّره)
 const _pvpCooldownByUser = new Map();
 
@@ -81,6 +84,7 @@ const DROP_CLEANUP_MS = 60000;
 
 const proximity = require("../logic/proximity");
 const mapCover = require("../logic/mapCover");
+const { STORM_SIGHT } = require("../logic/worldClock");
 const COVER_REVEAL_TYPES = new Set(["monster_dmg", "mode_mon_dmg", "map_chest_open", "chest_open", "pvp_attack", "raid_attack",
   "resolve_pvp", "death_crate_claim", "coop_horde_boss_hit"]);
 const playerSync = require("../logic/playerSync");
@@ -462,6 +466,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   let _worldDirty = false;
   let _lastFlushAt = 0;
   let _hiddenSig = "";
+  let _stormSent = false;
   let _settleTimer = null;
   let _flushTimer = null;
   function runFlush() {
@@ -539,11 +544,12 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     let settling = false;
     for (const c of listClients) {
       const h = mapCover.isHidden(c, nowFlush);
-      if (!h && c._hide) settling = true; // داخل شجيرة ولم يُحتسب مختبئًا بعد: دورة لاحقة تحسمه
-
+      // داخل شجيرة: دورة لاحقة تحسم اختباءه، ثم انكشافه بالزئير أو بطول البقاء
+      // حتى لو لم يتحرك أحد على الخريطة
+      if (c._hide) settling = true;
       if (h !== !!c._hiddenSent && !c._disconnectedAt && c.ws.readyState === 1) {
         c._hiddenSent = h;
-        c.ws.send(JSON.stringify({ type: "cover_state", hidden: h, block: Math.max(0, (c._hideBlockUntil || 0) - nowFlush) }));
+        c.ws.send(JSON.stringify({ type: "cover_state", hidden: h, block: Math.max(0, (c._hideBlockUntil || 0) - nowFlush), why: h ? "" : c._revealWhy || "" }));
       }
     }
     if (settling && !_settleTimer) {
@@ -561,9 +567,23 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       }
       return out;
     };
-    const filterFor = (crowded || hiddenSig)
-      ? (v, es) => coverFilter(v, crowded ? proximity.visibleFor(v, es, allianceOf) : es)
+    // 🏜️ العاصفة في العالم المفتوح: الغريب البعيد لا يُرسل موضعه (الرفاق يُرَون دائمًا)
+    const storm = !!combatSystem.isSandstormActive?.();
+    const inStormSight = (v, c) => v === c || (v.mode || "campaign") !== "campaign" || (c.mode || "campaign") !== "campaign"
+      || Math.hypot(v.x - c.x, v.y - c.y) <= STORM_SIGHT || isMate(v, c);
+    const stormFilter = (v, es) => (storm ? es.filter((e) => inStormSight(v, e._c)) : es);
+    const filterFor = (crowded || hiddenSig || storm)
+      ? (v, es) => coverFilter(v, stormFilter(v, crowded ? proximity.visibleFor(v, es, allianceOf) : es))
       : null;
+    if (storm !== _stormSent) { _stormSent = storm; full = true; }
+    // من دخل مدى الرؤية أو خرج منه وسط العاصفة: قائمة كاملة جديدة لهذا المشاهد وحده
+    const stormChanged = new Set();
+    if (storm) {
+      for (const v of viewers) {
+        const sig = stormFilter(v, entries).map((e) => e.username).join(",");
+        if (sig !== v._stormSig) { v._stormSig = sig; stormChanged.add(v); }
+      }
+    }
     if (full) {
       // 📡 بث حسب القرب عند كثرة اللاعبين (server/logic/proximity.js)
       const msg = filterFor ? null : JSON.stringify({ type: "world_players", list, online: list.length });
@@ -572,7 +592,12 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       }
     } else if (moved.size) {
       const byViewer = playerSync.positionMessages(viewers, entries, moved, filterFor);
-      for (const [c, msg] of byViewer) if (msg) c.ws.send(msg);
+      for (const [c, msg] of byViewer) if (msg && !stormChanged.has(c)) c.ws.send(msg);
+    }
+    if (!full) {
+      for (const v of stormChanged) {
+        v.ws.send(JSON.stringify({ type: "world_players", list: filterFor(v, entries).map(strip), online: list.length }));
+      }
     }
     // 🌿 حركة مختبئ داخل شجيرته (أو طول بقائه فيها) تهزّها عند من يشاركه الخريطة — بلا اسم
     for (const r of mapCover.rustles(listClients, nowFlush)) {
@@ -640,7 +665,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       try {
 
       // 🌿 الهجوم وفتح الصناديق يكشفان المختبئ (server/logic/mapCover.js)
-      if (username && COVER_REVEAL_TYPES.has(msg.type)) mapCover.reveal(worldClients.get(username), now);
+      // وأول ضربة من الاختباء ضربة كمين (ambush) أقوى
+      const ambush = !!username && COVER_REVEAL_TYPES.has(msg.type) && mapCover.strike(worldClients.get(username), now);
 
       if (msg.type === "join") {
         username = msg.username;
@@ -672,6 +698,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           existing.coinsEarned = displayInt(msg.coinsEarned, existing.coinsEarned || 0, 0, 1e15);
           ws.send(JSON.stringify(monsterSync.fullRosterMessage(worldMonsters)));
           ws.send(JSON.stringify({ type: "world_drops", list: worldDrops }));
+          ws.send(JSON.stringify({ type: "world_clock", now: Date.now() }));
           broadcastWorld();
           logger.info({ username }, "[WorldWS] reconnected");
           return;
@@ -743,10 +770,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         }
         ws.send(JSON.stringify(monsterSync.fullRosterMessage(worldMonsters)));
         ws.send(JSON.stringify({ type: "world_drops", list: worldDrops }));
-        // 🏜️ مزامنة العاصفة الرملية العالمية النشطة (إن وُجدت) للاعب المنضمّ حديثاً
-        if (combatSystem.isSandstormActive && combatSystem.isSandstormActive() && ws.readyState === 1) {
-          ws.send(JSON.stringify({ type: "sandstorm_start", durationMs: 0 }));
-        }
+        // 🕰️ ساعة العالم: الليل والنهار والعاصفة تُحسب منها عند كل لاعب (js/world-clock.js)
+        ws.send(JSON.stringify({ type: "world_clock", now: Date.now() }));
         // 🏆 مزامنة مزاد الجمعة النشط (إن وُجد) للاعب المنضمّ حديثاً
         if (auctionManager) {
           const active = auctionManager.getActiveAuction();
@@ -1012,7 +1037,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         for (const row of msg.h.slice(0, MONSTER_DMG_MAX_ROWS)) {
           if (!Array.isArray(row)) continue;
           const mon = worldMonsters.find((m) => m.id === row[0]);
-          hitMonster(c, mon, row[1], now);
+          hitMonster(c, mon, ambush ? row[1] * mapCover.AMBUSH_MULT : row[1], now);
         }
       } else if (msg.type === "monster_killed" && username) {
         // ☠️ الوحش مات على جوال اللاعب: آخر ضرره (ما بقي من صحته) يمر بالحراس نفسها،
@@ -1054,6 +1079,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         // العميل يستطيع إرسال أي رقم هنا لتضليل الضحية نفسياً/اجتماعياً
         // (لا تأثير اقتصادي مباشر، لكنه لا يزال ادّعاءً كاذباً غير موثوق).
         const ac = worldClients.get(attacker);
+        // 🌿 الهجوم من الاختباء: الضربة الأولى تُحفظ حتى يصل طلب الحسم (resolve_pvp)
+        if (ac) ac._ambushOn = ambush ? { target, until: now + AMBUSH_PVP_MS } : null;
         // 🛡️ لا إنذار هجوم لمعركة سترفضها حماية المبتدئ
         if (ac && tc && (ac.mode || "campaign") === "campaign" && newbieShieldReason(pvpLevel(ac), pvpLevel(tc))) return;
         // 🛡️ إشعار الهجوم فقط لخصم قريب في نفس الوضع — كان يصل لأي لاعب في أي مكان
@@ -1065,7 +1092,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (!mapCover.canSee(ac, tc, Date.now())) return; // 🌿 لا يُهاجَم من لا يُرى
         ac._lastPvpNotifyAt = Date.now();
         if (tc && tc.ws.readyState === 1) {
-          tc.ws.send(JSON.stringify({ type: "pvp_notify", attacker: esc(attacker), power: ac?.army_power || 0 }));
+          tc.ws.send(JSON.stringify({ type: "pvp_notify", attacker: esc(attacker), power: ac?.army_power || 0, ...(ambush ? { ambush: true } : {}) }));
         }
       } else if (msg.type === "resolve_pvp" && username) {
         // 🛡️ PvP محسوب بالكامل من الخادم — اللاعب لا يقرر الفائز
@@ -1082,6 +1109,10 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "🌿 الخصم مختبئ" }));
           return;
         }
+        // 🌿 كمين: من هذه الرسالة نفسها أو من pvp_attack التي سبقتها على الخصم نفسه
+        const armed = c._ambushOn;
+        const fromCover = ambush || (!!armed && armed.target === targetName && now <= armed.until);
+        const pvpOpts = { openingMult: fromCover ? mapCover.AMBUSH_MULT : 1 };
         // 👑 مبارزة داخل المعركة الملكية: الخادم يحسمها، والخاسر يخرج من المباراة
         if (c.mode === "battle_royale" && tc.mode === "battle_royale") {
           const block = brMatches.duelBlock(username, targetName, c.x, c.y, tc.x, tc.y);
@@ -1089,11 +1120,12 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             if (ws.readyState === 1) ws.send(JSON.stringify({ type: "br_duel_result", ok: false, reason: block, opponent: targetName }));
             return;
           }
-          const battle = simulatePvPFull(c, tc);
+          c._ambushOn = null;
+          const battle = simulatePvPFull(c, tc, pvpOpts);
           const winner = battle.attackerWon ? username : targetName;
           const loser = battle.attackerWon ? targetName : username;
           for (const [cl, won] of [[c, battle.attackerWon], [tc, !battle.attackerWon]]) {
-            if (cl.ws.readyState === 1) cl.ws.send(JSON.stringify({ type: "br_duel_result", ok: true, won, opponent: cl === c ? targetName : username }));
+            if (cl.ws.readyState === 1) cl.ws.send(JSON.stringify({ type: "br_duel_result", ok: true, won, opponent: cl === c ? targetName : username, ...(fromCover ? { ambush: true } : {}) }));
           }
           brEliminate(loser, winner);
           return;
@@ -1162,7 +1194,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         _pvpCooldownByUser.set(username, now);
 
         // حساب المعركة من الخادم بشكل حاسم — هذه هي النتيجة الرسمية الوحيدة المعتمدة
-        const battle = simulatePvPFull(c, tc);
+        c._ambushOn = null;
+        const battle = simulatePvPFull(c, tc, pvpOpts);
         const won = battle.attackerWon;
         const loserClient = won ? tc : c;
         // ⏳ يبدأ عدّاد الحماية بعد الحسم مباشرة (نفس مدة العميل: 30ث)
@@ -1196,12 +1229,13 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         }
 
         // ⚔️ نتيجة كاملة لكل طرف: الفائز، الجولات، الجنود الساقطون، الضرر، الغنائم والخسائر
+        const ambushFlag = fromCover ? { ambush: true } : {};
         const outcome = buildPvPOutcome({ battle, attackerPower: c.army_power || 0, defenderPower: tc.army_power || 0, cashGain: winnerGain, cashLoss: loserLoss, goldGain });
         if (tc.ws.readyState === 1) {
-          tc.ws.send(JSON.stringify({ type: "pvp_result", opponent: username, side: "defense", ...outcome.defender }));
+          tc.ws.send(JSON.stringify({ type: "pvp_result", opponent: username, side: "defense", ...ambushFlag, ...outcome.defender }));
         }
         if (c.ws.readyState === 1) {
-          c.ws.send(JSON.stringify({ type: "pvp_result", opponent: targetName, side: "attack", ...outcome.attacker }));
+          c.ws.send(JSON.stringify({ type: "pvp_result", opponent: targetName, side: "attack", ...ambushFlag, ...outcome.attacker }));
         }
         // 📬 تقرير المعركة في بريد الطرفين
         if (mailbox) {
@@ -1242,13 +1276,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           return;
         }
         c._raidAttackAt = now;
-        const battle = simulatePvPFull(c, tc);
+        const battle = simulatePvPFull(c, tc, { openingMult: ambush ? mapCover.AMBUSH_MULT : 1 });
+        const ambushFlag = ambush ? { ambush: true } : {};
         const winner = battle.attackerWon ? c : tc;
         const loser = battle.attackerWon ? tc : c;
         const taken = raid.applyRaidOutcome(winner, loser, now);
         const send = (cl, payload) => { if (cl.ws.readyState === 1) cl.ws.send(JSON.stringify(payload)); };
-        send(winner, { type: "raid_result", opponent: esc(loser.username), won: true, loot: taken, attacker: winner === c });
-        send(loser, { type: "raid_result", opponent: esc(winner.username), won: false, loot: taken, attacker: loser === c });
+        send(winner, { type: "raid_result", opponent: esc(loser.username), won: true, loot: taken, attacker: winner === c, ...ambushFlag });
+        send(loser, { type: "raid_result", opponent: esc(winner.username), won: false, loot: taken, attacker: loser === c, ...ambushFlag });
         recordEconomyEvent({ username: winner.username, action: "raid_loot", deltas: { carry: taken } });
       } else if (msg.type === "raid_give" && username) {
         // 🩹 إعطاء باندج/جرعة لحليف قريب في الغارة. الخادم يتحقق من الحلف والمسافة
@@ -1917,7 +1952,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (!c || !Array.isArray(msg.h)) return;
         const t = Date.now();
         for (const row of msg.h.slice(0, MONSTER_DMG_MAX_ROWS)) {
-          if (Array.isArray(row) && typeof row[0] === "string") modeMonsters.hit(c, row[0], row[1], t);
+          if (Array.isArray(row) && typeof row[0] === "string") modeMonsters.hit(c, row[0], ambush ? row[1] * mapCover.AMBUSH_MULT : row[1], t);
         }
       } else if (msg.type === "mode_mon_killed" && username) {
         // ☠️ مات عند الجوال: آخر ضرره يمر بالحراس نفسها، وإن نجا الوحش يعود حيًا عنده

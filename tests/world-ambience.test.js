@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { ambienceOn, updateAmbience, drawAmbienceWorld, timeTint, drawAmbienceScreen } from "../js/world-ambience.js";
+import { ambienceOn, updateAmbience, drawAmbienceWorld, drawAmbienceScreen } from "../js/world-ambience.js";
+import { timeTint, DAY_MS } from "../js/world-clock.js";
 
 function ctxStub() {
   const noop = () => {};
@@ -34,15 +35,15 @@ describe("living world ambience", () => {
     expect(() => drawAmbienceWorld(w, ctxStub(), cam)).not.toThrow();
   });
 
-  it("tints by the player's local hour: clear day, golden afternoon, blue night", () => {
+  it("tints by the shared world hour: clear day, golden afternoon, blue night", () => {
     expect(timeTint(12)).toBeNull();
     expect(timeTint(17)[0]).toBe(255);
     expect(timeTint(23)[2]).toBeGreaterThan(100);
     expect(timeTint(3)).toEqual(timeTint(23));
     const c = ctxStub();
-    drawAmbienceScreen({}, c, cam, new Date(2026, 0, 1, 12));
+    drawAmbienceScreen({}, c, cam, DAY_MS / 2);
     expect(c.fills).toBe(0);
-    drawAmbienceScreen({}, c, cam, new Date(2026, 0, 1, 22));
+    drawAmbienceScreen({}, c, cam, DAY_MS * 22 / 24);
     expect(c.fills).toBe(1);
   });
 });

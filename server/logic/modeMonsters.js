@@ -18,7 +18,7 @@ const mapCover = require("./mapCover");
  *  الرسائل (كلها تحمل k = مفتاح النسخة):
  *    mode_monsters { k, t, list }   القائمة الكاملة (الهوية)
  *    mode_mon_pos  { k, t, p }      المواضع والصحة والحياة 20/ث
- *    mode_mon_atk  { k, t, a }      الهجمات [[id, ضرر, [أهداف]]]
+ *    mode_mon_atk  { k, t, a }      الهجمات [[id, ضرر, [أهداف], قدرة؟, نصف قطر؟]]
  *    mode_mon_kill { k, id, by }    من حسم القتل
  * =============================================================================
  */
@@ -264,7 +264,7 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
       if (Number(c.downedUntil) > t) continue;
       if (!Number.isFinite(c.x) || !Number.isFinite(c.y)) continue;
       const kind = kindOf(inst.key);
-      out.push({ name, x: c.x, y: c.y, carry: Number(c.raidCarry) || 0, hiddenFrom: (m) => mapCover.hiddenFromMonster(c, m, t, kind) });
+      out.push({ name, c, x: c.x, y: c.y, carry: Number(c.raidCarry) || 0, hiddenFrom: (m) => mapCover.hiddenFromMonster(c, m, t, kind) });
     }
     return out;
   }
@@ -416,6 +416,11 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
         }
         const ev = stepMonster(inst, cfg, m, players, dt, t);
         if (ev) events.push(ev);
+        // 👹 زعيم الموجة يزأر فيكشف المختبئين حوله (server/logic/mapCover.js)
+        if (m.tag === "boss") {
+          const roar = mapCover.bossRoar(m, players.map((p) => p.c), t);
+          if (roar) events.push(roar);
+        }
       }
 
       const sig = rosterSignature(inst.monsters);
@@ -428,7 +433,7 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
       }
       sent++;
       if (events.length) {
-        sendInst(inst, { type: "mode_mon_atk", k: inst.key, t, a: events.map((e) => [e.id, e.dmg, e.tg]) });
+        sendInst(inst, { type: "mode_mon_atk", k: inst.key, t, a: events.map((e) => (e.ab ? [e.id, e.dmg, e.tg, e.ab, e.r] : [e.id, e.dmg, e.tg])) });
         sent++;
       }
     }

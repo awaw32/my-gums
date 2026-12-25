@@ -12,7 +12,11 @@
  *   - يراه العدو إن لامس الشجيرة (60 بكسل من حافتها) أو دخل الشجيرة نفسها.
  *   - الهجوم/تلقي الضرر/فتح صندوق ← ينكشف، ولا يختبئ مجددًا 5 ثوانٍ.
  *   - الوحوش العادية تفقد أثره؛ الزعماء لا يُخدعون، ووحوش الحشد تشمّه بعد 8ث.
- *   - حركته داخل الشجيرة تهزّها عند الجميع (بلا اسم)، وبعد 30ث فيها تهتز وحدها كل 4ث.
+ *   - حركته داخل الشجيرة تهزّها عند الجميع (بلا اسم).
+ *   - لا تخييم: بعد 20ث تهتز شجيرته وحدها كل 2.5ث، وبعد 30ث ينكشف ولا تخفيه
+ *     الشجيرة نفسها حتى يغادرها 20ث.
+ *   - 🗡️ الكمين: أول ضربة من الاختباء (أو خلال 1.5ث من الخروج منه) ×1.5.
+ *   - 👹 زئير الزعيم: إن اختبأ أحد قربه يزأر، وبعد ثانية ينكشف كل مختبئ في مداه.
  * =============================================================================
  */
 
@@ -169,8 +173,20 @@ const MAP_COVERS = Object.freeze({
 const HIDE_SETTLE_MS = 600;
 const REVEAL_BLOCK_MS = 5000;
 const TOUCH_R = 60;
-const CAMP_MS = 30000;
-const CAMP_RUSTLE_MS = 4000;
+/** اهتزاز الإنذار يبدأ بعد هذه المدة من الاختباء المتصل */
+const CAMP_MS = 20000;
+const CAMP_RUSTLE_MS = 2500;
+/** أقصى اختباء متصل في شجيرة واحدة، ثم مدة لا تخفيه فيها بعد مغادرتها */
+const HIDE_MAX_MS = 30000;
+const COVER_REST_MS = 20000;
+/** ضربة الكمين */
+const AMBUSH_MULT = 1.5;
+const AMBUSH_GRACE_MS = 1500;
+/** زئير الزعيم */
+const ROAR_R = 420;
+const ROAR_FIRST_MS = 8000;
+const ROAR_EVERY_MS = 20000;
+const ROAR_WINDUP_MS = 1000;
 const HORDE_SNIFF_MS = 8000;
 const RUSTLE_MIN_MS = 700;
 const RUSTLE_MOVE_PX = 6;
@@ -218,7 +234,29 @@ function hideState(c, t = Date.now()) {
   if (!h || h.key !== key || h.idx !== idx) {
     h = c._hide = { key, idx, since: t, rustleAt: 0, rx: c.x, ry: c.y, hidden: false };
   }
+  const tired = c._coverTired;
+  if (tired && tired.key === key && tired.idx === idx && t < tired.until) {
+    // بقي في الشجيرة المكشوفة: المهلة تبدأ من مغادرته لا من انكشافه
+    if (h.spent) tired.until = t + COVER_REST_MS;
+    h.since = t;
+    h.hidden = false;
+    return h;
+  }
   h.hidden = t - h.since >= HIDE_SETTLE_MS && t >= (c._hideBlockUntil || 0);
+  if (!h.hidden) { h.hidAt = 0; return h; }
+  if (!h.hidAt) h.hidAt = t;
+  if (t - h.hidAt >= HIDE_MAX_MS) {
+    h.spent = true;
+    h.hidden = false;
+    h.since = t;
+    h.hidAt = 0;
+    c._coverTired = { key, idx, until: t + COVER_REST_MS };
+    c._hiddenSeenAt = 0;
+    c._revealWhy = "tired";
+    return h;
+  }
+  c._hiddenSeenAt = t;
+  c._revealWhy = "";
   return h;
 }
 
@@ -227,10 +265,44 @@ function isHidden(c, t = Date.now()) {
 }
 
 /** هجوم/ضرر/صندوق: ينكشف فورًا ولا يختبئ قبل 5 ثوانٍ */
-function reveal(c, t = Date.now()) {
+function reveal(c, t = Date.now(), why = "") {
   if (!c) return;
   c._hideBlockUntil = t + REVEAL_BLOCK_MS;
-  if (c._hide) { c._hide.since = t; c._hide.hidden = false; }
+  c._hiddenSeenAt = 0;
+  c._revealWhy = why;
+  if (c._hide) { c._hide.since = t; c._hide.hidden = false; c._hide.hidAt = 0; }
+}
+
+/**
+ * هجوم اللاعب: يكشفه، ويعيد true إن كان ضربة كمين (كان مختبئًا الآن أو قبل
+ * 1.5ث على الأكثر). تُحسب مرة واحدة: الضربة التالية عادية حتى يختبئ من جديد.
+ */
+function strike(c, t = Date.now()) {
+  if (!c) return false;
+  hideState(c, t);
+  const ambush = !!c._hiddenSeenAt && t - c._hiddenSeenAt <= AMBUSH_GRACE_MS;
+  reveal(c, t);
+  return ambush;
+}
+
+/**
+ * زئير الزعيم الكاشف. يُستدعى كل دورة للزعيم الحي.
+ * clients = من يشاركه الخريطة. يعيد حدث الزئير (بداية الإنذار) أو null.
+ */
+function bossRoar(m, clients, t = Date.now()) {
+  if (!m || !m.alive) return null;
+  if (!m._coverRoarAt) m._coverRoarAt = t + ROAR_FIRST_MS;
+  const inRange = (c) => Math.hypot(c.x - m.x, c.y - m.y) <= ROAR_R && isHidden(c, t);
+  if (m._coverRoarDue) {
+    if (t < m._coverRoarDue) return null;
+    m._coverRoarDue = 0;
+    m._coverRoarAt = t + ROAR_EVERY_MS;
+    for (const c of clients) if (inRange(c)) reveal(c, t, "roar");
+    return null;
+  }
+  if (t < m._coverRoarAt || !clients.some(inRange)) return null;
+  m._coverRoarDue = t + ROAR_WINDUP_MS;
+  return { id: m.id, dmg: 0, tg: [], ab: "roar", r: ROAR_R };
 }
 
 /** هل يرى viewer اللاعبَ target؟ mate = نفس الفريق أو التحالف */
@@ -251,7 +323,7 @@ function canSee(viewer, target, t = Date.now(), mate = false) {
 function hiddenFromMonster(c, m, t = Date.now(), kind = "") {
   const st = hideState(c, t);
   if (!st || !st.hidden) return false;
-  if (m && (m.boss || m.isBoss || m.isMapBoss)) return false;
+  if (m && (m.boss || m.isBoss || m.isMapBoss || m.tag === "boss")) return false;
   if (kind === "horde" && t - st.since > HORDE_SNIFF_MS) return false;
   if (m && Number.isFinite(m.x) && Math.hypot(m.x - c.x, m.y - c.y) < TOUCH_R) return false;
   return true;
@@ -267,7 +339,7 @@ function rustles(clients, t = Date.now()) {
     const st = hideState(c, t);
     if (!st || !st.hidden) continue;
     const moved = Math.hypot(c.x - st.rx, c.y - st.ry) > RUSTLE_MOVE_PX;
-    const camping = t - st.since > CAMP_MS;
+    const camping = t - st.hidAt > CAMP_MS;
     const gap = t - st.rustleAt;
     if ((moved && gap >= RUSTLE_MIN_MS) || (camping && gap >= CAMP_RUSTLE_MS)) {
       st.rustleAt = t; st.rx = c.x; st.ry = c.y;
@@ -286,5 +358,6 @@ function hiddenSignature(clients, t = Date.now()) {
 
 module.exports = {
   COVER_R, COVER_Y_SQUASH, MAP_COVERS, HIDE_SETTLE_MS, REVEAL_BLOCK_MS, TOUCH_R, CAMP_MS, HORDE_SNIFF_MS,
-  mapKeyForMode, coverAt, coverInfo, hideState, isHidden, reveal, canSee, hiddenFromMonster, rustles, hiddenSignature,
+  HIDE_MAX_MS, COVER_REST_MS, AMBUSH_MULT, AMBUSH_GRACE_MS, ROAR_R, ROAR_FIRST_MS, ROAR_EVERY_MS, ROAR_WINDUP_MS,
+  mapKeyForMode, coverAt, coverInfo, hideState, isHidden, reveal, strike, bossRoar, canSee, hiddenFromMonster, rustles, hiddenSignature,
 };

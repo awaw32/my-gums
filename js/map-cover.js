@@ -12,6 +12,15 @@ export const HIDE_SETTLE_MS = 600;
 export const REVEAL_BLOCK_MS = 5000;
 export const TOUCH_R = 60;
 export const HORDE_SNIFF_MS = 8000;
+export const CAMP_MS = 20000;
+export const HIDE_MAX_MS = 30000;
+export const COVER_REST_MS = 20000;
+export const AMBUSH_MULT = 1.5;
+export const AMBUSH_GRACE_MS = 1500;
+export const ROAR_R = 420;
+export const ROAR_FIRST_MS = 8000;
+export const ROAR_EVERY_MS = 20000;
+export const ROAR_WINDUP_MS = 1000;
 
 /** [النوع، x، y] لكل خريطة */
 export const MAP_COVERS = Object.freeze({
@@ -186,14 +195,35 @@ export function coverAt(mapKey, x, y) {
 
 /** متتبع اختباء محلي (نفس قواعد الخادم) */
 export function createHideTracker() {
-  return { key: null, idx: -1, since: 0, blockUntil: 0, hidden: false };
+  return { key: null, idx: -1, since: 0, blockUntil: 0, hidden: false, hidAt: 0, seenAt: 0, spent: false, tired: null };
+}
+
+/** انتهت مدة الاختباء في هذه الشجيرة: لا تخفيه حتى يغادرها COVER_REST_MS */
+export function exhaustCover(tr, t) {
+  if (tr.idx < 0) return;
+  tr.tired = { key: tr.key, idx: tr.idx, until: t + COVER_REST_MS };
+  tr.spent = true;
+  tr.hidden = false;
+  tr.since = t;
+  tr.hidAt = 0;
+  tr.seenAt = 0;
 }
 
 export function trackHide(tr, mapKey, x, y, t) {
   const idx = mapKey ? coverAt(mapKey, x, y) : -1;
-  if (idx < 0) { tr.key = null; tr.idx = -1; tr.hidden = false; return tr; }
-  if (tr.key !== mapKey || tr.idx !== idx) { tr.key = mapKey; tr.idx = idx; tr.since = t; }
+  if (idx < 0) { tr.key = null; tr.idx = -1; tr.hidden = false; tr.hidAt = 0; tr.spent = false; return tr; }
+  if (tr.key !== mapKey || tr.idx !== idx) { tr.key = mapKey; tr.idx = idx; tr.since = t; tr.hidAt = 0; tr.spent = false; }
+  if (tr.tired && tr.tired.key === mapKey && tr.tired.idx === idx && t < tr.tired.until) {
+    if (tr.spent) tr.tired.until = t + COVER_REST_MS;
+    tr.since = t;
+    tr.hidden = false;
+    return tr;
+  }
   tr.hidden = t - tr.since >= HIDE_SETTLE_MS && t >= tr.blockUntil;
+  if (!tr.hidden) { tr.hidAt = 0; return tr; }
+  if (!tr.hidAt) tr.hidAt = t;
+  if (t - tr.hidAt >= HIDE_MAX_MS) { exhaustCover(tr, t); return tr; }
+  tr.seenAt = t;
   return tr;
 }
 
@@ -201,4 +231,11 @@ export function revealHide(tr, t) {
   tr.blockUntil = t + REVEAL_BLOCK_MS;
   tr.since = t;
   tr.hidden = false;
+  tr.hidAt = 0;
+  tr.seenAt = 0;
+}
+
+/** هل ضربتي الآن ضربة كمين؟ (مختبئ، أو خرجت من شجيرتي قبل لحظة) */
+export function canAmbush(tr, t) {
+  return !!tr?.seenAt && t - tr.seenAt <= AMBUSH_GRACE_MS;
 }

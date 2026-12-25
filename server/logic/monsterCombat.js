@@ -159,7 +159,7 @@ function eligiblePlayers(worldClients, safeZone) {
     if (!Number.isFinite(c.x) || !Number.isFinite(c.y)) return;
     if (pointInSafeZone(safeZone, c.x, c.y)) return;
     // 🌿 المختبئ في شجيرة لا يراه الوحش العادي (server/logic/mapCover.js)
-    out.push({ name, x: c.x, y: c.y, hiddenFrom: (m) => mapCover.hiddenFromMonster(c, m) });
+    out.push({ name, c, x: c.x, y: c.y, hiddenFrom: (m) => mapCover.hiddenFromMonster(c, m) });
   });
   return out;
 }
@@ -211,8 +211,8 @@ function pickTarget(m, players, now, aggroRange = AGGRO_RANGE, leash = LEASH_RAN
 /**
  * خطوة ذكاء وحش عادي. يعيد حدث هجوم { id, tg: [name], dmg } أو null.
  */
-function stepWildMonster(m, players, dt, now, safeZone, rand = Math.random) {
-  const target = pickTarget(m, players, now);
+function stepWildMonster(m, players, dt, now, safeZone, rand = Math.random, aggroRange = AGGRO_RANGE) {
+  const target = pickTarget(m, players, now, aggroRange);
   if (!target) {
     m._target = null;
     const home = Math.hypot(m.x - (m.spawnX ?? m.x), m.y - (m.spawnY ?? m.y));

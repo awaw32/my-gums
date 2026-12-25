@@ -7,6 +7,8 @@ import { heroicTimeScale, updateHeroic } from "./combat/heroic-moments.js";
 import { updateLootFx, drawLootFly } from "./combat/loot-fx.js";
 import { updateAmbience, drawAmbienceWorld, drawAmbienceScreen } from "./world-ambience.js";
 import { updateScenery, drawSceneryGround, drawSceneryFx, drawSceneryScreen } from "./map-scenery.js";
+import { updateFootprints, drawFootprints } from "./map-footprints.js";
+import { drawStorm } from "./world-storm.js";
 import { queueMonsterDamage, sendMonsterKilled, updateMapEvents } from "./map-events.js";
 import { tickTeamRevive, drawTeamRevive } from "./team-revive.js";
 
@@ -86,6 +88,7 @@ export function injectUpdateMethods(WorldMap) {
     updateHeroic(this, dt);
     updateLootFx(this, dt);
     updateAmbience(this, dt, cam);
+    updateFootprints(this, dt);
     updateScenery(this, dt); // 🌿 الشجيرات المتحركة والاختباء (js/map-scenery.js)
     this._updatePoisonEffects(dt);
     updateMapEvents(this, dt);
@@ -231,6 +234,7 @@ export function injectUpdateMethods(WorldMap) {
     }
 
     drawSceneryGround(this, ctx); // 🏝️ بركة الواحة، ختم الحلبة، مخلوقات الأرض
+    drawFootprints(this, ctx); // 👣
     this.drawSandParticles(ctx);
     this.drawMapObstacles(ctx);
     // 🛡️ الواحة الآمنة تحت الكيانات وفوق الأرضية — كانت الدالة مكتوبة وغير مستدعاة
@@ -261,10 +265,10 @@ export function injectUpdateMethods(WorldMap) {
     ctx.restore();
 
     drawAmbienceScreen(this, ctx, cam);
+    drawStorm(this, ctx, cam); // 🏜️
     drawSceneryScreen(this, ctx); // 🌿 إطار الأوراق وشارة «مختبئ»
     this.drawArmyHUD(dt, ctx);
     this.drawDehydrationVignette(ctx);
-    this.drawSandstormOverlay(ctx);
     this.drawPvPMenu(ctx, cam);
     // 🛡️ واجهة BR (المؤقت/اللاعبون/القتلى) عنصر DOM واحد فقط (#br-timer/#br-players/#br-kills) — لا نسخة مكررة على الـ canvas
     if (this._activeMode) this._activeMode.drawUI(ctx, cam);

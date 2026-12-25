@@ -11,6 +11,7 @@ import { spawnWeaponHit } from "./combat/weapon-hit-fx.js";
 import { combatSound } from "./combat/combat-audio.js";
 import { chestBurst } from "./combat/loot-fx.js";
 import { roleDodges } from "./army.js";
+import { pushRoar } from "./map-scenery.js";
 
 /** فاصل إرسال الضرر المجمّع */
 export const DMG_FLUSH_MS = 120;
@@ -134,6 +135,12 @@ export function applyMonsterAttacks(w, a, k = null) {
         w.engine?.shake?.(10, 0.35);
         w.worldFx?.push({ x: w.leader.x, y: w.leader.y - 24, text: `-${dmg}`, color: "#ff3b30", life: 0.9, maxLife: 0.9, size: 18 });
       }
+      continue;
+    }
+    // 👹 زئير يكشف المختبئين في مداه بعد ثانية (server/logic/mapCover.js)
+    if (ab === "roar") {
+      pushRoar(w, m.x, m.y, r);
+      combatSound(w, "roar-boss", { x: m.x, y: m.y, scale: 1.6, vol: 1 });
       continue;
     }
     const name = targets[0];
@@ -518,7 +525,33 @@ export function updateMapEvents(w, dt) {
       if (w._slamRings[i].t > 0.6) w._slamRings.splice(i, 1);
     }
   }
+  if (w._roarRings) w._roarRings = w._roarRings.filter((r) => (r.t += dt) < 1.7);
   updateEventHud(w);
+}
+
+/** 👹 الزئير: دائرة إنذار تنبض ثانية، ثم موجة صوت تنطلق لمداها */
+function drawRoar(ctx, r) {
+  ctx.save();
+  if (r.t < 1) {
+    ctx.strokeStyle = `rgba(255,90,60,${0.35 + 0.35 * Math.abs(Math.sin(r.t * 9))})`;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([16, 12]);
+    ctx.beginPath();
+    ctx.ellipse(r.x, r.y, r.r, r.r, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    const k = (r.t - 1) / 0.7;
+    for (let i = 0; i < 3; i++) {
+      const q = k - i * 0.14;
+      if (q <= 0) continue;
+      ctx.strokeStyle = `rgba(255,190,110,${(1 - k) * (0.85 - i * 0.2)})`;
+      ctx.lineWidth = 9 - i * 2;
+      ctx.beginPath();
+      ctx.ellipse(r.x, r.y, r.r * Math.min(1, q), r.r * Math.min(1, q), 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
 }
 
 /** علامات الأرض: ساحة الزعيم القادم وحلقات الضربة الأرضية */
@@ -540,6 +573,7 @@ export function drawMapEventsWorld(w, ctx, t = performance.now()) {
     ctx.fillText("👹", b.x, b.y - 10);
     ctx.restore();
   }
+  for (const r of w._roarRings || []) drawRoar(ctx, r);
   for (const r of w._slamRings || []) {
     const k = r.t / 0.6;
     ctx.save();

@@ -3,9 +3,14 @@
  *  - ظلال سحب كبيرة ناعمة تنساب ببطء فوق الرمل والكائنات.
  *  - أسراب طيور صغيرة تعبر الشاشة بين حين وآخر مع ظلالها على الأرض.
  *  - زوابع رملية تدور وتتجول ثم تخبو.
- *  - لون الوقت حسب ساعة اللاعب: فجر وردي، عصر ذهبي، ليل أزرق خفيف.
+ *  - ليل ونهار موحّدان لكل اللاعبين (js/world-clock.js): فجر وردي، عصر ذهبي، وليل
+ *    أزرق تضيء فيه المشاعل والواحة وما حول بطلك.
  * كل شيء يُولد حول ما تراه الكاميرا فقط، وبحد أقصى صغير.
  */
+
+import { currentPerf } from "./perf-mode.js";
+import { hourAt, nightness, timeTint, worldNow } from "./world-clock.js";
+import { sceneryLights } from "./map-scenery.js";
 
 const MAX_CLOUDS = 3;
 const MAX_FLOCKS = 2;
@@ -165,26 +170,86 @@ export function drawAmbienceWorld(world, ctx, cam) {
   ctx.restore();
 }
 
-/** لون الوقت حسب ساعة اللاعب المحلية: [r,g,b,a] أو null نهارًا */
-export function timeTint(hour) {
-  if (hour >= 5 && hour < 7) return [255, 150, 120, 0.1];   // فجر
-  if (hour >= 7 && hour < 16) return null;                  // نهار صافٍ
-  if (hour >= 16 && hour < 18.5) return [255, 170, 60, 0.1]; // عصر ذهبي
-  if (hour >= 18.5 && hour < 20) return [190, 80, 90, 0.13]; // غروب
-  return [25, 45, 130, 0.24];                                // ليل
+// ── 🌙 الليل ──
+//  طبقة لون بربع دقة الشاشة تُثقب حول البطل واللاعبين والمشاعل، فتبدو مضاءة.
+const NIGHT_SCALE = 0.25;
+let _night = null;
+let _hole = null;
+let _glow = null;
+
+function lightSprite(rgb, a0, amid) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d");
+  if (!g) return null;
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, `rgba(${rgb},${a0})`);
+  gr.addColorStop(0.45, `rgba(${rgb},${amid})`);
+  gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 128, 128);
+  return c;
 }
 
-/** طبقة الشاشة: لون الوقت */
-export function drawAmbienceScreen(world, ctx, cam, now = new Date()) {
+/** [x، y، نصف القطر، نار؟] لكل ضوء */
+function nightLights(world) {
+  const out = [];
+  const L = world.leader;
+  if (L) out.push([L.x, L.y - 10, 210, false]);
+  for (const [, p] of world.otherPlayers || []) if (Number.isFinite(p.x)) out.push([p.x, p.y - 10, 120, false]);
+  for (const [x, y, r] of sceneryLights(world)) out.push([x, y, r, true]);
+  const z = world.safeZone;
+  if (z?.w > 0 && !world._activeMode && world.mode !== "battle_royale") out.push([z.x + z.w / 2, z.y + z.h / 2, z.w * 0.62, true]);
+  return out;
+}
+
+/** طبقة الشاشة: لون الوقت، ومعه أضواء الليل */
+export function drawAmbienceScreen(world, ctx, cam, now = worldNow()) {
   if (!ambienceOn(world, cam)) return;
-  const h = now.getHours() + now.getMinutes() / 60;
+  const h = hourAt(now);
   const t = timeTint(h);
   if (!t) return;
   const c = ctx.canvas;
   if (!c) return;
+  const m = ctx.getTransform?.();
+  const n = nightness(h);
+  const lit = n > 0.05 && m && cam && typeof document !== "undefined" && !currentPerf()?.low;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = `rgba(${t[0]},${t[1]},${t[2]},${t[3]})`;
-  ctx.fillRect(0, 0, c.width, c.height);
+  const color = `rgba(${t[0]},${t[1]},${t[2]},${t[3]})`;
+  if (!lit) {
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.restore();
+    return;
+  }
+  if (!_night) {
+    _night = document.createElement("canvas");
+    _hole = lightSprite("0,0,0", 0.85, 0.5);
+    _glow = lightSprite("255,170,80", 0.34, 0.12);
+  }
+  const W = Math.ceil(c.width * NIGHT_SCALE), H = Math.ceil(c.height * NIGHT_SCALE);
+  if (_night.width !== W || _night.height !== H) { _night.width = W; _night.height = H; }
+  const g = _night.getContext("2d");
+  g.globalCompositeOperation = "source-over";
+  g.globalAlpha = 1;
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = color;
+  g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = "destination-out";
+  g.globalAlpha = n;
+  const fires = [];
+  for (const [x, y, r, fire] of nightLights(world)) {
+    const sx = (x - cam.x) * m.a + m.e, sy = (y - cam.y) * m.d + m.f, sr = r * m.a;
+    if (sx + sr < 0 || sy + sr < 0 || sx - sr > c.width || sy - sr > c.height) continue;
+    g.drawImage(_hole, (sx - sr) * NIGHT_SCALE, (sy - sr) * NIGHT_SCALE, sr * 2 * NIGHT_SCALE, sr * 2 * NIGHT_SCALE);
+    if (fire) fires.push([sx, sy, sr, x]);
+  }
+  ctx.drawImage(_night, 0, 0, c.width, c.height);
+  ctx.globalCompositeOperation = "lighter";
+  for (const [sx, sy, sr, seed] of fires) {
+    ctx.globalAlpha = n * (0.85 + 0.15 * Math.sin(now / 130 + seed));
+    ctx.drawImage(_glow, sx - sr, sy - sr, sr * 2, sr * 2);
+  }
   ctx.restore();
 }

@@ -11,8 +11,10 @@
 //    مواضعها ثابتة أدناه وبعيدة عن أماكن الاختباء ونقاط اللعب.
 // ═══════════════════════════════════════════════════════════════════
 
-import { MAP_COVERS, COVER_R, mapKeyForMode, coverAt, createHideTracker, trackHide, revealHide, TOUCH_R, HORDE_SNIFF_MS } from "./map-cover.js";
+import { MAP_COVERS, COVER_R, mapKeyForMode, coverAt, createHideTracker, trackHide, revealHide, exhaustCover, canAmbush,
+  TOUCH_R, HORDE_SNIFF_MS, CAMP_MS, HIDE_MAX_MS, AMBUSH_MULT, ROAR_R, ROAR_FIRST_MS, ROAR_EVERY_MS, ROAR_WINDUP_MS } from "./map-cover.js";
 import { currentPerf } from "./perf-mode.js";
+import { combatSound } from "./combat/combat-audio.js";
 
 /** [المفتاح، x، y، مقلوب] — عناصر طويلة تُرسم مع الشخصيات حسب العمق */
 export const SCENERY = Object.freeze({
@@ -279,7 +281,7 @@ export function leaderHidden(w) {
 export function leaderHiddenFromMonster(w, m) {
   const tr = w?._scn?.tracker;
   if (!tr?.hidden) return false;
-  if (m && (m.isBoss || m.boss)) return false;
+  if (m && (m.isBoss || m.boss || m._hordeBoss)) return false;
   if (w._scn.key === "horde" && Date.now() - tr.since > HORDE_SNIFF_MS) return false;
   const L = w.leader;
   if (m && L && Math.hypot(m.x - L.x, m.y - L.y) < TOUCH_R) return false;
@@ -290,14 +292,74 @@ export function leaderHiddenFromMonster(w, m) {
 const REVEAL_TYPES = new Set(["monster_dmg", "mode_mon_dmg", "map_chest_open", "chest_open", "pvp_attack", "raid_attack", "resolve_pvp", "death_crate_claim", "coop_horde_boss_hit"]);
 export function noteOutgoing(w, data) {
   if (!data || !REVEAL_TYPES.has(data.type) || !w?._scn) return;
+  w._scn.ambushUntil = 0; // دفعة الكمين أُرسلت: ما بعدها ضربات عادية (كما في الخادم)
   revealHide(w._scn.tracker, Date.now());
+}
+
+/** نافذة دفعة الضرر الأولى (DMG_FLUSH_MS في js/map-events.js) */
+const AMBUSH_WINDOW_MS = 120;
+
+/**
+ * 🗡️ مضاعف ضربتي الآن: AMBUSH_MULT لأول دفعة ضرر من الاختباء، وإلا 1.
+ * serverSide: الوحش عند الخادم فهو يضاعف الدفعة نفسها، والانكشاف مع إرسالها.
+ * غير ذلك (الكهف والحشد الفردي) ننكشف هنا فورًا.
+ */
+export function ambushStrike(w, serverSide, now = Date.now()) {
+  const st = w?._scn;
+  if (!st?.key) return 1;
+  if (now < (st.ambushUntil || 0)) return AMBUSH_MULT;
+  const ambush = canAmbush(st.tracker, now);
+  if (ambush) {
+    st.ambushUntil = now + AMBUSH_WINDOW_MS;
+    ambushText(w);
+  }
+  if (!serverSide) revealHide(st.tracker, now);
+  return ambush ? AMBUSH_MULT : 1;
+}
+
+export function ambushText(w) {
+  const L = w?.leader;
+  if (L) w.worldFx?.push({ x: L.x, y: L.y - 42, text: "🌿 كمين!", color: "#b6ff8a", life: 1.3, maxLife: 1.3, size: 20 });
+}
+
+function revealedText(w, text) {
+  const L = w?.leader;
+  if (L) w.worldFx?.push({ x: L.x, y: L.y - 42, text, color: "#ffb37a", life: 1.6, maxLife: 1.6, size: 16 });
+}
+
+/** حلقة الزئير: إنذار ثانية ثم موجة تصل لمداها */
+export function pushRoar(w, x, y, r = ROAR_R) {
+  (w._roarRings || (w._roarRings = [])).push({ x, y, r, t: 0 });
+}
+
+/** 👹 زعيم يديره الجوال نفسه (الكهف والحشد الفردي): القاعدة نفسها في bossRoar بالخادم */
+function localBossRoar(w, st, now) {
+  const L = w.leader;
+  for (const m of w.monsters || []) {
+    if (!m.alive || m._srv || !(m.isBoss || m._hordeBoss)) continue;
+    if (!m._coverRoarAt) m._coverRoarAt = now + ROAR_FIRST_MS;
+    const seen = () => st.tracker.hidden && Math.hypot(m.x - L.x, m.y - L.y) <= ROAR_R;
+    if (m._coverRoarDue) {
+      if (now < m._coverRoarDue) continue;
+      m._coverRoarDue = 0;
+      m._coverRoarAt = now + ROAR_EVERY_MS;
+      if (seen()) { revealHide(st.tracker, now); revealedText(w, "👁️ كشفك الزئير!"); }
+    } else if (now >= m._coverRoarAt && seen()) {
+      m._coverRoarDue = now + ROAR_WINDUP_MS;
+      pushRoar(w, m.x, m.y);
+      combatSound(w, "roar-boss", { x: m.x, y: m.y, scale: 1.6, vol: 1 });
+    }
+  }
 }
 
 /** رسالة الخادم cover_state: حالتي عنده (كشف بالضرر مثلًا) */
 export function onCoverState(w, msg) {
   const st = state(w);
   st.srvHidden = !!msg.hidden;
-  if (!msg.hidden && msg.block > 0) revealHide(st.tracker, Date.now());
+  if (msg.hidden) return;
+  if (msg.block > 0) revealHide(st.tracker, Date.now());
+  if (msg.why === "roar") revealedText(w, "👁️ كشفك الزئير!");
+  if (msg.why === "tired" && !st.tracker.spent) exhaustCover(st.tracker, Date.now());
 }
 
 /** رسالة الخادم cover_rustle: شجيرة يتحرك فيها مختبئ لا نراه */
@@ -319,7 +381,10 @@ export function updateScenery(w, dt) {
     if (st.lastHp != null && L.hp < st.lastHp) revealHide(st.tracker, now);
     st.lastHp = L.hp;
     const before = st.tracker.idx;
+    const wasSpent = st.tracker.spent;
     trackHide(st.tracker, st.key, L.x, L.y, now);
+    if (st.tracker.spent && !wasSpent) revealedText(w, "👁️ انكشف مخبؤك!");
+    localBossRoar(w, st, now);
     const idx = st.tracker.idx;
     if (idx >= 0 && idx !== before) rustle(st, idx, t, true, w);
     else if (idx >= 0 && Math.hypot(L.x - st.lx, L.y - st.ly) > 3 && t - st.rustleAt > 450) { st.rustleAt = t; rustle(st, idx, t, false, null); }
@@ -335,6 +400,17 @@ export function updateScenery(w, dt) {
   for (const [, p] of w.otherPlayers || []) if (Number.isFinite(p.x)) touch(p);
   for (const m of w.monsters || []) if (m.alive !== false && Number.isFinite(m.x)) touch(m);
   updateCritters(w, st, dt);
+}
+
+/** 🔥 مصادر الضوء ليلًا على الخريطة الحالية: [x، y، نصف القطر] */
+export function sceneryLights(w) {
+  const key = sceneryMapKey(w);
+  const out = [];
+  for (const [k, x, y] of SCENERY[key] || []) {
+    const fire = SCENERY_FIRE[k];
+    if (fire) out.push([x, y - 50, k === "brazier" ? 170 : 140]);
+  }
+  return out;
 }
 
 // ── الرسم ──────────────────────────────────────────────────────────
@@ -468,28 +544,35 @@ export function drawSceneryFx(w, ctx) {
 /** إطار أوراق حول الشاشة وشارة «مختبئ» حين يختبئ بطلي */
 export function drawSceneryScreen(w, ctx) {
   const st = w?._scn;
-  if (!st?.key || !st.tracker.hidden) return;
+  const tr = st?.tracker;
+  if (!st?.key || !(tr.hidden || tr.spent)) return;
   const c = ctx.canvas;
   if (!c) return;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const W = c.width, H = c.height, m = Math.min(W, H);
-  const g = ctx.createRadialGradient(W / 2, H / 2, m * 0.38, W / 2, H / 2, Math.max(W, H) * 0.75);
-  g.addColorStop(0, "rgba(20,60,20,0)");
-  g.addColorStop(1, "rgba(25,70,25,0.55)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
+  if (tr.hidden) {
+    const g = ctx.createRadialGradient(W / 2, H / 2, m * 0.38, W / 2, H / 2, Math.max(W, H) * 0.75);
+    g.addColorStop(0, "rgba(20,60,20,0)");
+    g.addColorStop(1, "rgba(25,70,25,0.55)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
   const s = Math.max(1, m / 420);
   ctx.font = `bold ${Math.round(13 * s)}px sans-serif`;
   ctx.textAlign = "center";
-  const label = "🌿 مختبئ — لا يراك الأعداء";
+  // آخر 10 ثوانٍ: الشجيرة تهتز وعدّ تنازلي، ثم تنكشف حتى تغادرها
+  const held = tr.hidden ? Date.now() - tr.hidAt : 0;
+  const label = tr.spent ? "👁️ انكشف مخبؤك — انتقل لشجيرة أخرى"
+    : held >= CAMP_MS ? `⏳ ينكشف مخبؤك بعد ${Math.max(1, Math.ceil((HIDE_MAX_MS - held) / 1000))}`
+      : "🌿 مختبئ — لا يراك الأعداء";
   const tw = ctx.measureText(label).width + 22 * s;
-  const y = H * 0.16;
-  ctx.fillStyle = "rgba(20,50,20,0.72)";
+  const y = H * 0.205; // تحت لوحة حدث الخريطة
+  ctx.fillStyle = tr.spent ? "rgba(90,30,14,0.8)" : held >= CAMP_MS ? "rgba(96,66,10,0.8)" : "rgba(20,50,20,0.72)";
   ctx.beginPath();
   if (ctx.roundRect) ctx.roundRect(W / 2 - tw / 2, y - 16 * s, tw, 24 * s, 12 * s); else ctx.rect(W / 2 - tw / 2, y - 16 * s, tw, 24 * s);
   ctx.fill();
-  ctx.fillStyle = "#d9ffc9";
+  ctx.fillStyle = tr.spent ? "#ffd9c2" : held >= CAMP_MS ? "#ffeab0" : "#d9ffc9";
   ctx.fillText(label, W / 2, y + 1 * s);
   ctx.restore();
 }

@@ -207,7 +207,7 @@ function defenseDamageMultiplier(defenseBuffPercent) {
 // نسبة قوة الجيش التي تُضاف لصحة اللاعب في PvP فقط (الوحوش لا تتأثر)
 const PVP_ARMY_HP_FACTOR = 0.3;
 
-function simulatePvPFull(attacker, defender) {
+function simulatePvPFull(attacker, defender, { openingMult = 1 } = {}) {
   const aStats = computePlayerStats(attacker);
   const bStats = computePlayerStats(defender);
 
@@ -239,7 +239,9 @@ function simulatePvPFull(attacker, defender) {
     // السلاح الفعلي — فكانت ترقية السلاح لا تكبر مكافأة الحاسمة في PvP إطلاقاً.
     const aCritBonus = aStats.weaponDamage || 12;
     const bCritBonus = bStats.weaponDamage || 12;
-    const aHit = Math.max(1, Math.floor((aCrit ? Math.floor(aDmg * aStats.critMultiplier) + aCritBonus : aDmg) * bDefenseMult));
+    // 🌿 ضربة الكمين (server/logic/mapCover.js): أول ضربة للمهاجم أقوى
+    const opening = rounds === 0 ? openingMult : 1;
+    const aHit = Math.max(1, Math.floor(opening * (aCrit ? Math.floor(aDmg * aStats.critMultiplier) + aCritBonus : aDmg) * bDefenseMult));
     const bHit = Math.max(1, Math.floor((bCrit ? Math.floor(bDmg * bStats.critMultiplier) + bCritBonus : bDmg) * aDefenseMult));
     bCur -= aHit;
     aCur -= bHit;

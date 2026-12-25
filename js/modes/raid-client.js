@@ -135,7 +135,7 @@ export function onRaidResult(mode, msg) {
       else mode._relics.ground.push({ x: w.leader.x, y: w.leader.y, relic, droppedAt: 0 });
     }
     w.engine?.shake?.(5, 0.2);
-    showModeBanner(`🏴 هزمت ${msg.opponent}`, loot > 0 ? `👜 غنمت ${loot} 🪙 · سلّمها قبل أن تُسرق منك` : "لم يكن يحمل شيئًا", "gold", 2600);
+    showModeBanner(`${msg.ambush && msg.attacker ? "🌿 كمين! " : "🏴 "}هزمت ${msg.opponent}`, loot > 0 ? `👜 غنمت ${loot} 🪙 · سلّمها قبل أن تُسرق منك` : "لم يكن يحمل شيئًا", "gold", 2600);
   } else {
     // 💀 الهزيمة أمام لاعب تنهي جولتك: شاشة الهزيمة تعرض اسمه وما خسرته
     // (ExtractionMode.onWipe). رصيدك وما سلّمته سابقًا سليمان.
