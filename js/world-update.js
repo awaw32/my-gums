@@ -2,6 +2,8 @@ import { drawWorldGround } from "./world-ground.js";
 import { getBossPhaseConfig, updateBossEnrage } from "./combat/epic-bosses.js";
 import { drawHitFx } from "./combat/weapon-hit-fx.js";
 import { drawBowZone, drawBowMark, bowTargets } from "./combat/bow-zone.js";
+import { updateWeaponUlt, ultBlock, currentUlt, inUltArea } from "./combat/weapon-ult.js";
+import { drawUltGround, drawUltFront, drawUltReady } from "./combat/weapon-ult-fx.js";
 import { updateCombatAudio } from "./combat/combat-audio.js";
 import { heroicTimeScale, updateHeroic } from "./combat/heroic-moments.js";
 import { updateLootFx, drawLootFly } from "./combat/loot-fx.js";
@@ -30,6 +32,16 @@ export function injectUpdateMethods(WorldMap) {
     drawBowZone(ctx, zone, l.x, l.y + l.radius * 0.5, { t, shot: this._bowFx?.shot || 0, hot });
     const tgt = this._bowFx?.target;
     if (hot && tgt && tgt.alive && (this._bowFx.shot > 0 || l.fighting === tgt)) drawBowMark(ctx, tgt, zone, t);
+  };
+
+  /** 💥 الضربة القاضية: مداها وهي جاهزة وعدو داخله، ثم نصفها الخلفي (js/combat/weapon-ult-fx.js) */
+  WorldMap.prototype._drawUltGround = function (ctx) {
+    const l = this.leader;
+    if (l && !this._ultFx?.length && ultBlock(this) === null) {
+      const ult = currentUlt(this);
+      if (this.monsters.some((m) => m.alive && !m._ally && inUltArea(ult, l.x, l.y, m))) drawUltReady(ctx, l.x, l.y, ult, this._glowTime || 0);
+    }
+    drawUltGround(this, ctx);
   };
 
   WorldMap.prototype._followLeaderCamera = function (dt, cam) {
@@ -85,6 +97,7 @@ export function injectUpdateMethods(WorldMap) {
     this.checkCombatProximity(dt);
     this.updatePvPCombat(dt);
     this._updateComboTimer(dt);
+    updateWeaponUlt(this, dt);
     updateCombatAudio(this, dt);
     updateHeroic(this, dt);
     updateLootFx(this, dt);
@@ -245,6 +258,7 @@ export function injectUpdateMethods(WorldMap) {
     // 💥 آثار الضربات على الأرض (شقوق الفأس، موجة الغبار) تحت الكائنات
     drawHitFx(this, ctx, true);
     this._drawBowZoneGround(ctx);
+    this._drawUltGround(ctx);
 
     // ── رسم الكائنات مع Depth Sorting ──
     beginNightLabels(this, cam);
@@ -253,6 +267,7 @@ export function injectUpdateMethods(WorldMap) {
     this.drawSafeZone(ctx, "front");
 
     drawSceneryFx(this, ctx); // 🍃 أوراق تتطاير عند دخول شجيرة + فراشات
+    drawUltFront(this, ctx);
     this.drawPvPParticles(ctx);
     drawLootFly(this, ctx, dt);
     drawAmbienceWorld(this, ctx, cam);

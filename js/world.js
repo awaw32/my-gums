@@ -22,6 +22,7 @@ import { showPvPDefeat } from "./ui/context-menu.js";
 import { pointInSafeZone } from "./world-ground.js";
 import { computeWeaponDamage, computePlayerMaxHp, computePlayerDamage, applyRageMultiplier, computePvPDamage, rollCrit } from "./combat-engine.js";
 import { WeaponAbilityManager } from "./combat/weapon-abilities.js";
+import { gainUltCharge, CHARGE_HIT, CHARGE_EXTRA_ARROW, CHARGE_KILL } from "./combat/weapon-ult.js";
 import { computeKnowledgeBonuses } from "./economy.js";
 import { getVisualTroopCount, getTroopFormation } from "./combat/troop-visuals.js";
 import { drawWeaponGlow, drawWeaponStarIcons } from "./combat/weapon-visuals.js";
@@ -1479,6 +1480,7 @@ export class WorldMap {
     this.damageMonster(target, totalDmg, critResult.isCrit || (passiveResult?.type === "crit_boost"), {
       style: hitStyleFor(this._equippedWeapon), fromX: h.x, fromY: h.y,
     });
+    gainUltCharge(this, dmgScale < 1 ? CHARGE_EXTRA_ARROW : CHARGE_HIT); // 💥 شحن الضربة القاضية
     if (rageResult.rageActive) {
       this.worldFx.push({ x: h.x, y: h.y - 20, text: "🔥 غضب!", color: "#ff4444", life: 0.5, maxLife: 0.5 });
     }
@@ -2050,11 +2052,12 @@ export class WorldMap {
         const bonusXp = Math.floor(10 * (comboMult - 1));
         if (this.economy) {
           this.economy.addXp(bonusXp);
-          spawnComboEffect(this, monster.x, monster.y - 20, this._comboCount);
+          if (!hit?.ult) spawnComboEffect(this, monster.x, monster.y - 20, this._comboCount);
         }
       }
 
       this.sessionStats.kills++;
+      if (!hit?.ult) gainUltCharge(this, CHARGE_KILL);
       monster._killCredited = true;
       // وحش الخادم (العالم أو النمط المشترك): الخادم يحسم موته للجميع. الوحوش المحلية
       // (الكهف، الحشد الفردي، القصة) لا تُرسل: أرقامها لا تعني شيئًا عنده
@@ -2064,7 +2067,7 @@ export class WorldMap {
       this._spawnDeathAnim?.(monster);
       if (this.engine) this.engine.shake(monster.isBoss ? 12 : 4, monster.isBoss ? 0.3 : 0.15);
 
-      this.worldFx.push({ x: monster.x, y: monster.y, text: `⚔️ قتلت ${monster.name}`, color: "#FFD700", life: 1.5, maxLife: 1.5 });
+      if (!hit?.ult) this.worldFx.push({ x: monster.x, y: monster.y, text: `⚔️ قتلت ${monster.name}`, color: "#FFD700", life: 1.5, maxLife: 1.5 });
     }
   }
 
@@ -2072,13 +2075,13 @@ export class WorldMap {
    * 🤝 قتلة حسمها الخادم لي في نمط مشترك ولم تمت عندي بعد (ضربي وصل قبل أن
    * تنزل صحتها المحلية للصفر): العدادات نفسها التي يحتسبها damageMonster.
    */
-  _creditServerKill(monster) {
+  _creditServerKill(monster, quiet = false) {
     if (this._onMonsterKilled) this._onMonsterKilled(monster);
     if (this._activeMode) this._activeMode.onMonsterKilled(monster);
     this.sessionStats.kills++;
     this._comboCount++;
     this._comboTimer = 5;
-    this.worldFx.push({ x: monster.x, y: monster.y, text: `⚔️ قتلت ${monster.name}`, color: "#FFD700", life: 1.5, maxLife: 1.5 });
+    if (!quiet) this.worldFx.push({ x: monster.x, y: monster.y, text: `⚔️ قتلت ${monster.name}`, color: "#FFD700", life: 1.5, maxLife: 1.5 });
   }
 
   damageHero(dmg) {

@@ -1,5 +1,6 @@
 "use strict";
 const mapCover = require("./mapCover");
+const { controlFactor } = require("./weaponUlt");
 
 /**
  * server/logic/monsterCombat.js
@@ -147,6 +148,8 @@ function resetCombatState(m) {
   m._aggro = null;
   m._target = null;
   m._atkCd = 0;
+  m._stunUntil = 0;
+  m._slowUntil = 0;
 }
 
 // ─────────────────────────────── الذكاء ───────────────────────────────
@@ -214,6 +217,8 @@ function pickTarget(m, players, now, aggroRange = AGGRO_RANGE, leash = LEASH_RAN
  * خطوة ذكاء وحش عادي. يعيد حدث هجوم { id, tg: [name], dmg } أو null.
  */
 function stepWildMonster(m, players, dt, now, safeZone, rand = Math.random, aggroRange = AGGRO_RANGE) {
+  const ctl = controlFactor(m, now); // 💫 تثبيت أو إبطاء الضربة القاضية
+  if (!ctl) return null;
   const target = pickTarget(m, players, now, aggroRange);
   if (!target) {
     m._target = null;
@@ -231,7 +236,7 @@ function stepWildMonster(m, players, dt, now, safeZone, rand = Math.random, aggr
   }
   m._target = target.name;
   const reach = attackReach(m);
-  const left = moveToward(m, target.x, target.y, CHASE_SPEED * (m._slowMult || 1), dt, safeZone, reach * 0.8);
+  const left = moveToward(m, target.x, target.y, CHASE_SPEED * (m._slowMult || 1) * ctl, dt, safeZone, reach * 0.8);
   m._atkCd = Math.max(0, (m._atkCd || 0) - dt);
   if (left <= reach && m._atkCd <= 0) {
     m._atkCd = ATTACK_COOLDOWN_S;

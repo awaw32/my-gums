@@ -1921,7 +1921,12 @@ async function init() {
       }
     }
     const quickbar = document.getElementById('hero-quickbar');
-    if (quickbar) quickbar.classList.toggle('hidden', !anyUnlocked);
+    if (quickbar) {
+      // 💥 زر الضربة القاضية يظهر لمن معه سلاح ولو لم تُفتح قدرات البطل بعد
+      const ultShown = !document.getElementById('weapon-ult-btn')?.classList.contains('hidden');
+      quickbar.classList.toggle('hidden', !anyUnlocked && !ultShown);
+      quickbar.classList.toggle('only-ult', !anyUnlocked);
+    }
   }, 1000);
   _gameIntervals.push(heroInterval);
 
@@ -2333,6 +2338,7 @@ async function init() {
       case '2': document.getElementById('hero-ability-2')?.click(); break;
       case '3': document.getElementById('hero-ability-3')?.click(); break;
       case '4': document.getElementById('hero-ability-4')?.click(); break;
+      case '5': document.getElementById('weapon-ult-btn')?.click(); break;
       case 'u': case 'U': document.getElementById('panel-toggle')?.click(); break;
       case 'f': case 'F': document.getElementById('fullscreen-btn')?.click(); break;
       case 'e': case 'E': document.getElementById('br-evacuate-btn')?.click(); break;

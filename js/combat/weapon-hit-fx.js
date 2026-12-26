@@ -79,7 +79,7 @@ function pushParticle(world, p) {
   list.push(p);
 }
 
-function burst(world, rng, x, y, n, o) {
+export function burst(world, rng, x, y, n, o) {
   for (let i = 0; i < n; i++) {
     const a = o.angle !== undefined ? o.angle + (rng() - 0.5) * (o.spread ?? Math.PI * 2) : rng() * Math.PI * 2;
     const sp = o.speed[0] + rng() * (o.speed[1] - o.speed[0]);

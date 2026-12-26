@@ -88,7 +88,7 @@ const proximity = require("../logic/proximity");
 const mapCover = require("../logic/mapCover");
 const { STORM_SIGHT } = require("../logic/worldClock");
 const COVER_REVEAL_TYPES = new Set(["monster_dmg", "mode_mon_dmg", "map_chest_open", "chest_open", "pvp_attack", "raid_attack",
-  "resolve_pvp", "death_crate_claim", "coop_horde_boss_hit"]);
+  "resolve_pvp", "death_crate_claim", "coop_horde_boss_hit", "weapon_ult"]);
 const playerSync = require("../logic/playerSync");
 const { createCoopHorde, COOP_MODE } = require("../logic/coopHorde");
 const { pvpReport } = require("../logic/mailbox");
@@ -106,6 +106,7 @@ const itemDrops = require("../logic/itemDrops");
 const monsterSync = require("../logic/monsterSync");
 const monsterCombat = require("../logic/monsterCombat");
 const { createModeMonsters } = require("../logic/modeMonsters");
+const { createUltCaster } = require("../logic/weaponUlt");
 const { BR_FILL, rivalNames } = require("../logic/brRivals");
 const monsterMaterials = require("../logic/monsterMaterials");
 const { computePlayerStats } = require("../logic/formulas");
@@ -236,7 +237,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   // 🚪 خطوات اللاعب الجديد (server/logic/onboarding.js)
   const markOnboarding = (name, step) => { if (onboarding.mark(memStore.get(name), step)) markDirty(name); };
 
-  function hitMonster(c, mon, wanted, now = Date.now()) {
+  function hitMonster(c, mon, wanted, now = Date.now(), { free = false } = {}) {
     if (!mon || !mon.alive || mon._local) return { applied: 0, reason: "gone" };
     if (raid.isDowned(c, now)) return { applied: 0, reason: "downed" };
     if ((c.mode || "campaign") !== "campaign") return { applied: 0, reason: "mode" };
@@ -244,7 +245,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     if (!Number.isFinite(c.x) || Math.hypot(c.x - mon.x, c.y - mon.y) > MONSTER_HIT_RANGE + (mon.radius || 0)) return { applied: 0, reason: "too_far" };
     if (now - (mon._spawnTime || 0) < MONSTER_SPAWN_GRACE_MS) return { applied: 0, reason: "just_spawned" };
     const want = Math.min(Math.max(0, Math.floor(Number(wanted) || 0)), Math.ceil(mon.hp));
-    const got = damageLedger.take(c.username, want);
+    // free: ضرر حسبه الخادم نفسه (الضربة القاضية) فلا يُقصّ بدلو ضرر الجوال
+    const got = free ? want : damageLedger.take(c.username, want);
     if (!got) return { applied: 0, reason: "budget" };
     const killed = monsterCombat.applyDamage(mon, c.username, got, now);
     if (killed) killMonster(mon, now);
@@ -345,6 +347,26 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       if (inst.kind === "horde" && killer) coopHorde.creditKill(killer, { boss: mon.tag === "boss" });
     },
   });
+  // 💥 الضربة القاضية لكل سلاح (server/logic/weaponUlt.js)
+  const ultCaster = createUltCaster({
+    arenaOf: (c) => {
+      const inst = modeMonsters.instanceOf(c.username);
+      if (inst) {
+        return {
+          monsters: inst.monsters,
+          hit: (m, dmg, t) => modeMonsters.hit(c, m.id, dmg, t, { free: true }),
+          canMoveTo: (x, y) => x > 40 && y > 40 && x < inst.W - 40 && y < inst.H - 40,
+        };
+      }
+      if ((c.mode || "campaign") !== "campaign") return null; // نمط فردي: وحوشه على جواله وحده
+      return {
+        monsters: worldMonsters,
+        hit: (m, dmg, t) => hitMonster(c, m, dmg, t, { free: true }),
+        canMoveTo: (x, y) => x > 40 && y > 40 && x < 2360 && y < 2360 && !deathManager?.isInSafeZone(x, y),
+      };
+    },
+    onHits: (c, msg) => sendTo(c.username, msg),
+  });
   let modeMonstersAt = Date.now();
   const modeMonsterTimer = setInterval(() => {
     const t = Date.now();
@@ -352,6 +374,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     modeMonstersAt = t;
     try {
       modeMonsters.step(dt, t);
+      ultCaster.step(t);
       // موجات الفريق تتقدم بقتلى الخادم: حالة الغرفة تُبث فور تغيّرها
       for (const room of coopHorde.tick()) sendCoopState(room);
     } catch (err) {
@@ -683,6 +706,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
 
   const { getClientIp } = require("../config");
   handleWorldConnection._modeMonsters = modeMonsters;
+  handleWorldConnection._ultCaster = ultCaster;
   handleWorldConnection._coopHorde = coopHorde;
   return handleWorldConnection;
 
@@ -2054,6 +2078,28 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         for (const row of msg.h.slice(0, MONSTER_DMG_MAX_ROWS)) {
           if (Array.isArray(row) && typeof row[0] === "string") modeMonsters.hit(c, row[0], ambush ? row[1] * mapCover.AMBUSH_MULT : row[1], t);
         }
+      } else if (msg.type === "weapon_ult" && username) {
+        // 💥 الضربة القاضية: السلاح ونجومه والقوة من الحفظ الموثوق، لا من الرسالة
+        const c = worldClients.get(username);
+        if (!c) return;
+        const fail = (reason) => { if (ws.readyState === 1) ws.send(JSON.stringify({ type: "weapon_ult_failed", reason })); };
+        if (raid.isDowned(c, now)) return fail("downed");
+        if ((c.mode || "campaign") === "campaign" && deathManager?.isInSafeZone(c.x, c.y)) return fail("safe_zone");
+        const p = memStore.get(username) || getDefaultPlayer(username);
+        const weaponId = p.equippedWeapon || "";
+        const stars = (p.weapons || []).find((w) => w.id === weaponId)?.level || 0;
+        const heroDamage = computePlayerStats(p).totalDamage * (ambush ? mapCover.AMBUSH_MULT : 1);
+        const r = ultCaster.cast(c, { weaponId, stars, heroDamage }, now);
+        if (!r.ok) return fail(r.reason);
+        // من يشاركه خريطته نفسها يرى الهالة حوله (الأنماط الفردية لا يراها أحد)
+        const key = modeMonsterKey(c);
+        if (!key && (c.mode || "campaign") !== "campaign") return;
+        const fx = JSON.stringify({ type: "weapon_ult_fx", by: esc(username), w: weaponId, s: stars, x: Math.round(c.x), y: Math.round(c.y) });
+        worldClients.forEach((o) => {
+          if (o === c || o._disconnectedAt || o.ws.readyState !== 1) return;
+          if ((o.mode || "campaign") !== (c.mode || "campaign") || modeMonsterKey(o) !== key) return;
+          if (Math.hypot(o.x - c.x, o.y - c.y) <= 900) o.ws.send(fx);
+        });
       } else if (msg.type === "mode_mon_killed" && username) {
         // ☠️ مات عند الجوال: آخر ضرره يمر بالحراس نفسها، وإن نجا الوحش يعود حيًا عنده
         const c = worldClients.get(username);
