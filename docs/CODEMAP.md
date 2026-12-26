@@ -59,6 +59,7 @@
 | كتم صوت لاعب بعينه | `js/voice-chat.js` · `js/ui/voice-ui.js` | `setPeerMuted` · `peerMuteBtn` · `voice-pmute` |
 | خفض أصوات اللعبة حين يتكلم زميل | `js/audio.js` | `setVoiceDuck` |
 | روابط الدعوة للعبة | `server/logic/invites.js` · `js/share.js` | `?invite=` |
+| معاينة الرابط في واتساب (صورة وعنوان) | `index.html` · `server/network/sharePreview.js` · `assets/images/share/share-card.jpg` | `og:image` |
 | أرقام اللاعبين | `server/logic/playerIds.js` | `pidOf` |
 
 ## الخريطة والأنماط والقتال
