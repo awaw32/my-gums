@@ -22,6 +22,8 @@ import { pushTrail, steerVelocity, shouldAdvanceWaypoint, arriveFactor, columnTa
 import { drawFlashed } from "./combat/sprite-flash.js";
 import { showPvPDefeat } from "./ui/context-menu.js";
 import { pointInSafeZone } from "./world-ground.js";
+import { powerIntervalMult, powerCrit, powerMoveMult, powerTakenMult } from "./modes/run-powers.js";
+import { onPowerStrike, onHeroHit } from "./modes/run-power-effects.js";
 import { heroHit, heroPveDamage, heroBuffMult, soldierHit } from "./damage.js";
 import { computeWeaponDamage, applyRageMultiplier, computePvPDamage, rollCrit } from "./combat-engine.js";
 import { WeaponAbilityManager } from "./combat/weapon-abilities.js";
@@ -1347,7 +1349,7 @@ export class WorldMap {
         if (h.attackCD <= 0) {
           if (zone) this._bowVolley(zone, h.fighting);
           else this._leaderStrike(h.fighting);
-          h.attackCD = h.attackInterval;
+          h.attackCD = h.attackInterval * powerIntervalMult(this);
         }
       }
       return;
@@ -1358,7 +1360,7 @@ export class WorldMap {
       h.attackCD -= dt;
       if (h.attackCD <= 0) {
         const inSafe = !this._activeMode && this.isInSafeZone(h.x, h.y);
-        if (!inSafe && h.hp > 0 && this._bowVolley(zone, null)) h.attackCD = h.attackInterval;
+        if (!inSafe && h.hp > 0 && this._bowVolley(zone, null)) h.attackCD = h.attackInterval * powerIntervalMult(this);
         else h.attackCD = 0.1; // نفحص من جديد قريبًا
       }
     }
@@ -1387,7 +1389,7 @@ export class WorldMap {
     const h = this.leader;
     const dx = tx - h.x, dy = ty - h.y;
     const d = Math.hypot(dx, dy) || 1;
-    const speed = h.speed * slowMult * (arrive ? arriveFactor(d) : 1);
+    const speed = h.speed * powerMoveMult(this) * slowMult * (arrive ? arriveFactor(d) : 1);
     const v = steerVelocity(h.vx, h.vy, dx / d, dy / d, speed, dt);
     h.vx = v.vx;
     h.vy = v.vy;
@@ -1432,7 +1434,7 @@ export class WorldMap {
     if (!target || !target.alive) return;
     const playerDmg = heroHit(this);
     const rageResult = applyRageMultiplier(Math.floor(heroPveDamage(this, playerDmg) * heroBuffMult(this)), h.hp, h.maxHp);
-    const critResult = rollCrit(playerDmg.weaponStats.critChance, playerDmg.weaponStats.critMultiplier);
+    const critResult = rollCrit(playerDmg.weaponStats.critChance + powerCrit(this), playerDmg.weaponStats.critMultiplier);
     let totalDmg = computePvPDamage(rageResult.damage, critResult, playerDmg.weaponStats.weaponDamage);
     if (dmgScale !== 1) totalDmg = Math.max(1, Math.floor(totalDmg * dmgScale));
 
@@ -1478,6 +1480,7 @@ export class WorldMap {
       style: hitStyleFor(this._equippedWeapon), fromX: h.x, fromY: h.y,
     });
     gainUltCharge(this, dmgScale < 1 ? CHARGE_EXTRA_ARROW : CHARGE_HIT); // 💥 شحن الضربة القاضية
+    onPowerStrike(this, target, totalDmg, dmgScale); // 🎴 قوى الجولة
     if (rageResult.rageActive) {
       this.worldFx.push({ x: h.x, y: h.y - 20, text: "🔥 غضب!", color: "#ff4444", life: 0.5, maxLife: 0.5 });
     }
@@ -1884,6 +1887,7 @@ export class WorldMap {
                 this.worldFx.push({ x: target.x, y: target.y - 18, text: "تفادى!", color: "#9be7ff", life: 0.6, maxLife: 0.6 });
               } else if (target === this.leader) {
                 this.damageHero(capOpenHit(this, m, m.damage));
+                onHeroHit(this, m);
               } else {
                 damageSoldier(this, target, capOpenHit(this, m, m.damage));
               }
@@ -1899,7 +1903,9 @@ export class WorldMap {
           m._idleTimer = 0;
         } else {
           // سير باتجاه الهدف مع سموث + تطبيق التباطؤ
-          const speed = (35 + (300 - minDist) / 300 * 20) * slowMult;
+          // البعيد لا يقل عن 35: كانت المعادلة تصير سالبة فوق 825 بكسل، فيهرب وحش الحشد
+          // من البطل خارج الساحة ولا تنتهي الموجة أبدًا
+          const speed = (35 + Math.max(0, (300 - minDist) / 300) * 20) * slowMult;
           if (!m._chaseTarget || Math.hypot(m._chaseTarget.x - target.x, m._chaseTarget.y - target.y) > 30) {
             m._chaseTarget = { x: target.x, y: target.y };
           } else if (!m._chaseTarget) {
@@ -2096,7 +2102,7 @@ export class WorldMap {
     // 🛡️ الدفاع المكتسب (شجرة الترقية + المعرفة + القبيلة) يخفف الضربة: كان محسوبًا
     // في leader.upgradeDef بلا أي أثر على ضرر الوحوش. تناقص متدرّج وحد أقصى 50%.
     const cut = this.mode === "battle_royale" ? 0 : defenseCut(this.leader.upgradeDef);
-    this.leader.hp = Math.max(0, this.leader.hp - dmg * (1 - cut));
+    this.leader.hp = Math.max(0, this.leader.hp - dmg * (1 - cut) * powerTakenMult(this));
   }
 
   createDrop(x, y, money, gold = 0) {

@@ -8,6 +8,7 @@
  *  - قتال اللاعبين يحسمه الخادم من ضربة البطل وحدها (server/logic/combatResolver.js).
  */
 import { computePlayerDamage, damageBonusMult, monsterHitBasis, prestigePveMult } from "./combat-engine.js";
+import { powerDamageMult, powerArmyDamageMult } from "./modes/run-powers.js";
 
 export const POWER_STRIKE_MULT = 1.8;
 export const RALLY_MULT = 1.3;
@@ -72,11 +73,11 @@ export function gearMult(w, kind, now = Date.now()) {
 const abilityOn = (w, key) => !isRoyale(w) && !!w._hero?.abilities?.[key]?.active;
 
 export function heroBuffMult(w) {
-  return gearMult(w, "hero") * (abilityOn(w, "powerStrike") ? POWER_STRIKE_MULT : 1);
+  return gearMult(w, "hero") * (abilityOn(w, "powerStrike") ? POWER_STRIKE_MULT : 1) * powerDamageMult(w);
 }
 
 export function armyBuffMult(w) {
-  return gearMult(w, "army") * (abilityOn(w, "rally") ? RALLY_MULT : 1);
+  return gearMult(w, "army") * (abilityOn(w, "rally") ? RALLY_MULT : 1) * powerArmyDamageMult(w);
 }
 
 // ───────────────────────────── 🪖 الجنود ─────────────────────────────

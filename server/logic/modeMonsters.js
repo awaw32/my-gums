@@ -27,6 +27,7 @@ const { ENEMY_TYPES, getEnemyForLevel, calculateEnemyPower } = require("../data/
 const { publicMonster, rosterSignature } = require("./monsterSync");
 const mc = require("./monsterCombat");
 const { controlFactor } = require("./weaponUlt");
+const { waveStrength } = require("./coopHorde");
 const rv = require("./brRivals");
 
 const FULL_EVERY_MS = 10000;
@@ -196,7 +197,7 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
       const tier = room.wave / 5;
       // صحة زعيم الحشد الفردي نفسها (js/modes/horde-mode.js) وتكبر مع الفريق. كانت رقمًا
       // ثابتًا للموجة (6000) فيسقط الزعيم بضربة واحدة أمام لاعب متوسط
-      b.hp = b.maxHp = Math.round(Math.max(room.boss.maxHp || room.boss.hp || 1, b.hp * (6 + tier * 2) * (1 + 0.75 * (players.length - 1))));
+      b.hp = b.maxHp = Math.round(Math.max(room.boss.maxHp || room.boss.hp || 1, b.hp * (4 + tier * 3) * (1 + 0.75 * (players.length - 1))));
       room.boss.hp = room.boss.maxHp = b.hp;
       b.damage = Math.floor(b.damage * (1.4 + tier * 0.15));
       b.radius = Math.round(b.radius * 1.8);
@@ -215,11 +216,9 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
     m.rewardMoney = 5 + wave * 2;
     m.rewardGold = 2 + wave;
     m.radius = Math.max(8, Math.round(m.radius * 0.85));
-    if (wave > 5) {
-      const mult = 1 + (wave - 5) * 0.05;
-      m.hp = m.maxHp = Math.floor(m.hp * mult);
-      m.damage = Math.floor(m.damage * mult);
-    }
+    const k = waveStrength(wave);
+    m.hp = m.maxHp = Math.max(1, Math.floor(m.hp * k));
+    m.damage = Math.max(1, Math.round(m.damage * k));
     return m;
   }
 
