@@ -46,3 +46,21 @@
 .ult-info i { font: 800 0.7rem Cairo, sans-serif; color: #8a6a3a; }
 .ult-info.open i { color: #2f7a2a; }
 .ult-info small { grid-column: 1 / -1; font-size: 0.72rem; color: #7d6038; }
+
+/* مراحل تطور الضربة: خفيفة ← ماكس */
+.ult-steps { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 5px; }
+.ult-steps span {
+  display: grid; justify-items: center; padding: 3px 2px; border-radius: 9px;
+  border: 1.5px solid #e2cfa4; color: #8d744d; background: rgba(255, 255, 255, 0.45);
+}
+.ult-steps b { font-size: 0.7rem; }
+.ult-steps em { font: 800 0.68rem Cairo, sans-serif; }
+.ult-steps .on { color: #4a2f12; border-color: var(--ult); background: #fffdf6; }
+.ult-steps .now { box-shadow: 0 0 0 2px var(--ult); }
+.ult-steps .max.on { color: #5a3500; border-color: #c98a10; background: linear-gradient(180deg, #fff0b8, #f3c14a); }
+
+.weapon-ult-btn.max:not(.locked)::after {
+  content: "MAX"; position: absolute; top: -7px; left: 50%; transform: translateX(-50%);
+  padding: 0 6px; border-radius: 8px; font: 900 10px/15px Cairo, sans-serif;
+  color: #4a2c00; background: linear-gradient(180deg, #fff0b8, #f0b52e);
+}

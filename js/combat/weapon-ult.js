@@ -19,19 +19,24 @@ import { kickAttack, kickHit } from "./entity-motion.js";
 import { spawnWeaponHit } from "./weapon-hit-fx.js";
 import { weaponArtSVG } from "./weapon-art.js";
 import { weaponImage } from "./hero-weapon-look.js";
-import { startUltFx, updateUltFx, cancelUltFx } from "./weapon-ult-fx.js";
+import { startUltFx, updateUltFx, cancelUltFx, ensureUltArt } from "./weapon-ult-fx.js";
 import { haptic } from "../ui/juice.js";
 
 export const ULTS = {
-  w1: { unlock: 2, radius: 115, pulses: [[0.3, 0.9], [0.65, 0.9], [1.0, 0.9]], follow: true },
-  w2: { unlock: 3, radius: 155, pulses: [[0.45, 0.7], [0.8, 0.7], [1.15, 0.7], [1.5, 0.7]], slow: 0.45, slowS: 3 },
-  w3: { unlock: 3, radius: 130, pulses: [[0.4, 2.6]], stunS: 2 },
-  w4: { unlock: 3, radius: 125, pulses: [[0.35, 1.5], [0.7, 1.5]], follow: true, execute: 2 },
-  w5: { unlock: 3, radius: 145, pulses: [[0.4, 1.6], [1.1, 0.4], [1.8, 0.4], [2.5, 0.4], [3.2, 0.4]], sticky: true },
-  w6: { unlock: 3, radius: 140, pulses: [[0.45, 3.4]], stunS: 1.2, push: 60 },
+  w1: { unlock: 2, radius: 120, pulses: [[0.3, 0.9], [0.65, 0.9], [1.0, 0.9]], follow: true },
+  w2: { unlock: 2, radius: 155, pulses: [[0.45, 0.7], [0.8, 0.7], [1.15, 0.7], [1.5, 0.7]], slow: 0.45, slowS: 3 },
+  w3: { unlock: 2, radius: 130, pulses: [[0.4, 2.6]], stunS: 2 },
+  w4: { unlock: 2, radius: 125, pulses: [[0.35, 1.5], [0.7, 1.5]], follow: true, execute: 2 },
+  w5: { unlock: 2, radius: 145, pulses: [[0.4, 1.6], [1.1, 0.4], [1.8, 0.4], [2.5, 0.4], [3.2, 0.4]], sticky: true },
+  w6: { unlock: 2, radius: 140, pulses: [[0.45, 3.4]], stunS: 1.2, push: 60 },
 };
-export const ULT_RADIUS_PER_RANK = 0.12;
-export const ULT_POWER_PER_RANK = 0.2;
+/** تطور الضربة مع نجوم السلاح: خفيفة ⟵ قوية ⟵ عنيفة ⟵ ماكس (مضاعف الدائرة والضرر) */
+export const ULT_TIERS = {
+  2: { radius: 0.85, power: 0.7 },
+  3: { radius: 1, power: 1 },
+  4: { radius: 1.14, power: 1.35 },
+  5: { radius: 1.3, power: 1.8 },
+};
 export const ULT_SQUASH = 0.72;
 export const ULT_EXECUTE_AT = 0.3;
 
@@ -45,6 +50,8 @@ export const ULT_INFO = {
   w6: { name: "زلزال الصحراء", desc: "ضربة أرضية تدفع الأعداء وتثبّتهم", color: "#e9a24a" },
 };
 
+export const ULT_TIER_NAMES = { 2: "خفيفة", 3: "قوية", 4: "عنيفة", 5: "ماكس" };
+
 export const CHARGE_FULL = 100;
 export const CHARGE_HIT = 7;
 export const CHARGE_EXTRA_ARROW = 2;
@@ -57,12 +64,18 @@ export function ultFor(weaponId, stars) {
   const u = Object.prototype.hasOwnProperty.call(ULTS, weaponId) ? ULTS[weaponId] : null;
   const s = Math.max(0, Math.min(5, Math.floor(Number(stars)) || 0));
   if (!u || s < u.unlock) return null;
-  const rank = s - u.unlock;
   return {
-    ...u, weaponId, stars: s, rank,
-    radius: Math.round(u.radius * (1 + ULT_RADIUS_PER_RANK * rank)),
-    power: 1 + ULT_POWER_PER_RANK * rank,
+    ...u, weaponId, stars: s, max: s === 5,
+    radius: Math.round(u.radius * ULT_TIERS[s].radius),
+    power: ULT_TIERS[s].power,
   };
+}
+
+/** سطر يُخبر اللاعب بما صارت إليه ضربته بعد ترقية السلاح */
+export function ultUpgradeText(weaponId, level) {
+  if (!ultFor(weaponId, level)) return "";
+  const name = `«${ULT_INFO[weaponId].name}»`;
+  return level === ULTS[weaponId].unlock ? `💥 فُتحت الضربة القاضية ${name}` : `💥 ${name} صارت: ${ULT_TIER_NAMES[level]}`;
 }
 
 export function inUltArea(ult, cx, cy, m) {
@@ -209,7 +222,7 @@ export function updateWeaponUlt(w, dt) {
 
 // ───────────────────────────── 📨 رسائل الخادم ─────────────────────────────
 
-export const ULT_MSG_TYPES = new Set(["weapon_ult_hit", "weapon_ult_fx", "weapon_ult_failed"]);
+export const ULT_MSG_TYPES = new Set(["weapon_ult_hit", "weapon_ult_seen", "weapon_ult_fx", "weapon_ult_failed"]);
 
 export function handleUltMessage(w, msg) {
   if (msg.type === "weapon_ult_failed") {
@@ -225,6 +238,17 @@ export function handleUltMessage(w, msg) {
     if (ult && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
       const p = w.otherPlayers?.get?.(msg.by);
       startUltFx(w, { ult, x: p?.x ?? msg.x, y: p?.y ?? msg.y, ent: p || null });
+    }
+    return;
+  }
+  if (msg.type === "weapon_ult_seen") {
+    // ضربة لاعب آخر: أرقام قوتها فوق الوحوش، بلا أي احتساب عندي
+    const p = w.otherPlayers?.get?.(msg.by);
+    for (const row of Array.isArray(msg.h) ? msg.h : []) {
+      const m = Array.isArray(row) && (w.monsters || []).find((x) => x.id === row[0] && x._srv);
+      if (!m) continue;
+      w.worldFx?.push({ x: m.x, y: m.y - 14, text: `-${Number(row[1]) || 0}`, color: ULT_INFO[msg.w]?.color || "#ffd700", life: 0.8, maxLife: 0.8, size: 15 });
+      spawnWeaponHit(w, { x: m.x, y: m.y, fromX: p?.x, fromY: p?.y, style: "ult-" + msg.w, bodyR: m.radius });
     }
     return;
   }
@@ -269,6 +293,7 @@ export function updateUltButton(w, dt = BTN_EVERY) {
   }
   btn._ultWorld = w;
   const stars = equippedStars(w);
+  if (stars >= base.unlock) ensureUltArt(w, id, stars); // جاهزة قبل أول ضغطة
   const art = `${id}:${stars}`;
   if (btn.dataset.art !== art) {
     btn.dataset.art = art;
@@ -284,6 +309,7 @@ export function updateUltButton(w, dt = BTN_EVERY) {
   const ready = !locked && pct >= CHARGE_FULL && wait <= 0;
   btn.style.setProperty("--p", String(pct));
   btn.classList.toggle("locked", locked);
+  btn.classList.toggle("max", stars >= 5);
   btn.classList.toggle("ready", ready);
   const tag = locked ? `🔒${base.unlock}⭐` : ready ? "" : pct >= CHARGE_FULL ? `${Math.ceil(wait / 1000)}` : `${pct}%`;
   const tagEl = btn.querySelector(".ult-tag");

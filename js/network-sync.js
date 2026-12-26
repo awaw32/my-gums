@@ -4,7 +4,7 @@ import { onGateRunMessage } from "./gate-run/progress.js";
 import { onTeamDownAck, onAllyDowned, onAllyUp, onTeamRevived, onReviveOk } from "./team-revive.js";
 import { celebrate } from "./celebrations.js";
 import { pushSnap, createClock, remoteToLocal, touchClock } from "./net-interp.js";
-import { ULT_MSG_TYPES, handleUltMessage } from "./combat/weapon-ult.js";
+import { ULT_MSG_TYPES, handleUltMessage, ultUpgradeText } from "./combat/weapon-ult.js";
 import { MAP_EVENT_TYPES, handleMapEventMessage, applyMonsterAttacks } from "./map-events.js";
 import { applyMonsterRoster, applyMonsterPositions, applyModeKill } from "./monster-sync.js";
 
@@ -1023,7 +1023,7 @@ export class NetworkSync {
               if (Number.isFinite(msg.balances[k])) w.economy.resources[k] = msg.balances[k];
             }
           }
-          if (w.store) w.store.set('notification', { text: `⬆️ السلاح → المستوى ${msg.level} ⭐ (${msg.damageMult ? 'ضرر ×'+msg.damageMult.toFixed(2) : ''})`, t: Date.now() });
+          if (w.store) w.store.set('notification', { text: `⬆️ السلاح → المستوى ${msg.level} ⭐ (${msg.damageMult ? 'ضرر ×'+msg.damageMult.toFixed(2) : ''}) ${ultUpgradeText(msg.weaponId, msg.level)}`.trim(), t: Date.now() });
           if (w._onWeaponUpgraded) w._onWeaponUpgraded(msg);
           if (this._onWeaponUpgraded) this._onWeaponUpgraded(msg);
         } else if (w.store) {

@@ -3,13 +3,15 @@ import S from "../server/logic/weaponUlt.js";
 import * as C from "../js/combat/weapon-ult.js";
 import monsterCombat from "../server/logic/monsterCombat.js";
 import { createWorldHandler } from "../server/network/worldHandler.js";
+import { ULT_ART, ultArtStage, ultArtKeys } from "../js/combat/weapon-ult-fx.js";
+import { existsSync } from "node:fs";
 
 const mon = (id, x, y, extra = {}) => ({ id, x, y, hp: 1000, maxHp: 1000, radius: 12, alive: true, ...extra });
 
 describe("💥 الضربة القاضية: القواعد", () => {
   it("أرقام العميل مطابقة للخادم", () => {
     expect(C.ULTS).toEqual(S.ULTS);
-    for (const k of ["ULT_RADIUS_PER_RANK", "ULT_POWER_PER_RANK", "ULT_SQUASH", "ULT_EXECUTE_AT"]) expect(C[k]).toBe(S[k]);
+    for (const k of ["ULT_TIERS", "ULT_SQUASH", "ULT_EXECUTE_AT"]) expect(C[k]).toEqual(S[k]);
     for (const id of Object.keys(S.ULTS)) for (let s = 0; s <= 5; s++) expect(C.ultFor(id, s)).toEqual(S.ultFor(id, s));
     expect(Object.keys(C.ULT_INFO)).toEqual(Object.keys(S.ULTS));
     expect(C.CAST_GAP_MS).toBeGreaterThan(S.ULT_MIN_GAP_MS);
@@ -17,11 +19,18 @@ describe("💥 الضربة القاضية: القواعد", () => {
 
   it("مغلقة قبل نجمة الفتح، وتكبر بعدها", () => {
     expect(S.ultFor("w1", 1)).toBeNull();
-    expect(S.ultFor("w6", 2)).toBeNull();
+    expect(S.ultFor("w6", 1)).toBeNull();
     expect(S.ultFor("constructor", 5)).toBeNull();
-    const a = S.ultFor("w6", 3), b = S.ultFor("w6", 5);
-    expect(b.radius).toBeGreaterThan(a.radius);
-    expect(b.power).toBeGreaterThan(a.power);
+    // كل سلاح يفتح عند نجمتين، وكل نجمة أكبر وأقوى مما قبلها حتى الماكس
+    for (const id of Object.keys(S.ULTS)) {
+      for (let s = 3; s <= 5; s++) {
+        const a = S.ultFor(id, s - 1), b = S.ultFor(id, s);
+        expect(b.radius).toBeGreaterThan(a.radius);
+        expect(b.power).toBeGreaterThan(a.power);
+      }
+      expect(S.ultFor(id, 4).max).toBe(false);
+      expect(S.ultFor(id, 5).max).toBe(true);
+    }
   });
 
   it("أكبر دائرة تبقى داخل مدى الضرر المسموح على الخادم (260)", () => {
@@ -48,7 +57,7 @@ describe("💥 الضربة القاضية: التنفيذ على الخادم",
   it("تصيب من داخل الدائرة فقط", () => {
     const near = mon(1, 1050, 1000), far = mon(2, 1300, 1000);
     const e = caster([near, far]);
-    e.run("w1", 2);
+    e.run("w1", 3);
     expect(near.hp).toBe(1000 - 3 * 90);
     expect(far.hp).toBe(1000);
   });
@@ -145,12 +154,15 @@ describe("💥 الضربة القاضية عبر worldHandler", () => {
     expect(hit.h[0][0]).toBe(1);
     expect(monsters[0].hp).toBe(1e6 - hit.h[0][1]);
     expect(hit.h[0][1]).toBeLessThan(5000);
+    // من حوله يرى أرقام القوة نفسها، بلا رسالة الاحتساب الخاصة بصاحبها
+    expect(of(b, "weapon_ult_seen")).toMatchObject([{ by: "a", w: "w6", h: hit.h }]);
+    expect(of(b, "weapon_ult_hit")).toHaveLength(0);
     a.send({ type: "weapon_ult" });
     expect(of(a, "weapon_ult_failed")).toMatchObject([{ reason: "cooldown" }]);
   });
 
   it("سلاح لم يبلغ نجمة الفتح يُرفض", () => {
-    const { connect } = setup(2);
+    const { connect } = setup(1);
     const a = connect("a"), b = connect("b");
     a.send({ type: "weapon_ult" });
     expect(of(a, "weapon_ult_failed")).toMatchObject([{ reason: "locked" }]);
@@ -170,12 +182,27 @@ describe("💥 الضربة القاضية: العميل", () => {
   }
 
   it("تُشحن بالضرب، ولا تُشحن قبل فتحها", () => {
-    const w = world(3), locked = world(2);
+    const w = world(3), locked = world(1);
     for (let i = 0; i < 15; i++) { C.gainUltCharge(w, C.CHARGE_HIT); C.gainUltCharge(locked, C.CHARGE_HIT); }
     expect(w._ultCharge).toBe(100);
     expect(locked._ultCharge || 0).toBe(0);
     expect(C.ultBlock(w)).toBeNull();
     expect(C.ultBlock(locked)).toBe("locked");
+  });
+
+  it("كل ترقية تخبر اللاعب بما صارت إليه ضربته", () => {
+    expect(C.ultUpgradeText("w2", 1)).toBe("");
+    expect(C.ultUpgradeText("w2", 2)).toContain("فُتحت");
+    expect(C.ultUpgradeText("w2", 4)).toContain("عنيفة");
+    expect(C.ultUpgradeText("w2", 5)).toContain("ماكس");
+  });
+
+  it("ضربة لاعب آخر تُعرض أرقامها ولا تُحتسب لي", () => {
+    const m = { id: 7, x: 520, y: 500, hp: 900, maxHp: 1000, alive: true, radius: 12, _srv: true };
+    const w = world(3, { monsters: [m], otherPlayers: new Map([["b", { x: 510, y: 500 }]]), _creditServerKill: () => { throw new Error("لا احتساب"); } });
+    C.handleUltMessage(w, { type: "weapon_ult_seen", by: "b", w: "w2", h: [[7, 321, 1]] });
+    expect(w.worldFx.some((f) => f.text === "-321")).toBe(true);
+    expect(m.hp).toBe(900);
   });
 
   it("الوحش المحلي يُضرب هنا، ووحش الخادم يُترك للخادم", () => {
@@ -205,5 +232,27 @@ describe("💥 الضربة القاضية: العميل", () => {
     C.handleUltMessage(w, msg);
     C.handleUltMessage(w, msg);
     expect(credited).toBe(1);
+  });
+});
+
+describe("🎨 لوحات الضربة القاضية", () => {
+  it("هالة الماكس تُطلب عند 5 نجوم فقط، والسهام للقوس الطويل", () => {
+    expect(ultArtKeys("w1", 4)).toEqual(["ult-w1"]);
+    expect(ultArtKeys("w1", 5)).toEqual(["ult-w1", "ult-w1-max"]);
+    expect(ultArtKeys("w2", 2)).toEqual(["ult-w2", "ult-arrows"]);
+    expect(ultArtKeys("w9", 5)).toEqual([]);
+  });
+
+  it("لكل سلاح لوحة، وذروتها تبدأ قبل أول نبضة ضرر بقليل", () => {
+    expect(Object.keys(ULT_ART)).toEqual(Object.keys(C.ULTS));
+    for (const [id, art] of Object.entries(ULT_ART)) {
+      for (const k of ultArtKeys(id, 5)) expect(existsSync(`assets/images/map/fx/${k}.webp`), k).toBe(true);
+      const first = C.ULTS[id].pulses[0][0];
+      expect(art.at[1]).toBeLessThanOrEqual(first);
+      expect(first - art.at[1]).toBeLessThan(0.2);
+      expect(ultArtStage(id, 0).i).toBe(0);
+      expect(ultArtStage(id, first).i).toBe(1);
+      expect(ultArtStage(id, 99).i).toBe(3);
+    }
   });
 });
