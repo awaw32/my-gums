@@ -1,7 +1,7 @@
 import { showBattleScene, relativeDifficulty } from "./battle-scene.js";
 import { formatNumber } from "../economy.js";
 import { ITEM_DEFS } from "../inventory.js";
-import { escapeHtml } from "../dom-utils.js";
+import { escapeHtml, removeWarLobby } from "../dom-utils.js";
 import { MODE_GUIDES, EXTRACTION_UPGRADES } from "../mode-progress.js";
 import { showResourceSources, showPowerSources } from "./resource-sources.js";
 import { VILLAGE_FAIL_TEXT } from "../village-sync.js";
@@ -538,7 +538,7 @@ GameUI.prototype.renderWarPartyBar = function() {
 GameUI.prototype.renderWar = function() {
   const content = this.els?.content;
   if (content && content.style.display === "none") return; // الماب أو نمط مفتوح: يُفتح اللوبي عند الرجوع
-  import("./war-lobby.js").then((m) => { if (this.currentScreen === "war") m.openWarLobby(this); }).catch(() => {});
+  import("./war-lobby.js").then((m) => { if (this.currentScreen === "war" && content?.style.display !== "none") m.openWarLobby(this); }).catch(() => {});
 };
 
 /** 🎟️ بطاقة مختصرة لتذكرة الموسم: جولات الأنماط تمنح نقاطها هناك.
@@ -1021,6 +1021,7 @@ GameUI.prototype.enterArena = function() {
 };
 
 GameUI.prototype.enterAdventure = function() {
+  removeWarLobby();
   document.getElementById("gameCanvas")?.classList.remove("hidden");
   const topBar = document.getElementById("top-bar");
   const bottomBar = document.getElementById("bottom-bar");
@@ -1052,6 +1053,7 @@ GameUI.prototype.enterAdventure = function() {
 };
 
 GameUI.prototype.enterCampaign = function() {
+  removeWarLobby();
   document.getElementById("gameCanvas")?.classList.remove("hidden");
   const topBar = document.getElementById("top-bar");
   const bottomBar = document.getElementById("bottom-bar");
@@ -1454,11 +1456,7 @@ GameUI.prototype._modeInfoParts = function(modeName) {
 
 /** الدخول المباشر للنمط (بعد تطبيق العتاد) */
 GameUI.prototype._enterModeDirect = function(modeName) {
-  // إخفاء واجهة شاشة الحرب إذا كانت مفتوحة
-  const warOverlay = document.querySelector('.screen-panel');
-  if (warOverlay) {
-    // لا نحذف، فقط نخفي screens أخرى
-  }
+  removeWarLobby();
   
   document.getElementById("gameCanvas")?.classList.remove("hidden");
   const topBar = document.getElementById("top-bar");

@@ -173,7 +173,7 @@ export function openResearchNode(ui, catId, skillId, onChange) {
       <div class="rt-desc">${esc(sk.effectDesc)}</div>
       <div class="rt-compare">
         <div><small>الآن</small><b>${lvl > 0 ? esc(effectText(sk, lvl)) : "—"}</b></div>
-        ${isMax ? "" : `<span>➜</span><div class="next"><small>بعد البحث</small><b>${esc(effectText(sk, lvl + 1))}</b></div>`}
+        ${isMax ? "" : `<span>←</span><div class="next"><small>بعد البحث</small><b>${esc(effectText(sk, lvl + 1))}</b></div>`}
       </div>
       ${isMax ? "" : `<div class="rt-costs">${costHtml}<span class="rt-cost">⏳ ${formatDuration(dur)}</span></div>`}
       ${btn}

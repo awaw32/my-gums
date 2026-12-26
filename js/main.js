@@ -175,6 +175,13 @@ async function getOrPromptUsername() {
     errorEl.textContent = msg || '';
   };
 
+  /** رسالة مفهومة بدل «HTTP 429» عند كثرة المحاولات أو تعطل الخادم */
+  const failText = (result, dflt) => {
+    if (result.status === 429) return "⏳ محاولات كثيرة، انتظر دقيقة ثم حاول مجددًا";
+    if (result.status >= 500) return "🛠️ الخادم مشغول الآن، حاول بعد قليل";
+    return "❌ " + (result.error && !/^HTTP \d/.test(result.error) ? result.error : dflt);
+  };
+
   const doLogin = async (isRegister) => {
     const name = sanitizeUsername(nameInput.value);
     const pass = sanitizePassword(passInput.value);
@@ -206,9 +213,9 @@ async function getOrPromptUsername() {
 
     // معالجة الأخطاء
     if (result.status === 409) {
-      showError('⚠️ هذا الاسم مستخدم بالفعل — جرّب اسماً آخر، أو اضغط "تسجيل دخول"');
+      showError('⚠️ هذا الاسم مستخدم بالفعل — جرّب اسماً آخر، أو اضغط «دخول المملكة»');
     } else if (result.status === 404) {
-      showError('⚠️ لا يوجد حساب بهذا الاسم — اضغط "إنشاء حساب" لإنشائه');
+      showError('⚠️ لا يوجد حساب بهذا الاسم — اضغط «حساب جديد» لإنشائه');
     } else if (result.status === 401) {
       showError('❌ ' + (result.error || 'كلمة المرور خاطئة'));
     } else if (result.status === 400) {
@@ -216,7 +223,7 @@ async function getOrPromptUsername() {
     } else if (result.status === 0) {
       showError('🌐 لا يمكن الاتصال بالخادم');
     } else {
-      showError('❌ ' + (result.error || 'حدث خطأ'));
+      showError(failText(result, 'حدث خطأ'));
     }
 
     return null; // فشل
@@ -236,7 +243,7 @@ async function getOrPromptUsername() {
       }
       // تصادم نادر في اسم المستخدم (401) → إعادة المحاولة باسم عشوائي جديد
       if (result.status !== 401) {
-        showError('❌ ' + (result.error || 'تعذر إنشاء حساب الضيف'));
+        showError(failText(result, 'تعذر إنشاء حساب الضيف'));
         return null;
       }
     }

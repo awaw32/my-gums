@@ -5,8 +5,8 @@
 // 1.2 مليون ذهب/ساعة بخمس واحات). goldCost وcaptureWater كلفة الاحتلال.
 // يطابق OASIS_CAPTURE_DATA في server/validation/player.js (اختبار تطابق).
 export const OASIS_DATA = [
-  { id: 1, name: "واحة البداية", icon: "🌴", status: "free", capturePower: 0, captureWater: 0, goldCost: 0, income: 5 },
-  { id: 2, name: "واحة النخيل", icon: "🌵", status: "hostile", capturePower: 8000, captureWater: 40, goldCost: 300, income: 15 },
+  { id: 1, name: "واحة البداية", icon: "💧", status: "free", capturePower: 0, captureWater: 0, goldCost: 0, income: 5 },
+  { id: 2, name: "واحة النخيل", icon: "🌴", status: "hostile", capturePower: 8000, captureWater: 40, goldCost: 300, income: 15 },
   { id: 3, name: "واحة الكنز", icon: "💎", status: "hostile", capturePower: 25000, captureWater: 60, goldCost: 1000, income: 30 },
   { id: 4, name: "واحة الأساطير", icon: "🏺", status: "hostile", capturePower: 70000, captureWater: 80, goldCost: 3000, income: 60 },
   { id: 5, name: "واحة الفراعنة", icon: "👑", status: "hostile", capturePower: 160000, captureWater: 100, goldCost: 8000, income: 100 },

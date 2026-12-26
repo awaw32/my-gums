@@ -100,8 +100,8 @@ GameUI.prototype.openMarket = function(opts = {}) {
           <div class="market-convert-result" id="convert-result"></div>
         </div>
         <div class="market-goldpack-section" id="market-goldpack">
-          <div style="font-weight:700;color:#ffd700;margin:14px 0 4px;text-align:center">🪙 مقايضة الذهب بالموارد النادرة</div>
-          <div style="font-size:0.72rem;color:#9a8a6a;text-align:center;margin-bottom:8px">السعر يرتفع مع كل حزمة اليوم ويعود غدًا</div>
+          <div style="font-weight:700;color:#8a5a10;margin:14px 0 4px;text-align:center">🪙 مقايضة الذهب بالموارد النادرة</div>
+          <div style="font-size:0.72rem;color:#7a5a30;text-align:center;margin-bottom:8px">السعر يرتفع مع كل حزمة اليوم ويعود غدًا</div>
           <div id="goldpack-rows"></div>
         </div>
         <div class="mx-rates" id="convert-rates"></div>
@@ -153,13 +153,13 @@ GameUI.prototype._renderAuctionTab = function(overlay) {
   if (!auction) {
     const hasTicket = !!this.world?._hasAuctionTicket;
     container.innerHTML = `
-      <div style="text-align:center;padding:30px 12px;color:#7a6a5a">
+      <div style="text-align:center;padding:30px 12px;color:#6b4a22">
         <div style="font-size:2.2rem;margin-bottom:8px">🏆</div>
         <div style="font-weight:700;margin-bottom:4px">لا يوجد مزاد نشط حالياً</div>
         <div style="font-size:0.75rem;margin-bottom:14px">مزاد الجمعة الأسطوري يبدأ كل جمعة الساعة 8 مساءً بتوقيت السعودية!</div>
         ${hasTicket
-          ? `<div style="font-size:0.75rem;color:#4cd964">🎫 معك تذكرة — ستصلك إشعار وتُفتح لك المزايدة تلقائياً قبل بدء المزاد بـ5 دقائق!</div>`
-          : `<button id="auction-ticket-btn" style="padding:10px 18px;border:none;border-radius:8px;background:linear-gradient(135deg,#9b59b6,#6c3483);color:#fff;font-weight:800;cursor:pointer;font-family:inherit">🎫 اشترِ تذكرة مزاد (10 💎) — تذكير + دخول تلقائي، بلا أي أفضلية مزايدة</button>`
+          ? `<div style="font-size:0.75rem;color:#1f7a34">🎫 معك تذكرة — ستصلك إشعار وتُفتح لك المزايدة تلقائياً قبل بدء المزاد بـ5 دقائق!</div>`
+          : `<button id="auction-ticket-btn" style="padding:10px 18px;border:none;border-radius:8px;background:linear-gradient(180deg,#ffe9a8,#e9b949 60%,#c88f22);color:#3a2312;font-weight:800;cursor:pointer;font-family:inherit">🎫 اشترِ تذكرة مزاد (10 💎) — تذكير + دخول تلقائي، بلا أي أفضلية مزايدة</button>`
         }
       </div>`;
     const ticketBtn = container.querySelector('#auction-ticket-btn');
@@ -190,15 +190,15 @@ GameUI.prototype._renderAuctionTab = function(overlay) {
   container.innerHTML = `
     <div style="text-align:center;padding:16px 12px">
       <div style="font-size:3rem;margin-bottom:6px">${auction.icon}</div>
-      <div style="font-weight:800;font-size:1.05rem;color:#ffd700;margin-bottom:4px">${auction.name}</div>
-      <div style="font-size:0.8rem;color:#9a8a6a;margin-bottom:10px">⏳ الوقت المتبقي: ${mins}:${String(secs).padStart(2, '0')}</div>
+      <div style="font-weight:800;font-size:1.05rem;color:#8a5a10;margin-bottom:4px">${auction.name}</div>
+      <div style="font-size:0.8rem;color:#7a5a30;margin-bottom:10px">⏳ الوقت المتبقي: ${mins}:${String(secs).padStart(2, '0')}</div>
       <div style="background:rgba(212,160,23,0.1);border:1px solid #d4a01755;border-radius:12px;padding:10px;margin-bottom:12px">
-        <div style="font-size:0.7rem;color:#9a8a6a">أعلى مزايدة حالياً</div>
-        <div style="font-size:1.3rem;font-weight:900;color:#ffd700">${auction.currentBid} 🪙</div>
-        <div style="font-size:0.75rem;color:${isMe ? '#4cd964' : '#f5e6c8'}">${auction.currentBidder ? `بواسطة: ${auction.currentBidder}${isMe ? ' (أنت!)' : ''}` : 'لا يوجد مزايدون بعد'}</div>
+        <div style="font-size:0.7rem;color:#7a5a30">أعلى مزايدة حالياً</div>
+        <div style="font-size:1.3rem;font-weight:900;color:#8a5a10">${auction.currentBid} 🪙</div>
+        <div style="font-size:0.75rem;color:${isMe ? '#1f7a34' : '#3a2312'}">${auction.currentBidder ? `بواسطة: ${auction.currentBidder}${isMe ? ' (أنت!)' : ''}` : 'لا يوجد مزايدون بعد'}</div>
       </div>
       <div style="display:flex;gap:8px;justify-content:center;align-items:center">
-        <input type="number" id="auction-bid-input" placeholder="مبلغ المزايدة" min="${auction.currentBid + 50}" style="flex:1;max-width:160px;padding:10px;border-radius:8px;border:1px solid #d4a01755;background:var(--bg-input,#1a1208);color:#f5e6c8;text-align:center;font-family:inherit" />
+        <input type="number" id="auction-bid-input" placeholder="مبلغ المزايدة" min="${auction.currentBid + 50}" style="flex:1;max-width:160px;padding:10px;border-radius:8px;border:1px solid #d4a01755;background:#fffaf0;color:#3a2312;text-align:center;font-family:inherit" />
         <button id="auction-bid-btn" style="padding:10px 18px;border:none;border-radius:8px;background:linear-gradient(135deg,#d4a017,#b8860b);color:#fff;font-weight:800;cursor:pointer;font-family:inherit">زايد!</button>
       </div>
     </div>
@@ -280,11 +280,11 @@ GameUI.prototype._renderMarketBuyListings = function(overlay) {
   }
 
   const RARITY_COLORS = {
-    common: { color: "#b0b0b0", label: "عادي" },
-    uncommon: { color: "#4cd964", label: "غير شائع" },
-    rare: { color: "#5ac8fa", label: "نادر" },
-    epic: { color: "#af52de", label: "ملحمي" },
-    legendary: { color: "#ff9500", label: "أسطوري" },
+    common: { color: "#6b5a44", label: "عادي" },
+    uncommon: { color: "#1f7a34", label: "غير شائع" },
+    rare: { color: "#1c6ea4", label: "نادر" },
+    epic: { color: "#8433b5", label: "ملحمي" },
+    legendary: { color: "#b35c00", label: "أسطوري" },
   };
 
   container.innerHTML = listings.map(l => {
@@ -296,9 +296,9 @@ GameUI.prototype._renderMarketBuyListings = function(overlay) {
         <div class="market-item-rarity" style="color:${rarity.color};background:${rarity.color}15">${rarity.label}</div>
         <div class="market-item-level">Lv.${l.level}</div>
         <div class="market-item-qty">الكمية: ${l.quantity}</div>
-        <div class="market-item-price">${l.pricePerUnit} 💵</div>
+        <div class="market-item-price">${l.pricePerUnit} 💵${l.quantity > 1 ? ` <small>للواحدة</small>` : ""}</div>
         <div class="market-item-seller">البائع: ${escapeHtml(l.seller)}</div>
-        <button class="market-buy-btn" data-listing-id="${l.id}">🛒 شراء</button>
+        <button class="market-buy-btn" data-listing-id="${l.id}">🛒 ${l.quantity > 1 ? `شراء الكل · ${formatNumber(l.totalPrice ?? l.pricePerUnit * l.quantity)}` : "شراء"}</button>
       </div>
     `;
   }).join('');
@@ -339,20 +339,20 @@ GameUI.prototype._renderMarketSellList = function(overlay) {
   const sellable = this._tradeMarket.getSellableItems();
 
   if (sellable.length === 0) {
-    container.innerHTML = '<div style="text-align:center;padding:20px;color:#7a6a5a">📦 لا توجد عناصر قابلة للبيع في مخزونك</div>';
+    container.innerHTML = '<div style="text-align:center;padding:20px;color:#6b4a22">📦 لا توجد عناصر قابلة للبيع في مخزونك</div>';
     return;
   }
 
   const RARITY_COLORS = {
-    common: "#b0b0b0", uncommon: "#4cd964", rare: "#5ac8fa",
-    epic: "#af52de", legendary: "#ff9500",
+    common: "#6b5a44", uncommon: "#1f7a34", rare: "#1c6ea4",
+    epic: "#8433b5", legendary: "#b35c00",
   };
 
   container.innerHTML = sellable.map(item => `
     <div class="market-sell-item" data-item-id="${item.id}">
       <span class="market-sell-icon">${item.icon}</span>
       <div class="market-sell-info">
-        <div class="market-sell-name" style="color:${RARITY_COLORS[item.rarity] || '#f5e6c8'}">${item.name}</div>
+        <div class="market-sell-name" style="color:${RARITY_COLORS[item.rarity] || '#3a2312'}">${item.name}</div>
         <div class="market-sell-count">الكمية: ${item.count} | Lv.${item.level}</div>
       </div>
       <input class="market-sell-price-input" type="number" value="${item.suggestedPrice}" min="1" data-item-id="${item.id}" placeholder="السعر" />
@@ -420,7 +420,7 @@ GameUI.prototype._renderMarketMyListings = function(overlay, myListings) {
     return;
   }
   container.innerHTML = `
-    <div style="font-weight:700;color:#f5e6c8;margin:14px 0 8px;font-size:0.8rem">📋 عروضي النشطة</div>
+    <div style="font-weight:700;color:#3a2312;margin:14px 0 8px;font-size:0.8rem">📋 عروضي النشطة</div>
     ${myListings.map(l => `
       <div class="market-sell-item" data-listing-id="${l.id}">
         <span class="market-sell-icon">${escapeHtml(l.itemIcon)}</span>
@@ -466,7 +466,7 @@ GameUI.prototype._renderGoldPacks = function(overlay) {
     const poor = gold < price;
     return `<div class="market-convert-row goldpack-row" style="justify-content:space-between;gap:8px">
       <span style="font-weight:700">${def.icon} ${def.amount} ${def.name}</span>
-      <small style="color:#9a8a6a">${bought}/${max} اليوم</small>
+      <small style="color:#7a5a30">${bought}/${max} اليوم</small>
       <button type="button" class="market-convert-btn" data-goldpack="${id}" style="width:auto;padding:6px 12px;margin:0" ${capped || poor || !st ? 'disabled' : ''}>
         ${capped ? 'اكتمل اليوم' : `${formatNumber(price)} 🪙`}
       </button>

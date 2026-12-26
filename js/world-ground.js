@@ -253,6 +253,17 @@ function tower(ctx, x, y, t, inside) {
 }
 
 /** لافتة خشبية معلّقة فوق البوابة الشمالية */
+/** داخل الواحة: اللافتة تنزل تحت أزرار أعلى الشاشة وبطاقة القافلة (كانت تختفي خلفها)، ولا تتجاوز maxY */
+function belowHud(ctx, y, maxY) {
+  const m = ctx.getTransform?.();
+  if (!m?.d) return y;
+  const dpr = (typeof window !== "undefined" && window.devicePixelRatio) || 1;
+  const topPx = (typeof ctx.canvas?.clientHeight === "number" && ctx.canvas.clientHeight > 0)
+    ? (HUD_CLEAR * ctx.canvas.height) / ctx.canvas.clientHeight : HUD_CLEAR * dpr;
+  return Math.min(Math.max(y, (topPx - m.f) / m.d), maxY);
+}
+const HUD_CLEAR = 202; // أسفل بطاقة القافلة + ارتفاع اللافتة، ببكسل الشاشة
+
 function sign(ctx, cx, y, title, sub, inside) {
   ctx.font = "bold 15px Cairo, sans-serif";
   const w = Math.max(ctx.measureText(title).width, 120) + 34;
@@ -432,7 +443,7 @@ export function drawSafeFortArt(world, ctx, z, inside, t = Date.now(), part = "b
     ctx.drawImage(fort, x, y, w, h);
   } else {
     ctx.drawImage(fort, x, y, w, h);
-    sign(ctx, cx, y + 6,
+    sign(ctx, cx, inside ? belowHud(ctx, y + 6, y + h * 0.36) : y + 6,
       inside ? "🛡️ أنت في واحة الأمان" : "🛡️ واحة الأمان",
       inside ? "لا يمكن لأحد مهاجمتك هنا" : "ممنوع القتال داخل الأسوار", inside);
   }

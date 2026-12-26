@@ -4186,5 +4186,11 @@ export default {
   "لن تصلك رسائله ولا دعواته ولا طلبات صداقته": "You will not get their messages, invites or friend requests",
   "وتُزال الصداقة بينكما إن وُجدت": "and any friendship between you is removed",
   "لا يصله إشعار بذلك": "They are not notified",
+  "شراء الكل": "Buy all",
+  "محاولات كثيرة": "Too many attempts",
+  "انتظر دقيقة ثم حاول مجددًا": "wait a minute, then try again",
+  "الخادم مشغول الآن": "The server is busy right now",
+  "حاول بعد قليل": "try again shortly",
+  "للواحدة": "each",
   "تمهّل قليلًا ثم انضم للصوت مجددًا": "Wait a moment, then join voice again",
 };
