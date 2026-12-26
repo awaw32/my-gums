@@ -89,17 +89,6 @@ function makeEnv() {
 describe("👑 المعركة الملكية عبر worldHandler الحقيقي", () => {
   afterEach(() => vi.useRealTimers());
 
-  it("لا يستطيع لاعبٌ إعلان سقوط غيره ولا إعلان نهاية المباراة للجميع", () => {
-    const env = makeEnv();
-    const a = env.connect("bra");
-    const b = env.connect("brb");
-    a.send({ type: "br_match_start", mapSize: 100, matchDuration: 600 });
-    b.received.length = 0;
-    a.send({ type: "br_player_eliminated", playerId: "brb", by: "bra" });
-    a.send({ type: "br_match_end", winner: "bra", kills: 9 });
-    expect(b.received.some((m) => m.type === "br_player_eliminated" || m.type === "br_match_end" || m.type === "br_match_result")).toBe(false);
-  });
-
   it("من سقط في مباراة يبدأ التي بعدها من جديد", () => {
     const env = makeEnv();
     const a = env.connect("bri");
@@ -111,6 +100,17 @@ describe("👑 المعركة الملكية عبر worldHandler الحقيقي"
     a.send({ type: "br_match_start", mapSize: 100, matchDuration: 600 });
     expect(a.received.find((m) => m.type === "br_match_start")?.alive).toBeGreaterThanOrEqual(1);
     expect(env.worldClients.get("bri").br_alive).toBe(true);
+  });
+
+  it("لا يستطيع لاعبٌ إعلان سقوط غيره ولا إعلان نهاية المباراة للجميع", () => {
+    const env = makeEnv();
+    const a = env.connect("bra");
+    const b = env.connect("brb");
+    a.send({ type: "br_match_start", mapSize: 100, matchDuration: 600 });
+    b.received.length = 0;
+    a.send({ type: "br_player_eliminated", playerId: "brb", by: "bra" });
+    a.send({ type: "br_match_end", winner: "bra", kills: 9 });
+    expect(b.received.some((m) => m.type === "br_player_eliminated" || m.type === "br_match_end" || m.type === "br_match_result")).toBe(false);
   });
 
   it("سقوط الخصم الوحيد يعلن الفائز من الخادم لكل الأعضاء", () => {
