@@ -37,7 +37,7 @@ import { spriteFactory } from "./sprite-factory.js";
 import { IsometricSystem, DepthSorter } from "./isometric.js";
 import { SOLDIER_ROLES, sanitizeFormation, roleHitMultiplier, roleDodges } from "./army.js";
 import { getBossPhaseConfig, triggerBossPhase } from "./combat/epic-bosses.js";
-import { installMapEvents, queueMonsterDamage, sendMonsterKilled, isServerMonster, fitWorldMonster, clearMapEventUi, flushPendingLootCards, chestInReach } from "./map-events.js";
+import { installMapEvents, queueMonsterDamage, queueMonsterControl, sendMonsterKilled, isServerMonster, fitWorldMonster, clearMapEventUi, flushPendingLootCards, chestInReach } from "./map-events.js";
 import { resetTeamRevive } from "./team-revive.js";
 import { injectPartyMethods, injectPartyExtras } from "./world-party.js";
 import { injectSocialMethods } from "./world-social.js";
@@ -1442,6 +1442,7 @@ export class WorldMap {
     const passiveResult = this._weaponAbilities.tryPassive(this._equippedWeapon, target, totalDmg);
     if (passiveResult) {
       this.worldFx.push({ x: target.x, y: target.y - 20, text: passiveResult.text, color: "#af52de", life: 1.2, maxLife: 1.2 });
+      if (passiveResult.type === "stun" || passiveResult.type === "slow") queueMonsterControl(this, target, 1);
       if (passiveResult.type === "crit_boost") {
         totalDmg = Math.floor(totalDmg * (1 + passiveResult.bonusDamage));
       }
@@ -1459,6 +1460,7 @@ export class WorldMap {
       }
       if (activeResult.stunDuration && target) {
         target._stunTimer = activeResult.stunDuration;
+        queueMonsterControl(this, target, 2);
       }
       if (activeResult.selfDamagePercent && this.leader) {
         const selfDmg = Math.floor(this.leader.hp * activeResult.selfDamagePercent);

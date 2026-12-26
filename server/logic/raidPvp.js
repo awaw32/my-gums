@@ -47,8 +47,8 @@ function clampCarry(v) {
   return Number.isFinite(n) ? Math.max(0, Math.min(RAID_MAX_CARRY, n)) : 0;
 }
 
-/** @returns {string|null} سبب الرفض، أو null إن جاز الهجوم */
-function raidAttackBlock(c, tc, now, memStore) {
+/** خصمان في الغارة يجوز أن يؤذي أحدهما الآخر الآن؟ @returns {string|null} سبب الرفض */
+function raidFoeBlock(c, tc, now, memStore) {
   if (!inRaid(c) || !inRaid(tc)) return "القتال هنا داخل غارة الاستخراج فقط";
   if (c === tc) return "هدف غير صالح";
   if (areRaidAllies(c, tc, memStore)) return "🤝 حليفك — لا قتال بين الحلفاء";
@@ -59,6 +59,13 @@ function raidAttackBlock(c, tc, now, memStore) {
   }
   if (c.protectedUntil && now < c.protectedUntil) return "🛡️ أنت محمي الآن — لا هجوم";
   if (tc.protectedUntil && now < tc.protectedUntil) return "🛡️ الخصم محمي الآن";
+  return null;
+}
+
+/** @returns {string|null} سبب الرفض، أو null إن جاز الهجوم */
+function raidAttackBlock(c, tc, now, memStore) {
+  const block = raidFoeBlock(c, tc, now, memStore);
+  if (block) return block;
   if (now - (c._raidAttackAt || 0) < RAID_ATTACK_COOLDOWN_MS) return "انتظر قليلًا قبل هجوم آخر";
   return null;
 }
@@ -162,6 +169,7 @@ module.exports = {
   areRaidAllies,
   clampCarry,
   clampHeal,
+  raidFoeBlock,
   raidAttackBlock,
   applyRaidOutcome,
   raidGiveBlock,

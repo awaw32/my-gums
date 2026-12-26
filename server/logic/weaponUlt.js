@@ -11,11 +11,13 @@
  *  حفظه الموثوق، ويحسب من أُصيب وبكم، ويرسل «weapon_ult_hit» لصاحبها. الشحن يعرضه
  *  العميل، والخادم يضمن حدًا أدنى بين ضربتين (ULT_MIN_GAP_MS) مهما أرسل الجوال.
  *
- *  لا تصيب اللاعبين الحقيقيين: معاركهم يحسمها الخادم كاملة (combatResolver.js).
+ *  اللاعبون الحقيقيون يصابون بنصيب محدود من دمهم لا يُسقطهم (server/logic/ultPvp.js).
  *
  *  ⚠️ ULTS مطابقة لـ js/combat/weapon-ult.js (tests/weapon-ult.test.js يحرس التطابق).
  * =============================================================================
  */
+
+const { PLAYER_RADIUS, pulseShare, woundPlayer } = require("./ultPvp");
 
 /**
  * unlock: النجمة التي تفتحها · radius: نصف القطر عند 3 نجوم
@@ -79,7 +81,8 @@ function isBossLike(m) {
 function applyControl(ult, m, cx, cy, now, canMoveTo = () => true) {
   if (isBossLike(m) || m.tag === "rival" || !m.alive) return;
   if (ult.stunS) m._stunUntil = Math.max(m._stunUntil || 0, now + ult.stunS * 1000);
-  if (ult.slow) { m._slowUntil = now + ult.slowS * 1000; m._slowK = 1 - ult.slow; }
+  const slower = !(m._slowUntil > now) || m._slowK >= 1 - ult.slow; // الأقوى لا يلغيه الأضعف
+  if (ult.slow && slower) { m._slowUntil = now + ult.slowS * 1000; m._slowK = 1 - ult.slow; }
   if (ult.push) {
     const dx = m.x - cx, dy = m.y - cy;
     const d = Math.hypot(dx, dy) || 1;
@@ -99,29 +102,30 @@ function controlFactor(m, now) {
  * @param {object} deps
  * @param {(c) => {monsters:object[], hit:(m, dmg:number, now:number)=>{applied:number, killed?:boolean}, canMoveTo?:Function}|null} deps.arenaOf
  *   وحوش خريطة اللاعب الآن وطريقة ضربها (العالم المفتوح أو نسخة النمط)
+ * @param {(c, target:string|null) => object[]} deps.foesOf اللاعبون الذين يجوز أن تصيبهم الآن
  * @param {(c, msg) => void} deps.onHits يصل صاحب الضربة
+ * @param {(victim, c, msg) => void} deps.onPlayerHit يصل اللاعب المصاب
  */
-function createUltCaster({ arenaOf, onHits = () => {} }) {
+function createUltCaster({ arenaOf, foesOf = () => [], onHits = () => {}, onPlayerHit = () => {} }) {
   const active = [];
 
-  function cast(c, { weaponId, stars, heroDamage }, now = Date.now()) {
+  function cast(c, { weaponId, stars, heroDamage, target = null }, now = Date.now()) {
     const ult = ultFor(weaponId, stars);
     if (!ult) return { ok: false, reason: "locked" };
     if (!Number.isFinite(c?.x) || !Number.isFinite(c?.y)) return { ok: false, reason: "position" };
     if (now - (c._ultAt ?? -Infinity) < ULT_MIN_GAP_MS) return { ok: false, reason: "cooldown" };
     c._ultAt = now;
-    active.push({ c, ult, heroDamage: Math.max(1, Number(heroDamage) || 1), at: now, x: c.x, y: c.y, mode: c.mode || "campaign", next: 0, caught: null, dealt: new Map() });
+    active.push({ c, ult, heroDamage: Math.max(1, Number(heroDamage) || 1), at: now, x: c.x, y: c.y, mode: c.mode || "campaign", target, next: 0, caught: null, caughtFoes: null, dealt: new Map() });
     return { ok: true, ult };
   }
 
   function pulse(a, mult, now) {
     const { c, ult } = a;
     const arena = arenaOf(c);
-    if (!arena) return;
     if (ult.follow) { a.x = c.x; a.y = c.y; }
     const first = a.next === 0;
     const rows = [];
-    const targets = arena.monsters.filter((m) => m.alive && !m._local && (ult.sticky && !first ? a.caught?.has(m) : inUltArea(ult, a.x, a.y, m)));
+    const targets = (arena?.monsters || []).filter((m) => m.alive && !m._local && (ult.sticky && !first ? a.caught?.has(m) : inUltArea(ult, a.x, a.y, m)));
     if (first) a.caught = new Set(targets);
     for (const m of targets) {
       let dmg = ultDamage(ult, mult, a.heroDamage, m);
@@ -136,7 +140,26 @@ function createUltCaster({ arenaOf, onHits = () => {} }) {
       rows.push([m.id, r.applied, r.killed ? 1 : 0]);
       if (!r.killed) applyControl(ult, m, a.x, a.y, now, arena.canMoveTo);
     }
-    if (rows.length) onHits(c, { type: "weapon_ult_hit", w: ult.weaponId, h: rows });
+    const hurt = pulsePlayers(a, mult, now, first);
+    if (rows.length || hurt.length) onHits(c, { type: "weapon_ult_hit", w: ult.weaponId, h: rows, ...(hurt.length ? { p: hurt } : {}) });
+  }
+
+  /** نصيب النبضة من اللاعبين داخل الدائرة: [[اسم، نصيب من دمه]] */
+  function pulsePlayers(a, mult, now, first) {
+    const { c, ult } = a;
+    const foes = foesOf(c, a.target).filter((o) => (ult.sticky && !first
+      ? a.caughtFoes?.has(o)
+      : inUltArea(ult, a.x, a.y, { x: o.x, y: o.y, radius: PLAYER_RADIUS })));
+    if (first) a.caughtFoes = new Set(foes);
+    const out = [];
+    for (const o of foes) {
+      const share = woundPlayer(o, a, pulseShare(ult, mult), now);
+      if (!share) continue;
+      const p = Math.round(share * 1000) / 1000;
+      out.push([o.username, p]);
+      onPlayerHit(o, c, { type: "weapon_ult_hurt", w: ult.weaponId, p, n: a.next });
+    }
+    return out;
   }
 
   function step(now = Date.now()) {

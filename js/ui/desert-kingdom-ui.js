@@ -19,7 +19,7 @@
 import { formatNumber, RESOURCE_TYPES } from "../economy.js";
 import { weaponTier, weaponTierName } from "../combat/weapon-art.js";
 import { WEAPON_COMBAT_STATS } from "../combat-engine.js";
-import { ULTS, ULT_INFO, ULT_TIERS, ULT_TIER_NAMES } from "../combat/weapon-ult.js";
+import { ULTS, ULT_INFO, ULT_TIERS, ULT_TIER_NAMES, ULT_PVP_SHARE } from "../combat/weapon-ult.js";
 import { computeLandsGuide, withFirstStep } from "./lands-guide.js";
 import { computeToday } from "./today-panel.js";
 import { MENU_ICON_IMG, BANNER_IMG } from "./art-icons.js";
@@ -1412,6 +1412,7 @@ function renderWeaponsLibrary(ui) {
         <div class="ult-info${w.level >= ULTS[w.id].unlock ? " open" : ""}" style="--ult:${ULT_INFO[w.id].color}">
           <b>💥 ${ULT_INFO[w.id].name}</b><i>${w.level >= ULTS[w.id].unlock ? "مفتوحة" : `تُفتح عند ${ULTS[w.id].unlock}⭐`}</i>
           <small>${ULT_INFO[w.id].desc}</small>
+          <small>⚔️ ضد اللاعبين: ${Math.round(ULT_PVP_SHARE[Math.max(ULTS[w.id].unlock, Math.min(5, w.level))] * 100)}% من دمهم كحد أقصى · لا تُسقطهم وحدها</small>
           <div class="ult-steps">${Object.keys(ULT_TIERS).map((s) => `<span class="${w.level >= s ? "on" : ""}${w.level === +s ? " now" : ""}${s === "5" ? " max" : ""}"><b>${s}⭐</b><em>${ULT_TIER_NAMES[s]}</em></span>`).join("")}</div>
         </div>` : ""}
 
