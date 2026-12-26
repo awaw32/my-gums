@@ -118,13 +118,13 @@ const INNER = { w1: true, w2: true, w4: true, w5: true };
 const GOLD = "255,204,60";
 const ART_BLEND = 0.14; // تلاشي الإطار السابق تحت الجديد
 
-/** أسلحة لها هالة ماكس خاصة من صاحب المشروع (ult-<سلاح>-max.webp) وسرعة دورانها */
-export const MAX_SPIN = { w1: 5, w2: 0.5, w3: 0.2, w4: 5 };
+/** هالة الماكس الخاصة بكل سلاح من صاحب المشروع (ult-<سلاح>-max.webp) وسرعة دورانها */
+export const MAX_SPIN = { w1: 5, w2: 0.5, w3: 0.2, w4: 5, w5: 0.5, w6: 0 };
 
 /** لوحات ضربة السلاح عند نجومه: المراحل، والسهام للقوس، وهالة الماكس عند 5 نجوم */
 export function ultArtKeys(id, stars) {
   if (!ULT_ART[id]) return [];
-  return ["ult-" + id, ...(id === "w2" ? ["ult-arrows"] : []), ...(stars >= 5 && MAX_SPIN[id] ? [`ult-${id}-max`] : [])];
+  return ["ult-" + id, ...(id === "w2" ? ["ult-arrows"] : []), ...(stars >= 5 ? [`ult-${id}-max`] : [])];
 }
 
 /** يطلب كل لوحة مرة واحدة (نحو 200 ك.ب، فلا تُحمَّل إلا لسلاح يُستعمل) */
@@ -369,7 +369,7 @@ function arrowTrail(tier) {
   return (trailCache[tier] = el);
 }
 
-function drawGround(w, ctx, f, art) {
+function drawGround(w, ctx, f, art, maxArt) {
   const { look, R, t } = f;
   const hit = look.hit, dur = look.dur;
   const grow = easeOut(clamp01(t / hit));
@@ -388,7 +388,7 @@ function drawGround(w, ctx, f, art) {
   ctx.beginPath(); ctx.arc(0, 0, R * 1.05, 0, TAU); ctx.fill();
   ctx.globalAlpha = 1;
 
-  if (f.id === "w6" && (!art || f.tier >= 3)) {
+  if (f.id === "w6" && !maxArt && (!art || f.tier >= 3)) {
     // شقوق متوهجة تمتد من مركز الضربة ثم تبرد
     const p = clamp01((t - hit) / 0.22);
     if (p > 0) {
@@ -584,7 +584,7 @@ const DRAW = {
   },
 
   /** قوس ناري: انفجار حلقة نار ثم سور لهب على حافتها */
-  w5(w, ctx, f, front, art) {
+  w5(w, ctx, f, front, art, maxArt) {
     const { t, R, look } = f;
     orbitWeapons(ctx, f, front, { n: 5, r: 50, rot: t * 4, size: 42, alpha: clamp01(t / 0.2) * clamp01((0.55 - t) / 0.2) });
     const p = clamp01((t - look.hit + 0.12) / 0.5);
@@ -597,7 +597,7 @@ const DRAW = {
       frame(ctx, img, 2, R * 2.5 * easeOut(p));
       ctx.restore();
     }
-    if (p <= 0 || (art && f.tier < 3)) return;
+    if (p <= 0 || maxArt || (art && f.tier < 3)) return;
     const spread = easeOut(p);
     const fade = clamp01((look.dur - t) / 0.7);
     ctx.save();
@@ -736,7 +736,7 @@ function drawBody(w, ctx, f, front, art) {
 export function drawUltGround(w, ctx) {
   for (const f of w._ultFx || []) {
     const art = sheetImg(w, "ult-" + f.id);
-    drawGround(w, ctx, f, art);
+    drawGround(w, ctx, f, art, f.tier === 4 && sheetImg(w, `ult-${f.id}-max`));
     drawBody(w, ctx, f, false, art);
   }
 }
