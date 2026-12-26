@@ -74,7 +74,8 @@ export function injectWipeHudMethods(WorldMap) {
     ctx.save();
     // إعادة تعيين التحويلات للرسم في شاشة الفضاء
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const dpr = window.devicePixelRatio || 1;
+    // دقة الـ canvas الفعلية (لها سقف في وضع الأداء)، لا دقة الشاشة: كانت الشارة تتضخم على شاشات ×3
+    const dpr = this.engine?.pixelRatio || window.devicePixelRatio || 1;
     ctx.scale(dpr, dpr);
     const cw = ctx.canvas.width / dpr;
     // شارة «الجنود» بطابع خشبي بدل مستطيل رمادي بلا معنى
@@ -104,7 +105,7 @@ export function injectWipeHudMethods(WorldMap) {
     const intensity = 1 - this.economy.thirst / 20; // 0 عند 20، 1 عند 0
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = this.engine?.pixelRatio || window.devicePixelRatio || 1;
     ctx.scale(dpr, dpr);
     const cw = ctx.canvas.width / dpr;
     const ch = ctx.canvas.height / dpr;

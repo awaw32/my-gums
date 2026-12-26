@@ -334,17 +334,16 @@ const ROCK_BY_SIZE = [
   [0, ["rock-cluster", "boulder", "stones"]],
 ];
 
+/** صورة العائق وعرضها على الخريطة (يستخدمها الرسم واختبار التراكب) */
+export function obstacleArt(rock, i) {
+  if (rock.landmark) return { key: "lm-" + rock.landmark, w: rock.r * (rock.landmark === "well" ? 3.6 : 3.4) };
+  const opts = ROCK_BY_SIZE.find(([min]) => rock.r >= min)[1];
+  return { key: "prop-" + opts[i % opts.length], w: rock.r * 2.5 };
+}
+
 /** يرسم عائقًا (صخرة أو معلمًا) بصورته؛ القاعدة على دائرة التصادم نفسها. false إن لم تُحمّل الصورة */
 export function drawObstacleArt(world, ctx, rock, i) {
-  let key, w;
-  if (rock.landmark) {
-    key = "lm-" + rock.landmark;
-    w = rock.r * (rock.landmark === "well" ? 3.6 : 3.4);
-  } else {
-    const opts = ROCK_BY_SIZE.find(([min]) => rock.r >= min)[1];
-    key = "prop-" + opts[i % opts.length];
-    w = rock.r * 2.5;
-  }
+  const { key, w } = obstacleArt(rock, i);
   const img = art(world, key);
   if (!img) return false;
   const h = w * (img.height / img.width);

@@ -115,18 +115,34 @@ export function injectFxMethods(WorldMap) {
     });
   };
 
-  /** 🪨 رسم صخور/عوائق الخريطة كمعالم بصرية تطابق مناطق التصادم الفعلية (this.MAP_OBSTACLES) */
-  WorldMap.prototype.drawMapObstacles = function (ctx) {
+  /**
+   * 🪨 صخور/معالم الخريطة تدخل ترتيب العمق مع الشخصيات (كانت تُرسم أرضيةً تحت الجميع،
+   * فيظهر الوحش الواقف خلف الجبل واقفًا فوقه). ما خلفها كائن يصبح شفافًا فلا يضيع.
+   */
+  WorldMap.prototype.addObstaclesToSorter = function (ds) {
     if (!this.MAP_OBSTACLES) return;
     if (!this._obstacleSprites) this._prerenderObstacleSprites();
     for (let i = 0; i < this.MAP_OBSTACLES.length; i++) {
       const rock = this.MAP_OBSTACLES[i];
-      // 🖼️ صورة صاحب المشروع (صخرة/معلم بمنظور 2.5D) إن حُمّلت، وإلا الرسم الإجرائي القديم
-      if (drawObstacleArt(this, ctx, rock, i)) continue;
-      const sprite = this._obstacleSprites[i];
-      if (!sprite) continue;
-      ctx.drawImage(sprite.canvas, rock.x - sprite.offsetX, rock.y - sprite.offsetY);
+      if (!this._isEntityVisible(rock.x, rock.y - rock.r, rock.r * 3)) continue;
+      ds.add(rock.x, rock.y + rock.r * 0.25, (ctx) => {
+        if (this._somethingBehindRock(rock)) ctx.globalAlpha = 0.55;
+        // 🖼️ صورة صاحب المشروع (صخرة/معلم بمنظور 2.5D) إن حُمّلت، وإلا الرسم الإجرائي القديم
+        if (drawObstacleArt(this, ctx, rock, i)) return;
+        const sprite = this._obstacleSprites[i];
+        if (sprite) ctx.drawImage(sprite.canvas, rock.x - sprite.offsetX, rock.y - sprite.offsetY);
+      });
     }
+  };
+
+  /** هل يقف خلف الصخرة (أعلى منها على الشاشة) بطلي أو وحش أو غنيمة أو لاعب؟ */
+  WorldMap.prototype._somethingBehindRock = function (rock) {
+    const behind = (e) => Math.abs(e.x - rock.x) < rock.r * 1.15 && e.y < rock.y && e.y > rock.y - rock.r * 2.2;
+    if (this.leader && behind(this.leader)) return true;
+    for (const m of this.monsters || []) if (m.alive && behind(m)) return true;
+    for (const d of this.drops || []) if (!d.collected && behind(d)) return true;
+    for (const [, p] of this.otherPlayers || []) if (behind(p)) return true;
+    return false;
   };
 
   WorldMap.prototype.drawSandParticles = function (ctx) {
