@@ -38,6 +38,8 @@ const BASE_GOLD = 1500;
 const BASE_GEMS = 10;
 const TOP_GEMS = 10;
 
+// اسم واحد وصورة واحدة؛ النوع المتبدل أدناه يحدد حجمه ولونه وضرره فقط
+const BOSS_NAME = "زعيم الصحراء";
 const BOSS_ROTATION = ["wadi_boss", "palace_boss", "mountain_boss", "plains_boss", "sand_dragon"];
 
 function arenas(W, H) {
@@ -105,9 +107,8 @@ function createMapBoss(deps) {
 
   function publicState() {
     const b = state.boss;
-    const def = state.bossType ? ENEMY_TYPES[state.bossType] : null;
     const base = { type: "map_boss", phase: state.phase, nextAt: state.nextAt };
-    if (state.phase === "soon") return { ...base, at: state.nextAt, x: state.arena.x, y: state.arena.y, name: def?.name || "", enemyId: state.bossType };
+    if (state.phase === "soon") return { ...base, at: state.nextAt, x: state.arena.x, y: state.arena.y, name: BOSS_NAME, enemyId: state.bossType };
     if (state.phase === "active" && b) {
       return {
         ...base, id: b.id, x: Math.round(b.x), y: Math.round(b.y), name: b.name, enemyId: b.enemyId,
@@ -126,7 +127,7 @@ function createMapBoss(deps) {
     const boss = {
       id: `mapboss_${now}_${++seq}`,
       enemyId: def.id,
-      name: `👹 ${def.name}`,
+      name: BOSS_NAME,
       color: def.color,
       radius: Math.round((def.radius || 30) * 1.6),
       hp: maxHp, maxHp,
