@@ -1,4 +1,8 @@
-const CACHE_VERSION = 'v31';
+// رقم البناء يُختم هنا وقت البناء (scripts/postbuild.js): كل نشر = مخزن جديد، فلا تبقى
+// صورة قديمة على جوال اللاعب بعد استبدالها بالاسم نفسه
+const BUILD = '__BUILD__';
+const STAMPED = !BUILD.startsWith('__');
+const CACHE_VERSION = STAMPED ? BUILD : 'v32';
 const CACHE_NAME = `desert-kingdom-${CACHE_VERSION}`;
 
 const STATIC_ASSETS = [
@@ -18,7 +22,7 @@ self.addEventListener('install', (event) => {
     caches.open(CACHE_NAME).then(async (cache) => {
       await Promise.allSettled(
         STATIC_ASSETS.map(async (url) => {
-          try { await cache.add(url); }
+          try { await cache.add(new Request(url, { cache: 'no-cache' })); }
           catch (e) { console.warn('[SW] skip', url, e.message); }
         })
       );
@@ -71,6 +75,25 @@ function isStaticAsset(pathname) {
   return /\.(css|js|png|jpg|jpeg|webp|gif|svg|ico|woff2?|ttf|eot|json)$/.test(pathname);
 }
 
+function isImage(pathname) {
+  return /\.(png|jpg|jpeg|webp|gif|svg|ico)$/.test(pathname);
+}
+
+/** يسأل الخادم دائمًا (304 إن لم يتغير الملف) بدل نسخة المتصفح التي تعيش يومًا كاملًا */
+function fetchFresh(request) {
+  return fetch(new Request(request, { cache: 'no-cache' }));
+}
+
+/** الصور: مرة واحدة من الخادم لكل بناء، ثم من المخزن بلا أي طلب */
+function cacheFirst(request) {
+  return caches.open(CACHE_NAME).then((cache) =>
+    cache.match(request).then((cached) => cached || fetchFresh(request).then((response) => {
+      if (response.ok) cache.put(request, response.clone());
+      return response;
+    }).catch(() => caches.match(request).then((old) => old || Response.error())))
+  );
+}
+
 function isHTML(pathname) {
   return pathname.endsWith('.html') || pathname === '/';
 }
@@ -78,7 +101,7 @@ function isHTML(pathname) {
 function staleWhileRevalidate(request) {
   return caches.open(CACHE_NAME).then((cache) => {
     return cache.match(request).then((cached) => {
-      const fetchPromise = fetch(request).then((response) => {
+      const fetchPromise = fetchFresh(request).then((response) => {
         if (response.ok) {
           cache.put(request, response.clone());
         }
@@ -137,6 +160,13 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(fontHandler(event.request));
     return;
   }
+
+  if (STAMPED && url.origin === self.location.origin && isImage(url.pathname)) {
+    event.respondWith(cacheFirst(event.request));
+    return;
+  }
+
+  if (url.origin !== self.location.origin && isImage(url.pathname)) return;
 
   if (isStaticAsset(url.pathname)) {
     event.respondWith(staleWhileRevalidate(event.request));

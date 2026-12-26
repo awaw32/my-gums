@@ -63,6 +63,10 @@ try {
   const info = { commit, builtAt: new Date().toISOString() };
   fs.writeFileSync(path.join(DIST, ".build-info"), JSON.stringify(info), "utf8");
   console.log(`[postbuild] .build-info ${commit}`);
+  // 🔖 ختم رقم البناء في عامل الخدمة: مخزن صور جديد لكل نشر
+  const swPath = path.join(DIST, "sw.js");
+  const stamp = commit === "unknown" ? String(Date.now()) : commit;
+  fs.writeFileSync(swPath, fs.readFileSync(swPath, "utf8").replace("'__BUILD__'", `'${stamp}'`), "utf8");
 } catch (err) {
   console.warn(`[postbuild] تعذّر كتابة .build-info: ${err.message}`);
 }
