@@ -18,6 +18,8 @@ const BR_MIN_DURATION_MS = 60 * 1000;
 const BR_MAX_DURATION_MS = 15 * 60 * 1000;
 const BR_DEFAULT_DURATION_MS = 10 * 60 * 1000;
 const BR_GRACE_MS = 30 * 1000;
+/** من يبدأ في أول هذه المدة ينضم للمباراة نفسها. أقصر من أول تضييق للمنطقة (30ث) */
+const BR_JOIN_WINDOW_MS = 25 * 1000;
 const BR_DUEL_RANGE = 220;
 const BR_DUEL_COOLDOWN_MS = 5000;
 
@@ -47,6 +49,36 @@ function createBrMatches({ now = () => Date.now() } = {}) {
     matches.set(id, m);
     for (const u of members) byUser.set(u, id);
     return m;
+  }
+
+  /**
+   * مباراة يدخلها من ضغط «ابدأ» بعد غيره بثوانٍ. كان كل ضاغط يفتح مباراة لنفسه، فيقف
+   * الصديقان في الساحة نفسها ولكلٍّ خصومه، ولا يتبارزان ولا يرى أحدهما ضربة الآخر.
+   * @param {(member:string)=>boolean} sameGroup هل هذا العضو من مجموعة الداخل؟
+   */
+  function openMatchFor(username, sameGroup) {
+    const t = now();
+    for (const m of matches.values()) {
+      if (m.ended || t - m.startedAt > BR_JOIN_WINDOW_MS) continue;
+      // من خرج منها لا يعود إليها
+      if (m.members.has(username) && !m.alive.has(username)) continue;
+      if ([...m.alive].some((u) => u === username || sameGroup(u))) return m;
+    }
+    return null;
+  }
+
+  function join(m, username) {
+    const old = matchOf(username);
+    if (old && old !== m) eliminate(username, "left");
+    m.members.add(username);
+    m.alive.add(username);
+    byUser.set(username, m.id);
+    return m;
+  }
+
+  /** ما مضى من المباراة: يضبط به المتأخر عدّاده ومنطقته */
+  function elapsedSec(m) {
+    return Math.max(0, now() - m.startedAt) / 1000;
   }
 
   function matchOf(username) {
@@ -171,7 +203,7 @@ function createBrMatches({ now = () => Date.now() } = {}) {
     };
   }
 
-  return { matches, start, matchOf, eliminate, eliminateRival, headcount, rewardOf, extract, duelBlock, killsOf, outcomeOf, tick, resultMsg };
+  return { matches, start, openMatchFor, join, elapsedSec, matchOf, eliminate, eliminateRival, headcount, rewardOf, extract, duelBlock, killsOf, outcomeOf, tick, resultMsg };
 }
 
-module.exports = { createBrMatches, clampDuration, BR_DUEL_RANGE, BR_DUEL_COOLDOWN_MS, BR_MAX_DURATION_MS };
+module.exports = { createBrMatches, clampDuration, BR_JOIN_WINDOW_MS, BR_DUEL_RANGE, BR_DUEL_COOLDOWN_MS, BR_MAX_DURATION_MS };

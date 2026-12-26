@@ -198,6 +198,14 @@ export function injectBRMethods(WorldMap) {
     if (t) t.textContent = msg.total;
   };
 
+  /** ⏱️ من انضم لمباراة بدأت قبله بثوانٍ يأخذ عدّادها ومنطقتها، فتضيق عند الجميع معًا */
+  WorldMap.prototype._syncBrClock = function (msg) {
+    const elapsed = Number(msg.elapsed);
+    if (!this.matchStarted || !(elapsed > 1) || elapsed >= 30) return;
+    this.matchTimer = Math.max(0, this.matchDuration - elapsed);
+    this.zone.nextShrink = 30 - elapsed;
+  };
+
   /** يرسل طلب مكافأة BR للخادم — الموارد الفعلية تُضاف فقط بعد رد
    *  br_claim_reward_response (قد تُقصّ إن تجاوز اللاعب السقف اليومي) */
   WorldMap.prototype._requestBRReward = function (gems, gold, kills = 0) {

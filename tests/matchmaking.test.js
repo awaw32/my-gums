@@ -47,14 +47,14 @@ describe('BR/Horde party-code broadcast isolation (server/network/worldHandler.j
     ({ worldClients, handleWorldConnection } = createTestEnv());
   });
 
-  function makeConnectedClient(username) {
+  function makeConnectedClient(username, mode) {
     const ws = makeFakeWs();
     ws.on = (event, cb) => { if (event === "message") ws._onMessage = cb; };
     ws.close = () => {};
     const req = { socket: { remoteAddress: "127.0.0.1" } };
     handleWorldConnection(ws, req);
     const send = (msg) => ws._onMessage(Buffer.from(JSON.stringify(msg)));
-    send({ type: "join", username });
+    send({ type: "join", username, mode });
     ws.received.length = 0; // تجاهل رسائل join الأولية (world_monsters/world_drops/world_players)
     return { ws, send };
   }
@@ -89,7 +89,7 @@ describe('BR/Horde party-code broadcast isolation (server/network/worldHandler.j
 
   it('clients with no party (null) form their own shared group (backward compatible)', () => {
     const alice = makeConnectedClient('alice'); // partyCode: null بشكل افتراضي
-    const bob = makeConnectedClient('bob');       // partyCode: null بشكل افتراضي
+    const bob = makeConnectedClient('bob', 'battle_royale'); // داخل الملكية: من في الخريطة المفتوحة لا تصله
     const carol = makeConnectedClient('carol');
     carol.send({ type: 'party_create' }); // carol لها كود مختلف الآن
     alice.ws.received.length = 0;

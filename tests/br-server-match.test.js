@@ -86,6 +86,17 @@ function makeEnv() {
   return { connect, worldClients, memStore };
 }
 
+describe("👑 ساحة المعركة الملكية على الجوال", () => {
+  it("مربع الواحة الآمنة لا يمنع القتال فيها", async () => {
+    const { WorldMap } = await import("../js/world.js");
+    const w = { safeZone: { x: 1080, y: 1080, w: 240, h: 240 }, mode: "campaign" };
+    const inside = () => WorldMap.prototype.isInSafeZone.call(w, 1200, 1200);
+    expect(inside()).toBe(true);
+    w.mode = "battle_royale";
+    expect(inside()).toBe(false);
+  });
+});
+
 describe("👑 المعركة الملكية عبر worldHandler الحقيقي", () => {
   afterEach(() => vi.useRealTimers());
 
@@ -98,6 +109,37 @@ describe("👑 المعركة الملكية عبر worldHandler الحقيقي"
     a.send({ type: "br_player_eliminated", playerId: "brb", by: "bra" });
     a.send({ type: "br_match_end", winner: "bra", kills: 9 });
     expect(b.received.some((m) => m.type === "br_player_eliminated" || m.type === "br_match_end" || m.type === "br_match_result")).toBe(false);
+  });
+
+  it("من يبدأ بعد غيره بثوانٍ ينضم لمباراته، ومن تأخر كثيرًا يبدأ مباراة جديدة", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(9_000_000);
+    const env = makeEnv();
+    const start = { type: "br_match_start", mapSize: 2000, matchDuration: 600 };
+    const last = (p) => p.received.filter((m) => m.type === "br_match_start").at(-1);
+    const a = env.connect("bri");
+    a.send(start);
+    vi.setSystemTime(9_000_000 + 8000);
+    const b = env.connect("brj");
+    b.send(start);
+    expect(last(b).matchId).toBe(last(a).matchId);
+    expect(last(b)).toMatchObject({ elapsed: 8, alive: 2, total: 2 });
+    // متأخر: مباراة جديدة، ولا يُمسّ عدّاد من هم في الأولى
+    vi.setSystemTime(9_000_000 + 40_000);
+    a.received.length = 0;
+    const c = env.connect("brk");
+    c.send(start);
+    expect(last(c).matchId).not.toBe(last(b).matchId);
+    expect(a.received.some((m) => m.type === "br_match_start")).toBe(false);
+  });
+
+  it("من سقط لا يعود للمباراة نفسها، وفريق آخر لا يدخلها", () => {
+    const br = createBrMatches({ now: () => 1000 });
+    const m = br.start("m1", ["a", "b", "c"], 600);
+    br.eliminate("b", "a");
+    expect(br.openMatchFor("b", () => true)).toBeNull();
+    expect(br.openMatchFor("x", () => false)).toBeNull();
+    expect(br.openMatchFor("x", (u) => u === "a")).toBe(m);
   });
 
   it("سقوط الخصم الوحيد يعلن الفائز من الخادم لكل الأعضاء", () => {

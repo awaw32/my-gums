@@ -1962,32 +1962,39 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           brClient.y = clamped.y;
           brClient._lastMoveTs = Date.now();
         }
-        const matchId = `br_${Date.now()}_${generatePartyCode()}`;
         const startedAt = Date.now();
-        // 👑 أعضاء المباراة على الخادم: من في المجموعة وداخل المعركة الملكية فعلًا
-        const brMembers = [];
-        worldClients.forEach((c) => {
-          if (!inSameBrGroup(c, brClient) || c._disconnectedAt) return;
-          // من هو حيّ في مباراة جارية يبقى فيها (كما في activeBrMatches)
-          const cur = c === brClient ? null : brMatches.matchOf(c.username);
-          if (cur && !cur.ended && cur.alive.has(c.username)) return;
-          if (c === brClient || c.mode === "battle_royale") brMembers.push(c.username);
+        // 👥 صديق أو لاعب بدأ قبله بثوانٍ: ينضم لمباراته بدل أن يفتح مباراة منفصلة
+        let match = brMatches.openMatchFor(username, (name) => {
+          const o = worldClients.get(name);
+          return !!o && !o._disconnectedAt && inSameBrGroup(o, brClient);
         });
-        // 🤖 خصوم آليون يكملون العدد حين يقل اللاعبون (server/logic/brRivals.js)
-        const match = brMatches.start(matchId, brMembers, msg.matchDuration, rivalNames(brMembers, brFill));
-        const brMsg = JSON.stringify({ type: "br_match_start", matchId, mapSize: msg.mapSize, matchDuration: msg.matchDuration, ...brMatches.headcount(match) });
-        worldClients.forEach((c) => {
-          if (inSameBrGroup(c, brClient)) {
-            c._activeBrMatchId = matchId;
-            // يبقى بعد انقطاع الاتصال وعودته، فلا يخسر اللاعب مكافأته. المرسل يبدأ
-            // مباراة جديدة دائمًا؛ أما بقية المجموعة فلا نمسّ مباراة جارية لم يُطالَب بها،
-            // كي لا يُصفّر لاعبٌ في الساحة العامة توقيتَ مباريات الآخرين.
-            if (c.username && (c === brClient || !activeBrMatches.has(c.username))) {
-              activeBrMatches.set(c.username, { matchId, startedAt });
-            }
-            if (c.ws.readyState === 1) c.ws.send(brMsg);
-          }
-        });
+        if (match) {
+          brMatches.join(match, username);
+        } else {
+          // 👑 أعضاء المباراة على الخادم: من في المجموعة وداخل المعركة الملكية فعلًا
+          const brMembers = [];
+          worldClients.forEach((c) => {
+            if (!inSameBrGroup(c, brClient) || c._disconnectedAt) return;
+            // من هو حيّ في مباراة جارية يبقى فيها (كما في activeBrMatches)
+            const cur = c === brClient ? null : brMatches.matchOf(c.username);
+            if (cur && !cur.ended && cur.alive.has(c.username)) return;
+            if (c === brClient || c.mode === "battle_royale") brMembers.push(c.username);
+          });
+          // 🤖 خصوم آليون يكملون العدد حين يقل اللاعبون (server/logic/brRivals.js)
+          match = brMatches.start(`br_${startedAt}_${generatePartyCode()}`, brMembers, msg.matchDuration, rivalNames(brMembers, brFill));
+        }
+        const matchId = match.id;
+        // تصل لأعضاء المباراة وحدهم: كانت تصل لكل المجموعة فتخلط عدّاد من هو في مباراة أخرى
+        const brMsg = JSON.stringify({ type: "br_match_start", matchId, mapSize: msg.mapSize, matchDuration: match.durationMs / 1000, elapsed: brMatches.elapsedSec(match), ...brMatches.headcount(match) });
+        for (const name of match.alive) {
+          const c = worldClients.get(name);
+          if (!c) continue;
+          c._activeBrMatchId = matchId;
+          // يبقى بعد انقطاع الاتصال وعودته، فلا يخسر اللاعب مكافأته. وقت كل لاعب من
+          // دخوله هو، ومن دخل قبل غيره لا يُصفَّر توقيته بانضمام المتأخر.
+          if (activeBrMatches.get(name)?.matchId !== matchId) activeBrMatches.set(name, { matchId, startedAt });
+          if (c.ws.readyState === 1) c.ws.send(brMsg);
+        }
         if (broadcastBus) broadcastBus.publish("br_match_start", { partyCode: brClient.partyCode, matchId, mapSize: msg.mapSize, matchDuration: msg.matchDuration });
       } else if (msg.type === "br_zone_shrink" && username) {
         const brClient = worldClients.get(username);
