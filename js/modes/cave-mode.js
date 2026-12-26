@@ -4,6 +4,7 @@ import { showModeEndScreen, RES_IMG } from "../ui/mode-end-screen.js";
 import { updateModeHud, showModeBanner, drawPointer, renderLootBar } from "../ui/mode-hud.js";
 import { RelicBag } from "./relic-loot.js";
 import { drawCaveExitGate, EXIT_RADIUS } from "./cave-exit-gate.js";
+import { healSquad } from "../vitals.js";
 
 const MAX_DEPTH = 10;
 
@@ -334,7 +335,9 @@ export class CaveMode {
     }
     // التقدم للعمق التالي عند قتل كل الوحوش
     // نستخدم timer بدلاً من setTimeout لضمان الدقة
-    const aliveMonsters = w.monsters.filter(m => m.alive !== false).length;
+    // القتيل نفسه ما زال alive هنا (damageMonster يُطفئه بعد هذا النداء): كان يعدّ نفسه
+    // فلا يُفتح الطابق التالي أبدًا
+    const aliveMonsters = w.monsters.filter(m => m !== monster && m.alive !== false).length;
     if (aliveMonsters === 0 && this._caveActive && this._caveDepth < 10) {
       this._goDeeperTimer = 1.5; // 1.5 ثانية تأخير
     }
@@ -350,7 +353,7 @@ export class CaveMode {
     const w = this.world;
     w.leader.x = w.W / 2;
     w.leader.y = w.H - 200;
-    w.leader.hp = w.leader.maxHp;
+    healSquad(w, 1); // الطابق الجديد: دم كامل للبطل ولمن بقي من جنوده
     w.monsters = [];
     w.drops = [];
     // كنوز جديدة لكل عمق (كانت صناديق العمق الأول وحدها طوال الرحلة)

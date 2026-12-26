@@ -14,6 +14,7 @@
  */
 
 import { showModeBanner } from "../ui/mode-hud.js";
+import { healHero, healAmount } from "../vitals.js";
 
 export const RAID_ATTACK_REACH = 190; // أقل قليلًا من مدى الخادم (220) لتفادي رفض الحافة
 export const RAID_GIVE_REACH = 140;
@@ -119,8 +120,7 @@ export function onRaidGiveOk(mode, msg) {
 export function onRaidGift(mode, msg) {
   const L = mode.world?.leader;
   if (!L) return;
-  const heal = Math.max(0, Math.min(200, Number(msg.heal) || 0));
-  L.hp = Math.min(L.maxHp, L.hp + heal);
+  const heal = healHero(mode.world, healAmount(L.maxHp, Math.max(0, Math.min(200, Number(msg.heal) || 0))));
   mode.world.worldFx?.push({ x: L.x, y: L.y - 30, text: `💚 +${heal}`, color: "#4cd964", life: 1.4, maxLife: 1.4 });
   showModeBanner(`${HEAL_ICONS[msg.item] || "🩹"} ${msg.from} عالجك`, `+${heal} دم`, "gold", 1800);
 }

@@ -3,6 +3,7 @@ import { WEAPON_COMBAT_STATS, computeWeaponDamage } from "../combat/weapon-syste
 import { renderKingdomBuildings, KINGDOM_BUILDING_DEFS } from "../kingdom-buildings.js";
 import { needOrDisabled } from "./resource-sources.js";
 import { renderResearchTreeView } from "./research-tree-ui.js";
+import { canHeal, healHero, healAmount, healRefusal } from "../vitals.js";
 
 export function injectPromotionMethods(GameUI) {
 
@@ -831,10 +832,12 @@ GameUI.prototype._renderShopPage = function() {
           }
           break;
         case 'heal_potion':
-          if (eco.canAfford('cash', 50) && this.world?.leader) {
+          if (!canHeal(this.world)) {
+            this.showNotification(healRefusal(this.world));
+          } else if (eco.canAfford('cash', 50)) {
             eco.spend('cash', 50);
-            this.world.leader.hp = Math.min(this.world.leader.maxHp, this.world.leader.hp + 30);
-            this.showNotification('🧪 استخدمت جرعة علاج! +30 HP');
+            const got = healHero(this.world, healAmount(this.world.leader.maxHp, 30));
+            this.showNotification(`🧪 استخدمت جرعة علاج! +${got} HP`);
           }
           break;
       }

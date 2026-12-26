@@ -12,6 +12,7 @@
  */
 
 import { showModeBanner } from "../ui/mode-hud.js";
+import { healSquad } from "../vitals.js";
 import { releaseModeMonsters } from "../monster-sync.js";
 
 export const COOP_REVIVE_HP_RATIO = 0.5;
@@ -61,7 +62,8 @@ export function onCoopState(mode, state) {
     mode._waveDelayTimer = Math.max(0.1, (state.restMs || 0) / 1000);
     if (prevWave === state.wave && mode._coopLastPhase === "fight") {
       const nextIsBoss = (state.wave + 1) % 5 === 0;
-      showModeBanner(`✅ الفريق أنهى الموجة ${state.wave}`, nextIsBoss ? "👹 الزعيم قادم!" : "استراحة قصيرة", nextIsBoss ? "red" : "green", 2000);
+      const heal = healSquad(w, 0.1); // 🩹 كالحشد الفردي: 10% من الدم بين الموجات
+      showModeBanner(`✅ الفريق أنهى الموجة ${state.wave}`, nextIsBoss ? "👹 الزعيم قادم!" : heal ? `+${heal} ❤️ استراحة قصيرة` : "استراحة قصيرة", nextIsBoss ? "red" : "green", 2000);
     }
   } else {
     mode._waveDelayTimer = 0;

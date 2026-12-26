@@ -847,6 +847,10 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           armyYardLevel: persisted?.armyYardLevel || 1,
           knowledgeLevel: persisted?.knowledgeLevel || 1,
           knowledgeType: persisted?.knowledgeType || "economic",
+          buildings: persisted?.buildings,
+          research: persisted?.research,
+          upgrades: persisted?.upgrades,
+          hero: persisted?.hero,
           equippedWeapon: trustedEquipped,
           heroId: sanitizeHero(persisted?.heroId),
           weapons: trustedWeapons,
@@ -1104,6 +1108,10 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
               // موثوق حتى تنعكس ترقية المباني/البحوث/المستويات على PvP فوراً
               // وبلا أي ادّعاء من العميل.
               if (savedPower.buildings && typeof savedPower.buildings === "object") c.buildings = savedPower.buildings;
+              // 🛡️ شجرة الترقيات (دفاعها) ومستوى البطل (صحته): كانا يُحسبان في الساحة وحدها
+              // لأن سجل الاتصال لا يحملهما، فلا يفيدان في قتال الخريطة والغارة
+              if (savedPower.upgrades && typeof savedPower.upgrades === "object") c.upgrades = savedPower.upgrades;
+              if (savedPower.hero && typeof savedPower.hero === "object") c.hero = savedPower.hero;
               if (savedPower.research && typeof savedPower.research === "object") c.research = savedPower.research;
               if (Number.isFinite(savedPower.level)) c.level = savedPower.level;
               if (Number.isFinite(savedPower.unitLevel)) c.unitLevel = savedPower.unitLevel;

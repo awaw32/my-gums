@@ -10,6 +10,7 @@ import { spawnWeaponHit } from "./combat/weapon-hit-fx.js";
 import { combatSound } from "./combat/combat-audio.js";
 import { chestBurst } from "./combat/loot-fx.js";
 import { roleDodges } from "./army.js";
+import { hitBasis, capOpenHit, damageSoldier, heroDodges } from "./vitals.js";
 import { pushRoar } from "./map-scenery.js";
 import { drawEmojiArt } from "./ui/emoji-canvas.js";
 
@@ -80,13 +81,14 @@ function nearestOwnTarget(w, m) {
 
 function hitOwn(w, m, tgt, dmg) {
   if (!tgt) return;
-  if (tgt === w.leader) {
+  const ground = tgt === w.leader && m.isMapBoss; // الضربة الأرضية لا تُتفادى: يُخرج من دائرتها
+  if (tgt === w.leader ? !ground && heroDodges(w) : roleDodges(tgt)) {
+    w.worldFx?.push({ x: tgt.x, y: tgt.y - 18, text: "تفادى!", color: "#9be7ff", life: 0.6, maxLife: 0.6 });
+  } else if (tgt === w.leader) {
     w._lastHitBy = { name: m.name || "وحش", isPlayer: false };
     w.damageHero?.(dmg);
-  } else if (roleDodges(tgt)) {
-    w.worldFx?.push({ x: tgt.x, y: tgt.y - 18, text: "تفادى!", color: "#9be7ff", life: 0.6, maxLife: 0.6 });
   } else {
-    tgt.hp = Math.max(0, (tgt.hp || 0) - dmg);
+    damageSoldier(w, tgt, dmg);
   }
 }
 
@@ -96,7 +98,7 @@ function hitOwn(w, m, tgt, dmg) {
  */
 function modeHit(w, m, dmg) {
   if (!w._activeMode) return dmg;
-  const maxHp = w.leader?.maxHp || 120;
+  const maxHp = hitBasis(w);
   const boss = !!(m.isBoss || m._hordeBoss);
   const lo = Math.ceil(maxHp * (boss ? 0.12 : 0.04));
   const hi = Math.ceil(maxHp * (boss ? 0.2 : 0.08));
@@ -128,12 +130,13 @@ export function applyMonsterAttacks(w, a, k = null) {
       combatSound(w, "roar-boss", { x: m.x, y: m.y, scale: 1.6, vol: 1 });
       if (targets.includes(me) && w.leader) {
         mine++;
-        hitOwn(w, m, w.leader, dmg);
+        const hit = capOpenHit(w, m, dmg); // الضربة بحجم أقوى بطل متصل: لا تقتل الأضعف فورًا
+        hitOwn(w, m, w.leader, hit);
         for (const u of w.armyUnits || []) {
-          if (Math.hypot(u.x - m.x, u.y - m.y) <= (r || 120)) u.hp = Math.max(0, (u.hp || 0) - Math.round(dmg * 0.5));
+          if (Math.hypot(u.x - m.x, u.y - m.y) <= (r || 120)) damageSoldier(w, u, Math.round(hit * 0.5));
         }
         w.engine?.shake?.(10, 0.35);
-        w.worldFx?.push({ x: w.leader.x, y: w.leader.y - 24, text: `-${dmg}`, color: "#ff3b30", life: 0.9, maxLife: 0.9, size: 18 });
+        w.worldFx?.push({ x: w.leader.x, y: w.leader.y - 24, text: `-${hit}`, color: "#ff3b30", life: 0.9, maxLife: 0.9, size: 18 });
       }
       continue;
     }
@@ -149,7 +152,7 @@ export function applyMonsterAttacks(w, a, k = null) {
       if (!tgt) continue;
       mine++;
       const wasUp = (w.leader?.hp || 0) > 0;
-      hitOwn(w, m, tgt, k ? modeHit(w, m, dmg) : dmg);
+      hitOwn(w, m, tgt, k ? modeHit(w, m, dmg) : capOpenHit(w, m, dmg));
       // 👑 قاطع طريق أو خصم آلي أسقطني في المعركة الملكية
       if (k && wasUp && w.mode === "battle_royale" && tgt === w.leader && w.leader.hp <= 0) w._eliminatePlayer?.(me, m._rival ? m.name : "bandit");
       kickAttack(m, tgt.x, tgt.y);

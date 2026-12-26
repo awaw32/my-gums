@@ -56,14 +56,18 @@ function _computeWeaponDamageInternal(equippedWeaponId, weapons) {
   };
 }
 
+/** ❤️ صحة كل مستوى للبطل بعد الأول — مطابق لـ HERO_HP_PER_LEVEL في server/logic/formulas.js */
+export const HERO_HP_PER_LEVEL = 3;
+
 export function computePlayerMaxHp(opts) {
-  const { playerLevel, unitLevel, trainingLevel, prestigeLevel, armyYardLevel } = opts;
+  const { playerLevel, unitLevel, trainingLevel, prestigeLevel, armyYardLevel, heroLevel } = opts;
   return COMBAT_CONSTANTS.LEADER_BASE_HP
     + (playerLevel || 1) * 2
     + (unitLevel || 1) * 3
     + (trainingLevel || 1) * 2
     + (prestigeLevel || 0) * 5
-    + (armyYardLevel || 1) * 6;
+    + (armyYardLevel || 1) * 6
+    + (Math.max(1, heroLevel || 1) - 1) * HERO_HP_PER_LEVEL;
 }
 
 export function computePlayerDamage(opts) {
@@ -87,7 +91,7 @@ export function computePlayerDamage(opts) {
 }
 
 export function applyRageMultiplier(damage, currentHp, maxHp) {
-  const hpRatio = Math.max(0.1, (currentHp || maxHp) / maxHp);
+  const hpRatio = Math.min(1, Math.max(0.1, (currentHp || maxHp) / maxHp));
   const rageMult = 1 + (1 - hpRatio) * 0.5;
   return {
     damage: Math.floor(damage * rageMult),

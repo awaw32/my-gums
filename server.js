@@ -115,10 +115,11 @@ const mapBoss = createMapBoss({
   worldMonsters, worldClients, memStore, markDirty, W: WORLD_W2, H: WORLD_H2, safeZone: SAFE_ZONE,
   // ضرر/ثانية تقديري: القائد ~1.25 ضربة/ث بضرر الخادم الموثوق + الجيش
   dpsEstimate: (p) => { try { return statsForBoss(p).totalDamage * 1.4 + 20; } catch { return 50; } },
-  // الضربة الأرضية: 15% من صحة أقوى المتصلين (خطرة على من يقاتله وحده)
+  // الضربة الأرضية: 15% من صحة أقوى بطل متصل (خطرة على من يقاتله وحده). صحة البطل
+  // وحده: ثكنات الجيش (+500 لكل مستوى) كانت تدخل هنا فتقتل الضربة كل من حوله فورًا
   bossDamageFor: (list) => {
     let hp = 120;
-    for (const p of list) { try { hp = Math.max(hp, statsForBoss(p).maxHp); } catch { /* لاعب ناقص البيانات */ } }
+    for (const p of list) { try { hp = Math.max(hp, statsForBoss(p).heroMaxHp); } catch { /* لاعب ناقص البيانات */ } }
     return Math.round(hp * 0.15);
   },
   broadcast: (obj) => {
