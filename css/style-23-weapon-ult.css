@@ -1,0 +1,48 @@
+/* 💥 زر الضربة القاضية فوق قدرات البطل (js/combat/weapon-ult.js) */
+.hero-quickbar { align-items: center; }
+.hero-quickbar.only-ult .hero-quick-btn:not(.weapon-ult-btn) { display: none; }
+.weapon-ult-btn {
+  --p: 0;
+  --ult: #ffcf5a;
+  width: 62px !important;
+  height: 62px !important;
+  margin-bottom: 6px;
+  border: 0 !important;
+  /* حلقة الشحن تمتلئ حول الزر، والقلب داكن ليبرز السلاح */
+  background:
+    radial-gradient(circle, #4a2c14 0, #2a1608 56%, transparent 57%),
+    conic-gradient(var(--ult) calc(var(--p) * 1%), rgba(40, 22, 8, 0.85) 0) !important;
+  box-shadow: 0 0 0 2px #d4a017, 0 3px 10px rgba(0, 0, 0, 0.45) !important;
+}
+.weapon-ult-btn .ult-art { display: flex; width: 40px; height: 40px; align-items: center; justify-content: center; }
+.weapon-ult-btn .ult-art svg { width: 40px; height: 40px; }
+.weapon-ult-btn .ult-tag {
+  position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%);
+  padding: 0 6px; border-radius: 8px; white-space: nowrap;
+  font: 900 11px/16px Cairo, sans-serif; color: #fff3d6; background: rgba(40, 22, 8, 0.9);
+}
+.weapon-ult-btn .ult-tag:empty { display: none; }
+.weapon-ult-btn.locked .ult-art { filter: grayscale(1); opacity: 0.5; }
+.weapon-ult-btn.ready { animation: ultReady 1s ease-in-out infinite; }
+@keyframes ultReady {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 2px #fff3c4, 0 0 12px 2px var(--ult); }
+  50% { transform: scale(1.08); box-shadow: 0 0 0 2px #fff, 0 0 24px 8px var(--ult); }
+}
+.weapon-ult-btn.ready:active { transform: scale(0.9); animation: none; }
+@media (max-height: 540px) and (orientation: landscape) {
+  .weapon-ult-btn { width: 46px !important; height: 46px !important; margin-bottom: 2px; }
+  .weapon-ult-btn .ult-art, .weapon-ult-btn .ult-art svg { width: 30px; height: 30px; }
+}
+@media (prefers-reduced-motion: reduce) { .weapon-ult-btn.ready { animation: none; } }
+
+/* سطر الضربة في مكتبة الأسلحة */
+.ult-info {
+  grid-column: 1 / -1;
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 8px 12px;
+  border-radius: 12px; border: 1.5px solid #e2cfa4; background: rgba(255, 250, 238, 0.8); color: #5a3d1c;
+}
+.ult-info.open { border-color: var(--ult); box-shadow: inset 0 0 18px -6px var(--ult); }
+.ult-info b { font-size: 0.82rem; font-weight: 900; }
+.ult-info i { font: 800 0.7rem Cairo, sans-serif; color: #8a6a3a; }
+.ult-info.open i { color: #2f7a2a; }
+.ult-info small { grid-column: 1 / -1; font-size: 0.72rem; color: #7d6038; }
