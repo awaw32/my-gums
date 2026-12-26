@@ -18,6 +18,8 @@ export default {
 "الضربة القاضية تلتقط أنفاسها": "The finishing blow is catching its breath",
 "لحظات": "one moment",
 "لا قتال داخل الواحة الآمنة": "No fighting inside the safe oasis",
+"فُتحت الضربة القاضية": "Finishing blow unlocked:",
+"صارت": "is now",
 "خفيفة": "Light",
 "قوية": "Strong",
 "عنيفة": "Fierce",

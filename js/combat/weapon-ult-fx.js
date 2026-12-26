@@ -46,14 +46,24 @@ const SOUNDS = {
   w6: [[0.05, "swing", 1.8], [0.45, "hit-cleave", 1.5], [0.5, "death-boss", 1]],
 };
 
+const VOLLEYS = [0.45, 0.8, 1.15, 1.5]; // = نبضات w2
+
 /** ما يُوزَّع داخل الدائرة: يُحسب مرة عند الإطلاق */
 function buildProps(id, R, low, rng, tier) {
   if (id === "w2") {
-    const n = Math.round([12, 24, 44, 66][tier - 1] * (low ? 0.5 : 1));
-    return Array.from({ length: n }, (_, i) => {
-      const a = rng() * TAU, r = Math.sqrt(rng()) * R * 0.96;
-      return { x: Math.cos(a) * r, y: Math.sin(a) * r * SQ, at: 0.32 + (i / n) * 1.25, tilt: 0.16 + rng() * 0.12 };
-    }).sort((a, b) => a.y - b.y);
+    // توزيع حلزوني يملأ الدائرة كلها بالتساوي، على أربع رشقات مع نبضات الضرر
+    const n = Math.round([18, 34, 52, 64][tier - 1] * (low ? 0.5 : 1));
+    const out = Array.from({ length: n }, (_, i) => {
+      const a = i * 2.39996 + rng() * 0.5, r = Math.sqrt((i + 0.6) / n) * R * 0.98;
+      const volley = i % VOLLEYS.length;
+      return { x: Math.cos(a) * r, y: Math.sin(a) * r * SQ, at: VOLLEYS[volley] - 0.08 + rng() * 0.2, tilt: 0.24 + rng() * 0.1, k: 0.88 + rng() * 0.24 };
+    });
+    // ماكس: الرشقة الأخيرة ثمانية سهام عملاقة على حافة الدائرة
+    if (tier === 4) for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU + Math.PI / 8;
+      out.push({ x: Math.cos(a) * R * 0.96, y: Math.sin(a) * R * 0.96 * SQ, at: 1.5 + i * 0.02, tilt: 0.2, k: 1.9, giant: true });
+    }
+    return out.sort((a, b) => a.y - b.y);
   }
   if (id === "w3") {
     const out = [];
@@ -320,6 +330,81 @@ function orbitWeapons(ctx, f, front, { n, r, rot, size, alpha, tangent = false }
 
 // ───────────────────────────── 🌍 الأرض ─────────────────────────────
 
+const ARROW_W = 26, ARROW_H = 78;
+// لكل مرحلة سهمها: خشب، فولاذ، جليد، ذهب
+const ARROWS = [
+  { shaft: ["#7a5230", "#b98a56"], head: ["#7d8794", "#dfe6ee"], fin: ["#5b8fb8", "#d9eefc"], wrap: "#3b2615", halo: "111,195,255", glow: 0.25 },
+  { shaft: ["#3f4c66", "#8ea6c9"], head: ["#5f7ea6", "#f4fbff"], fin: ["#1f7fd0", "#a9e0ff"], wrap: "#d8a63c", halo: "90,190,255", glow: 0.5 },
+  { shaft: ["#1d7fc4", "#c9f3ff"], head: ["#2aa5ea", "#ffffff"], fin: ["#1590e0", "#e4fbff"], wrap: "#ffffff", halo: "70,200,255", glow: 0.55 },
+  { shaft: ["#a86a0c", "#ffe48a"], head: ["#d8920f", "#fffbe0"], fin: ["#1a8be6", "#dff6ff"], wrap: "#fff3b8", halo: "255,205,80", glow: 0.55 },
+];
+const arrowCache = [];
+
+/** صورة سهم المرحلة وذيله الضوئي، تُرسم مرة واحدة ثم تُنسخ (النصل أسفل، الريش أعلى) */
+function arrowSprite(tier) {
+  if (arrowCache[tier]) return arrowCache[tier];
+  if (typeof document === "undefined") return null;
+  const S = 4, c = ARROWS[tier - 1];
+  const make = (w, h) => {
+    const el = document.createElement("canvas");
+    el.width = w * S; el.height = h * S;
+    const g = el.getContext("2d");
+    g.scale(S, S);
+    g.translate(w / 2, 0);
+    return [el, g];
+  };
+  const [arrow, g] = make(ARROW_W, ARROW_H);
+  const side = (pair, x0, x1) => { const l = g.createLinearGradient(x0, 0, x1, 0); l.addColorStop(0, pair[1]); l.addColorStop(1, pair[0]); return l; };
+  // هالة ناعمة بطول السهم
+  g.save();
+  g.scale(1, ARROW_H / ARROW_W);
+  const halo = g.createRadialGradient(0, ARROW_W / 2, 0, 0, ARROW_W / 2, ARROW_W / 2);
+  halo.addColorStop(0, `rgba(${c.halo},${c.glow})`);
+  halo.addColorStop(1, `rgba(${c.halo},0)`);
+  g.fillStyle = halo;
+  g.fillRect(-ARROW_W / 2, 0, ARROW_W, ARROW_W);
+  g.restore();
+  g.lineJoin = "round";
+  g.strokeStyle = "rgba(24,14,8,0.85)";
+  // الساق
+  g.lineWidth = 1.4;
+  g.fillStyle = side(c.shaft, -1.6, 1.6);
+  g.beginPath(); g.rect(-1.6, 5, 3.2, 54); g.stroke(); g.fill();
+  // الريش: جناحان مسننان من الخلف
+  for (const d of [-1, 1]) {
+    g.fillStyle = side(c.fin, d * 8, 0);
+    g.beginPath();
+    g.moveTo(d * 1.4, 26);
+    g.quadraticCurveTo(d * 8.5, 21, d * 8.5, 13);
+    g.lineTo(d * 6.6, 13.5); g.lineTo(d * 8.8, 8.5); g.lineTo(d * 6.8, 8.5); g.lineTo(d * 8.4, 2);
+    g.quadraticCurveTo(d * 3, 3, d * 1.4, 8);
+    g.closePath(); g.stroke(); g.fill();
+    g.save();
+    g.strokeStyle = "rgba(255,255,255,0.55)"; g.lineWidth = 0.6;
+    g.beginPath();
+    for (const y of [11, 15.5, 20]) { g.moveTo(d * 1.8, y + 3); g.lineTo(d * 7, y - 2.5); }
+    g.stroke();
+    g.restore();
+  }
+  // الرباط
+  g.fillStyle = c.wrap;
+  g.fillRect(-2.1, 26, 4.2, 1.8); g.fillRect(-2.1, 29, 4.2, 1); g.fillRect(-2.4, 55.5, 4.8, 3.4);
+  // النصل: ورقة بحافتين فاتحة وداكنة
+  g.beginPath(); g.moveTo(0, 77); g.lineTo(6.4, 62.5); g.lineTo(2.2, 58.5); g.lineTo(-2.2, 58.5); g.lineTo(-6.4, 62.5); g.closePath(); g.stroke();
+  g.fillStyle = c.head[1]; g.beginPath(); g.moveTo(0, 77); g.lineTo(-6.4, 62.5); g.lineTo(-2.2, 58.5); g.lineTo(0, 58.5); g.closePath(); g.fill();
+  g.fillStyle = c.head[0]; g.beginPath(); g.moveTo(0, 77); g.lineTo(6.4, 62.5); g.lineTo(2.2, 58.5); g.lineTo(0, 58.5); g.closePath(); g.fill();
+
+  const [trail, k] = make(ARROW_W, 60);
+  const l = k.createLinearGradient(0, 60, 0, 0);
+  l.addColorStop(0, `rgba(${c.halo},0.85)`);
+  l.addColorStop(1, `rgba(${c.halo},0)`);
+  for (const [wd, fill] of [[4.5, l], [1.6, "rgba(255,255,255,0.5)"]]) {
+    k.fillStyle = fill;
+    k.beginPath(); k.moveTo(-wd, 60); k.lineTo(0, 0); k.lineTo(wd, 60); k.closePath(); k.fill();
+  }
+  return (arrowCache[tier] = { arrow, trail });
+}
+
 function drawGround(w, ctx, f, art) {
   const { look, R, t } = f;
   const hit = look.hit, dur = look.dur;
@@ -417,36 +502,48 @@ const DRAW = {
     const { t, look } = f;
     const orb = clamp01(t / 0.25) * clamp01((0.75 - t) / 0.3);
     orbitWeapons(ctx, f, front, { n: 5, r: 52, rot: t * 3, size: 40, alpha: orb });
-    const FALL = 0.2, H = 330;
+    const FALL = 0.24, H = 380;
+    const spr = arrowSprite(f.tier);
+    if (!spr) return;
     for (const a of f.props) {
       if ((a.y >= 0) !== front) continue;
       const p = (t - a.at + FALL) / FALL;
       if (p <= 0) continue;
       const left = 1 - Math.min(1, p);
-      const fade = clamp01((look.dur - t) / 0.5);
       const x = a.x + left * H * a.tilt, y = a.y - left * H;
-      const ux = -a.tilt, uy = 1; // اتجاه السقوط
-      const L = 40;
-      ctx.lineCap = "round";
-      if (left > 0) {
-        // ذيل ضوئي خلف السهم الساقط
-        const g = ctx.createLinearGradient(x, y, x - ux * 120, y - uy * 120);
-        g.addColorStop(0, "rgba(230,248,255,0.95)");
-        g.addColorStop(1, `rgba(${look.rgb},0)`);
-        ctx.strokeStyle = g; ctx.lineWidth = 6;
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - ux * 120, y - uy * 120); ctx.stroke();
+      const since = t - a.at;
+      const h = ARROW_H * a.k * (0.86 + f.tier * 0.07), wd = h * (ARROW_W / ARROW_H);
+      if (since > 0) {
+        // ظل ممدود وحفرة رمل عند موضع الانغراس
+        ctx.globalAlpha = 0.34 * clamp01((look.dur - t) / 0.5);
+        ctx.fillStyle = "#1c0e06";
+        ctx.beginPath(); ctx.ellipse(a.x - h * 0.2, a.y + 1, h * 0.27, 3 * a.k, -0.06, 0, TAU); ctx.fill();
       }
-      ctx.globalAlpha = fade;
-      ctx.strokeStyle = "#4a2f18"; ctx.lineWidth = 3.4;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - ux * L, y - uy * L); ctx.stroke();
-      ctx.strokeStyle = "#8fd8ff"; ctx.lineWidth = 7;
-      ctx.beginPath(); ctx.moveTo(x - ux * (L - 8), y - uy * (L - 8)); ctx.lineTo(x - ux * L, y - uy * L); ctx.stroke();
+      ctx.save();
+      ctx.globalAlpha = clamp01((look.dur - t) / 0.5);
+      ctx.translate(x, y);
+      // يرتجف لحظة الانغراس ثم يسكن
+      ctx.rotate(Math.atan(a.tilt) + (since > 0 ? Math.sin(since * 60) * 0.1 * Math.exp(-since * 9) : 0));
+      if (left > 0) {
+        ctx.drawImage(spr.trail, -wd * 0.5, -h * 2.9, wd, h * 2.4);
+        ctx.drawImage(spr.arrow, -wd / 2, -h, wd, h);
+      } else {
+        // النصل مدفون: يُرسم الجزء الظاهر فوق الأرض فقط
+        const vis = 0.8;
+        ctx.drawImage(spr.arrow, 0, 0, spr.arrow.width, spr.arrow.height * vis, -wd / 2, -h * vis, wd, h * vis);
+      }
+      ctx.restore();
+      if (since > 0) {
+        ctx.globalAlpha = clamp01((look.dur - t) / 0.5);
+        ctx.fillStyle = "#b98a52";
+        ctx.beginPath(); ctx.ellipse(a.x, a.y + 1, 6.5 * a.k, 2.8 * a.k, 0, 0, TAU); ctx.fill();
+      }
       ctx.globalAlpha = 1;
-      const q = (t - a.at) / 0.3;
+      const q = since / (a.giant ? 0.5 : 0.32);
       if (q > 0 && q < 1) {
         ctx.save();
-        ctx.translate(a.x, a.y); ctx.scale(1, 0.5);
-        glowRing(ctx, 4 + 22 * easeOut(q), 2.4 * (1 - q) + 0.4, look.rgb, 1 - q);
+        ctx.translate(a.x, a.y); ctx.scale(1, SQ);
+        glowRing(ctx, (4 + 20 * easeOut(q)) * a.k, 2.6 * (1 - q) + 0.4, a.giant ? GOLD : look.rgb, 1 - q);
         ctx.restore();
       }
     }

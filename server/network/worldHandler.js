@@ -348,6 +348,13 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     },
   });
   // 💥 الضربة القاضية لكل سلاح (server/logic/weaponUlt.js)
+  /** من يشارك صاحب الضربة خريطته نفسها وقريب منه (الأنماط الفردية لا يراها أحد) */
+  const ultViewers = (c) => {
+    const mode = c.mode || "campaign", key = modeMonsterKey(c);
+    if (!key && mode !== "campaign") return [];
+    return [...worldClients.values()].filter((o) => o !== c && !o._disconnectedAt && o.ws.readyState === 1
+      && (o.mode || "campaign") === mode && modeMonsterKey(o) === key && Math.hypot(o.x - c.x, o.y - c.y) <= 900);
+  };
   const ultCaster = createUltCaster({
     arenaOf: (c) => {
       const inst = modeMonsters.instanceOf(c.username);
@@ -365,7 +372,12 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         canMoveTo: (x, y) => x > 40 && y > 40 && x < 2360 && y < 2360 && !deathManager?.isInSafeZone(x, y),
       };
     },
-    onHits: (c, msg) => sendTo(c.username, msg),
+    onHits: (c, msg) => {
+      sendTo(c.username, msg);
+      // من يشاهد الضربة يرى أرقام قوتها أيضًا (عرض فقط: القتلة والغنيمة لصاحبها)
+      const seen = JSON.stringify({ type: "weapon_ult_seen", by: esc(c.username), w: msg.w, h: msg.h.slice(0, 24) });
+      ultViewers(c).forEach((o) => o.ws.send(seen));
+    },
   });
   let modeMonstersAt = Date.now();
   const modeMonsterTimer = setInterval(() => {
@@ -2091,15 +2103,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const heroDamage = computePlayerStats(p).totalDamage * (ambush ? mapCover.AMBUSH_MULT : 1);
         const r = ultCaster.cast(c, { weaponId, stars, heroDamage }, now);
         if (!r.ok) return fail(r.reason);
-        // من يشاركه خريطته نفسها يرى الهالة حوله (الأنماط الفردية لا يراها أحد)
-        const key = modeMonsterKey(c);
-        if (!key && (c.mode || "campaign") !== "campaign") return;
         const fx = JSON.stringify({ type: "weapon_ult_fx", by: esc(username), w: weaponId, s: stars, x: Math.round(c.x), y: Math.round(c.y) });
-        worldClients.forEach((o) => {
-          if (o === c || o._disconnectedAt || o.ws.readyState !== 1) return;
-          if ((o.mode || "campaign") !== (c.mode || "campaign") || modeMonsterKey(o) !== key) return;
-          if (Math.hypot(o.x - c.x, o.y - c.y) <= 900) o.ws.send(fx);
-        });
+        ultViewers(c).forEach((o) => o.ws.send(fx));
       } else if (msg.type === "mode_mon_killed" && username) {
         // ☠️ مات عند الجوال: آخر ضرره يمر بالحراس نفسها، وإن نجا الوحش يعود حيًا عنده
         const c = worldClients.get(username);

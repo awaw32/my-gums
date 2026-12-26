@@ -154,6 +154,9 @@ describe("💥 الضربة القاضية عبر worldHandler", () => {
     expect(hit.h[0][0]).toBe(1);
     expect(monsters[0].hp).toBe(1e6 - hit.h[0][1]);
     expect(hit.h[0][1]).toBeLessThan(5000);
+    // من حوله يرى أرقام القوة نفسها، بلا رسالة الاحتساب الخاصة بصاحبها
+    expect(of(b, "weapon_ult_seen")).toMatchObject([{ by: "a", w: "w6", h: hit.h }]);
+    expect(of(b, "weapon_ult_hit")).toHaveLength(0);
     a.send({ type: "weapon_ult" });
     expect(of(a, "weapon_ult_failed")).toMatchObject([{ reason: "cooldown" }]);
   });
@@ -185,6 +188,21 @@ describe("💥 الضربة القاضية: العميل", () => {
     expect(locked._ultCharge || 0).toBe(0);
     expect(C.ultBlock(w)).toBeNull();
     expect(C.ultBlock(locked)).toBe("locked");
+  });
+
+  it("كل ترقية تخبر اللاعب بما صارت إليه ضربته", () => {
+    expect(C.ultUpgradeText("w2", 1)).toBe("");
+    expect(C.ultUpgradeText("w2", 2)).toContain("فُتحت");
+    expect(C.ultUpgradeText("w2", 4)).toContain("عنيفة");
+    expect(C.ultUpgradeText("w2", 5)).toContain("ماكس");
+  });
+
+  it("ضربة لاعب آخر تُعرض أرقامها ولا تُحتسب لي", () => {
+    const m = { id: 7, x: 520, y: 500, hp: 900, maxHp: 1000, alive: true, radius: 12, _srv: true };
+    const w = world(3, { monsters: [m], otherPlayers: new Map([["b", { x: 510, y: 500 }]]), _creditServerKill: () => { throw new Error("لا احتساب"); } });
+    C.handleUltMessage(w, { type: "weapon_ult_seen", by: "b", w: "w2", h: [[7, 321, 1]] });
+    expect(w.worldFx.some((f) => f.text === "-321")).toBe(true);
+    expect(m.hp).toBe(900);
   });
 
   it("الوحش المحلي يُضرب هنا، ووحش الخادم يُترك للخادم", () => {

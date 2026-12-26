@@ -71,6 +71,13 @@ export function ultFor(weaponId, stars) {
   };
 }
 
+/** سطر يُخبر اللاعب بما صارت إليه ضربته بعد ترقية السلاح */
+export function ultUpgradeText(weaponId, level) {
+  if (!ultFor(weaponId, level)) return "";
+  const name = `«${ULT_INFO[weaponId].name}»`;
+  return level === ULTS[weaponId].unlock ? `💥 فُتحت الضربة القاضية ${name}` : `💥 ${name} صارت: ${ULT_TIER_NAMES[level]}`;
+}
+
 export function inUltArea(ult, cx, cy, m) {
   return Math.hypot(m.x - cx, (m.y - cy) / ULT_SQUASH) <= ult.radius + (m.radius || 12) * 0.6;
 }
@@ -215,7 +222,7 @@ export function updateWeaponUlt(w, dt) {
 
 // ───────────────────────────── 📨 رسائل الخادم ─────────────────────────────
 
-export const ULT_MSG_TYPES = new Set(["weapon_ult_hit", "weapon_ult_fx", "weapon_ult_failed"]);
+export const ULT_MSG_TYPES = new Set(["weapon_ult_hit", "weapon_ult_seen", "weapon_ult_fx", "weapon_ult_failed"]);
 
 export function handleUltMessage(w, msg) {
   if (msg.type === "weapon_ult_failed") {
@@ -231,6 +238,17 @@ export function handleUltMessage(w, msg) {
     if (ult && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
       const p = w.otherPlayers?.get?.(msg.by);
       startUltFx(w, { ult, x: p?.x ?? msg.x, y: p?.y ?? msg.y, ent: p || null });
+    }
+    return;
+  }
+  if (msg.type === "weapon_ult_seen") {
+    // ضربة لاعب آخر: أرقام قوتها فوق الوحوش، بلا أي احتساب عندي
+    const p = w.otherPlayers?.get?.(msg.by);
+    for (const row of Array.isArray(msg.h) ? msg.h : []) {
+      const m = Array.isArray(row) && (w.monsters || []).find((x) => x.id === row[0] && x._srv);
+      if (!m) continue;
+      w.worldFx?.push({ x: m.x, y: m.y - 14, text: `-${Number(row[1]) || 0}`, color: ULT_INFO[msg.w]?.color || "#ffd700", life: 0.8, maxLife: 0.8, size: 15 });
+      spawnWeaponHit(w, { x: m.x, y: m.y, fromX: p?.x, fromY: p?.y, style: "ult-" + msg.w, bodyR: m.radius });
     }
     return;
   }
