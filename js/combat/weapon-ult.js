@@ -23,15 +23,20 @@ import { startUltFx, updateUltFx, cancelUltFx, ensureUltArt } from "./weapon-ult
 import { haptic } from "../ui/juice.js";
 
 export const ULTS = {
-  w1: { unlock: 2, radius: 115, pulses: [[0.3, 0.9], [0.65, 0.9], [1.0, 0.9]], follow: true },
-  w2: { unlock: 3, radius: 155, pulses: [[0.45, 0.7], [0.8, 0.7], [1.15, 0.7], [1.5, 0.7]], slow: 0.45, slowS: 3 },
-  w3: { unlock: 3, radius: 130, pulses: [[0.4, 2.6]], stunS: 2 },
-  w4: { unlock: 3, radius: 125, pulses: [[0.35, 1.5], [0.7, 1.5]], follow: true, execute: 2 },
-  w5: { unlock: 3, radius: 145, pulses: [[0.4, 1.6], [1.1, 0.4], [1.8, 0.4], [2.5, 0.4], [3.2, 0.4]], sticky: true },
-  w6: { unlock: 3, radius: 140, pulses: [[0.45, 3.4]], stunS: 1.2, push: 60 },
+  w1: { unlock: 2, radius: 120, pulses: [[0.3, 0.9], [0.65, 0.9], [1.0, 0.9]], follow: true },
+  w2: { unlock: 2, radius: 155, pulses: [[0.45, 0.7], [0.8, 0.7], [1.15, 0.7], [1.5, 0.7]], slow: 0.45, slowS: 3 },
+  w3: { unlock: 2, radius: 130, pulses: [[0.4, 2.6]], stunS: 2 },
+  w4: { unlock: 2, radius: 125, pulses: [[0.35, 1.5], [0.7, 1.5]], follow: true, execute: 2 },
+  w5: { unlock: 2, radius: 145, pulses: [[0.4, 1.6], [1.1, 0.4], [1.8, 0.4], [2.5, 0.4], [3.2, 0.4]], sticky: true },
+  w6: { unlock: 2, radius: 140, pulses: [[0.45, 3.4]], stunS: 1.2, push: 60 },
 };
-export const ULT_RADIUS_PER_RANK = 0.12;
-export const ULT_POWER_PER_RANK = 0.2;
+/** تطور الضربة مع نجوم السلاح: خفيفة ⟵ قوية ⟵ عنيفة ⟵ ماكس (مضاعف الدائرة والضرر) */
+export const ULT_TIERS = {
+  2: { radius: 0.85, power: 0.7 },
+  3: { radius: 1, power: 1 },
+  4: { radius: 1.14, power: 1.35 },
+  5: { radius: 1.3, power: 1.8 },
+};
 export const ULT_SQUASH = 0.72;
 export const ULT_EXECUTE_AT = 0.3;
 
@@ -45,6 +50,8 @@ export const ULT_INFO = {
   w6: { name: "زلزال الصحراء", desc: "ضربة أرضية تدفع الأعداء وتثبّتهم", color: "#e9a24a" },
 };
 
+export const ULT_TIER_NAMES = { 2: "خفيفة", 3: "قوية", 4: "عنيفة", 5: "ماكس" };
+
 export const CHARGE_FULL = 100;
 export const CHARGE_HIT = 7;
 export const CHARGE_EXTRA_ARROW = 2;
@@ -57,11 +64,10 @@ export function ultFor(weaponId, stars) {
   const u = Object.prototype.hasOwnProperty.call(ULTS, weaponId) ? ULTS[weaponId] : null;
   const s = Math.max(0, Math.min(5, Math.floor(Number(stars)) || 0));
   if (!u || s < u.unlock) return null;
-  const rank = s - u.unlock;
   return {
-    ...u, weaponId, stars: s, rank,
-    radius: Math.round(u.radius * (1 + ULT_RADIUS_PER_RANK * rank)),
-    power: 1 + ULT_POWER_PER_RANK * rank,
+    ...u, weaponId, stars: s, max: s === 5,
+    radius: Math.round(u.radius * ULT_TIERS[s].radius),
+    power: ULT_TIERS[s].power,
   };
 }
 
@@ -285,6 +291,7 @@ export function updateUltButton(w, dt = BTN_EVERY) {
   const ready = !locked && pct >= CHARGE_FULL && wait <= 0;
   btn.style.setProperty("--p", String(pct));
   btn.classList.toggle("locked", locked);
+  btn.classList.toggle("max", stars >= 5);
   btn.classList.toggle("ready", ready);
   const tag = locked ? `🔒${base.unlock}⭐` : ready ? "" : pct >= CHARGE_FULL ? `${Math.ceil(wait / 1000)}` : `${pct}%`;
   const tagEl = btn.querySelector(".ult-tag");

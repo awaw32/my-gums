@@ -9,7 +9,8 @@
  *
  *  الهالة نفسها لوحة صاحب المشروع (assets/images/map/fx/ult-<سلاح>.webp، 4 مراحل:
  *  تجمّع، ذروة، انتشار، خفوت) تُحمَّل عند الحاجة فقط؛ وقبل وصولها يُرسم بديل بالكود.
- *  بصري بحت.
+ *  الشكل يتطور مع نجوم السلاح (tier): 1 خفيفة، 2 اللوحة كاملة، 3 طبقة إضافية تخص
+ *  السلاح، 4 ماكس بأعمدة نور ونجمة ذهبية. بصري بحت.
  */
 
 import { burst, HIT_STYLES } from "./weapon-hit-fx.js";
@@ -46,16 +47,17 @@ const SOUNDS = {
 };
 
 /** ما يُوزَّع داخل الدائرة: يُحسب مرة عند الإطلاق */
-function buildProps(id, R, low, rng) {
+function buildProps(id, R, low, rng, tier) {
   if (id === "w2") {
-    return Array.from({ length: low ? 22 : 44 }, (_, i) => {
+    const n = Math.round([12, 24, 44, 66][tier - 1] * (low ? 0.5 : 1));
+    return Array.from({ length: n }, (_, i) => {
       const a = rng() * TAU, r = Math.sqrt(rng()) * R * 0.96;
-      return { x: Math.cos(a) * r, y: Math.sin(a) * r * SQ, at: 0.32 + (i / (low ? 22 : 44)) * 1.25, tilt: 0.16 + rng() * 0.12 };
+      return { x: Math.cos(a) * r, y: Math.sin(a) * r * SQ, at: 0.32 + (i / n) * 1.25, tilt: 0.16 + rng() * 0.12 };
     }).sort((a, b) => a.y - b.y);
   }
   if (id === "w3") {
     const out = [];
-    for (const [k, n] of [[0.36, 6], [0.68, 11], [0.97, 16]]) {
+    for (const [k, n] of tier >= 4 ? [[0.62, 10], [1, 18]] : [[0.82, 14]]) {
       for (let i = 0; i < n; i++) {
         const a = (i / n) * TAU + k * 2 + (rng() - 0.5) * 0.14;
         out.push({ x: Math.cos(a) * R * k, y: Math.sin(a) * R * k * SQ, at: 0.3 + k * 0.16, h: 46 + k * 26 + rng() * 10, lean: Math.cos(a) * 0.3 });
@@ -64,10 +66,10 @@ function buildProps(id, R, low, rng) {
     return out.sort((a, b) => a.y - b.y);
   }
   if (id === "w5") {
-    const n = low ? 18 : 30;
+    const n = low ? 14 : tier >= 4 ? 34 : 20;
     return Array.from({ length: n }, (_, i) => {
       const a = (i / n) * TAU;
-      return { a, x: Math.cos(a), y: Math.sin(a) * SQ, h: 34 + rng() * 22, ph: rng() * TAU };
+      return { a, x: Math.cos(a), y: Math.sin(a) * SQ, h: (tier >= 4 ? 44 : 30) + rng() * 22, ph: rng() * TAU };
     }).sort((a, b) => a.y - b.y);
   }
   if (id === "w6") {
@@ -101,6 +103,9 @@ export const ULT_ART = {
   w5: { at: [0, 0.3, 0.85, 3.1], spin: [1, 0.3, 0.9, 0.3] },
   w6: { at: [0, 0.42, 1.0, 1.65], spin: [0.6, 0, 0, 0] },
 };
+const LIGHT_CELL = [0, 2, 2, 3];
+const INNER = { w1: true, w2: true, w4: true, w5: true };
+const GOLD = "255,204,60";
 const ART_BLEND = 0.14; // تلاشي الإطار السابق تحت الجديد
 
 /** يطلب لوحة ضربة السلاح مرة واحدة (نحو 300 ك.ب، فلا تُحمَّل إلا لسلاح يُستعمل) */
@@ -120,15 +125,16 @@ export function startUltFx(w, { ult, x, y, ent = null, mine = false, rng = Math.
   if (!look) return null;
   ensureUltArt(w, ult.weaponId);
   const low = !!currentPerf().low;
+  const tier = Math.max(1, Math.min(4, ult.stars - 1));
   const f = {
-    id: ult.weaponId, look, R: ult.radius, stars: ult.stars, x, y, t: 0, low, mine,
+    id: ult.weaponId, look, R: ult.radius, stars: ult.stars, tier, x, y, t: 0, low, mine,
     ent: ult.follow ? ent : null, pulses: ult.pulses.map((p) => p[0]), fired: 0,
-    sounds: [...(SOUNDS[ult.weaponId] || [])], props: buildProps(ult.weaponId, ult.radius, low, rng), rng,
+    sounds: [...(SOUNDS[ult.weaponId] || [])], props: buildProps(ult.weaponId, ult.radius, low, rng, tier), rng,
   };
   const list = w._ultFx || (w._ultFx = []);
   if (list.length >= 6) list.shift();
   list.push(f);
-  w.worldFx?.push({ x, y: y - 58, text: NAMES[f.id], color: look.color, life: 1.5, maxLife: 1.5, size: mine ? 26 : 18 });
+  w.worldFx?.push({ x, y: y - 58, text: tier === 4 ? `👑 ${NAMES[f.id]}` : NAMES[f.id], color: tier === 4 ? "#ffd84a" : look.color, life: 1.5, maxLife: 1.5, size: (mine ? 22 : 16) + tier * 2 });
   return f;
 }
 
@@ -138,16 +144,17 @@ export function cancelUltFx(w) {
 }
 
 function onPulse(w, f, i) {
-  const { look, R, rng, low } = f;
+  const { look, R, rng, low, tier } = f;
   bumpHeat(w, 0.35, f.x, f.y);
-  if (f.mine) w.engine?.shake?.(look.shake * (i ? 0.6 : 1), f.id === "w6" ? 0.45 : 0.22);
-  const n = low ? 10 : 22;
+  if (f.mine) w.engine?.shake?.(look.shake * (0.5 + tier * 0.2) * (i ? 0.6 : 1), f.id === "w6" ? 0.45 : 0.22);
+  const n = Math.round((low ? 10 : 22) * (0.4 + tier * 0.3));
   const around = (count, o) => {
     for (let k = 0; k < count; k++) {
       const a = rng() * TAU, r = R * (0.45 + rng() * 0.55);
       burst(w, rng, f.x + Math.cos(a) * r, f.y + Math.sin(a) * r * SQ, 1, { angle: a, spread: 0.8, ...o });
     }
   };
+  if (tier === 4) around(low ? 8 : 20, { angle: -Math.PI / 2, speed: [60, 170], life: [0.6, 1.2], size: [1.5, 3], color: ["#ffe27a", "#fff6cf", "#ffc22e"], gravity: -40, shape: "spark", glow: !low });
   if (f.id === "w5") around(i ? n / 2 : n * 1.5, { speed: [20, 90], life: [0.5, 1.1], size: [1.5, 3.4], color: ["#ffd27a", "#ff8a2a", "#ff5a1f"], gravity: -90, shape: "ember", glow: false, drag: 1.4 });
   else if (f.id === "w6") {
     around(n, { angle: -Math.PI / 2, speed: [120, 280], life: [0.5, 0.9], size: [2, 5], color: ["#8a6a48", "#b48c5c", "#6e5136"], gravity: 520, shape: "chip" });
@@ -208,14 +215,23 @@ function drawArt(ctx, f, img) {
     (n) => 1 + 0.06 * clamp01(n / 0.5),
     (n) => 1.06 + 0.1 * clamp01(n / 0.4),
   ];
-  const one = (k, alpha) => {
-    if (alpha <= 0) return;
-    const n = t - at[k];
+  const { tier } = f;
+  const layer = (cell, alpha, rot, scale) => {
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.rotate(n * spin[k]);
-    frame(ctx, img, k, R * 2.5 * size[k](n) * (1 + 0.05 * beat));
+    ctx.rotate(rot);
+    frame(ctx, img, cell, R * 2.5 * scale * (1 + 0.05 * beat));
     ctx.restore();
+  };
+  const one = (k, alpha) => {
+    if (alpha <= 0) return;
+    const n = t - at[k], rot = n * spin[k], sc = size[k](n);
+    if (tier === 1) return layer(LIGHT_CELL[k], alpha * 0.85, rot, sc); // خفيفة: بلا إطار الذروة
+    // ماكس: ذروة ثانية بين فراغات الأولى فتتضاعف السيوف والرماح والألسنة
+    if (tier === 4 && k === 1 && !f.low) layer(1, alpha * 0.9, -rot * 0.6 + Math.PI / 8, sc * 1.1);
+    layer(k, alpha, rot, sc);
+    // عنيفة وما فوق: حلقة داخلية تدور عكس الخارجية
+    if (tier >= 3 && k < 3 && INNER[f.id] && !f.low) layer(k, alpha * 0.9, -rot * 1.2 - n * 0.6, sc * 0.6);
   };
   ctx.save();
   ctx.translate(0, 6);
@@ -323,7 +339,7 @@ function drawGround(w, ctx, f, art) {
   ctx.beginPath(); ctx.arc(0, 0, R * 1.05, 0, TAU); ctx.fill();
   ctx.globalAlpha = 1;
 
-  if (f.id === "w6" && !art) {
+  if (f.id === "w6" && (!art || f.tier >= 3)) {
     // شقوق متوهجة تمتد من مركز الضربة ثم تبرد
     const p = clamp01((t - hit) / 0.22);
     if (p > 0) {
@@ -376,11 +392,11 @@ function drawGround(w, ctx, f, art) {
 const DRAW = {
   /** سيف بدوي: سيوف تدور وخلفها أهلة ذهبية */
   w1(w, ctx, f, front, art) {
-    if (art) return; // السيوف والأهلة مرسومة في اللوحة
+    if (art && f.tier < 3) return; // السيوف والأهلة مرسومة في اللوحة
     const { t, R, look } = f;
     const k = easeOut(clamp01(t / look.hit)) * clamp01((look.dur - t) / 0.35);
     const rot = -1.2 + t * 11;
-    if (!front) {
+    if (!front && !art) {
       ctx.save();
       ctx.scale(1, SQ);
       ctx.translate(0, -12);
@@ -393,17 +409,17 @@ const DRAW = {
       }
       ctx.restore();
     }
-    orbitWeapons(ctx, f, front, { n: 4, r: R * 0.76 * k, rot, size: 62, alpha: k, tangent: true });
+    orbitWeapons(ctx, f, front, { n: f.tier === 4 ? 8 : 4, r: R * 0.76 * k, rot, size: f.tier === 4 ? 78 : 62, alpha: k, tangent: true });
   },
 
   /** قوس طويل: سهام تهوي من السماء وتنغرس */
-  w2(w, ctx, f, front, art) {
+  w2(w, ctx, f, front) {
     const { t, look } = f;
     const orb = clamp01(t / 0.25) * clamp01((0.75 - t) / 0.3);
     orbitWeapons(ctx, f, front, { n: 5, r: 52, rot: t * 3, size: 40, alpha: orb });
     const FALL = 0.2, H = 330;
-    for (const [i, a] of f.props.entries()) {
-      if ((a.y >= 0) !== front || (art && i % 2)) continue;
+    for (const a of f.props) {
+      if ((a.y >= 0) !== front) continue;
       const p = (t - a.at + FALL) / FALL;
       if (p <= 0) continue;
       const left = 1 - Math.min(1, p);
@@ -440,7 +456,7 @@ const DRAW = {
   w3(w, ctx, f, front, art) {
     const { t, look } = f;
     orbitWeapons(ctx, f, front, { n: 6, r: 48 + t * 40, rot: t * 2, size: 44, alpha: clamp01(t / 0.2) * clamp01((0.45 - t) / 0.12) });
-    if (art) return; // الرماح مرسومة في اللوحة
+    if (art && f.tier < 3) return; // الرماح مرسومة في اللوحة
     for (const s of f.props) {
       if ((s.y >= 0) !== front) continue;
       const up = clamp01((t - s.at) / 0.16);
@@ -475,7 +491,7 @@ const DRAW = {
   /** سيف دمشقي: هلالان عملاقان متعاكسان ثم شظايا بلورية */
   w4(w, ctx, f, front, art) {
     const { t, R, look } = f;
-    orbitWeapons(ctx, f, front, { n: 2, r: 46, rot: -t * 9, size: 74, alpha: clamp01(t / 0.15) * clamp01((look.dur - t) / 0.4), tangent: true });
+    orbitWeapons(ctx, f, front, { n: f.tier >= 3 ? 4 : 2, r: 40 + f.tier * 7, rot: -t * 9, size: 62 + f.tier * 7, alpha: clamp01(t / 0.15) * clamp01((look.dur - t) / 0.4), tangent: true });
     if (!front || art) return;
     ctx.save();
     ctx.translate(0, -10);
@@ -518,7 +534,7 @@ const DRAW = {
       frame(ctx, img, 2, R * 2.5 * easeOut(p));
       ctx.restore();
     }
-    if (p <= 0 || art) return;
+    if (p <= 0 || (art && f.tier < 3)) return;
     const spread = easeOut(p);
     const fade = clamp01((look.dur - t) / 0.7);
     ctx.save();
@@ -529,7 +545,7 @@ const DRAW = {
       const h = s.h * flick * (0.35 + 0.65 * fade) * (p < 1 ? 1.25 : 1);
       const sway = Math.sin(t * 7 + s.ph) * 5;
       const x = s.x * R * spread, y = s.y * R * spread + 6;
-      for (const [k, wd, col] of [[1, 15, "rgba(255,60,10,0.55)"], [0.74, 10, "rgba(255,140,30,0.75)"], [0.45, 5.5, "rgba(255,236,150,0.95)"]]) {
+      for (const [k, wd, col] of [[1, 15, "rgba(255,60,10,0.55)"], [0.74, 10, "rgba(255,140,30,0.75)"], [0.45, 5.5, "rgba(255,236,150,0.75)"]]) {
         ctx.globalAlpha = fade;
         ctx.fillStyle = col;
         const H = h * k;
@@ -564,7 +580,7 @@ const DRAW = {
     const gone = clamp01((look.hit + 0.5 - t) / 0.3);
     if (axe && gone > 0) {
       const up = clamp01(t / 0.28), fall = clamp01((t - 0.3) / (look.hit - 0.3));
-      const S = 150;
+      const S = 105 + f.tier * 24;
       ctx.save();
       ctx.globalAlpha = up * gone;
       ctx.translate(0, -30 - 95 * easeOut(up) * (1 - fall * fall));
@@ -583,10 +599,58 @@ const DRAW = {
   },
 };
 
+/** ماكس: نجمة ثمانية ذهبية فوق الهالة تفتح مع الضربة وتدور ببطء */
+function drawGoldStar(ctx, f) {
+  const { t, R, look } = f;
+  const open = easeOut(clamp01(t / look.hit));
+  const a = clamp01(t / 0.1) * clamp01((look.dur - t) / 0.5);
+  ctx.save();
+  ctx.translate(0, 6);
+  ctx.scale(1, SQ);
+  octagram(ctx, R * 1.12 * open, -t * 0.7, GOLD, a * 0.75);
+  glowRing(ctx, R * 1.12 * open, 3, GOLD, a);
+  ctx.restore();
+}
+
+/** ماكس: أعمدة نور ذهبية على حافة الدائرة وعمود خلف البطل */
+function drawPillars(ctx, f, front) {
+  const { t, R, look } = f;
+  const p = t - look.hit;
+  if (p <= 0) return;
+  const a = clamp01(p / 0.12) * clamp01((look.dur - t) / 0.5);
+  const beam = (x, y, wd, h, rgb, al) => {
+    const g = ctx.createLinearGradient(0, y, 0, y - h);
+    g.addColorStop(0, `rgba(${rgb},${(al * a).toFixed(3)})`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x - wd / 2, y); ctx.lineTo(x - wd * 0.3, y - h); ctx.lineTo(x + wd * 0.3, y - h); ctx.lineTo(x + wd / 2, y);
+    ctx.quadraticCurveTo(x, y + wd * 0.3, x - wd / 2, y);
+    ctx.fill();
+  };
+  const rise = easeOut(clamp01(p / 0.25));
+  if (!front) {
+    beam(0, 8, 78, 210 * rise, look.rgb, 0.4);
+    beam(0, 6, 40, 240 * rise, "255,236,170", 0.6);
+  }
+  for (let i = 0; i < 8; i++) {
+    const an = (i / 8) * TAU - t * 0.7;
+    const y = Math.sin(an) * R * 1.12 * SQ + 6;
+    if ((y >= 0) !== front) continue;
+    const x = Math.cos(an) * R * 1.12, h = (120 + 26 * Math.sin(t * 6 + i * 1.7)) * rise;
+    beam(x, y, 26, h, GOLD, 0.5);
+    beam(x, y, 8, h * 0.8, "255,250,220", 0.6);
+  }
+}
+
 function drawBody(w, ctx, f, front, art) {
   ctx.save();
   ctx.translate(f.x, f.y);
   if (art && !front) drawArt(ctx, f, art);
+  if (f.tier === 4) {
+    if (!front) drawGoldStar(ctx, f);
+    drawPillars(ctx, f, front);
+  }
   DRAW[f.id](w, ctx, f, front, art);
   // ومضة لحظة الضربة
   const flash = (f.t - f.look.hit) / 0.16;

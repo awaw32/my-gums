@@ -11,7 +11,7 @@ const mon = (id, x, y, extra = {}) => ({ id, x, y, hp: 1000, maxHp: 1000, radius
 describe("💥 الضربة القاضية: القواعد", () => {
   it("أرقام العميل مطابقة للخادم", () => {
     expect(C.ULTS).toEqual(S.ULTS);
-    for (const k of ["ULT_RADIUS_PER_RANK", "ULT_POWER_PER_RANK", "ULT_SQUASH", "ULT_EXECUTE_AT"]) expect(C[k]).toBe(S[k]);
+    for (const k of ["ULT_TIERS", "ULT_SQUASH", "ULT_EXECUTE_AT"]) expect(C[k]).toEqual(S[k]);
     for (const id of Object.keys(S.ULTS)) for (let s = 0; s <= 5; s++) expect(C.ultFor(id, s)).toEqual(S.ultFor(id, s));
     expect(Object.keys(C.ULT_INFO)).toEqual(Object.keys(S.ULTS));
     expect(C.CAST_GAP_MS).toBeGreaterThan(S.ULT_MIN_GAP_MS);
@@ -19,11 +19,18 @@ describe("💥 الضربة القاضية: القواعد", () => {
 
   it("مغلقة قبل نجمة الفتح، وتكبر بعدها", () => {
     expect(S.ultFor("w1", 1)).toBeNull();
-    expect(S.ultFor("w6", 2)).toBeNull();
+    expect(S.ultFor("w6", 1)).toBeNull();
     expect(S.ultFor("constructor", 5)).toBeNull();
-    const a = S.ultFor("w6", 3), b = S.ultFor("w6", 5);
-    expect(b.radius).toBeGreaterThan(a.radius);
-    expect(b.power).toBeGreaterThan(a.power);
+    // كل سلاح يفتح عند نجمتين، وكل نجمة أكبر وأقوى مما قبلها حتى الماكس
+    for (const id of Object.keys(S.ULTS)) {
+      for (let s = 3; s <= 5; s++) {
+        const a = S.ultFor(id, s - 1), b = S.ultFor(id, s);
+        expect(b.radius).toBeGreaterThan(a.radius);
+        expect(b.power).toBeGreaterThan(a.power);
+      }
+      expect(S.ultFor(id, 4).max).toBe(false);
+      expect(S.ultFor(id, 5).max).toBe(true);
+    }
   });
 
   it("أكبر دائرة تبقى داخل مدى الضرر المسموح على الخادم (260)", () => {
@@ -50,7 +57,7 @@ describe("💥 الضربة القاضية: التنفيذ على الخادم",
   it("تصيب من داخل الدائرة فقط", () => {
     const near = mon(1, 1050, 1000), far = mon(2, 1300, 1000);
     const e = caster([near, far]);
-    e.run("w1", 2);
+    e.run("w1", 3);
     expect(near.hp).toBe(1000 - 3 * 90);
     expect(far.hp).toBe(1000);
   });
@@ -152,7 +159,7 @@ describe("💥 الضربة القاضية عبر worldHandler", () => {
   });
 
   it("سلاح لم يبلغ نجمة الفتح يُرفض", () => {
-    const { connect } = setup(2);
+    const { connect } = setup(1);
     const a = connect("a"), b = connect("b");
     a.send({ type: "weapon_ult" });
     expect(of(a, "weapon_ult_failed")).toMatchObject([{ reason: "locked" }]);
@@ -172,7 +179,7 @@ describe("💥 الضربة القاضية: العميل", () => {
   }
 
   it("تُشحن بالضرب، ولا تُشحن قبل فتحها", () => {
-    const w = world(3), locked = world(2);
+    const w = world(3), locked = world(1);
     for (let i = 0; i < 15; i++) { C.gainUltCharge(w, C.CHARGE_HIT); C.gainUltCharge(locked, C.CHARGE_HIT); }
     expect(w._ultCharge).toBe(100);
     expect(locked._ultCharge || 0).toBe(0);

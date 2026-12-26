@@ -18,23 +18,27 @@
  */
 
 /**
- * unlock: النجمة التي تفتحها · radius: نصف القطر عند الفتح
+ * unlock: النجمة التي تفتحها · radius: نصف القطر عند 3 نجوم
  * pulses: [[ثانية، مضاعف ضربة البطل], ...] · follow: الدائرة تتحرك مع البطل
  * sticky: النبضات بعد الأولى لا تصيب إلا من أصابته الأولى (حرق)
  * slow/slowS · stunS · execute: مضاعف لمن بقي له أقل من 30% · push: دفع بالبكسل
  */
 const ULTS = {
-  w1: { unlock: 2, radius: 115, pulses: [[0.3, 0.9], [0.65, 0.9], [1.0, 0.9]], follow: true },
-  w2: { unlock: 3, radius: 155, pulses: [[0.45, 0.7], [0.8, 0.7], [1.15, 0.7], [1.5, 0.7]], slow: 0.45, slowS: 3 },
-  w3: { unlock: 3, radius: 130, pulses: [[0.4, 2.6]], stunS: 2 },
-  w4: { unlock: 3, radius: 125, pulses: [[0.35, 1.5], [0.7, 1.5]], follow: true, execute: 2 },
-  w5: { unlock: 3, radius: 145, pulses: [[0.4, 1.6], [1.1, 0.4], [1.8, 0.4], [2.5, 0.4], [3.2, 0.4]], sticky: true },
-  w6: { unlock: 3, radius: 140, pulses: [[0.45, 3.4]], stunS: 1.2, push: 60 },
+  w1: { unlock: 2, radius: 120, pulses: [[0.3, 0.9], [0.65, 0.9], [1.0, 0.9]], follow: true },
+  w2: { unlock: 2, radius: 155, pulses: [[0.45, 0.7], [0.8, 0.7], [1.15, 0.7], [1.5, 0.7]], slow: 0.45, slowS: 3 },
+  w3: { unlock: 2, radius: 130, pulses: [[0.4, 2.6]], stunS: 2 },
+  w4: { unlock: 2, radius: 125, pulses: [[0.35, 1.5], [0.7, 1.5]], follow: true, execute: 2 },
+  w5: { unlock: 2, radius: 145, pulses: [[0.4, 1.6], [1.1, 0.4], [1.8, 0.4], [2.5, 0.4], [3.2, 0.4]], sticky: true },
+  w6: { unlock: 2, radius: 140, pulses: [[0.45, 3.4]], stunS: 1.2, push: 60 },
 };
 
-/** كل نجمة بعد الفتح: +12% للدائرة و+20% للضرر */
-const ULT_RADIUS_PER_RANK = 0.12;
-const ULT_POWER_PER_RANK = 0.2;
+/** تطور الضربة مع نجوم السلاح: خفيفة ⟵ قوية ⟵ عنيفة ⟵ ماكس (مضاعف الدائرة والضرر) */
+const ULT_TIERS = {
+  2: { radius: 0.85, power: 0.7 },
+  3: { radius: 1, power: 1 },
+  4: { radius: 1.14, power: 1.35 },
+  5: { radius: 1.3, power: 1.8 },
+};
 /** منظور الأرض 2.5D: الدائرة المرسومة بيضاوية، والإصابة على شكلها نفسه */
 const ULT_SQUASH = 0.72;
 const ULT_EXECUTE_AT = 0.3;
@@ -48,11 +52,10 @@ function ultFor(weaponId, stars) {
   const u = Object.prototype.hasOwnProperty.call(ULTS, weaponId) ? ULTS[weaponId] : null;
   const s = Math.max(0, Math.min(5, Math.floor(Number(stars)) || 0));
   if (!u || s < u.unlock) return null;
-  const rank = s - u.unlock;
   return {
-    ...u, weaponId, stars: s, rank,
-    radius: Math.round(u.radius * (1 + ULT_RADIUS_PER_RANK * rank)),
-    power: 1 + ULT_POWER_PER_RANK * rank,
+    ...u, weaponId, stars: s, max: s === 5,
+    radius: Math.round(u.radius * ULT_TIERS[s].radius),
+    power: ULT_TIERS[s].power,
   };
 }
 
@@ -153,6 +156,6 @@ function createUltCaster({ arenaOf, onHits = () => {} }) {
 }
 
 module.exports = {
-  ULTS, ULT_RADIUS_PER_RANK, ULT_POWER_PER_RANK, ULT_SQUASH, ULT_EXECUTE_AT, ULT_MIN_GAP_MS, ULT_RIVAL_CAP,
+  ULTS, ULT_TIERS, ULT_SQUASH, ULT_EXECUTE_AT, ULT_MIN_GAP_MS, ULT_RIVAL_CAP,
   ultFor, inUltArea, ultDamage, applyControl, controlFactor, createUltCaster,
 };
