@@ -1,21 +1,22 @@
 /**
  * 🎥 رسم «طريق البوابات» ثلاثي الأبعاد (Three.js) — يقرأ حالة sim.js ولا يغيّرها.
- * الحشد والجنود والمدافع نسخ مجمّعة (InstancedMesh): أمر رسم واحد لكل نوع.
+ * الحشد والجنود والهجّانة نسخ مجمّعة (InstancedMesh): أمر رسم واحد لكل نوع.
  */
 import * as THREE from "three";
 import {
-  barrelGeometry, cactusGeometry, cannonGeometry, createBoss, enemyGeometry, palmGeometry,
-  rockGeometry, soldierGeometry, tentGeometry, wallGeometry,
+  ARMY_TIERS, armyGeometry, cactusGeometry, cargoGeometry, chestGeometry, foeGeometry, kingGeometry, palmGeometry,
+  pillarGeometry, riderGeometry, rockGeometry, tentGeometry, wallGeometry,
 } from "./models.js";
-import { COLS, GATE_Z, LANE_X, MAX_DRAWN_CANNONS, MID_HALF, ROWS, ROW_GAP, SIDE_HALF, cannonOffset, colX } from "./sim.js";
+import { castFor } from "./cast.js";
+import { COLS, GATE_Z, LANE_X, MAX_DRAWN_RIDERS, MID_HALF, ROWS, ROW_GAP, SIDE_HALF, riderOffset, colX } from "./sim.js";
 
-/** لكل قرية جوّها: رمل وسماء وصخور ونبات */
+/** لكل قرية جوّها. ground/road من خامات خريطة اللعبة (assets/images/map/ground) */
 export const THEMES = [
-  { sand: "#e9bd74", road: "#d8b083", fog: "#ffdf9f", wall: "#c98f55", wallTop: "#e6b679", rock: "#c08a5a", palms: 1 },
-  { sand: "#dcae7c", road: "#cba381", fog: "#f7d3a4", wall: "#a97b5c", wallTop: "#cfa27f", rock: "#a07458", palms: 0.5 },
-  { sand: "#c98f6b", road: "#bd9880", fog: "#f2bf9b", wall: "#8f5f4a", wallTop: "#b98468", rock: "#94614b", palms: 0.25 },
-  { sand: "#d3c06f", road: "#cfb184", fog: "#fbe9ad", wall: "#a98a4c", wallTop: "#d0b06a", rock: "#a89468", palms: 0.9 },
-  { sand: "#c99a78", road: "#c3a08c", fog: "#f0c0a8", wall: "#7a4a52", wallTop: "#e0aa3e", rock: "#80565a", palms: 0.4 },
+  { sand: "#e9bd74", road: "#d8b083", ground: "dunes", roadMap: "campaign", fog: "#ffdf9f", wall: "#c98f55", wallTop: "#e6b679", rock: "#c08a5a", palms: 1 },
+  { sand: "#dcae7c", road: "#cba381", ground: "campaign", roadMap: "horde", fog: "#f7d3a4", wall: "#a97b5c", wallTop: "#cfa27f", rock: "#a07458", palms: 0.5, ruins: true },
+  { sand: "#c98f6b", road: "#bd9880", ground: "gravel", roadMap: "cracked", fog: "#f2bf9b", wall: "#8f5f4a", wallTop: "#b98468", rock: "#94614b", palms: 0.25 },
+  { sand: "#d3c06f", road: "#cfb184", ground: "royale", roadMap: "extraction", fog: "#fbe9ad", wall: "#a98a4c", wallTop: "#d0b06a", rock: "#a89468", palms: 0.9 },
+  { sand: "#c99a78", road: "#c3a08c", ground: "extraction", roadMap: "horde", fog: "#f0c0a8", wall: "#7a4a52", wallTop: "#e0aa3e", rock: "#80565a", palms: 0.4, ruins: true },
 ];
 
 const MAX_SOLDIERS_DRAWN = 720;
@@ -57,66 +58,49 @@ function drawText(ctx, text, x, y, size, maxW, fill = "#fff", stroke = "#1b1230"
   ctx.fillText(text, x, y);
 }
 
-function drawGate(sign, text, inner, edge) {
+/** راية منسوجة: لون في الوسط وشريطا سدو أعلى وأسفل */
+function drawGate(sign, text, cloth, deep) {
   const { cv, ctx, tex } = sign;
-  const w = cv.width, h = cv.height;
-  ctx.clearRect(0, 0, w, h);
-  const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, edge); g.addColorStop(0.25, inner); g.addColorStop(0.75, inner); g.addColorStop(1, edge);
-  ctx.fillStyle = g;
+  const w = cv.width, h = cv.height, band = h * 0.2;
+  ctx.fillStyle = cloth;
   ctx.fillRect(0, 0, w, h);
-  // حافة مضيئة وزخرفة مثلثات سدو أعلى وأسفل البوابة
-  ctx.strokeStyle = "rgba(255,255,255,.75)";
-  ctx.lineWidth = h * 0.05;
-  ctx.strokeRect(0, 0, w, h);
-  ctx.fillStyle = "rgba(255,255,255,.28)";
-  const step = h * 0.2;
-  for (let x = 0; x < w; x += step) {
-    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + step, 0); ctx.lineTo(x + step / 2, h * 0.12); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(x, h); ctx.lineTo(x + step, h); ctx.lineTo(x + step / 2, h * 0.88); ctx.fill();
+  for (const y of [0, h - band]) {
+    ctx.fillStyle = "#1d1a22";
+    ctx.fillRect(0, y, w, band);
+    const step = band * 1.1, n = Math.round(w / step);
+    for (let i = 0; i < n; i++) {
+      const x = ((i + 0.5) * w) / n, r = band * 0.42, cy = y + band / 2;
+      ctx.fillStyle = i % 2 ? "#f6e7c4" : deep;
+      ctx.beginPath(); ctx.moveTo(x, cy - r); ctx.lineTo(x + r, cy); ctx.lineTo(x, cy + r); ctx.lineTo(x - r, cy); ctx.fill();
+    }
+    ctx.fillStyle = "#f6c94d";
+    ctx.fillRect(0, y ? y - h * 0.03 : band, w, h * 0.03);
   }
-  drawText(ctx, text, w / 2, h * 0.54, h * 0.78, w * 0.9);
+  drawText(ctx, text, w / 2, h * 0.53, h * 0.7, w * 0.9, "#fff", "#2a1208");
   tex.needsUpdate = true;
 }
 
-/** بلاط حجري متآكل يغطيه الرمل */
-function roadTexture(base) {
-  const { cv, ctx, tex } = signTexture(512, 512);
-  ctx.fillStyle = base;
-  ctx.fillRect(0, 0, 512, 512);
-  for (let r = 0; r < 8; r++) {
-    for (let c = -1; c < 6; c++) {
-      const x = c * 96 + (r % 2) * 48 + hash(r, c) * 8, y = r * 64;
-      ctx.fillStyle = hash(r, c + 40) > 0.5 ? `rgba(255,244,214,${0.05 + hash(c, r) * 0.17})` : `rgba(110,62,24,${0.02 + hash(c, r) * 0.08})`;
-      ctx.beginPath();
-      ctx.roundRect(x + 3, y + 3, 90 - hash(c, r + 9) * 8, 58, 12);
-      ctx.fill();
-    }
-  }
-  for (let i = 0; i < 260; i++) {
-    ctx.fillStyle = i % 3 ? "rgba(120,70,30,.16)" : "rgba(255,250,230,.3)";
-    ctx.beginPath();
-    ctx.arc(hash(i, 51) * cv.width, hash(i, 52) * cv.height, 1 + hash(i, 53) * 3, 0, 7);
-    ctx.fill();
-  }
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2, 15);
-  tex.anisotropy = 8;
-  return tex;
-}
-
-/** مادة الحشود: أرجل تتأرجح في الـshader، ووميض أبيض لكل نسخة (aFlash) */
+/** مادة الشخصيات: أرجل تتأرجح وذراع سلاح تضرب في الـshader، ووميض أبيض لكل نسخة (aFlash) */
 function crowdMaterial(uniforms) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uniforms.uTime;
+    sh.uniforms.uSwing = uniforms.uSwing;
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float aLimb; attribute float aFlash; uniform float uTime; varying float vFlash;")
+      .replace("#include <common>", "#include <common>\nattribute float aLimb; attribute float aFlash; uniform float uTime; uniform float uSwing; varying float vFlash;")
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         vFlash = aFlash;
         float ph = uTime * 13.0 + instanceMatrix[3].x * 9.0 + instanceMatrix[3].z * 5.0;
-        transformed.z += aLimb * sin(ph) * 0.09;
-        transformed.y += (1.0 - abs(aLimb)) * abs(cos(ph)) * 0.035 + max(0.0, aLimb * cos(ph)) * 0.05;`);
+        if (abs(aLimb) > 1.5) {
+          float pivot = abs(aLimb) - 3.0;
+          float a = sign(aLimb) * (uSwing + sin(ph * 0.5) * 0.3);
+          float dy = transformed.y - pivot;
+          transformed.y = pivot + dy * cos(a) - transformed.z * sin(a) + abs(cos(ph)) * 0.035;
+          transformed.z = dy * sin(a) + transformed.z * cos(a);
+        } else {
+          transformed.z += aLimb * sin(ph) * 0.09;
+          transformed.y += (1.0 - min(1.0, abs(aLimb))) * abs(cos(ph)) * 0.035 + max(0.0, aLimb * cos(ph)) * 0.05;
+        }`);
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying float vFlash;")
       .replace("#include <opaque_fragment>", "outgoingLight = mix(outgoingLight, vec3(0.86, 0.97, 1.0), clamp(vFlash, 0.0, 1.0) * 0.9);\n#include <opaque_fragment>");
@@ -137,7 +121,8 @@ export function createScene(canvas, sim, { theme = 0, low = false, buildingImg =
   sun.position.set(-6, 12, -7);
   scene.add(sun);
 
-  const uniforms = { uTime: { value: 0 } };
+  const uniforms = { uTime: { value: 0 }, uSwing: { value: 0 } };
+  const bossUniforms = { uTime: { value: 0 }, uSwing: { value: 0 } };
   const lambert = new THREE.MeshLambertMaterial({ vertexColors: true });
   const crowdMat = crowdMaterial(uniforms);
   const dummy = new THREE.Object3D();
@@ -172,24 +157,26 @@ export function createScene(canvas, sim, { theme = 0, low = false, buildingImg =
   };
 
   // ─── الأرض والطريق ───
-  const flat = (w, l, col, x, y, z) => {
-    const m = addMesh(new THREE.PlaneGeometry(w, l), new THREE.MeshLambertMaterial({ color: col }), x, y, z);
+  let disposed = false;
+  const loader = new THREE.TextureLoader();
+  // لون سادة حتى تصل الخامة، ويبقى إن تعذّر تحميلها
+  const flat = (w, l, col, file, tile, x, y, z) => {
+    const mat = new THREE.MeshLambertMaterial({ color: col });
+    const m = addMesh(new THREE.PlaneGeometry(w, l), mat, x, y, z);
     m.rotation.x = -Math.PI / 2;
-    return m;
+    loader.load(`assets/images/map/ground/${file}.webp`, (t) => {
+      if (disposed) { t.dispose(); return; }
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(w / tile, l / tile);
+      t.anisotropy = 8;
+      mat.map = t;
+      mat.color.set("#ffffff");
+      mat.needsUpdate = true;
+    });
   };
-  flat(160, 160, T.sand, 0, -0.02, 40);
-  const road = flat(LANE_X * 2 + SIDE_HALF * 2 + 0.5, 90, "#ffffff", 0, 0, 38);
-  road.material.map = roadTexture(T.road);
-  const patches = instanced(new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#fff3d0", transparent: true, opacity: 0.16, depthWrite: false }), 46);
-  for (let i = 0; i < 46; i++) {
-    const side = i % 2 ? 1 : -1;
-    dummy.position.set(side * (6.6 + hash(i, 1) * 15), 0.001 + i * 0.0002, -4 + hash(i, 2) * 52);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(0.8 + hash(i, 3) * 2.6, 1, 0.4 + hash(i, 4) * 0.9);
-    dummy.updateMatrix();
-    patches.setMatrixAt(i, dummy.matrix);
-  }
-  patches.count = 46;
+  flat(160, 160, T.sand, T.ground, 9, 0, -0.02, 40);
+  flat(LANE_X * 2 + SIDE_HALF * 2 + 0.5, 90, T.road, T.roadMap, 5.7, 0, 0, 38);
 
   // ─── الجدران ───
   const wallGeo = wallGeometry(T.wall, T.wallTop);
@@ -211,6 +198,7 @@ export function createScene(canvas, sim, { theme = 0, low = false, buildingImg =
     [instanced(rockGeometry(T.rock), lambert, 22), 20, 1],
     [instanced(cactusGeometry(), lambert, 14), 12, 0.9],
     [instanced(tentGeometry(), lambert, 6), 5, 1.15],
+    ...(T.ruins ? [[instanced(pillarGeometry(), lambert, 12), 12, 1.5]] : []),
   ];
   let sh = 0;
   deco.forEach(([mesh, n, size], kind) => {
@@ -234,7 +222,7 @@ export function createScene(canvas, sim, { theme = 0, low = false, buildingImg =
   const PLUS_N = 26;
   const plusSigns = [1, 3].map((n) => {
     const sign = signTexture(256, 96);
-    drawGate(sign, `+${n}`, n === 1 ? "#0fa3e6" : "#ff9d1c", n === 1 ? "#5fd6ff" : "#ffe07a");
+    drawGate(sign, `+${n}`, n === 1 ? "#1f8a55" : "#e08a12", n === 1 ? "#35c07c" : "#ffd257");
     const mat = new THREE.MeshBasicMaterial({ map: sign.tex, transparent: true, opacity: 0.96, side: THREE.DoubleSide, fog: true });
     return instanced(new THREE.PlaneGeometry(2.7, 0.92).rotateY(Math.PI), mat, PLUS_N);
   });
@@ -247,49 +235,58 @@ export function createScene(canvas, sim, { theme = 0, low = false, buildingImg =
   let shownMult = -1;
   let gatePulse = 0;
 
-  // ─── براميل المسار الأيمن ───
-  const barrelGeo = barrelGeometry();
-  const stoneGeo = new THREE.BoxGeometry(2.7, 0.95, 5.2);
-  const stoneMat = new THREE.MeshLambertMaterial({ color: "#9b9aa3" });
-  const baseMat = new THREE.MeshLambertMaterial({ color: "#7d7c87" });
+  // ─── المسار الأيمن: قافلة، ثم كنز، ثم لوح أثري ───
+  const blockGeos = { cargo: cargoGeometry(), chest: chestGeometry() };
+  const pillarGeo = pillarGeometry();
+  const slabGeo = new THREE.BoxGeometry(2.5, 0.8, 5.2);
+  const slabMat = new THREE.MeshLambertMaterial({ color: "#dcae6c" });
+  const baseMat = new THREE.MeshLambertMaterial({ color: "#b98446" });
+  const sharedGeos = new Set([...Object.values(blockGeos), pillarGeo, slabGeo]);
   const blockViews = new Map();
   function blockView(b) {
     let v = blockViews.get(b);
     if (v) return v;
     const g = new THREE.Group();
     const label = signTexture(256, 96);
-    const reward = signTexture(256, b.kind === "stone" ? 512 : 128);
+    const reward = signTexture(256, b.kind === "tablet" ? 512 : 128);
     const rctx = reward.ctx;
-    const txt = b.mult ? `×${b.mult}` : `+${b.cannons}`;
-    if (b.kind === "stone") {
-      // صخرة مائلة نحو اللاعب محفور عليها الرقم الكبير بالذهب
-      const slab = new THREE.Mesh(stoneGeo, stoneMat);
+    const txt = b.mult ? `×${b.mult}` : `+${b.riders}`;
+    if (b.kind === "tablet") {
+      // لوح منقوش مائل نحو اللاعب بين عمودي معبد، والرقم الكبير محفور بالذهب
+      const slab = new THREE.Mesh(slabGeo, slabMat);
       slab.position.set(0, 1.55, 2.5);
       slab.rotation.x = -0.36;
       g.add(slab);
-      const base = new THREE.Mesh(new THREE.BoxGeometry(3, 0.5, 0.7), baseMat);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.5, 0.7), baseMat);
       base.position.set(0, 0.25, 0);
       g.add(base);
-      [...txt].forEach((ch, i, arr) => drawText(rctx, ch, 128, (512 / arr.length) * (i + 0.52), 520 / arr.length, 230, "#ffd84a", "#7a4a00"));
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 4.7), new THREE.MeshBasicMaterial({ map: reward.tex, transparent: true }));
+      for (const d of [-1, 1]) {
+        const p = new THREE.Mesh(pillarGeo, lambert);
+        p.position.set(d * 1.42, 0, 0.35);
+        p.rotation.y = d;
+        g.add(p);
+      }
+      rctx.strokeStyle = "#8a5a22";
+      rctx.lineWidth = 9;
+      rctx.strokeRect(12, 12, 232, 488);
+      rctx.fillStyle = "#a8742f";
+      for (let y = 36; y < 500; y += 40) for (const x of [30, 226]) { rctx.beginPath(); rctx.moveTo(x, y - 13); rctx.lineTo(x + 10, y); rctx.lineTo(x, y + 13); rctx.lineTo(x - 10, y); rctx.fill(); }
+      [...txt].forEach((ch, i, arr) => drawText(rctx, ch, 128, (512 / arr.length) * (i + 0.52), 480 / arr.length, 170, "#ffd84a", "#6b3f0a"));
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 4.9), new THREE.MeshBasicMaterial({ map: reward.tex, transparent: true }));
       face.rotation.set(-Math.PI / 2, 0, Math.PI);
-      face.position.y = 0.485;
+      face.position.y = 0.41;
       slab.add(face);
     } else {
-      for (const [x, y, z, s] of [[-0.72, 0, 0.35, 1], [0.72, 0, 0.35, 1], [0, 0, -0.1, 1.06], [0, 1.27, 0.25, 0.95]]) {
-        const m = new THREE.Mesh(barrelGeo, lambert);
-        m.position.set(x, y, z);
-        m.scale.setScalar(s);
-        g.add(m);
-      }
-      drawGate(reward, txt, b.mult ? "#8b22e0" : "#0fa3e6", b.mult ? "#e18bff" : "#5fd6ff");
+      g.add(new THREE.Mesh(blockGeos[b.kind], lambert));
+      if (b.mult) drawGate(reward, txt, "#b3202c", "#ff5a4a");
+      else drawGate(reward, txt, "#1f8a55", "#35c07c");
       const face = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.85).rotateY(Math.PI), new THREE.MeshBasicMaterial({ map: reward.tex }));
-      face.position.set(0, 3, 0.2);
+      face.position.set(0, 2.7, 0.2);
       g.add(face);
     }
     reward.tex.needsUpdate = true;
     const lab = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.79).rotateY(Math.PI), new THREE.MeshBasicMaterial({ map: label.tex, transparent: true, depthTest: false }));
-    lab.position.set(0, b.kind === "stone" ? 0.55 : 0.75, -0.85);
+    lab.position.set(0, b.kind === "tablet" ? 0.55 : 0.75, -0.95);
     lab.renderOrder = 5;
     g.add(lab);
     g.position.x = -LANE_X;
@@ -302,35 +299,45 @@ export function createScene(canvas, sim, { theme = 0, low = false, buildingImg =
     scene.remove(v.g);
     v.g.traverse((o) => {
       if (!o.isMesh) return;
-      if (o.geometry !== barrelGeo && o.geometry !== stoneGeo) o.geometry.dispose();
+      if (!sharedGeos.has(o.geometry)) o.geometry.dispose();
       if (o.material.map) o.material.dispose();
     });
     v.tex.forEach((t) => t.dispose());
     blockViews.delete(b);
   }
 
-  // ─── الجيشان والمدافع والزعيم ───
-  const shadowN = MAX_SOLDIERS_DRAWN + MAX_DRAWN_CANNONS + 1;
+  // ─── الجيشان والملك والحارس ───
+  const cast = castFor(sim.cfg.level);
+  const shadowN = MAX_SOLDIERS_DRAWN + MAX_DRAWN_RIDERS + 2;
   const shadows = instanced(blobGeo, blobMat, shadowN);
-  const soldiers = instanced(soldierGeometry(), crowdMat, MAX_SOLDIERS_DRAWN, true);
-  const enemies = instanced(enemyGeometry(), crowdMat, COLS * ROWS + MAX_BODIES, true);
-  const cannons = instanced(cannonGeometry(), lambert, MAX_DRAWN_CANNONS);
+  const army = Array.from({ length: ARMY_TIERS }, (_, i) => instanced(armyGeometry(i), crowdMat, MAX_SOLDIERS_DRAWN, true));
+  const riders = instanced(riderGeometry(), crowdMat, MAX_DRAWN_RIDERS, true);
+  const king = instanced(kingGeometry(), crowdMat, 1, true);
+  king.count = 1;
+  // لكل نوع من الحشد مجسمان: قريب أدق وبعيد أخف
+  const HORDE_N = COLS * ROWS + MAX_BODIES;
+  const horde = cast.horde.map((kind) => [1, 0].map((d) => instanced(foeGeometry(kind, low ? 0 : d), crowdMat, HORDE_N, true)));
+  const NEAR_ROWS = 9;
   // مواضع الحشد ثابتة لكل خانة (رعشة صغيرة) كي لا يقفز أحد حين يسقط من أمامه
   const jit = Array.from({ length: COLS * ROWS }, (_, i) => [(hash(i, 21) - 0.5) * 0.13, (hash(i, 22) - 0.5) * 0.13, (hash(i, 23) - 0.5) * 0.5, 0.92 + hash(i, 24) * 0.18]);
-  for (let i = 0; i < COLS * ROWS + MAX_BODIES; i++) enemies.setColorAt(i, color.setScalar(0.86 + hash(i, 25) * 0.24));
+  const second = jit.map((_, i) => hash(i, 31) < 0.24);
 
-  const bossMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: "#ff5030", emissiveIntensity: 0 });
-  const boss = createBoss(bossMat);
-  boss.root.scale.setScalar(1.18);
-  scene.add(boss.root);
+  const bossGeo = foeGeometry(cast.boss, 2);
+  bossGeo.computeBoundingBox();
+  const bossSize = bossGeo.boundingBox.getSize(new THREE.Vector3());
+  const bossScale = Math.min(4 / bossSize.y, 5.2 / bossSize.x, 7 / bossSize.z);
+  const boss = instanced(bossGeo, crowdMaterial(bossUniforms), 1, true);
+  boss.count = 1;
+  boss.setMatrixAt(0, new THREE.Matrix4());
+  boss.scale.setScalar(bossScale);
   let bossFlash = 0, bossSlam = 0, bossDown = 0;
 
   // ─── المبنى الذي ستفتحه، في آخر الطريق ───
   let goalTex = null;
   if (buildingImg) {
-    goalTex = new THREE.TextureLoader().load(buildingImg, (t) => {
+    goalTex = loader.load(buildingImg, (t) => {
       const im = t.image;
-      if (!im?.width) return;
+      if (disposed || !im?.width) return;
       t.colorSpace = THREE.SRGBColorSpace;
       const w = 9.5, h = (w * im.height) / im.width;
       const m = addMesh(new THREE.PlaneGeometry(w, h).rotateY(Math.PI), new THREE.MeshBasicMaterial({ map: t, transparent: true, fog: false }), 0, h * 0.45, 44);
@@ -356,27 +363,27 @@ export function createScene(canvas, sim, { theme = 0, low = false, buildingImg =
     bodies.push({ x, y: 0.1, z, vx: (Math.random() - 0.5) * 3 * power, vy: (2 + Math.random() * 2.5) * power, vz: (1 + Math.random() * 3) * power, r: 0, vr: 6 + Math.random() * 9, t: 0 });
   };
 
-  let reveal = 0, shake = 0, recoil = 0, cannonPop = 0, camX = 0, killSkip = 0;
+  let reveal = 0, shake = 0, recoil = 0, riderPop = 0, camX = 0, killSkip = 0;
 
   function handle(ev) {
     switch (ev.type) {
       case "fire":
         recoil = 1;
         for (let i = 0; i < ev.count; i += low ? 3 : 1) {
-          const c = cannonOffset(i);
-          burst(sim.x + c.x, 0.75, 0.75 + c.z, 3, ["#fff7c9", "#ffd257", "#9fe4ff"], { v: 1.8, up: 1.4, size: 0.8, life: 0.25 });
+          const c = riderOffset(i);
+          burst(sim.x + c.x, 0.75, 0.75 + c.z, 3, ["#fff7c9", "#ffd257", "#e9c998"], { v: 1.8, up: 1.4, size: 0.8, life: 0.25 });
         }
         break;
       case "multiply": gatePulse = Math.min(1, gatePulse + 0.4); break;
       case "plus":
-        cannonPop = 1;
-        burst(sim.x, 0.8, 0.5, 18, ["#7fe0ff", "#ffffff", "#ffd257"], { v: 3.4, up: 3.6, life: 0.6 });
+        riderPop = 1;
+        burst(sim.x, 0.8, 0.5, 18, ["#35c07c", "#ffffff", "#ffd257"], { v: 3.4, up: 3.6, life: 0.6 });
         break;
       case "kill":
         if (killSkip++ % 3 === 0) throwBody(ev.x, ev.z);
         if (killSkip % 4 === 0) burst(ev.x, 0.3, ev.z, 2, ["#fff", "#ffd9b0", "#ff6a4a"], { v: 1.6, up: 1.6, size: 0.8, life: 0.3 });
         break;
-      case "fall": if (ev.thrown) burst(ev.x, 0.3, ev.z, 2, ["#7fc4ff", "#fff"], { v: 3, up: 4, life: 0.5 }); break;
+      case "fall": if (ev.thrown) burst(ev.x, 0.3, ev.z, 2, ["#e9c998", "#fff"], { v: 3, up: 4, life: 0.5 }); break;
       case "blockHit": {
         const v = blockViews.get(sim.blocks[0]);
         if (v) v.shake = 1;
@@ -384,9 +391,9 @@ export function createScene(canvas, sim, { theme = 0, low = false, buildingImg =
         break;
       }
       case "blockBreak":
-        shake = Math.max(shake, ev.kind === "stone" ? 1 : 0.5);
+        shake = Math.max(shake, ev.kind === "tablet" ? 1 : 0.5);
         gatePulse = 1.6;
-        burst(LANE_X, 1.1, ev.z + 0.4, 60, ev.kind === "stone" ? ["#b9b8c2", "#8a8994", "#ffd84a"] : ["#b06a2c", "#d99a52", "#ffd257", "#ff7a2c"], { v: 6, up: 6, size: 2.1, life: 0.9 });
+        burst(LANE_X, 1.1, ev.z + 0.4, 60, ev.kind === "tablet" ? ["#dcae6c", "#b98446", "#ffd84a"] : ["#b06a2c", "#d99a52", "#ffd257", "#ff7a2c"], { v: 6, up: 6, size: 2.1, life: 0.9 });
         break;
       case "bossHit": bossFlash = 1; break;
       case "slam":
@@ -397,65 +404,69 @@ export function createScene(canvas, sim, { theme = 0, low = false, buildingImg =
       case "won":
         bossDown = 0.001;
         shake = 1.2;
-        burst(0, 2, sim.boss.z, 90, ["#ffd257", "#fff", "#ff7a2c", "#7fe0ff"], { v: 9, up: 9, size: 2.2, life: 1.4 });
+        burst(0, 2, sim.boss.z, 90, ["#ffd257", "#fff", "#ff7a2c", "#35c07c"], { v: 9, up: 9, size: 2.2, life: 1.4 });
         break;
       case "lost": shake = 1.2; break;
     }
   }
 
+  const finish = (m, count) => {
+    m.count = count;
+    m.instanceMatrix.needsUpdate = true;
+    m.geometry.attributes.aFlash.needsUpdate = true;
+  };
+
   function drawArmies(dt) {
-    // جنودنا
+    // جنودنا، كلٌّ بصنفه
+    const counts = army.map(() => 0);
     let n = 0, sn = 0;
-    const flash = soldiers.geometry.attributes.aFlash;
     for (const s of sim.soldiers) {
-      if (n >= MAX_SOLDIERS_DRAWN) break;
+      if (n++ >= MAX_SOLDIERS_DRAWN) break;
+      const m = army[s.tier], i = counts[s.tier]++;
       const grow = Math.min(1, 0.45 + s.age * 5);
-      place(soldiers, n, s.x, 0, s.z, { s: grow * 1.08 });
-      flash.array[n] = Math.max(s.flash, s.age < 0.12 ? 0.8 : 0);
-      n++;
+      place(m, i, s.x, 0, s.z, { s: grow * (s.tier === 3 ? 0.86 : 1.1) });
+      m.geometry.attributes.aFlash.array[i] = Math.max(s.flash, s.age < 0.12 ? 0.8 : 0);
       if (sn < shadowN) place(shadows, sn++, s.x + 0.04, 0.02, s.z + 0.05, { s: 0.17 });
     }
-    soldiers.count = n;
-    soldiers.instanceMatrix.needsUpdate = true;
-    flash.needsUpdate = true;
+    army.forEach((m, i) => finish(m, counts[i]));
 
-    // المدافع: ارتداد عند الإطلاق وانتفاخ عند زيادة العدد
+    // الملك وهجّانته: اندفاعة عند الإرسال وانتفاخ عند زيادة العدد
     recoil = Math.max(0, recoil - dt * 6);
-    cannonPop = Math.max(0, cannonPop - dt * 4);
-    const cn = Math.min(MAX_DRAWN_CANNONS, sim.cannons);
-    for (let i = 0; i < cn; i++) {
-      const c = cannonOffset(i);
-      place(cannons, i, sim.x + c.x, 0, c.z - recoil * 0.14, { s: 1.08 + cannonPop * 0.16, sy: 1.08 + cannonPop * 0.16 - recoil * 0.08 });
-      place(shadows, sn++, sim.x + c.x + 0.06, 0.021, c.z, { s: 0.42 });
+    riderPop = Math.max(0, riderPop - dt * 4);
+    place(king, 0, sim.x, 0, 0.25 + recoil * 0.12, { s: 1.3 });
+    place(shadows, sn++, sim.x + 0.06, 0.021, 0.25, { s: 0.4 });
+    finish(king, 1);
+    const rn = Math.min(MAX_DRAWN_RIDERS, sim.riders);
+    for (let i = 0; i < rn; i++) {
+      const c = riderOffset(i);
+      place(riders, i, sim.x + c.x, 0, c.z + recoil * 0.1, { s: 0.98 + riderPop * 0.14 });
+      place(shadows, sn++, sim.x + c.x + 0.06, 0.021, c.z, { s: 0.34 });
     }
-    cannons.count = cn;
-    cannons.instanceMatrix.needsUpdate = true;
+    finish(riders, rn);
     shadows.count = sn;
     shadows.instanceMatrix.needsUpdate = true;
 
     // الحشد
-    let e = 0;
-    const ef = enemies.geometry.attributes.aFlash;
+    const hc = horde.map(() => [0, 0]);
     for (let c = 0; c < COLS; c++) {
       const x0 = colX(c);
       for (let r = sim.fallen[c]; r < ROWS; r++) {
-        const j = jit[c * ROWS + r];
-        const depth = r - sim.fallen[c];
-        place(enemies, e, x0 + j[0] + (r % 2 ? 0.07 : -0.07), 0, sim.front[c] + depth * ROW_GAP + j[1], { ry: j[2], s: j[3] });
-        ef.array[e] = depth === 0 ? 0.35 : 0;
-        e++;
+        const id = c * ROWS + r, j = jit[id], k = second[id] ? 1 : 0;
+        const depth = r - sim.fallen[c], far = depth >= NEAR_ROWS ? 1 : 0;
+        const m = horde[k][far], e = hc[k][far]++;
+        place(m, e, x0 + j[0] + (r % 2 ? 0.07 : -0.07), 0, sim.front[c] + depth * ROW_GAP + j[1], { ry: j[2], s: j[3] });
+        m.geometry.attributes.aFlash.array[e] = depth === 0 ? 0.3 : 0;
       }
     }
     for (let i = bodies.length - 1; i >= 0; i--) {
       const b = bodies[i];
       b.t += dt; b.vy -= 13 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.r += b.vr * dt;
       if (b.y < -0.3 || b.t > 1.4) { bodies.splice(i, 1); continue; }
-      place(enemies, e, b.x, b.y, b.z, { rx: b.r, s: 1 });
-      ef.array[e++] = Math.max(0.15, 0.95 - b.t * 1.4);
+      const m = horde[0][0], e = hc[0][0]++;
+      place(m, e, b.x, b.y, b.z, { rx: b.r, s: 1 });
+      m.geometry.attributes.aFlash.array[e] = Math.max(0.15, 0.95 - b.t * 1.4);
     }
-    enemies.count = e;
-    enemies.instanceMatrix.needsUpdate = true;
-    ef.needsUpdate = true;
+    horde.forEach((pair, k) => pair.forEach((m, far) => finish(m, hc[k][far])));
   }
 
   function drawGates(dt) {
@@ -480,7 +491,7 @@ export function createScene(canvas, sim, { theme = 0, low = false, buildingImg =
     poles.count = caps.count = k;
     poles.instanceMatrix.needsUpdate = caps.instanceMatrix.needsUpdate = true;
 
-    if (shownMult !== sim.mult) { shownMult = sim.mult; drawGate(multSign, `×${sim.mult}`, "#8b22e0", "#e18bff"); }
+    if (shownMult !== sim.mult) { shownMult = sim.mult; drawGate(multSign, `×${sim.mult}`, "#b3202c", "#ff5a4a"); }
     gatePulse = Math.max(0, gatePulse - dt * 2.4);
     multGate.scale.set(1, 1 + Math.min(0.35, gatePulse * 0.22), 1);
     multMat.opacity = 0.9 + Math.min(0.1, gatePulse * 0.1);
@@ -488,9 +499,9 @@ export function createScene(canvas, sim, { theme = 0, low = false, buildingImg =
     for (const [b, v] of blockViews) if (!sim.blocks.includes(b)) dropBlockView(b, v);
     for (const [i, b] of sim.blocks.entries()) {
       const v = blockView(b);
-      // العدّاد للأول فقط، وما خلف الصخرة لا يُرى
+      // العدّاد للأول فقط، وما خلف اللوح لا يُرى
       v.lab.visible = i === 0;
-      v.g.visible = i === 0 || (sim.blocks[0].kind !== "stone" && (i === 1 || b.kind === "stone"));
+      v.g.visible = i === 0 || (sim.blocks[0].kind !== "tablet" && (i === 1 || b.kind === "tablet"));
       v.shake = Math.max(0, v.shake - dt * 5);
       v.g.position.set(-LANE_X + (Math.random() - 0.5) * v.shake * 0.1, 0, b.z);
       const hp = Math.ceil(b.hp);
@@ -505,26 +516,21 @@ export function createScene(canvas, sim, { theme = 0, low = false, buildingImg =
   }
 
   function drawBoss(dt, time) {
-    const b = boss;
-    b.root.position.set(0, 0, sim.boss.z);
     bossFlash = Math.max(0, bossFlash - dt * 7);
     bossSlam = Math.max(0, bossSlam - dt * 1.9);
-    bossMat.emissiveIntensity = bossFlash * 0.45;
-    const w = time * 3.4;
-    b.legL.rotation.x = Math.sin(w) * 0.42;
-    b.legR.rotation.x = -Math.sin(w) * 0.42;
-    b.body.position.y = Math.abs(Math.cos(w)) * 0.09;
-    b.body.rotation.z = Math.sin(w) * 0.05;
-    b.head.rotation.y = Math.sin(time * 1.3) * 0.22;
-    b.armR.rotation.x = Math.sin(w) * 0.35;
-    // الهراوة ترتفع قبل الضربة ثم تهوي
+    boss.geometry.attributes.aFlash.array[0] = bossFlash * 0.4;
+    boss.geometry.attributes.aFlash.needsUpdate = true;
+    bossUniforms.uTime.value = time * 0.33;
+    // يرفع سلاحه وينتصب قبل الضربة، ثم يهوي بها
     const wind = sim.boss.engaged && bossSlam <= 0 ? Math.max(0, 1 - sim.boss.slamIn / 0.7) : 0;
-    b.armL.rotation.x = wind > 0 ? wind * 2.3 : bossSlam > 0 ? -0.5 * bossSlam : 0.25 - Math.sin(w) * 0.25;
+    bossUniforms.uSwing.value = wind > 0 ? -wind * 1.7 : bossSlam * 0.9;
+    boss.position.set(0, 0, sim.boss.z + wind * 0.3 - bossSlam * 0.5);
+    boss.rotation.set(wind * 0.16 - bossSlam * 0.2, Math.sin(time * 1.1) * 0.08, Math.sin(time * 3.4) * 0.04);
     if (bossDown > 0) {
       bossDown = Math.min(1, bossDown + dt * 1.5);
-      b.root.rotation.x = bossDown * bossDown * 1.45;
-      b.root.position.y = Math.sin(bossDown * Math.PI) * 0.7;
-      b.root.position.z += bossDown * 1.5;
+      boss.rotation.x = bossDown * bossDown * 1.45;
+      boss.position.y = Math.sin(bossDown * Math.PI) * 0.7;
+      boss.position.z += bossDown * 1.5;
     }
   }
 
@@ -557,7 +563,7 @@ export function createScene(canvas, sim, { theme = 0, low = false, buildingImg =
     renderer,
     resize,
     /** ماذا يقابل إزاحة إصبع بعرض الشاشة كلها في عالم اللعبة */
-    worldPerScreen: () => 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * 14.5,
+    worldPerScreen: () => 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * 15.3,
     render(dt, time) {
       uniforms.uTime.value = time;
       for (const ev of sim.events) handle(ev);
@@ -572,11 +578,13 @@ export function createScene(canvas, sim, { theme = 0, low = false, buildingImg =
       // عند الفوز تتقدم الكاميرا في الطريق حتى يظهر المبنى
       if (sim.status === "won") reveal = Math.min(1, reveal + dt * 0.75);
       const go = reveal * reveal * (3 - 2 * reveal);
-      camera.position.set((-camX + (Math.random() - 0.5) * k) * (1 - go), 13 + (Math.random() - 0.5) * k - go * 3, -10.1 + go * 28);
-      camera.lookAt(-camX * 0.86 * (1 - go), go * 1.5, 9.9 + go * 27.7);
+      boss.visible = reveal < 0.4; // الكاميرا تمر من مكانه
+      camera.position.set((-camX + (Math.random() - 0.5) * k) * (1 - go), 13 + (Math.random() - 0.5) * k - go * 3, -10.9 + go * 28.8);
+      camera.lookAt(-camX * 0.86 * (1 - go), go * 1.5, 9 + go * 28.6);
       renderer.render(scene, camera);
     },
     dispose() {
+      disposed = true;
       for (const [b, v] of blockViews) dropBlockView(b, v);
       scene.traverse((o) => {
         if (!o.isMesh) return;
@@ -585,8 +593,8 @@ export function createScene(canvas, sim, { theme = 0, low = false, buildingImg =
         o.material.dispose();
         if (o.isInstancedMesh) o.dispose();
       });
-      [barrelGeo, stoneGeo].forEach((g) => g.dispose());
-      [stoneMat, baseMat].forEach((m) => m.dispose());
+      sharedGeos.forEach((g) => g.dispose());
+      [slabMat, baseMat].forEach((m) => m.dispose());
       goalTex?.dispose();
       renderer.dispose();
       renderer.forceContextLoss();

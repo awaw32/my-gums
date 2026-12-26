@@ -6,7 +6,7 @@ import { MODE_GUIDES, EXTRACTION_UPGRADES } from "../mode-progress.js";
 import { showResourceSources, showPowerSources } from "./resource-sources.js";
 import { VILLAGE_FAIL_TEXT } from "../village-sync.js";
 import { STORY_VILLAGES } from "../story.js";
-import { openGateRun, startCannonsFor } from "../gate-run/index.js";
+import { openGateRun, startRidersFor } from "../gate-run/index.js";
 import { levelForBuilding } from "../gate-run/sim.js";
 
 export function injectGameplayMethods(GameUI) {
@@ -1875,9 +1875,9 @@ GameUI.prototype.doFight = function(b, card) {
     openGateRun({
       level: levelForBuilding(theme, slot),
       theme,
-      title: b.name,
+      title: `${b.monsterName} يحرس ${b.name}`,
       image: b.img?.built || "",
-      startCannons: startCannonsFor(playerPower, enemyPower),
+      startRiders: startRidersFor(playerPower, enemyPower),
       winLabel: "ابدأ البناء",
       winText: `هزمت ${b.monsterName}. الأرض جاهزة لبناء ${b.name}`,
       onWin: () => { b._raidWon = "played"; this.doFight(b, card); },

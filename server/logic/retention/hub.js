@@ -31,7 +31,7 @@ const TYPES = new Set([
   "wardrobe_get", "wardrobe_equip", "wardrobe_unequip",
   "daily_quests_get", "daily_quests_claim",
   "newbie_get", "newbie_claim",
-  "gate_run_get", "gate_run_start", "gate_run_claim",
+  "gate_run_get", "gate_run_claim",
   "weekly_event_get", "weekly_event_claim",
   "retention_summary",
 ]);
@@ -237,12 +237,9 @@ function createRetentionHub(deps) {
       case "gate_run_get":
         send({ type: "gate_run_state", state: gateRun.getState(username) });
         break;
-      case "gate_run_start":
-        gateRun.start(username, msg.level);
-        break;
       case "gate_run_claim": {
-        const r = gateRun.claim(username, msg.level);
-        send({ type: "gate_run_claim_response", ...r, state: gateRun.getState(username) });
+        const r = gateRun.claim(username, msg.day, msg.round);
+        send({ type: "gate_run_claim_response", day: msg.day, round: msg.round, ...r, state: gateRun.getState(username) });
         break;
       }
       case "weekly_event_get":
