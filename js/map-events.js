@@ -149,6 +149,9 @@ export function applyMonsterAttacks(w, a, k = null) {
     if (ab === "slam") {
       (w._slamRings || (w._slamRings = [])).push({ x: m.x, y: m.y, r: r || 120, t: 0 });
       combatSound(w, "roar-boss", { x: m.x, y: m.y, scale: 1.6, vol: 1 });
+      // 🔨 يرفع المطرقة ويهوي بها نحو من أصابهم (أو نحو وجهته إن لم يُصب أحدًا)
+      const aim = targets.includes(me) ? w.leader : w.otherPlayers?.get?.(targets[0]);
+      kickAttack(m, aim?.x ?? m.x + (m.facing || 1), aim?.y ?? m.y);
       if (targets.includes(me) && w.leader) {
         mine++;
         const hit = capOpenHit(w, m, dmg); // الضربة بحجم أقوى بطل متصل: لا تقتل الأضعف فورًا

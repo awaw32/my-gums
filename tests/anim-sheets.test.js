@@ -26,7 +26,7 @@ describe("🎞️ لوحات حركة الشخصيات", () => {
       const buf = readFileSync(`assets/images/map/anim/${k}.webp`);
       // VP8X: العرض والارتفاع في البايتات 24..29 (24 بت، +1)
       const w = 1 + buf.readUIntLE(24, 3), h = 1 + buf.readUIntLE(27, 3);
-      expect(h, k).toBe(200);
+      expect(h, k).toBe(k === "map-boss" ? 300 : 200); // زعيم الخريطة يُرسم أكبر من غيره
       expect(w % 8, k).toBe(0);
     }
   });

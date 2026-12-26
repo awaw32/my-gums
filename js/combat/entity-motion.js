@@ -16,6 +16,7 @@ const WALK_FULL_SPEED = 35;     // px/s تعطي حركة مشي كاملة
 const TURN_RATE = 12;           // سرعة الاستدارة (1/ث) ≈ 0.15ث للالتفاف
 const HIT_DUR = 0.32;           // مدة ارتداد الضربة (ث)
 const ATK_DUR = 0.26;           // مدة اندفاعة الهجوم (ث)
+const MAP_BOSS_ATK_DUR = 0.8;   // زعيم الخريطة: مطرقة ثقيلة تُرفع ثم تهوي
 const TELEPORT_PX = 80;         // قفزة أكبر من هذا في إطار = نقل لا مشي
 // 🎞️ إطار مشي جديد كل هذا القدر من البكسلات (× حجم الكائن): الأرجل تتبع الأرض.
 // كانت الإطارات تتبدل كل ~8px فتبدو الأرجل مرتجفة (~18 إطارًا/ث عند الجري).
@@ -84,7 +85,7 @@ export function stepMotion(ent, now) {
   m.lastHp = ent.hp;
 
   m.hit = Math.max(0, m.hit - dt / HIT_DUR);
-  m.atk = Math.max(0, m.atk - dt / ATK_DUR);
+  m.atk = Math.max(0, m.atk - dt / (ent.isMapBoss ? MAP_BOSS_ATK_DUR : ATK_DUR));
   return m;
 }
 
@@ -154,13 +155,15 @@ export function getPose(ent, now, size = 16, animated = false) {
   let flash = 0;
   if (m.hit > 0) {
     const h = m.hit;
-    const knock = h * h;
+    // زعيم الخريطة ضخم ويُضرب بلا توقف: ارتداد ووميض خفيفان، وإلا بقي ظلًا أبيض طوال القتال
+    const soft = ent.isMapBoss ? 0.25 : 1;
+    const knock = h * h * soft;
     ox += m.hx * knock * 8 * k;
     oy += m.hy * knock * 8 * k;
     sx *= 1 + 0.14 * knock;
     sy *= 1 - 0.12 * knock;
     rot -= m.hx * 0.12 * knock;
-    flash = h > 0.6 ? 1 : h / 0.6;
+    flash = (h > 0.6 ? 1 : h / 0.6) * soft;
   }
 
   const shadow = Math.max(0.6, 1 - (-oy) / (14 * k));
@@ -175,7 +178,8 @@ export function getPose(ent, now, size = 16, animated = false) {
 export function animFrame(ent) {
   const m = ent?._mo;
   if (!m) return 4;
-  if (m.hit > 0.35) return 7;
+  // زعيم الخريطة يضربه لاعبون كثيرون معًا: وضعية التألم كانت ستخفي مشيه وضربته، فيكفيه الوميض
+  if (m.hit > 0.35 && !ent.isMapBoss) return 7;
   if (m.atk > 0) {
     const p = 1 - m.atk;
     return p < 0.3 ? 5 : p < 0.8 ? 6 : 4;
