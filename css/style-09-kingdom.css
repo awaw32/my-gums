@@ -958,7 +958,7 @@
   position: absolute;
   top: 100%;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, var(--dk-plate-lift, 0px));
   margin-top: 1px;
   display: inline-flex;
   align-items: center;
