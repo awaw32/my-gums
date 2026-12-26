@@ -4,6 +4,7 @@
  * الخريطة إطلاقًا: شريط الموارد في شاشة الأراضي وحدها.)
  */
 import { rewardParts } from "../map-events.js";
+import { piecesText } from "../map-treasure.js";
 
 const KEYS = ["cash", "gold", "salt", "copper"];
 let shown = "";
@@ -24,7 +25,8 @@ export function addToPouch(w, reward = {}) {
 export function pouchText(w) {
   const mode = w?._activeMode;
   if (typeof mode?.pouchLabel === "function") return mode.pouchLabel();
-  return w?._pouch ? rewardParts(w._pouch).join("  ") : "";
+  const map = piecesText(w); // 🗺️ قطع خريطة الكنز
+  return [...(w?._pouch ? rewardParts(w._pouch) : []), ...(map ? [map] : [])].join("  ");
 }
 
 /** يُستدعى كل إطار: يكتب في الصفحة عند تغيّر النص فقط */

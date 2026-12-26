@@ -10,7 +10,7 @@ const mapCover = require("./mapCover");
 
 /** وحوش لا تُحيا بعد موتها: تنتهي بنهاية حدثها (قافلة/زعيم الخريطة) */
 function isEventMonster(m) {
-  return !!(m.isCaravanGuard || m.isRaider || m.isMapBoss);
+  return !!(m.isCaravanGuard || m.isRaider || m.isMapBoss || m.isThief);
 }
 
 /** رسالة هجمات الوحوش في هذه الدورة: [[id, dmg, [أهداف], قدرة, نصف قطر]] */
@@ -22,7 +22,7 @@ function attacksMessage(events, now = Date.now()) {
 }
 
 function createCombatLoop(deps) {
-  const { TICK_MS, worldMonsters, worldClients, SAFE_ZONE, WORLD_W2, WORLD_H2, broadcastBus, isOwner = true, caravanManager = null, mapBoss = null, mapChests = null, mapMines = null } = deps;
+  const { TICK_MS, worldMonsters, worldClients, SAFE_ZONE, WORLD_W2, WORLD_H2, broadcastBus, isOwner = true, caravanManager = null, mapBoss = null, mapChests = null, mapMines = null, mapThief = null, mapTreasure = null } = deps;
 
   let lastTickTime = performance.now();
   let globalSandstormActive = false;
@@ -162,8 +162,8 @@ function createCombatLoop(deps) {
           m._spawnTime = now;
           resetCombatState(m);
         }
-      } else if (m.isMapBoss || m.isRaider) {
-        // يحرّكهما حدثاهما (mapBoss / caravanManager)
+      } else if (m.isMapBoss || m.isRaider || m.isThief) {
+        // يحرّكها حدثها (mapBoss / caravanManager / mapThief)
       } else if (m.isCaravanGuard) {
         const ev = stepCaravanGuard(m, players, dt, now);
         if (ev) events.push(ev);
@@ -187,6 +187,8 @@ function createCombatLoop(deps) {
       if (Array.isArray(ev)) events.push(...ev);
     }
     // 🎁 صناديق جديدة ظهرت مكان ما فُتح
+    mapThief?.step(dt, now); // 🏃 لص الذهب الهارب
+    mapTreasure?.step(now); // 🗺️ حفر الكنز مع الفريق
     mapMines?.step(now); // ⛏️ جمع المناجم والتنافس عليها
     if (mapChests && mapChests.step().length && worldClients.size) sendAll(mapChests.listMessage(), () => true);
     if (worldClients.size === 0) return events;
