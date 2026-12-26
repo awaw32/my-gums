@@ -1302,7 +1302,7 @@ export class WorldMap {
     // 🎯 هجوم تلقائي في أنماط الحرب: القائد الواقف بلا أمر يشتبك مع أقرب وحش
     // قريب منه، فلا يحتاج اللاعب لنقر دقيق على كل وحش. الحركة بالنقر تلغيه.
     this._autoEngageT = (this._autoEngageT || 0) - dt;
-    if (this._activeMode && !h.fighting && this._autoEngageT <= 0 && !(h.path && h.pathIdx < h.path.length)) {
+    if ((this._activeMode || this.mode === "battle_royale") && !h.fighting && this._autoEngageT <= 0 && !(h.path && h.pathIdx < h.path.length)) {
       this._autoEngageT = 0.25;
       const m = this._nearestAutoTarget(170);
       if (m) this.engageMonster(m);

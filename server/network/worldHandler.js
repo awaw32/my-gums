@@ -106,6 +106,7 @@ const itemDrops = require("../logic/itemDrops");
 const monsterSync = require("../logic/monsterSync");
 const monsterCombat = require("../logic/monsterCombat");
 const { createModeMonsters } = require("../logic/modeMonsters");
+const { BR_FILL, rivalNames } = require("../logic/brRivals");
 const monsterMaterials = require("../logic/monsterMaterials");
 const { computePlayerStats } = require("../logic/formulas");
 
@@ -115,7 +116,7 @@ const MONSTER_HIT_RANGE = 260;
 const MONSTER_SPAWN_GRACE_MS = 800;
 const MONSTER_DMG_MAX_ROWS = 16;
 
-function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null, allianceHelp = null, modeKills = null, mapBoss = null, mapChests = null, partyCountdownMs = 3000 }) {
+function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null, allianceHelp = null, modeKills = null, mapBoss = null, mapChests = null, partyCountdownMs = 3000, brFill = BR_FILL }) {
   /** المستوى من الحفظ الموثوق لا من رسالة العميل */
   const pvpLevel = (cl) => Number(memStore.get(cl.username)?.level ?? cl.level) || 1;
 
@@ -338,7 +339,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     },
     ledger: damageLedger,
     hordeRoom: (key) => coopHorde.rooms.get(String(key).slice("horde:".length)) || null,
+    brMatch: (key) => brMatches.matches.get(String(key).slice("br:".length)) || null,
     onKill: (inst, mon, killer) => {
+      if (mon.tag === "rival") { brRivalDown(inst.key.slice("br:".length), mon.name, killer); return; }
       if (inst.kind === "horde" && killer) coopHorde.creditKill(killer, { boss: mon.tag === "boss" });
     },
   });
@@ -466,9 +469,16 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   const brEliminate = (name, by) => {
     const r = brMatches.eliminate(name, by);
     if (!r.ok) return r;
-    sendToMatch(r.match, { type: "br_player_eliminated", playerId: name, by: r.killer || by || "zone", kills: r.killer ? r.match.kills.get(r.killer) : undefined });
+    sendToMatch(r.match, { type: "br_player_eliminated", playerId: name, by: r.killer || by || "zone", kills: r.killer ? r.match.kills.get(r.killer) : undefined, ...brMatches.headcount(r.match) });
     if (r.ended) endBrMatch(r.match);
     return r;
+  };
+  /** 🤖 سقوط خصم آلي (بيد لاعب أو آلي أو العاصفة) */
+  const brRivalDown = (matchId, name, by) => {
+    const r = brMatches.eliminateRival(matchId, name, by);
+    if (!r.ok) return;
+    sendToMatch(r.match, { type: "br_player_eliminated", playerId: name, by: by || "zone", kills: r.killer ? r.match.kills.get(r.killer) : undefined, ...brMatches.headcount(r.match) });
+    if (r.ended) endBrMatch(r.match);
   };
 
   // تنظيف اللاعبين المنقطعين كل 10 ثوانٍ (مهلة 30 ثانية)
@@ -1918,7 +1928,6 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         }
         const matchId = `br_${Date.now()}_${generatePartyCode()}`;
         const startedAt = Date.now();
-        const brMsg = JSON.stringify({ type: "br_match_start", matchId, mapSize: msg.mapSize, matchDuration: msg.matchDuration });
         // 👑 أعضاء المباراة على الخادم: من في المجموعة وداخل المعركة الملكية فعلًا
         const brMembers = [];
         worldClients.forEach((c) => {
@@ -1928,7 +1937,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (cur && !cur.ended && cur.alive.has(c.username)) return;
           if (c === brClient || c.mode === "battle_royale") brMembers.push(c.username);
         });
-        brMatches.start(matchId, brMembers, msg.matchDuration);
+        // 🤖 خصوم آليون يكملون العدد حين يقل اللاعبون (server/logic/brRivals.js)
+        const match = brMatches.start(matchId, brMembers, msg.matchDuration, rivalNames(brMembers, brFill));
+        const brMsg = JSON.stringify({ type: "br_match_start", matchId, mapSize: msg.mapSize, matchDuration: msg.matchDuration, ...brMatches.headcount(match) });
         worldClients.forEach((c) => {
           if (inSameBrGroup(c, brClient)) {
             c._activeBrMatchId = matchId;
@@ -1958,14 +1969,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         // 👑 لا يُعلن لاعبٌ سقوط غيره: الساقط بالمنطقة أو قطاع الطرق يبلغ عن نفسه،
         // وسقوط المبارزات يحسمه الخادم في resolve_pvp
         if (msg.playerId !== username) return;
-        const by = msg.by === "bandit" ? "bandit" : "zone";
+        const by = msg.by === "bandit" || brMatches.matchOf(username)?.rivals.has(msg.by) ? msg.by : "zone";
         brEliminate(username, by);
       } else if (msg.type === "br_match_end" && username) {
         // نهاية المباراة يعلنها الخادم (br_match_result). من العميل نقبل الإخلاء فقط
         if (msg.reason === "extraction") {
           const r = brMatches.extract(username);
           if (r.ok) {
-            sendToMatch(r.match, { type: "br_player_extracted", playerId: username });
+            sendToMatch(r.match, { type: "br_player_extracted", playerId: username, ...brMatches.headcount(r.match) });
             if (r.ended) endBrMatch(r.match);
           }
         }
@@ -1978,10 +1989,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const tracked = brMatches.matchOf(username);
         const sameMatch = !!tracked && tracked.id === active?.matchId;
         const outcome = brMatches.outcomeOf(username);
-        const serverKills = sameMatch ? brMatches.killsOf(username) : 0;
+        const worth = sameMatch ? brMatches.rewardOf(username) : { kills: 0, base: 100 };
         let check = plausibleBrClaim({
           matchStartedAt: active?.startedAt,
-          kills: Math.min(serverKills, Math.max(0, Math.floor(Number(msg.kills) || 0))),
+          kills: Math.min(worth.kills, Math.max(0, Math.floor(Number(msg.kills) || 0))),
+          base: worth.base,
           requestedGems: msg.gems,
           requestedGold: msg.gold,
         });
@@ -1992,6 +2004,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         // مكافأة واحدة لكل مباراة: بعد الصرف تُغلق، وتفتح المباراة التالية سجلًا جديدًا
         if (result.ok || result.reason === "already_claimed") activeBrMatches.delete(username);
         if (result.ok) retention?.onEvent(username, "br_reward");
+        // السقف اليومي وحده يُعلن للاعب؛ capped تشمل أيضًا قصّ ما طلبه العميل فوق حقه
+        if (result.ok) result.dailyCapped = result.grantedGems < check.gems || result.grantedGold < check.gold;
         if (result.ok && (check.gems < Math.floor(Number(msg.gems) || 0) || check.gold < Math.floor(Number(msg.gold) || 0))) {
           result.capped = true;
         }

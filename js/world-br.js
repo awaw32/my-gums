@@ -1,5 +1,8 @@
 import { drawSandstormWall } from "./map-scenery.js";
 
+/** نسبة الدم التي يستعيدها من يُسقط خصمًا */
+export const KILL_HEAL = 0.35;
+
 /**
  * عدد الأحياء والمجموع في المعركة الملكية. قائمة الخادم تشمل اللاعب نفسه ومن هم
  * في الخريطة المفتوحة والأنماط الأخرى، فنعدّ غيرنا ممن في الملكية ثم نضيف أنفسنا.
@@ -88,6 +91,7 @@ export function injectBRMethods(WorldMap) {
     this.brKills = 0;
     this.bandits = [];
     this.killFeed = [];
+    this._brCount = null; // يصل من الخادم مع بداية المباراة
     // إظهار عناصر واجهة BR
     document.getElementById("br-timer")?.classList.remove("hidden");
     document.getElementById("br-players")?.classList.remove("hidden");
@@ -173,15 +177,24 @@ export function injectBRMethods(WorldMap) {
     // مباشرة — انظر server/logic/battleRoyaleRewards.js للتفاصيل
     this._requestBRReward(requestedGems, requestedGold, kills);
     if (this._onBRMatchEnd) {
-      this._onBRMatchEnd({ winner: true, kills, reason: "extraction", bonusGems: requestedGems, bonusGold: requestedGold });
+      this._onBRMatchEnd({ winner: true, kills, reason: "extraction" });
     }
     this._sendWS({ type: "br_match_end", winner: this.username, kills, reason: "extraction" });
     if (this.store) {
       this.store.set('notification', {
-        text: `🚁 إخلاء ناجح! +${requestedGems} 💎 +${requestedGold} 🪙 مع ${kills} قتل!`,
+        text: `🚁 إخلاء ناجح مع ${kills} قتل!`,
         t: Date.now()
       });
     }
+  };
+
+  /** 👥 عدّاد الأحياء من الخادم (لاعبون + خصوم آليون) */
+  WorldMap.prototype._setBrCount = function (msg) {
+    if (!Number.isFinite(msg?.alive) || !Number.isFinite(msg?.total)) return;
+    this._brCount = { alive: msg.alive, total: msg.total };
+    const a = document.getElementById("br-alive-count"), t = document.getElementById("br-total-count");
+    if (a) a.textContent = msg.alive;
+    if (t) t.textContent = msg.total;
   };
 
   /** يرسل طلب مكافأة BR للخادم — الموارد الفعلية تُضاف فقط بعد رد
@@ -206,7 +219,10 @@ export function injectBRMethods(WorldMap) {
     if (!this.economy) return;
     if (msg.grantedGems) this.economy.addRaw("gems", msg.grantedGems);
     if (msg.grantedGold) this.economy.addRaw("gold", msg.grantedGold);
-    if (msg.capped && this.store) {
+    // المبلغ المعروض هو ما منحه الخادم فعلًا
+    const stats = document.getElementById("br-victory-stats");
+    if (stats) stats.textContent = `${stats.textContent} · +${msg.grantedGems || 0} 💎 +${msg.grantedGold || 0} 🪙`;
+    if (msg.dailyCapped && this.store) {
       this.store.set('notification', { text: `⚠️ بلغت الحد الأقصى اليومي لمكافآت المعركة الملكية`, t: Date.now() });
     }
   };
@@ -456,6 +472,7 @@ export function injectBRMethods(WorldMap) {
     if (this.mode !== "battle_royale") return;
     const me = this.username;
     const note = (text) => { if (this.store) this.store.set("notification", { text, t: Date.now() }); };
+    this._setBrCount(msg);
     if (msg.type === "br_player_eliminated") {
       if (msg.playerId === me) {
         if (!this.matchEnded) {
@@ -467,7 +484,12 @@ export function injectBRMethods(WorldMap) {
       }
       const p = this.otherPlayers.get(msg.playerId);
       if (p) p.br_alive = false;
-      if (msg.by === me) this.brKills = Number.isFinite(msg.kills) ? msg.kills : this.brKills + 1;
+      if (msg.by === me) {
+        this.brKills = Number.isFinite(msg.kills) ? msg.kills : this.brKills + 1;
+        // ❤️ من يُسقط خصمًا يستعيد بعض دمه: لا علاج آخر في هذا النمط، والخصوم كثيرون
+        const l = this.leader;
+        if (l && l.hp > 0) l.hp = Math.min(l.maxHp || 120, l.hp + (l.maxHp || 120) * KILL_HEAL);
+      }
       const by = msg.by === "zone" ? "العاصفة" : msg.by === "bandit" ? "قطاع الطرق" : msg.by === "left" ? "الانسحاب" : msg.by;
       const text = `💀 ${msg.playerId} خرج بواسطة ${by}`;
       this.killFeed.push({ text, time: 3 });

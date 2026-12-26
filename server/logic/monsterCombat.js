@@ -105,6 +105,8 @@ function applyDamage(m, username, dmg, now = Date.now()) {
   if (!m || !m.alive || !(dmg > 0)) return false;
   const real = Math.min(dmg, Math.max(0, m.hp));
   m.hp = Math.max(0, m.hp - real);
+  // التعافي يترك كسورًا: من بقي له أقل من نقطة ضربُه المقبول يُقرَّب للصفر فلا يموت أبدًا
+  if (m.hp < 1) m.hp = 0;
   if (!m._dmgBy) m._dmgBy = new Map();
   m._dmgBy.set(username, (m._dmgBy.get(username) || 0) + real);
   m._lastHitBy = username;

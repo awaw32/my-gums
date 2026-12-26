@@ -239,7 +239,23 @@ export function injectEntitiesMethods(WorldMap) {
   /**
    * رسم وحش واحد
    */
+  /** 🤖 خصم آلي في المعركة الملكية: يُرسم بطلًا كبقية اللاعبين، بشارة خطره بدل رقم الجيش */
+  WorldMap.prototype._drawRivalEntity = function (ctx, m) {
+    m.username = m.name;
+    m.heroId = m.hero;
+    m.equippedWeapon = m.weapon;
+    m.weaponStarLevel = 1;
+    m._noLabel = !this._claimLabelSpot(m.x, m.y); // متلاصقان: يُكتب اسم أحدهما فقط
+    this._drawOtherPlayerEntity(ctx, m);
+    if (m._noLabel) return;
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    drawThreatBadge(ctx, this._monsterThreatFor?.(m), -m.radius - 28);
+    ctx.restore();
+  };
+
   WorldMap.prototype._drawMonsterEntity = function (ctx, m) {
+    if (m._rival) { this._drawRivalEntity(ctx, m); return; }
     const useSprites = this._isometricEnabled && spriteFactory.isReady;
     const dir = SpriteFactory.vectorToDirection(
       m._chaseTarget ? m._chaseTarget.x - m.x : (m._patrolTarget ? m._patrolTarget.x - m.x : 0),
@@ -604,7 +620,7 @@ export function injectEntitiesMethods(WorldMap) {
     const wIcon = WEAPON_ICONS[weaponId] ? WEAPON_ICONS[weaponId] + " " : "";
     const label = !inRaid ? wIcon + p.username : `${p.downed ? "💀" : ally ? "🤝" : "⚔️"} ${wIcon}${p.username}`;
     if (inRaid) ctx.strokeText(label, 0, -p.radius - 10);
-    ctx.fillText(label, 0, -p.radius - 10);
+    if (!p._noLabel) ctx.fillText(label, 0, -p.radius - 10);
     ctx.restore();
 
     // HP bar
@@ -621,16 +637,18 @@ export function injectEntitiesMethods(WorldMap) {
     ctx.restore();
 
     // Power display
-    const effective = Math.floor((p.army_power || 0) * Math.max(0, Math.min(1, hp / maxHp)));
-    ctx.save();
-    ctx.translate(p.x, p.y - p.radius - 32);
-    ctx.fillStyle = "rgba(0,0,0,0.3)";
-    ctx.fillRect(-28, 0, 56, 10);
-    ctx.fillStyle = "#ffcc00";
-    ctx.font = "bold 8px monospace";
-    ctx.textAlign = "center";
-    ctx.fillText(effective.toLocaleString(), 0, 8);
-    ctx.restore();
+    if (!p._rival) {
+      const effective = Math.floor((p.army_power || 0) * Math.max(0, Math.min(1, hp / maxHp)));
+      ctx.save();
+      ctx.translate(p.x, p.y - p.radius - 32);
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      ctx.fillRect(-28, 0, 56, 10);
+      ctx.fillStyle = "#ffcc00";
+      ctx.font = "bold 8px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(effective.toLocaleString(), 0, 8);
+      ctx.restore();
+    }
 
     // ✨ أثر السلاح الخاص (بريق/رياح/لهب…) — يُترك في وضع الأداء الموفّر
     if (weaponId && !currentPerf()?.low) {

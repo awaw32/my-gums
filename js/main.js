@@ -2036,11 +2036,9 @@ async function init() {
       celebrate(isExtraction ? 'extraction' : 'br_win', `${result.kills || 0} قتل ⚔️`);
       const icon = isExtraction ? "🚁" : "👑";
       const titleText = isExtraction ? "إخلاء ناجح!" : "أنت الفائز!";
-      const bonusDisplay = result.bonusGems ? ` +${result.bonusGems} 💎` : '';
-      const bonusDisplay2 = result.bonusGold ? ` +${result.bonusGold} 🪙` : '';
       if (brVictoryStats) {
         brVictoryStats.textContent = isExtraction
-          ? `🚁 هربت مع ${result.kills || 0} قتل!${bonusDisplay}${bonusDisplay2}`
+          ? `🚁 هربت مع ${result.kills || 0} قتل!`
           : `🏆 قضيت على ${result.kills || 0} أعداء`;
       }
       const titleEl = brVictoryScreen?.querySelector('h2');
@@ -2053,8 +2051,8 @@ async function init() {
       // انظر server/logic/battleRoyaleRewards.js
       if (result.reason !== "extraction" && world._requestBRReward) {
         world._requestBRReward(
-          (result.bonusGems || 0) + 100 + (result.kills || 0) * 10,
-          (result.bonusGold || 0) + 50 + (result.kills || 0) * 5,
+          100 + (result.kills || 0) * 10,
+          50 + (result.kills || 0) * 5,
           result.kills || 0,
         );
       }
@@ -2130,7 +2128,7 @@ async function init() {
     ui._lastPlayerList = list;
     ui.updatePlayerPanel(list);
     if (world.mode !== 'battle_royale') return;
-    if (brAliveCount && brTotalCount) {
+    if (brAliveCount && brTotalCount && !world._brCount) { // الخادم يعدّ معنا الخصوم الآليين
       const { alive, total } = brHeadcount(list, world.username, (world.leader?.hp || 0) > 0);
       brAliveCount.textContent = alive;
       brTotalCount.textContent = total;

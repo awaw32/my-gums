@@ -71,7 +71,7 @@ function makeEnv() {
     claimReward: () => ({ ok: false }), applyWeaponUpgrade: () => ({ ok: false }),
     computeWeaponDamageWithUpgrades: () => ({ weaponDamage: 0, critChance: 0, critMultiplier: 1 }),
     applyBuildingUpgrade: () => ({ ok: false }), BUILDING_DEFS: [], warManager: { handleMessage: () => null },
-    broadcastBus: null, battleRoyaleRewards,
+    broadcastBus: null, battleRoyaleRewards, brFill: 0,
   });
   function connect(username, power = 5000) {
     const received = [];

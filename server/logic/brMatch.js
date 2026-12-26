@@ -8,7 +8,8 @@
  *  الفوز، والقتلى عدّاد محلي. الآن الخادم يحفظ لكل مباراة:
  *    - الأعضاء والأحياء، والقتلى لكل لاعب (من مبارزات يحسمها الخادم)
  *    - الخروج بالإخلاء، والسقوط بالمنطقة أو قطاع الطرق (يُبلغ عنه الساقط نفسه)
- *    - الفائز: آخر حيّ حين تبدأ المباراة بلاعبين أو أكثر
+ *    - الفائز: آخر حيّ حين تبدأ المباراة بمتنافسين أو أكثر
+ *    - الخصوم الآليين (server/logic/brRivals.js) الذين يكملون العدد: أحياؤهم وقتلاهم
  *  المكافأة تُصرف فقط للفائز أو لمن أخلى، وبقتلى الخادم لا بقتلى العميل.
  * =============================================================================
  */
@@ -30,7 +31,7 @@ function createBrMatches({ now = () => Date.now() } = {}) {
   const matches = new Map();
   const byUser = new Map();
 
-  function start(id, usernames, durationSec) {
+  function start(id, usernames, durationSec, rivals = []) {
     const t = now();
     const members = new Set(usernames.filter(Boolean));
     // من كان في مباراة سابقة لم تنته يغادرها (لا يُحسب حيًا في مباراتين)
@@ -40,6 +41,7 @@ function createBrMatches({ now = () => Date.now() } = {}) {
     }
     const m = {
       id, startedAt: t, durationMs: clampDuration(durationSec), members, alive: new Set(members),
+      rivals: new Set(rivals), rivalTotal: rivals.length, rivalKills: new Map(),
       kills: new Map(), extracted: new Set(), ended: false, winner: null, lastDuel: new Map(),
     };
     matches.set(id, m);
@@ -59,10 +61,10 @@ function createBrMatches({ now = () => Date.now() } = {}) {
     m.endedAt = now();
   }
 
-  /** نهاية بالبقاء: مباراة بدأت بلاعبين أو أكثر وبقي فيها حيّ واحد أو لا أحد */
+  /** نهاية بالبقاء: مباراة بدأت بمتنافسين أو أكثر وبقي فيها حيّ واحد، أو لم يبق لاعب حقيقي */
   function checkEnd(m) {
-    if (m.ended || m.members.size < 2) return false;
-    if (m.alive.size > 1) return false;
+    if (m.ended || m.members.size + m.rivalTotal < 2) return false;
+    if (m.alive.size && m.alive.size + m.rivals.size > 1) return false;
     const [last] = m.alive;
     finish(m, last && !m.extracted.has(last) ? last : null);
     return true;
@@ -76,6 +78,35 @@ function createBrMatches({ now = () => Date.now() } = {}) {
     const killer = by && by !== username && m.alive.has(by) ? by : null;
     if (killer) m.kills.set(killer, (m.kills.get(killer) || 0) + 1);
     return { ok: true, match: m, killer, ended: checkEnd(m) };
+  }
+
+  /** سقوط خصم آلي. by = لاعب أو آلي آخر أو "zone" */
+  function eliminateRival(id, name, by) {
+    const m = matches.get(id);
+    if (!m || m.ended || !m.rivals.delete(name)) return { ok: false };
+    const killer = m.alive.has(by) ? by : null;
+    if (killer) {
+      m.kills.set(killer, (m.kills.get(killer) || 0) + 1);
+      m.rivalKills.set(killer, (m.rivalKills.get(killer) || 0) + 1);
+    }
+    return { ok: true, match: m, killer, ended: checkEnd(m) };
+  }
+
+  /** الأحياء والمجموع (لاعبون + آليون) لعدّاد الشاشة */
+  function headcount(m) {
+    return { alive: m.alive.size + m.rivals.size, total: m.members.size + m.rivalTotal };
+  }
+
+  /**
+   * ما يُكافأ عليه: قتيل اللاعب الحقيقي كامل، وكل 4 آليين بقتيل واحد، وأساس الجواهر
+   * نصفه حين لا يكون في المباراة لاعب حقيقي آخر، كي لا تصير المباراة الفردية منجم جواهر.
+   */
+  function rewardOf(username) {
+    const m = matchOf(username);
+    if (!m) return { kills: 0, base: 100 };
+    const all = m.kills.get(username) || 0;
+    const bots = m.rivalKills.get(username) || 0;
+    return { kills: all - bots + Math.floor(bots / 4), base: m.rivalTotal && m.members.size < 2 ? 50 : 100 };
   }
 
   function extract(username) {
@@ -140,7 +171,7 @@ function createBrMatches({ now = () => Date.now() } = {}) {
     };
   }
 
-  return { matches, start, matchOf, eliminate, extract, duelBlock, killsOf, outcomeOf, tick, resultMsg };
+  return { matches, start, matchOf, eliminate, eliminateRival, headcount, rewardOf, extract, duelBlock, killsOf, outcomeOf, tick, resultMsg };
 }
 
 module.exports = { createBrMatches, clampDuration, BR_DUEL_RANGE, BR_DUEL_COOLDOWN_MS, BR_MAX_DURATION_MS };

@@ -47,7 +47,7 @@ const SECONDS_PER_KILL = 5;
 /** يحسب أقصى مكافأة معقولة لمطالبة BR من بيانات يملكها الخادم.
  *  المعادلتان في العميل: الإخلاء 50+25ق جواهر و100+30ق ذهب، والفوز 100+10ق و50+5ق؛
  *  السقف هنا يغطي الأعلى منهما، فلا يخسر اللاعب الشريف شيئًا. */
-function plausibleBrClaim({ matchStartedAt, now = Date.now(), kills, requestedGems, requestedGold }) {
+function plausibleBrClaim({ matchStartedAt, now = Date.now(), kills, requestedGems, requestedGold, base = 100 }) {
   if (!Number.isFinite(matchStartedAt) || matchStartedAt <= 0) {
     return { ok: false, reason: "no_active_match" };
   }
@@ -61,7 +61,7 @@ function plausibleBrClaim({ matchStartedAt, now = Date.now(), kills, requestedGe
     : MAX_KILLS_PER_CLAIM;
   const allowedKills = Math.min(MAX_KILLS_PER_CLAIM, killsByTime, claimedKills);
 
-  const gemsCap = 100 + allowedKills * 25;
+  const gemsCap = base + allowedKills * 25;
   const goldCap = 100 + allowedKills * 30;
   return {
     ok: true,
