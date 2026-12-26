@@ -10,7 +10,7 @@ const { sanitizePlayerData } = require("../validation/player");
  * فتح المسار المميز وامتلاك أشكال لم تُفتح.
  */
 const WELCOME_GEMS = 20;
-const SERVER_OWNED_SAVE_KEYS = new Set(["dailyLogin", "mapEvents", "seasonPass", "cosmetics", "pid", "friends", "friendIn", "friendOut", "blockedPlayers", "dms", "goldExchange", "allianceRaidLastAt", "gemAllowance", "mail", "mailBcastAt", "arena", "allianceHelp", "newbie", "gateRun", "weeklyEvent", "firstSteps", "modeKillsDaily", "matDropsDaily", "storyClaims", "econAt", "xpAt", "killsAt", "kills", "weeklyKills", "weekKey", "brWins", "brKills", "villageSrv", "achStats", "powerAllow", "matAt", "claimedAchievements", "achievementRewardTotals", "createdAt", "invitedBy", "inviteRewarded", "invites"]);
+const SERVER_OWNED_SAVE_KEYS = new Set(["dailyLogin", "mapEvents", "seasonPass", "cosmetics", "pid", "friends", "friendIn", "friendOut", "blockedPlayers", "dms", "goldExchange", "allianceRaidLastAt", "gemAllowance", "mail", "mailBcastAt", "arena", "allianceHelp", "newbie", "gateRun", "weeklyEvent", "firstSteps", "modeKillsDaily", "matDropsDaily", "storyClaims", "econAt", "xpAt", "killsAt", "kills", "weeklyKills", "weekKey", "brWins", "brKills", "villageSrv", "achStats", "powerAllow", "matAt", "claimedAchievements", "achievementRewardTotals", "createdAt", "invitedBy", "inviteRewarded", "invites", "ftue"]);
 const { recordEconomyEvent, getIdempotentResult, saveIdempotentResult } = require("../logic/economyAudit");
 const { computeServerOfflineRewards } = require("../logic/offlineRewards");
 const { buyInvestment, collectInvestments, upgradeTreeTrack } = require("../logic/investmentServer");
@@ -18,6 +18,7 @@ const { upgradeArmyUnits, upgradeArmyTraining, useHeroAbilityServer } = require(
 const { applyShopExchange, applyCraftRecipe, applyBuyWeapon } = require("../logic/shopCraftServer");
 const metrics = require("../metrics");
 const achievementStats = require("../logic/achievementStats");
+const onboarding = require("../logic/onboarding");
 const { makeRateLimiter } = require("../network/rateLimiter");
 const { getClientIp, BUILD_DIR } = require("../config");
 const crypto = require("crypto");
@@ -60,6 +61,12 @@ function loginLockMs(count, threshold) {
 }
 const clientLogLimiters = new Map();
 const clientLogLimitersLastUsed = new Map(); // IP -> آخر وقت استُخدم فيه limiter الخاص به
+function allowClientReport(ip) {
+  let limiter = clientLogLimiters.get(ip);
+  if (!limiter) { limiter = makeRateLimiter({ maxPerSec: 2 }); clientLogLimiters.set(ip, limiter); }
+  clientLogLimitersLastUsed.set(ip, Date.now());
+  return limiter();
+}
 
 // 🧹 تنظيف دوري لمنع تسرّب الذاكرة — بلا هذا، كل IP جديد يحاول تسجيل الدخول
 // أو إرسال سجل خطأ يضيف إدخالاً دائماً لا يُحذف أبداً طوال عمر العملية.
@@ -308,6 +315,7 @@ function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty
             // 💎 جواهر الترحيب يمنحها الخادم (كانت تُضاف على العميل في js/main.js)
             pData.gems = WELCOME_GEMS;
             pData.createdAt = Date.now();
+            onboarding.begin(pData, pData.createdAt); // 🚪 خطوات البداية في /admin/stats
             analytics?.track?.(isGuest ? "guest_registered" : "player_registered");
             // 🛡️ حفظ فوري في SQLite حتى لا تُفقد كلمة المرور عند إعادة التشغيل.
             await require("../db/databaseHelper").savePlayer(sanitized, pData);
@@ -883,6 +891,7 @@ function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty
               merged.researchTree = { ...tree, research: { ...srv.research }, active: srv.researchActive };
             }
             invites?.checkMilestone(username, merged);
+            onboarding.sync(merged, serverNow);
             memStore.set(username, merged);
             markDirty(username);
             res.writeHead(200, { "Content-Type": "application/json" });
@@ -1173,12 +1182,16 @@ function createApiRoutes({ databaseHelper, memStore, getDefaultPlayer, markDirty
     // ═══════════════════════════════════════════════════════════════
     //  🛡️ استقبال أخطاء العميل (بديل Sentry عند غياب SENTRY_DSN)
     // ═══════════════════════════════════════════════════════════════
+    // 🚪 جهاز جديد فتح شاشة الدخول (js/onboarding-report.js): عدّاد مجهول بلا جسم للطلب
+    if (req.url === "/api/onboard/open" && req.method === "POST") {
+      if (allowClientReport(getClientIp(req))) analytics?.track?.("login_seen");
+      res.writeHead(204);
+      res.end();
+      return true;
+    }
+
     if (req.url === "/api/logs" && req.method === "POST") {
-      const ip = getClientIp(req);
-      let limiter = clientLogLimiters.get(ip);
-      if (!limiter) { limiter = makeRateLimiter({ maxPerSec: 2 }); clientLogLimiters.set(ip, limiter); }
-      clientLogLimitersLastUsed.set(ip, Date.now());
-      if (!limiter()) {
+      if (!allowClientReport(getClientIp(req))) {
         res.writeHead(429, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: "too many requests" }));
         return true;

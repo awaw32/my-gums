@@ -109,5 +109,6 @@
 |---|---|
 | خادم HTTP + WS | `server.js` · `server/network/staticServer.js` |
 | لوحة صاحب اللعبة | `server/routes/adminStats.js` · `server/logic/opsMonitor.js` |
+| أين يتوقف اللاعبون الجدد (خطوات البداية) | `server/logic/onboarding.js` · `js/onboarding-report.js` · العرض في `server/routes/adminStats.js` (`renderOb`) |
 | الترجمة الإنجليزية | `js/i18n.js` · `js/i18n-en.js` (`node scripts/i18n-runs.mjs` يسرد غير المترجم) |
 | قياس المزامنة | `node scripts/net-sim.mjs --profile=4g` |

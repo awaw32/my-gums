@@ -58,6 +58,7 @@ import { rollHuntLoot, applyLootToEconomy } from "./loot.js";
 import { VoiceChat } from "./voice-chat.js";
 import { mountVoiceUI, voiceLobbyKey } from "./ui/voice-ui.js";
 import { VillageSync } from "./village-sync.js";
+import { reportLoginSeen } from "./onboarding-report.js";
 
 const API_BASE = ""; // سيرفر اللعبة يخدم الـ API والواجهة من نفس المنفذ
 
@@ -156,6 +157,7 @@ async function getOrPromptUsername() {
     </div>
   `;
   document.body.appendChild(overlay);
+  if (!savedUser) reportLoginSeen();
 
   const nameInput = overlay.querySelector("#name-input");
   const passInput = overlay.querySelector("#password-input");

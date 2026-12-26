@@ -97,6 +97,7 @@ const { createVoiceRooms, voiceIceServers } = require("../logic/voiceSignal");
 const { createDirectChat } = require("../logic/directChat");
 const { startResearch, finishResearchNow, settleResearch, researchState } = require("../db/research");
 const { rollKillDrops, addServerKills, claimFirstStep } = require("../logic/serverGems");
+const onboarding = require("../logic/onboarding");
 const { claimChapter, claimChoice } = require("../logic/storyRewards");
 const villageServer = require("../logic/villageServer");
 const achievementStats = require("../logic/achievementStats");
@@ -230,6 +231,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       if (a && a.ws.readyState === 1) a.ws.send(text);
     });
   }
+
+  // 🚪 خطوات اللاعب الجديد (server/logic/onboarding.js)
+  const markOnboarding = (name, step) => { if (onboarding.mark(memStore.get(name), step)) markDirty(name); };
 
   function hitMonster(c, mon, wanted, now = Date.now()) {
     if (!mon || !mon.alive || mon._local) return { applied: 0, reason: "gone" };
@@ -921,6 +925,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         worldClients.forEach((c) => {
           if (c.ws !== ws && c.ws.readyState === 1) c.ws.send(joinMsg);
         });
+        markOnboarding(username, "entered");
         logger.info({ username, color }, "[WorldWS] joined");
       } else if (msg.type === "update" && username) {
         const c = worldClients.get(username);
@@ -1903,6 +1908,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       } else if (msg.type === "br_match_start" && username) {
         const brClient = worldClients.get(username);
         if (!brClient || !brClient.br_alive) return;
+        markOnboarding(username, "mode");
         if (Number.isFinite(msg.x_position) && Number.isFinite(msg.y_position)) {
           const { clampPosition } = require("../validation/movement");
           const clamped = clampPosition(msg.x_position, msg.y_position);
@@ -2066,8 +2072,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         // 🧭 مكافآت «خطواتك الأولى» من الخادم مرة لكل حساب وبالترتيب
         const pData = memStore.get(username);
         const r = claimFirstStep(pData, typeof msg.id === "string" ? msg.id.slice(0, 12) : "");
-        if (r.ok) { memStore.set(username, pData); markDirty(username); recordEconomyEvent({ username, action: "first_step", deltas: r.granted, requestId: null }); }
+        if (r.ok) { onboarding.sync(pData); memStore.set(username, pData); markDirty(username); recordEconomyEvent({ username, action: "first_step", deltas: r.granted, requestId: null }); }
         if (ws.readyState === 1) ws.send(JSON.stringify({ type: "first_step_claim_response", ...r }));
+      } else if (msg.type === "onboard_step" && username) {
+        // 🚪 خطوة بداية لا يراها الخادم (js/onboarding-report.js) — للإحصاء فقط بلا مكافأة
+        if (onboarding.markFromClient(memStore.get(username), String(msg.step || ""))) markDirty(username);
       } else if (msg.type === "village_action" && username) {
         // 🏗️ بناء/ترقية مباني القرية والانتقال: الخادم يخصم التكلفة ويرفع المستوى
         const pData = memStore.get(username);
@@ -2083,6 +2092,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (action === "build") achievementStats.bump(pData, "builds");
           else if (action === "upgrade") achievementStats.bump(pData, "upgrades");
           villageServer.enforceSave(pData);
+          onboarding.sync(pData);
           memStore.set(username, pData); markDirty(username);
           const deltas = {};
           for (const [k, v] of Object.entries(r.paid || {})) deltas[k] = -v;
@@ -2105,7 +2115,10 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         // ⏱️ جولة جديدة (أول دخول أو «العب مجددًا» داخل النمط نفسه)
         const c = worldClients.get(username);
         const m = String(msg.mode || "");
-        if (c && pveModeRewards.isTimedMode(m)) c._modeRun = { mode: m, startedAt: now };
+        if (c && pveModeRewards.isTimedMode(m)) {
+          c._modeRun = { mode: m, startedAt: now };
+          markOnboarding(username, "mode");
+        }
       } else if (msg.type === "pve_claim_reward" && username && pveModeRewards) {
         // 🛡️ حد أقصى يومي سيرفري + فحص معقولية + idempotency على مكافآت Horde/Cave/Extraction
         const requestId = typeof msg.requestId === "string" ? msg.requestId : null;
