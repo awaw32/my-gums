@@ -236,7 +236,6 @@ export function injectUpdateMethods(WorldMap) {
     drawSceneryGround(this, ctx); // 🏝️ بركة الواحة، ختم الحلبة، مخلوقات الأرض
     drawFootprints(this, ctx); // 👣
     this.drawSandParticles(ctx);
-    this.drawMapObstacles(ctx);
     // 🛡️ الواحة الآمنة تحت الكيانات وفوق الأرضية — كانت الدالة مكتوبة وغير مستدعاة
     this.drawSafeZone(ctx);
     this.drawPathLine(ctx, cam);

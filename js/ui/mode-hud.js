@@ -4,9 +4,8 @@
  * =============================================================================
  *  🎮 واجهة أنماط الحرب داخل الخريطة (DOM بدل مربعات سوداء على الـ canvas)
  * =============================================================================
- *  بطاقة علوية موحدة لكل الأنماط، بلون وهوية كل نمط:
- *    - الرقم الكبير (الوقت أو الموجة أو العمق) والهدف الحالي وشريط تقدم
- *    - شارات صغيرة (قتلى، ذهب محمول، جواهر…)
+ *  شريط علوي من سطر واحد لكل الأنماط (لا يحجب الخريطة): الوقت أو الموجة أو العمق،
+ *  والهدف الحالي، وخط تقدم رفيع. وزر 🎒 أسفل الشاشة يفتح الحقيبة وتفاصيل الجولة.
  *  ولافتة وسط الشاشة للأحداث المهمة (موجة جديدة، زعيم، اندفاع أخير، طابق أعمق).
  *  الأنماط تستدعي update() من drawUI كل إطار؛ النص يُكتب فقط عند تغيّره.
  * =============================================================================
@@ -22,6 +21,8 @@ const THEMES = {
 
 let root = null;
 let last = {};
+/** أوامر الحقيبة من النمط الحالي: { onDrop, onSwap } */
+let loot = {};
 let bannerTimer = null;
 
 function hasDom() {
@@ -46,12 +47,17 @@ export function mountModeHud(modeName) {
     <div class="mh-card">
       <div class="mh-head">
         <span class="mh-icon">${t.icon}</span>
-        <span class="mh-name">${t.name}</span>
         <span class="mh-big-wrap"><span class="mh-big-label"></span><span class="mh-big"></span></span>
-        <button type="button" class="mh-toggle" aria-label="افتح الحقيبة" title="الحقيبة"><span class="mh-bag-ic">🎒</span><b class="mh-bag-n"></b><span class="mh-bag-caret">▾</span></button>
+        <span class="mh-objective"></span>
       </div>
       <div class="mh-bar"><div class="mh-bar-fill"></div></div>
-      <div class="mh-objective"></div>
+    </div>
+    <div class="mh-hot"></div>
+    <div class="mh-swap hidden"></div>
+    <button type="button" class="mh-toggle" aria-label="افتح الحقيبة" title="الحقيبة"><span class="mh-bag-ic">🎒</span><b class="mh-bag-n"></b></button>
+    <div class="mh-sheet">
+      <div class="mh-loot-title">🎒 الحقيبة <small>المس أثرًا لترميه</small><button type="button" class="mh-sheet-x" aria-label="أغلق الحقيبة">✕</button></div>
+      <div class="mh-loot"><div class="mh-loot-slots"></div><div class="mh-loot-sum"></div></div>
       <div class="mh-chips"></div>
     </div>
     <div class="mh-banner hidden"><div class="mh-banner-title"></div><div class="mh-banner-sub"></div></div>
@@ -59,44 +65,45 @@ export function mountModeHud(modeName) {
   `;
   document.body.appendChild(root);
   last = {};
-  // 🎒 البطاقة تُطوى وتُفتح أثناء اللعب (تبقى مطوية بين الجولات إن أراد اللاعب)
-  applyCollapsed(readCollapsed());
-  root.querySelector(".mh-toggle")?.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const next = !root.classList.contains("mh-collapsed");
-    applyCollapsed(next);
-    try { localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0"); } catch { /* التخزين اختياري */ }
+  loot = {};
+  // 🎒 الحقيبة زر: مغلقة في بداية كل جولة، تُفتح بلمسة وتُغلق بـ✕ أو بلمس الخريطة
+  setBagOpen(false);
+  root.addEventListener("click", (e) => {
+    if (e.target.closest(".mh-toggle")) setBagOpen(isModeHudCollapsed());
+    else if (e.target.closest(".mh-sheet-x")) setBagOpen(false);
+    else if (e.target.closest(".mh-swap-yes")) loot.onSwap?.();
+    else {
+      const slot = e.target.closest(".mh-slot[data-idx]");
+      if (slot) loot.onDrop?.(Number(slot.dataset.idx));
+    }
   });
+  document.addEventListener("pointerdown", closeOnOutside, true);
 }
 
-const COLLAPSE_KEY = "mh_collapsed";
-
-/** مطوية افتراضيًا (سطر الوقت والهدف فقط) حتى لا تغطي ربع الشاشة؛ تبقى مفتوحة إن فتحها اللاعب */
-function readCollapsed() {
-  try { return localStorage.getItem(COLLAPSE_KEY) !== "0"; } catch { return true; }
+function closeOnOutside(e) {
+  if (!root || isModeHudCollapsed()) return;
+  if (!e.target.closest?.(".mh-sheet, .mh-toggle, .mh-swap")) setBagOpen(false);
 }
 
-function applyCollapsed(on) {
+function setBagOpen(open) {
   if (!root) return;
-  root.classList.toggle("mh-collapsed", !!on);
+  root.classList.toggle("mh-collapsed", !open);
   const t = root.querySelector(".mh-toggle");
-  if (t) {
-    t.setAttribute("aria-expanded", String(!on));
-    t.setAttribute("aria-label", on ? "افتح الحقيبة" : "أغلق الحقيبة");
-    const caret = t.querySelector(".mh-bag-caret");
-    if (caret) caret.textContent = on ? "▾" : "▴";
-  }
+  t?.setAttribute("aria-expanded", String(!!open));
+  t?.setAttribute("aria-label", open ? "أغلق الحقيبة" : "افتح الحقيبة");
 }
 
-/** للاختبار: هل البطاقة مطوية الآن */
+/** هل الحقيبة مغلقة الآن */
 export function isModeHudCollapsed() {
   return !!root?.classList.contains("mh-collapsed");
 }
 
 export function unmountModeHud() {
   clearTimeout(bannerTimer);
+  if (hasDom()) document.removeEventListener("pointerdown", closeOnOutside, true);
   if (root) root.remove();
   root = null;
+  loot = {};
   last = {};
   if (hasDom()) document.getElementById("mode-hud")?.remove();
 }
@@ -117,10 +124,12 @@ export function updateModeHud(s) {
   set(root.querySelector(".mh-objective"), "objective", s.objective || "");
   const pct = `${Math.round(Math.max(0, Math.min(1, s.progress || 0)) * 100)}%`;
   set(root.querySelector(".mh-bar-fill"), "progress", pct, "width");
-  const chipsHtml = (s.chips || [])
-    .map((c) => `<span class="mh-chip${c.hot ? " hot" : ""}">${c.icon} ${c.text}</span>`)
-    .join("");
-  set(root.querySelector(".mh-chips"), "chips", chipsHtml, "innerHTML");
+  const html = (list) => list.map((c) => `<span class="mh-chip${c.hot ? " hot" : ""}">${c.icon} ${c.text}</span>`).join("");
+  const chips = s.chips || [];
+  // مع الحقيبة: التفاصيل داخلها، والمهم الآن فقط (hot) يظهر فوق الخريطة. بلا حقيبة: كلها شارات صغيرة
+  const hasBag = root.classList.contains("mh-has-bag");
+  set(root.querySelector(".mh-chips"), "chips", html(chips), "innerHTML");
+  set(root.querySelector(".mh-hot"), "hot", html(hasBag ? chips.filter((c) => c.hot) : chips), "innerHTML");
   const alertCls = `mh-edge alert-${s.alert || "none"}`;
   set(root.querySelector(".mh-edge"), "alert", alertCls, "className");
 }
@@ -196,23 +205,13 @@ export function drawPointer(ctx, cam, from, to, { icon = "📍", color = "#4cd96
 }
 
 /**
- * 🎒 شريط الغنائم أسفل البطاقة: خانات الآثار المحمولة + فقاعة «استبدل؟».
+ * 🎒 محتوى الحقيبة: خانات الآثار المحمولة، وعددها على الزر، وفقاعة «استبدل؟» فوق الخريطة.
  * onDrop(idx) عند النقر على خانة ممتلئة، onSwap() عند قبول الاستبدال.
  */
 export function renderLootBar(bag, { onDrop, onSwap, label = "تُحسب عند الإخراج" } = {}) {
   if (!root || !bag) return;
-  let bar = root.querySelector(".mh-loot");
-  if (!bar) {
-    bar = document.createElement("div");
-    bar.className = "mh-loot";
-    bar.innerHTML = `<div class="mh-loot-title">🎒 الحقيبة <small>المس أثرًا لترميه</small></div><div class="mh-loot-slots"></div><div class="mh-loot-sum"></div><div class="mh-swap hidden"></div>`;
-    (root.querySelector(".mh-card") || root).appendChild(bar);
-    bar.addEventListener("click", (e) => {
-      const slot = e.target.closest(".mh-slot[data-idx]");
-      if (slot) { onDrop?.(Number(slot.dataset.idx)); return; }
-      if (e.target.closest(".mh-swap-yes")) onSwap?.();
-    });
-  }
+  loot = { onDrop, onSwap };
+  const bar = root.querySelector(".mh-loot");
   const sig = JSON.stringify([bag.capacity, bag.items.map(i => i.type + i.value), bag.swapOffer?.until || 0]);
   if (bar._sig === sig) return;
   const prevCount = bar._count ?? bag.items.length;
@@ -242,7 +241,7 @@ export function renderLootBar(bag, { onDrop, onSwap, label = "تُحسب عند 
   bar.querySelector(".mh-loot-sum").textContent = bag.items.length
     ? `🎒 ${bag.value} 🪙 · ${label}`
     : "🎒 الوحوش تُسقط آثارًا · المسها لالتقاطها";
-  const swap = bar.querySelector(".mh-swap");
+  const swap = root.querySelector(".mh-swap");
   const o = bag.swapOffer;
   if (o && bag.items[o.worstIdx]) {
     const give = bag.items[o.worstIdx];

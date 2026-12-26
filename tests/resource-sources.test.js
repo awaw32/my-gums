@@ -56,19 +56,18 @@ describe("💪 من أين أرفع قوتي + طيّ بطاقة النمط", ()
     expect(document.getElementById("res-source-overlay")).toBeNull();
   });
 
-  it("بطاقة النمط تُطوى وتُفتح ويُحفظ اختيار اللاعب", async () => {
+  it("حقيبة النمط زر: مغلقة في بداية كل جولة، تُفتح بلمسة وتُغلق بلمس الخريطة", async () => {
     if (typeof document === "undefined") return;
     const { mountModeHud, unmountModeHud, isModeHudCollapsed } = await import("../js/ui/mode-hud.js");
-    localStorage.removeItem("mh_collapsed");
-    // مطوية افتراضيًا حتى لا تغطي أعلى الشاشة
     mountModeHud("extraction");
     expect(isModeHudCollapsed()).toBe(true);
     document.querySelector(".mh-toggle").click();
     expect(isModeHudCollapsed()).toBe(false);
-    unmountModeHud();
-    mountModeHud("horde");
-    expect(isModeHudCollapsed()).toBe(false);
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(isModeHudCollapsed()).toBe(true);
     document.querySelector(".mh-toggle").click();
+    unmountModeHud();
+    mountModeHud("cave");
     expect(isModeHudCollapsed()).toBe(true);
     unmountModeHud();
   });

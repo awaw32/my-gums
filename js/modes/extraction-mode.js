@@ -6,11 +6,22 @@ import {
   raidCardActions, tickRaid, onRaidResult, onRaidGift, onRaidGiveOk, raidSurroundings, RAID_WARN_RANGE,
 } from "./raid-client.js";
 
-/** 📍 نقاط تسليم ثابتة يعرفها الجميع: اللاعبون يلتقون عندها (الغارة المشتركة) */
+/**
+ * 📍 نقاط تسليم ثابتة يعرفها الجميع: اللاعبون يلتقون عندها (الغارة المشتركة).
+ * كل نقطة بعيدة عن الصخور والعناصر والشجيرات (كانت خمس منها داخل صخرة أو تحتها، وواحدة
+ * لا يصلها القائد أصلًا). tests/map-overlap.test.js يمنع تكرار ذلك.
+ */
 export const EXTRACTION_POINTS = [
-  { x: 420, y: 420 }, { x: 1980, y: 420 }, { x: 420, y: 1980 },
-  { x: 1980, y: 1980 }, { x: 1200, y: 360 }, { x: 1200, y: 2040 },
+  { x: 390, y: 940 },
+  { x: 2040, y: 440 },
+  { x: 230, y: 1560 },
+  { x: 2150, y: 1850 },
+  { x: 1410, y: 360 },
+  { x: 1200, y: 2040 },
 ];
+
+/** نصف قطر التسليم = حافة المنصة المرسومة: من يلمس المنصة يُسلّم */
+export const DEPOSIT_RADIUS = 95;
 
 /** ⚡ الاندفاع الأخير: آخر 60 ثانية تُضاعف قيمة التسليم ×1.5 */
 const RUSH_SECONDS = 60;
@@ -26,7 +37,7 @@ export class ExtractionMode {
   // Extraction mode constants:
   // Map: 2400x2400, monster spawn margin 150px, deposit zone min distance 400px
   // Monsters: 15-24 count, reward 15-34 cash + 5-14 gold, peaceful
-  // Deposit zone radius 60px, safe zone radius 80px
+  // Deposit zone radius 95px, safe zone radius 80px
   // Time limit: 360s (6 min), max carry: 500 gold
   // Upgrades: bagSize 80/lvl, speed 120/lvl, depositReward 160/lvl
   constructor(world) {
@@ -36,7 +47,7 @@ export class ExtractionMode {
     this._carryingGold = 0;
     this._carryingMax = 500;
     this._depositZone = null;
-    this._depositRadius = 60;
+    this._depositRadius = DEPOSIT_RADIUS;
     this._peacefulRadius = 80;
     this._totalDeposited = 0;
     this._extractionTimer = 0;
@@ -182,8 +193,7 @@ export class ExtractionMode {
     }
     ctx.restore();
 
-    // رسم منطقة التسليم (وعربة القافلة في وسطها)
-    this.drawDepositZone(ctx);
+    // منصة التسليم وعربة القافلة، وفوقها حلقة تبيّن أين تقف
     const z = this._depositZone;
     if (z && !drawDepositArt(ctx, z.x, z.y)) {
       ctx.save();
@@ -191,60 +201,28 @@ export class ExtractionMode {
       w._drawMapSprite?.(ctx, "prop-cart", 96, 30);
       ctx.restore();
     }
+    this.drawDepositZone(ctx);
   }
 
-  // رسم نقطة التسليم على الخريطة
+  /** حلقة خضراء على حافة منصة التسليم بمقاس منطقة التسليم الفعلية؛ تشتد حين تحمل ما يُسلَّم */
   drawDepositZone(ctx) {
     const z = this._depositZone;
     if (!z) return;
-    const time = Date.now() * 0.002;
-    this._depositZonePulse = (this._depositZonePulse || 0) + 0.02;
-
+    const pulse = 0.5 + Math.sin(Date.now() * 0.004) * 0.5;
+    const cargo = this._hasCargo();
     ctx.save();
     ctx.translate(z.x, z.y);
-
-    // دائرة خارجية متوهجة
-    const pulse = 0.6 + Math.sin(time) * 0.3;
-    const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, z.radius);
-    grad.addColorStop(0, `rgba(76, 217, 100, ${pulse * 0.3})`);
-    grad.addColorStop(0.5, `rgba(76, 217, 100, ${pulse * 0.15})`);
-    grad.addColorStop(1, `rgba(76, 217, 100, 0)`);
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(0, 0, z.radius, 0, Math.PI * 2);
-    ctx.fill();
-
-    // دائرة الحدود
-    ctx.strokeStyle = `rgba(76, 217, 100, ${pulse * 0.7})`;
-    ctx.lineWidth = 2;
-    ctx.setLineDash([6, 6]);
+    ctx.lineWidth = cargo ? 4 : 2;
+    ctx.strokeStyle = `rgba(76, 217, 100, ${cargo ? 0.55 + pulse * 0.4 : 0.35})`;
+    ctx.setLineDash([12, 8]);
     ctx.beginPath();
     ctx.arc(0, 0, z.radius, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
-
-    // أيقونة العلم في المنتصف
-    ctx.fillStyle = `rgba(76, 217, 100, ${0.7 + Math.sin(time * 1.5) * 0.3})`;
-    ctx.font = "24px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("📍", 0, 0);
-
-    // علامة المسار (للإشارة للاعب إلى وجود نقطة تسليم)
-    const w = this.world;
-    const dist = Math.hypot(w.leader.x - z.x, w.leader.y - z.y);
-    if (dist > 200) {
-      ctx.strokeStyle = `rgba(76, 217, 100, ${0.2 + Math.sin(time * 2) * 0.1})`;
-      ctx.lineWidth = 1;
-      ctx.setLineDash([4, 8]);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      const angle = Math.atan2(w.leader.y - z.y, w.leader.x - z.x);
-      ctx.lineTo(Math.cos(angle) * z.radius * 0.6, Math.sin(angle) * z.radius * 0.6);
-      ctx.stroke();
-      ctx.setLineDash([]);
+    if (cargo) {
+      ctx.fillStyle = `rgba(76, 217, 100, ${0.08 + pulse * 0.08})`;
+      ctx.fill();
     }
-
     ctx.restore();
   }
 
@@ -499,12 +477,13 @@ export class ExtractionMode {
     const objective = !this._extractionActive
       ? "انتهت الجولة"
       : this._hasCargo()
-        ? `📍 سلّم ${this._carryingGold + (this._relics?.value || 0)} 🪙 · ${dist} م · المضاعف ${b.mult.toFixed(2)}`
+        ? `📍 سلّم ${this._carryingGold + (this._relics?.value || 0)} 🪙 · ${dist} م`
         : "⚔️ اصطد الوحوش واجمع الذهب";
     const chips = [
       { icon: "🎒", text: `${this._carryingGold}/${max}`, hot: b.heavy },
       { icon: "✅", text: `مُسلَّم ${this._totalDeposited}` },
     ];
+    if (b.mult > 1) chips.push({ icon: "✖️", text: `المضاعف ${b.mult.toFixed(2)}` });
     if (b.streak > 0) chips.push({ icon: "🔗", text: `×${b.streak + 1}` });
     if (b.rush) chips.push({ icon: "⚡", text: "اندفاع", hot: true });
     chips.push({ icon: "⭐", text: `مستوى الاستخراج ${this._extractionLevel}` });

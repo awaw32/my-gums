@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { ExtractionMode } from "../js/modes/extraction-mode.js";
+import { ExtractionMode, DEPOSIT_RADIUS } from "../js/modes/extraction-mode.js";
 
 function createMockWorld() {
   const world = {
@@ -87,7 +87,7 @@ describe("ExtractionMode", () => {
     expect(mode._depositZone).toBeTruthy();
     expect(mode._depositZone.x).toBeGreaterThan(0);
     expect(mode._depositZone.y).toBeGreaterThan(0);
-    expect(mode._depositZone.radius).toBe(60);
+    expect(mode._depositZone.radius).toBe(DEPOSIT_RADIUS);
   });
 
   it("should get max bag capacity based on upgrades", () => {

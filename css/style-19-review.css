@@ -196,11 +196,6 @@ body:has(.story-overlay) .notification-container { display: none !important; }
     linear-gradient(180deg, #3a1a08 0%, #1a0b04 100%) !important;
 }
 
-/* 16) بطاقة النمط المطوية (الافتراضي): سطر الوقت/الموجة + الهدف + الشارات، بلا خانات الشنطة الفارغة */
-.mode-hud.mh-collapsed .mh-card { width: min(240px, 60vw); max-width: min(240px, 60vw); }
-.mode-hud.mh-collapsed .mh-objective { display: block; margin-top: 3px; font-size: 0.68rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mode-hud.mh-collapsed .mh-bar { display: block; height: 5px; margin: 5px 0 2px; }
-
 /* 17) الخريطة: قائمة المتصلين شارة صغيرة (👥 العدد) تُفتح بلمسة، فلا تتراكب مع بطاقة الحدث أعلى الشاشة */
 .player-panel { min-width: 0 !important; }
 .player-panel:not(.pp-open) .player-list { display: none !important; }
