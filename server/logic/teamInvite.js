@@ -103,11 +103,15 @@ function createTeamInvites({ now = () => Date.now() } = {}) {
     pending.delete(k);
     return v;
   }
+  /** دخل الفريق بكود الدعوة: تسقط كل دعوة أرسلها له أعضاء ذلك الفريق */
+  function settle(to, code) {
+    for (const [k, v] of pending) if (v.to === to && v.kind === "invite" && v.code === code) pending.delete(k);
+  }
   /** من غادر اللعبة تسقط طلباته المعلّقة */
   function forget(name) {
     for (const [k, v] of pending) if (v.from === name || v.to === name) pending.delete(k);
   }
-  return { record, isPending, take, forget, size: () => pending.size };
+  return { record, isPending, take, settle, forget, size: () => pending.size };
 }
 
 module.exports = { inviteStatus, createTeamInvites, reasonText, PENDING_TTL_MS, MODE_NAMES };

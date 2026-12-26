@@ -472,7 +472,8 @@ export class NetworkSync {
       console.warn("[WS] قطع الاتصال، إعادة محاولة...");
       this._ws = null;
       // 🎙️ الخادم يُخرجنا من غرفة الصوت عند الانقطاع: نغلق اتصالات WebRTC والميكروفون هنا أيضًا
-      if (typeof window !== "undefined") window._voiceChat?.stop?.();
+      // (يعود الاستماع وحده مع party_state بعد رجوع الاتصال، والمايك يبقى مكتومًا)
+      if (typeof window !== "undefined") window._voiceChat?.suspend?.();
       this._wsReconnectCount = (this._wsReconnectCount || 0) + 1;
       if (this._wsReconnectCount > 10) {
         // 🛡️ كان اللاعب يبقى عالقاً بصمت تماماً هنا بلا أي رسالة أو زر — لا
@@ -695,7 +696,14 @@ export class NetworkSync {
         break;
       case "broadcast_chat":
         if (msg.channel === "party") w._onPartyChat?.(msg);
-        if (w._onChatMessage) w._onChatMessage(msg.username, msg.message, msg.channel, msg.recruit);
+        if (w._onChatMessage) w._onChatMessage(msg.username, msg.message, msg.channel, msg.recruit, msg);
+        break;
+      case "chat_failed":
+        w._onChatFailed?.(msg);
+        break;
+      case "dm_list":
+      case "dm_history":
+        w._onDm?.(msg);
         break;
       case "voice_roster":
         w._onVoiceRoster?.(msg.members);
@@ -849,6 +857,9 @@ export class NetworkSync {
         break;
       case "party_state":
         w._onPartyState?.(msg.code, msg.members, msg.looks, msg.lobby);
+        window._voiceChat?.resume?.(!!msg.code)?.then?.((ok) => {
+          if (ok && w.store) w.store.set('notification', { text: '🎧 عاد صوت الفريق', t: Date.now() });
+        })?.catch?.(() => {});
         break;
       case "party_open_list":
         w._onPartyOpenList?.(msg.list);
@@ -876,6 +887,8 @@ export class NetworkSync {
         if (w.store) w.store.set('notification', { text: `✅ ${msg.by} قبلك في فريقه`, t: Date.now() });
         break;
       case "party_invite_failed":
+        w._onPartyInviteFailed?.(msg);
+        break;
       case "quick_match_failed":
         if (w.store) w.store.set('notification', { text: `❌ ${msg.reason || 'تعذّر'}`, t: Date.now() });
         break;

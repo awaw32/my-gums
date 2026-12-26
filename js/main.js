@@ -1941,7 +1941,9 @@ async function init() {
   //   مغادرة الفريق أو تغييره أو انقطاع الاتصال يغلق الصوت كاملًا.
   let voiceUI = null;
   const voice = new VoiceChat((msg) => netSync.send(msg, { queueable: false }), {
+    me: () => world.username || '',
     onChange: (st) => {
+      window._audio?.setVoiceDuck?.(st.speaking.some((n) => n !== ''));
       world.store?.set('voiceUI', voiceLobbyKey(st));
       voiceUI?.render();
     },

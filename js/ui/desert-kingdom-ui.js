@@ -24,6 +24,7 @@ import { computeToday } from "./today-panel.js";
 import { MENU_ICON_IMG, BANNER_IMG } from "./art-icons.js";
 import { needAttr, setNeed } from "./resource-sources.js";
 import { SOLDIER_ROLES, UNIT_UNLOCKS, sanitizeFormation } from "../army.js";
+import { unesc } from "./lobby-chat.js";
 import { mountAvatarProfile, closeProfileModal } from "./player-profile.js";
 import { installRankingUI } from "./ranking-ui.js";
 import { installAllianceUI } from "./alliance-ui.js";
@@ -1584,7 +1585,7 @@ export function injectDesertKingdomUI(GameUI) {
 }
 
 /* 💬 شريط الشات في «أراضي»: آخر ما كُتب في أي قناة، والضغط يفتح الشات كاملًا */
-const CHAT_CHANNEL_LABEL = { general: "🌍 عام", alliance: "👑 التحالف", whisper: "🤫 خاص" };
+const CHAT_CHANNEL_LABEL = { general: "🌍 عام", alliance: "👑 التحالف", whisper: "🤫 خاص", party: "👥 الفريق" };
 
 function renderChatStrip(ui) {
   const strip = document.getElementById("dk-chat-strip");
@@ -1599,8 +1600,8 @@ function renderChatStrip(ui) {
     strip.dataset.channel = last.channel || "general";
     tag.textContent = CHAT_CHANNEL_LABEL[last.channel] || CHAT_CHANNEL_LABEL.general;
     const who = document.createElement("b");
-    who.textContent = `${last.username}: `;
-    body.append(who, document.createTextNode(last.msg));
+    who.textContent = `${unesc(last.username)}: `;
+    body.append(who, document.createTextNode(unesc(last.msg)));
   } else {
     strip.dataset.channel = "general";
     tag.textContent = "💬 الشات";

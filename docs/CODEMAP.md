@@ -52,8 +52,12 @@
 | دعوة للفريق / طلب الانضمام لفريقه (مكتمل، يلعب الآن، غير متصل…) | `server/logic/teamInvite.js` · `worldHandler.js` · `js/world-party.js` · `teamButton` في `social-ui.js` | `inviteStatus` · `party_invite` · `party_join_ask` · `party_join_ask_reply` |
 | حالة الفريق واللوبي (القائد، جاهز، العدّ) | `server/logic/partyLobby.js` · `server/logic/partyMatch.js` · `js/world-party.js` | `sendPartyState` · `setParty` · `party_start_mode` · `MAX_PARTY` |
 | رسالة الدعوة المنبثقة (قبول/رفض) | `js/world-party.js` | `showInviteToast` |
-| الشات (عام، قبيلة، همس، فريق) | خادم: `worldHandler.js` (`msg.type === "chat"`) · عميل: `js/ui/ui-core.js` | `addChatMessage` · `_filterChatMessages` · `openWhisper` |
-| الصوت (WebRTC) | `js/voice-chat.js` · `js/ui/voice-ui.js` · `server/logic/voiceSignal.js` | `voice_` |
+| الشات (عام، قبيلة، فريق) | خادم: `worldHandler.js` (`msg.type === "chat"`) · عميل: `js/ui/ui-core.js` · `js/world-social.js` | `addChatMessage` · `_filterChatMessages` · `sendChat` · `chat_failed` |
+| الرسائل الخاصة (تُحفظ، وتصل للصديق غير المتصل) | `server/logic/directChat.js` · `js/ui/dm-chat.js` · `js/world-social.js` | `openDm` · `openWhisper` · `dm_open` · `dm_list` |
+| البقاء في الفريق بعد الجولة أو الانقطاع | `worldHandler.js` | `holdParty` · `takeHeldParty` · `PARTY_HOLD_MS` |
+| الصوت (WebRTC) | `js/voice-chat.js` · `js/ui/voice-ui.js` · `server/logic/voiceSignal.js` | `voice_` · `voiceIceServers` · `suspend` |
+| كتم صوت لاعب بعينه | `js/voice-chat.js` · `js/ui/voice-ui.js` | `setPeerMuted` · `peerMuteBtn` · `voice-pmute` |
+| خفض أصوات اللعبة حين يتكلم زميل | `js/audio.js` | `setVoiceDuck` |
 | روابط الدعوة للعبة | `server/logic/invites.js` · `js/share.js` | `?invite=` |
 | أرقام اللاعبين | `server/logic/playerIds.js` | `pidOf` |
 
