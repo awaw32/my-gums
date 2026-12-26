@@ -65,7 +65,7 @@ const BANDIT_DAMAGE = 8;
  * كم تزيد قدرة السلاح (js/combat/weapon-abilities.js) ضربته في المتوسط.
  * tests/br-rivals.test.js يحرس التطابق مع الفرص المكتوبة هناك.
  */
-const ABILITY_MULT = { w1: 1.22, w2: 1.14, w3: 1.36, w4: 1.77, w5: 1.29, w6: 1.9 };
+const ABILITY_MULT = { w1: 1.22, w2: 1.25, w3: 1.36, w4: 1.69, w5: 1.72, w6: 2.1 };
 /** أقل من 1: السلاح الأقوى يُسقط الآلي أسرع، لكن ليس بضربتين */
 const STRIKE_SHARE = 0.7;
 

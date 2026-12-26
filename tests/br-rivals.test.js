@@ -189,6 +189,15 @@ describe("⚖️ صعوبة الآليين حسب مستوى اللاعب", () =
     }
   });
 
+  it("السلاح الأغلى أقوى ضربة عند كل عدد نجوم", () => {
+    const { WEAPON_DEFS } = require("../server/db/databaseHelper.js");
+    const byPrice = [...WEAPON_DEFS].sort((a, b) => a.cashPrice - b.cashPrice).map((w) => w.id);
+    for (let stars = 0; stars <= 5; stars++) {
+      const power = byPrice.map((id) => rv.strikeFactor(id, computePlayerStats({ level: 20, army_power: 20000, equippedWeapon: id, weapons: [{ id, level: stars }] })));
+      for (let i = 1; i < power.length; i++) expect(power[i], `${byPrice[i]} عند ${stars} نجوم`).toBeGreaterThan(power[i - 1]);
+    }
+  });
+
   it("ضربة الآلي تشتد في آخر المباراة", () => {
     const m = { damage: 10 };
     expect(rv.rivalHit(m, 30_000)).toBe(10);
