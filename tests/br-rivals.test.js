@@ -184,7 +184,10 @@ describe("⚖️ صعوبة الآليين حسب مستوى اللاعب", () =
       expect(a.chance, `${id}: قدرة بلا فرصة تعمل مع كل ضربة`).toBeGreaterThan(0);
       // الدائرة (radius) تضرب الهدف نفسه مرة ثانية
       const active = a.chance * a.multiplier * (a.radius ? 2 : 1);
-      const passive = p.type === "crit_boost" ? 1 + p.chance * p.bonusCritDamage : 1;
+      const passive = p.type === "crit_boost" ? 1 + p.chance * p.bonusCritDamage
+        : p.hitShare ? 1 + p.chance * p.hitShare * p.duration / (1 + active) // نزيف وحرق
+          : p.defenseReduction ? 1 + 0.8 * p.defenseReduction // مفعوله باقٍ نحو 80% من القتال
+            : 1;
       expect(Math.abs(mult / ((1 + active) * passive) - 1), id).toBeLessThan(0.08);
     }
   });

@@ -12,6 +12,8 @@ import { JSDOM } from "jsdom";
 
 const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.split("=")[1] ?? d;
 const RUNS = Number(arg("runs", 40));
+/** أول بذرة: لتقسيم تشغيل طويل على عمليات متوازية */
+const FROM = Number(arg("from", 1));
 const STYLES = arg("style", "careful,fighter,idle").split(",");
 const ONLY = arg("profile", "");
 
@@ -126,7 +128,7 @@ function play(pf, style, s) {
       else w._onBrServerMessage(msg);
     }
     w.updateLeader(dt); w.updateArmy(dt); w.updateMonstersAI(dt);
-    w._weaponAbilities.update(dt);
+    w._updateWeaponEffects(dt);
     updateWeaponUlt(w, dt); w.updateFx(dt); w.updateBR(dt);
     flushMonsterDamage(w, false, T);
     c.x = w.leader.x; c.y = w.leader.y;
@@ -161,7 +163,7 @@ for (const style of STYLES) {
   console.log(`\n== ${style} ==`);
   for (const pf of PROFILES.filter((p) => p.id.includes(ONLY))) {
     const rows = [];
-    for (let s = 1; s <= RUNS; s++) rows.push(play(pf, style, s));
+    for (let s = FROM; s < FROM + RUNS; s++) rows.push(play(pf, style, s));
     const wins = rows.filter((r) => r.win), lost = rows.filter((r) => !r.win);
     const by = {};
     for (const r of lost) { const k = r.by === "zone" || r.by === "bandit" ? r.by : r.by ? "rival" : "time"; by[k] = (by[k] || 0) + 1; }

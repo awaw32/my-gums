@@ -77,17 +77,55 @@ export function computePlayerDamage(opts) {
   } = opts;
 
   const weaponStats = computeWeaponDamage(equippedWeapon, weapons);
-  let totalDamage = COMBAT_CONSTANTS.LEADER_BASE_DMG
+  const coreDamage = COMBAT_CONSTANTS.LEADER_BASE_DMG
     + Math.floor((armyPower || 5000) / 10)
     + (playerLevel || 1)
     + (unitLevel || 1) * 2
-    + (prestigeLevel || 0) * 3
-    + weaponStats.weaponDamage;
+    + (prestigeLevel || 0) * 3;
+  const bonusMult = damageBonusMult(weaponStats.weaponDamage
+    + (upgradeTree?.getEffect?.("army") || 0)
+    + (allianceManager?.damageBonus || 0));
 
-  if (upgradeTree) totalDamage += upgradeTree.getEffect?.("army") || 0;
-  if (allianceManager) totalDamage += allianceManager.damageBonus || 0;
+  return { totalDamage: Math.floor(coreDamage * bonusMult), coreDamage, bonusMult, weaponStats };
+}
 
-  return { totalDamage, weaponStats };
+/**
+ * ⚔️ نقاط الضرر (السلاح ونجومه، شجرة الجيش، القبيلة): كل نقطة 1/600 من ضربة البطل.
+ * المبتدئ ضربته نحو 600، فالنقطة عنده نقطة. كانت تُجمع كما هي فوق ضرر يكبر مع القوة
+ * (15000 عند المستوى 60)، فأقوى سلاح بخمس نجوم لا يزيد الضربة 1%.
+ * مطابق لـ server/logic/formulas.js (tests/damage.test.js يحمي التطابق).
+ */
+export const BONUS_REF = 600;
+export function damageBonusMult(points) {
+  return 1 + Math.max(0, Number(points) || 0) / BONUS_REF;
+}
+
+/** 👑 مضاعف إعادة الميلاد على الوحوش (js/prestige.js). قتال اللاعبين والمعركة الملكية بدونه */
+export const PRESTIGE_PVE_MULT = [1, 1.5, 2, 2.8, 3.5, 5];
+export function prestigePveMult(level) {
+  return PRESTIGE_PVE_MULT[Math.max(0, Math.min(PRESTIGE_PVE_MULT.length - 1, Math.floor(Number(level) || 0)))];
+}
+
+/** القوة المعتادة لكل مستوى (المستوى 1: 5.7 ألف، 60: 155 ألف، 110: 445 ألف) */
+export function typicalPower(level) {
+  const l = Math.max(1, Number(level) || 1);
+  return 5000 + 700 * l + 30 * l * l;
+}
+
+/**
+ * 🐺 الضربة التي تُقاس بها صحة الوحوش. كانت ضربة اللاعب كاملة، فكل زيادة في ضرره تكبّر
+ * صحة الوحش بالقدر نفسه ولا تفيده. الآن السلاح والترقيات والميلاد وما زاد من القوة عن
+ * المعتاد لمستواه تقلّل عدد الضربات، دون أن تصبح ضربة واحدة.
+ */
+export function monsterHitBasis({ coreDamage, bonusMult = 1, prestigeLevel = 0, level = 1 }) {
+  const ref = COMBAT_CONSTANTS.LEADER_BASE_DMG + typicalPower(level) / 10 + level;
+  const core = coreDamage > ref ? Math.sqrt(coreDamage * ref) : coreDamage;
+  return Math.max(1, core * Math.sqrt(bonusMult * prestigePveMult(prestigeLevel)));
+}
+
+/** ضربات البطل التي يتحملها وحش العالم المفتوح والقصة (كان كل وحش يموت من أول ضربة) */
+export function openMonsterHits(level, boss = false) {
+  return boss ? 8 : 2 + Math.min(2, Math.floor((level || 1) / 15));
 }
 
 export function applyRageMultiplier(damage, currentHp, maxHp) {

@@ -7,6 +7,7 @@
  *
  * وحوش `_local` (معركة زعيم القصة الخاصة باللاعب) لا يلمسها الخادم ولا تُرسل له.
  */
+import { FIT_HOLD_MS } from "./map-events.js";
 import { pushSnap, remoteToLocal, createClock, TELEPORT_DIST } from "./net-interp.js";
 
 /** فاصل لقطات الوحوش من الخادم (MONSTER_TICK_MS) */
@@ -68,7 +69,13 @@ function sourceSnapTime(w, t, now) {
   return t;
 }
 
-function applyHp(m, hp, now) {
+function applyHp(m, hp, now, maxHp) {
+  // 📏 ضبطتُ صحته بأول ضربة ولم يصل ضبط الخادم بعد: صحته القديمة أصغر بكثير فتقتله عندي
+  if (m._fitAt && now - m._fitAt < FIT_HOLD_MS) {
+    if (!(maxHp > (m._baseHp || 0))) return;
+    m._fitAt = 0;
+  }
+  if (maxHp > 0) m.maxHp = maxHp;
   // الصحة مشتركة من الخادم (ضرر الجميع). ضرباتي الأخيرة قد لا تكون وصلته بعد:
   // نُبقي الأقل حتى تصل، فلا يقفز الشريط للأعلى وسط ضربتي
   if (m._selfHitAt && now - m._selfHitAt < SELF_HIT_HOLD_MS && m.alive) { m.hp = Math.min(m.hp, hp); return; }
@@ -87,6 +94,7 @@ function setAlive(w, m, alive, x, y, respawnTimer) {
     m.alive = true;
     m.respawnTimer = 0;
     m._killCredited = false;
+    m._fitAt = 0;
     m.x = x; m.y = y;
     m._targetX = x; m._targetY = y;
     if (m._snaps) m._snaps.length = 0;
@@ -136,10 +144,10 @@ export function applyMonsterRoster(w, list, t = 0, now = performance.now(), k = 
       w.monsters.push(m);
       continue;
     }
-    for (const k of IDENTITY) if (sm[k] !== undefined) m[k] = sm[k];
+    for (const k of IDENTITY) if (k !== "maxHp" && sm[k] !== undefined) m[k] = sm[k];
     setAlive(w, m, !!sm.alive, sm.x, sm.y, sm.respawnTimer);
     if (m.alive) {
-      applyHp(m, sm.hp, now);
+      applyHp(m, sm.hp, now, sm.maxHp);
       m._targetX = sm.x; m._targetY = sm.y;
       if (at >= 0) pushSnap(m, sm.x, sm.y, at);
     }
@@ -169,12 +177,12 @@ export function applyMonsterPositions(w, p, t = 0, now = performance.now(), k = 
   let unknown = false;
   for (const row of p) {
     if (!Array.isArray(row)) continue;
-    const [id, x, y, hp, alive] = row;
+    const [id, x, y, hp, alive, maxHp] = row;
     const m = byId.get(id);
     if (!m || !m._srv) { unknown = true; continue; }
     setAlive(w, m, !!alive, x, y, 25);
     if (!m.alive) continue;
-    applyHp(m, hp, now);
+    applyHp(m, hp, now, maxHp);
     if (Math.hypot(x - m.x, y - m.y) > TELEPORT_DIST) { m.x = x; m.y = y; if (m._snaps) m._snaps.length = 0; }
     m._targetX = x; m._targetY = y;
     if (at >= 0) pushSnap(m, x, y, at);

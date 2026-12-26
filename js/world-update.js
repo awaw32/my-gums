@@ -57,6 +57,49 @@ export function injectUpdateMethods(WorldMap) {
     cam.y += (ty - cam.y) * k;
   };
 
+  /** نزيف الأسلحة وحرقها وتثبيتها وإبطاؤها على الوحوش (ويستدعيها scripts/br-sim.mjs) */
+  WorldMap.prototype._updateWeaponEffects = function (dt) {
+    // ── تحديث قدرات الأسلحة + تطبيق DOT على الوحوش ──
+    if (this._weaponAbilities) {
+      this._weaponAbilities.update(dt);
+      // تطبيق الضرر المستمر (DOT) على الوحوش
+      for (const m of this.monsters) {
+        if (!m.alive) continue;
+        const dotDmg = this._weaponAbilities.getDotDamage(m.id);
+        if (dotDmg > 0) {
+          queueMonsterDamage(this, m, Math.min(dotDmg, Math.max(0, m.hp)));
+          m.hp -= dotDmg;
+          m._selfHitAt = performance.now();
+          this.worldFx.push({ x: m.x, y: m.y - 10, text: `-${Math.floor(dotDmg)}`, color: "#af52de", life: 0.5, maxLife: 0.5 });
+          if (m.hp <= 0) {
+            m.hp = 0;
+            this._spawnDeathAnim?.(m);
+            m.alive = false;
+            m.respawnTimer = 25;
+            if (this._onMonsterKilled) this._onMonsterKilled(m);
+            if (this._activeMode) this._activeMode.onMonsterKilled(m);
+            m._killCredited = true;
+            // 🐺 وحش الخادم: الخادم يحسم القتل للجميع (كان يموت عندك فقط ثم يعود حيًا)
+            sendMonsterKilled(this, m);
+            this.sessionStats.kills++;
+            this.createDrop(m.x, m.y, m.rewardMoney ?? 10, m.rewardGold ?? 5);
+            this.worldFx.push({ x: m.x, y: m.y, text: `💀 ${m.name}`, color: "#FFD700", life: 1.5, maxLife: 1.5 });
+          }
+        }
+        // تطبيق التأثيرات (stun/slow) على الوحوش
+        const mods = this._weaponAbilities.getDamageModifiers(m.id);
+        if (mods.stunned) {
+          m._stunTimer = (m._stunTimer || 0) + dt;
+        }
+        if (mods.speedMultiplier < 1) {
+          m._slowMult = mods.speedMultiplier;
+        } else {
+          m._slowMult = 1;
+        }
+      }
+    }
+  };
+
   WorldMap.prototype.update = function (dt, ctx, cam) {
     // ⏱️ لحظة حساب موضع القائد في هذا الإطار: تُرسل مع الموضع (ct) بدل لحظة الإرسال،
     // وإلا اختلف وقت اللقطة عن موضعها حتى إطار كامل فتتذبذب سرعتنا عند الآخرين
@@ -107,45 +150,7 @@ export function injectUpdateMethods(WorldMap) {
     this._updatePoisonEffects(dt);
     updateMapEvents(this, dt);
 
-    // ── تحديث قدرات الأسلحة + تطبيق DOT على الوحوش ──
-    if (this._weaponAbilities) {
-      this._weaponAbilities.update(dt);
-      // تطبيق الضرر المستمر (DOT) على الوحوش
-      for (const m of this.monsters) {
-        if (!m.alive) continue;
-        const dotDmg = this._weaponAbilities.getDotDamage(m.id);
-        if (dotDmg > 0) {
-          queueMonsterDamage(this, m, Math.min(dotDmg, Math.max(0, m.hp)));
-          m.hp -= dotDmg;
-          m._selfHitAt = performance.now();
-          this.worldFx.push({ x: m.x, y: m.y - 10, text: `-${Math.floor(dotDmg)}`, color: "#af52de", life: 0.5, maxLife: 0.5 });
-          if (m.hp <= 0) {
-            m.hp = 0;
-            this._spawnDeathAnim?.(m);
-            m.alive = false;
-            m.respawnTimer = 25;
-            if (this._onMonsterKilled) this._onMonsterKilled();
-            if (this._activeMode) this._activeMode.onMonsterKilled(m);
-            m._killCredited = true;
-            // 🐺 وحش الخادم: الخادم يحسم القتل للجميع (كان يموت عندك فقط ثم يعود حيًا)
-            sendMonsterKilled(this, m);
-            this.sessionStats.kills++;
-            this.createDrop(m.x, m.y, m.rewardMoney ?? 10, m.rewardGold ?? 5);
-            this.worldFx.push({ x: m.x, y: m.y, text: `💀 ${m.name}`, color: "#FFD700", life: 1.5, maxLife: 1.5 });
-          }
-        }
-        // تطبيق التأثيرات (stun/slow) على الوحوش
-        const mods = this._weaponAbilities.getDamageModifiers(m.id);
-        if (mods.stunned) {
-          m._stunTimer = (m._stunTimer || 0) + dt;
-        }
-        if (mods.speedMultiplier < 1) {
-          m._slowMult = mods.speedMultiplier;
-        } else {
-          m._slowMult = 1;
-        }
-      }
-    }
+    this._updateWeaponEffects(dt);
 
     // تحديث timers القدرات
     if (this._sandstormTimer > 0) {

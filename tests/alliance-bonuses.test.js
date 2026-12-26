@@ -77,7 +77,8 @@ describe('🗡️ تطبيق مكافأة ضرر التحالف على computePl
     const withAlliance = computePlayerStats({ ...basePlayer(), allianceId });
 
     const expectedDmgBonus = ALLIANCE_TIER_BONUSES.reduce((sum, t) => sum + t.damageBonus, 0);
-    expect(withAlliance.totalDamage).toBe(withoutAlliance.totalDamage + expectedDmgBonus);
+    // كل نقطة 1/600 من أساس الضربة (js/combat-engine.js damageBonusMult)
+    expect(withAlliance.totalDamage).toBeGreaterThanOrEqual(withoutAlliance.totalDamage + expectedDmgBonus);
     expect(withAlliance.allianceIncomeMult).toBe(ALLIANCE_TIER_BONUSES[3].incomeMult);
 
     allianceMemStore.delete(allianceId);

@@ -21,9 +21,10 @@ const { controlFactor } = require("./weaponUlt");
 const { pointInSafeZone } = require("./safeZone");
 
 // ── دلو الضرر ──
-/** ضعف ضرر الضربة الحرجة + الغضب + قدرات السلاح + الجيش: سقف سخي لا يقيّد اللاعب الشريف */
-const DPS_HEADROOM = 3;
-/** ضرر جنود الجيش الصغير (أدوارهم 2–14 لكل ضربة) */
+/** فوق الضربة الحرجة: الغضب وقدرات السلاح وسيوف الشنطة وقدرة «ضربة قوية». سقف سخي لا يقيّد اللاعب الشريف */
+const DPS_HEADROOM = 4;
+/** الجيش كاملًا بكل ترقياته وخوذته ونداء الحرب: نصيبه من ضربة البطل في الثانية (js/damage.js) */
+const ARMY_DPS_SHARE = 2;
 const ARMY_DPS_ALLOWANCE = 60;
 /** ثوانٍ من الضرر يمكن تجميعها (تأخر الشبكة + ضربة قوية مؤجلة) */
 const BUCKET_SECONDS = 4;
@@ -50,10 +51,10 @@ function attackReach(m) {
  * stats = computePlayerStats(pData)
  */
 function dpsCapFromStats(stats, level = 1) {
-  const total = Math.max(1, Number(stats?.totalDamage) || 1);
+  const total = Math.max(1, Number(stats?.totalDamage) || 1) * Math.max(1, Number(stats?.pveMult) || 1);
   const crit = Math.max(1, Number(stats?.critMultiplier) || 1);
   const weapon = Math.max(0, Number(stats?.weaponDamage) || 0);
-  return Math.round((total * crit + weapon) * DPS_HEADROOM + ARMY_DPS_ALLOWANCE + Math.max(1, level) * 4);
+  return Math.round((total * crit + weapon) * DPS_HEADROOM + total * ARMY_DPS_SHARE + ARMY_DPS_ALLOWANCE + Math.max(1, level) * 4);
 }
 
 /**
@@ -113,6 +114,20 @@ function applyDamage(m, username, dmg, now = Date.now()) {
   m._lastHitBy = username;
   m._aggro = { username, until: now + AGGRO_MEMORY_MS };
   return m.hp <= 0;
+}
+
+/**
+ * 📏 وحش العالم المفتوح لم يُمسّ بعد: صحته تُضبط على من بدأ قتاله. العالم مشترك بين
+ * المستوى 1 والمستوى 60، فرقم واحد يكون جدارًا للأول أو ضربة واحدة للثاني.
+ * hits = openMonsterHits. زعيم الخريطة صحته محسوبة من المتصلين فلا يُضبط هنا.
+ */
+function fitMonster(m, basis, hits) {
+  if (!m || !m.alive || m.isMapBoss || m._dmgBy || m.hp < m.maxHp || !(basis > 0)) return false;
+  if (!m._baseHp) m._baseHp = m.maxHp;
+  m.maxHp = Math.max(m._baseHp, Math.round(basis * hits));
+  m.hp = m.maxHp;
+  m._sized = true; // من الآن يُبث سقفه مع المواضع (monsterSync)
+  return true;
 }
 
 /** أنصبة الضرر [{ username, dmg, share }] مرتبة تنازليًا */
@@ -256,6 +271,7 @@ function stepCaravanGuard(m, players, dt, now) {
 }
 
 module.exports = {
+  fitMonster,
   DPS_HEADROOM,
   ARMY_DPS_ALLOWANCE,
   BUCKET_SECONDS,

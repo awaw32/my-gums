@@ -15,7 +15,7 @@ export class GameHero {
     this.baseDef = 0;
     this.abilities = {
       heal: { unlocked: false, levelReq: 5, cooldown: 0, maxCooldown: 30, active: false },
-      powerStrike: { unlocked: false, levelReq: 10, cooldown: 0, maxCooldown: 20, active: false },
+      powerStrike: { unlocked: false, levelReq: 10, cooldown: 0, maxCooldown: 20, active: false, timer: 0 },
       shield: { unlocked: false, levelReq: 15, cooldown: 0, maxCooldown: 25, active: false, timer: 0 },
       rally: { unlocked: false, levelReq: 20, cooldown: 0, maxCooldown: 35, active: false, timer: 0 },
     };
@@ -25,9 +25,8 @@ export class GameHero {
   }
 
   get damage() {
-    let dmg = this.baseDmg + Math.floor(this.level * 1.5);
-    if (this.abilities.powerStrike.active) dmg = Math.floor(dmg * 1.8);
-    return dmg;
+    // «ضربة قوية» تُحسب في القتال (js/damage.js): كانت تبقى هنا مفعّلة للأبد وترفع رقم القوة
+    return this.baseDmg + Math.floor(this.level * 1.5);
   }
 
   get defense() {
@@ -72,6 +71,8 @@ export class GameHero {
     if (this._onAbilityUsed) this._onAbilityUsed(key, ab);
     if (key === 'heal') {
       this.hp = Math.min(this.maxHp, this.hp + Math.floor(this.maxHp * 0.4));
+    } else if (key === 'powerStrike') {
+      ab.timer = 8;
     } else if (key === 'shield') {
       ab.timer = 8;
     } else if (key === 'rally') {

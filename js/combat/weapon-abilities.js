@@ -18,10 +18,10 @@ export const WEAPON_ABILITIES = {
     icon: "🗡️",
     passive: {
       name: "دموع البدو",
-      desc: "كل ضربة تُسبب نزيفاً — ضرر مستمر 3 ثوانٍ",
+      desc: "فرصة 30% لنزيف — 10% من الضربة كل ثانية لمدة 3 ثوانٍ",
       type: "bleed",
       chance: 0.30,       // 30% فرصة التفعيل
-      dps: 3,             // ضرر لكل ثانية
+      hitShare: 0.10,     // نصيب من الضربة لكل ثانية
       duration: 3,        // المدة بالثواني
       icon: "🩸",
     },
@@ -40,7 +40,7 @@ export const WEAPON_ABILITIES = {
     icon: "🏹",
     passive: {
       name: "سهم السم",
-      desc: "كل سهم يُضعف العدو — يقلل دفاعه 10% لمدة 5 ثوانٍ",
+      desc: "فرصة 25% لإضعاف العدو — يزيد الضرر عليه 10% لمدة 5 ثوانٍ",
       type: "armor_break",
       chance: 0.25,
       defenseReduction: 0.10, // 10% تقليل دفاع
@@ -106,10 +106,10 @@ export const WEAPON_ABILITIES = {
     icon: "🏹🔥",
     passive: {
       name: "لهيب مستمر",
-      desc: "كل سهم يشعل العدو — حرق 5 ضرر لكل ثانية لمدة 4 ثوانٍ",
+      desc: "فرصة 25% لإشعال العدو — 10% من الضربة كل ثانية لمدة 4 ثوانٍ",
       type: "burn",
       chance: 0.25,
-      dps: 5,
+      hitShare: 0.10,
       duration: 4,
       icon: "🔥",
     },
@@ -153,6 +153,11 @@ export const WEAPON_ABILITIES = {
 //  مدير قدرات الأسلحة
 // ═══════════════════════════════════════════════════════════════════
 
+/** النزيف والحرق نصيب من الضربة: كانا 3 و5 نقاط أمام وحوش بآلاف النقاط */
+function dotDps(passive, hitDamage) {
+  return Math.max(1, Math.round((hitDamage || 0) * passive.hitShare));
+}
+
 export class WeaponAbilityManager {
   constructor() {
     // التأثيرات النشطة حالياً على الوحوش
@@ -173,7 +178,7 @@ export class WeaponAbilityManager {
    * محاولة تفعيل قدرة سلبية عند الضربة
    * @returns {Object|null} تأثير القدرة إذا تفعّلت، أو null
    */
-  tryPassive(weaponId, target) {
+  tryPassive(weaponId, target, hitDamage = 0) {
     const weaponAbilities = WEAPON_ABILITIES[weaponId];
     if (!weaponAbilities || !weaponAbilities.passive) return null;
 
@@ -184,7 +189,7 @@ export class WeaponAbilityManager {
 
     switch (passive.type) {
       case "bleed":
-        return this._applyBleed(target, passive);
+        return this._applyBleed(target, passive, hitDamage);
       case "armor_break":
         return this._applyArmorBreak(target, passive);
       case "stun":
@@ -192,7 +197,7 @@ export class WeaponAbilityManager {
       case "crit_boost":
         return this._applyCritBoost(passive);
       case "burn":
-        return this._applyBurn(target, passive);
+        return this._applyBurn(target, passive, hitDamage);
       case "slow":
         return this._applySlow(target, passive);
       default:
@@ -321,12 +326,13 @@ export class WeaponAbilityManager {
   //  تطبيقات القدرات السلبية
   // ═══════════════════════════════════════════════════════════════════
 
-  _applyBleed(target, passive) {
+  _applyBleed(target, passive, hitDamage = 0) {
     const id = target?.id ?? "unknown";
+    const dps = dotDps(passive, hitDamage);
     if (!this.activeEffects.has(id)) this.activeEffects.set(id, []);
     this.activeEffects.get(id).push({
       type: "bleed",
-      dps: passive.dps,
+      dps,
       timer: passive.duration,
       duration: passive.duration,
       tickTimer: 0,
@@ -334,15 +340,16 @@ export class WeaponAbilityManager {
       icon: passive.icon,
       name: passive.name,
     });
-    return { type: "bleed", text: `${passive.icon} نزيف!`, dps: passive.dps, duration: passive.duration };
+    return { type: "bleed", text: `${passive.icon} نزيف!`, dps, duration: passive.duration };
   }
 
-  _applyBurn(target, passive) {
+  _applyBurn(target, passive, hitDamage = 0) {
     const id = target?.id ?? "unknown";
+    const dps = dotDps(passive, hitDamage);
     if (!this.activeEffects.has(id)) this.activeEffects.set(id, []);
     this.activeEffects.get(id).push({
       type: "burn",
-      dps: passive.dps,
+      dps,
       timer: passive.duration,
       duration: passive.duration,
       tickTimer: 0,
@@ -350,7 +357,7 @@ export class WeaponAbilityManager {
       icon: passive.icon,
       name: passive.name,
     });
-    return { type: "burn", text: `${passive.icon} حرق!`, dps: passive.dps, duration: passive.duration };
+    return { type: "burn", text: `${passive.icon} حرق!`, dps, duration: passive.duration };
   }
 
   _applyArmorBreak(target, passive) {

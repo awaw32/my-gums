@@ -22,6 +22,7 @@
  */
 
 import { ModeProgress } from "./mode-progress.js";
+import { ITEM_DEFS } from "./inventory.js";
 
 export class LoadoutManager {
   constructor(economy, inventory, army) {
@@ -301,11 +302,8 @@ export class LoadoutManager {
   _applyItemEffects(world) {
     if (!world || !world.leader) return;
     const b = this.getActiveBonuses();
-    if (b.damage) world.leader.upgradeDmg = (world.leader.upgradeDmg || 0) + b.damage;
+    world._loadoutDamage = { hero: b.damage || 0, army: b.armyBonus || 0 }; // ⚔️ نسب مئوية (js/damage.js)
     world._loadoutDefense = b.defense || 0; // 🛡️ يُجمع مع بقية الدفاع في WorldMap._syncBonuses
-    if (b.armyBonus && world.armyUnits) {
-      for (const u of world.armyUnits) u.dmgBonus = (u.dmgBonus || 0) + b.armyBonus;
-    }
     if (b.multiplier > 1 && this.economy) {
       this.economy.multiplier = Math.max(this.economy.multiplier || 1, b.multiplier);
     }
@@ -396,10 +394,10 @@ export class LoadoutManager {
       const ITEM_DEFS_MAP = {
         bandage: { levelStats: [{ heal: 30 }, { heal: 60 }, { heal: 100 }] },
         heal_potion: { levelStats: [{ heal: 50 }, { heal: 100 }, { heal: 200 }] },
-        fire_sword: { levelStats: [{ damage: 100 }, { damage: 200 }, { damage: 350 }] },
-        iron_sword: { levelStats: [{ damage: 150 }, { damage: 300 }, { damage: 500 }] },
+        fire_sword: { levelStats: ITEM_DEFS.fire_sword.levelStats },
+        iron_sword: { levelStats: ITEM_DEFS.iron_sword.levelStats },
         desert_shield: { levelStats: [{ defense: 20 }, { defense: 35 }, { defense: 50 }] },
-        power_helmet: { levelStats: [{ bonus: 50 }, { bonus: 100 }, { bonus: 180 }] },
+        power_helmet: { levelStats: ITEM_DEFS.power_helmet.levelStats },
         power_gem: { levelStats: [{ multiplier: 2 }, { multiplier: 3 }, { multiplier: 5 }] },
         arena_ticket: { levelStats: [{}] },
         tower_blueprint: { levelStats: [{}] },
@@ -423,9 +421,9 @@ export class LoadoutManager {
       const level = (def.level || 1) - 1;
       const stats = itemDef.levelStats?.[level] || itemDef.levelStats?.[0];
       if (!stats) continue;
-      if (stats.damage) bonuses.damage += stats.damage;
+      if (stats.damagePct) bonuses.damage += stats.damagePct;
       if (stats.defense) bonuses.defense += stats.defense;
-      if (stats.bonus) bonuses.armyBonus += stats.bonus;
+      if (stats.armyPct) bonuses.armyBonus += stats.armyPct;
       if (stats.multiplier) bonuses.multiplier = Math.max(bonuses.multiplier, stats.multiplier);
       if (stats.heal) bonuses.heal += stats.heal;
     }

@@ -16,8 +16,10 @@ export const SOLDIER_HP_PER_UNIT_LEVEL = 0.04;
 export const SOLDIER_HP_PER_TRAINING = 0.05;
 export const SOLDIER_HP_PER_BARRACKS = 0.05;
 /** أقصى ضربة لوحش في العالم المفتوح والقصة، نسبةً من أساس الضربة (hitBasis) */
-export const OPEN_MONSTER_MAX_HIT = 0.25;
-export const OPEN_BOSS_MAX_HIT = 0.35;
+export const OPEN_MONSTER_MAX_HIT = 0.08;
+export const OPEN_BOSS_MAX_HIT = 0.12;
+/** ضربة زعيم الخريطة الأرضية: يُخرج من دائرتها، فسقفها أعلى */
+export const MAP_BOSS_MAX_HIT = 0.25;
 /** تعافي الواحة: نسبة الصحة في الثانية */
 export const OASIS_HEAL_PER_S = 0.04;
 /** قيم عناصر العلاج وُضعت لبطل صحته 240: فوقها تكبر بالنسبة نفسها */
@@ -159,7 +161,7 @@ export function hitBasis(w) {
 /** ضربة وحش في العالم المفتوح أو القصة بعد السقف: لا موت من ضربة واحدة */
 export function capOpenHit(w, m, dmg) {
   if (!w || w._activeMode || isRoyale(w)) return dmg;
-  return Math.min(dmg, Math.ceil(hitBasis(w) * (m?.isBoss ? OPEN_BOSS_MAX_HIT : OPEN_MONSTER_MAX_HIT)));
+  return Math.min(dmg, Math.ceil(hitBasis(w) * (m?.isMapBoss ? MAP_BOSS_MAX_HIT : m?.isBoss ? OPEN_BOSS_MAX_HIT : OPEN_MONSTER_MAX_HIT)));
 }
 
 /** نسبة ما يصدّه الدفاع (0 إلى 0.5) */

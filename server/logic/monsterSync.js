@@ -5,7 +5,7 @@
  * رسالتان:
  *  - world_monsters { t, list }: القائمة الكاملة (الهوية: النوع/الاسم/الحجم/الصحة…).
  *    تُرسل عند الانضمام، وعند أي تغيّر في التشكيلة (قتل/إحياء/قافلة)، ودوريًا للأمان.
- *  - mon_pos { t, p: [[id, x, y, hp, alive]...] }: المواضع فقط، 20 مرة في الثانية.
+ *  - mon_pos { t, p: [[id, x, y, hp, alive, maxHp?]...] }: المواضع فقط، 20 مرة في الثانية.
  *
  * t = ساعة الخادم وقت اللقطة، فيرسم كل جوال الوحش في الموضع نفسه وبالسرعة نفسها
  * مهما تذبذبت شبكته (js/net-interp.js).
@@ -58,7 +58,7 @@ function fullRosterMessage(list, now = Date.now()) {
 function positionsMessage(list, now = Date.now()) {
   return {
     type: "mon_pos", t: now,
-    p: list.map((m) => [m.id, r1(m.x), r1(m.y), Math.max(0, Math.round(m.hp)), m.alive ? 1 : 0]),
+    p: list.map((m) => [m.id, r1(m.x), r1(m.y), Math.max(0, Math.round(m.hp)), m.alive ? 1 : 0, ...(m._sized ? [m.maxHp] : [])]),
   };
 }
 

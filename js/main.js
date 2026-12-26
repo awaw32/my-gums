@@ -27,6 +27,7 @@ import { WarManager } from "./war-manager.js";
 import { NotificationManager } from "./notification-manager.js";
 import { AchievementManager } from "./achievements.js";
 import { DailyLoginManager } from "./daily-login.js";
+import { heroPveDamage, heroBuffMult } from "./damage.js";
 import { PrestigeManager } from "./prestige.js";
 import { InventoryManager, ITEM_DEFS } from "./inventory.js";
 import { DroppedItemsManager } from "./dropped-items.js";
@@ -1862,7 +1863,7 @@ async function init() {
         const ab = hero.abilities[abilityKey];
         const ready = ab?.unlocked && !(ab.cooldown > 0);
         if (ready && abilityKey === "heal" && !canHeal(world)) { ui.showNotification(healRefusal(world)); return; }
-        if (ready && abilityKey === "shield" && world.mode === "battle_royale") { ui.showNotification("🛡️ الدرع لا يعمل في المعركة الملكية: الجميع متساوون"); return; }
+        if (ready && abilityKey !== "heal" && world.mode === "battle_royale") { ui.showNotification("⚔️ قدرات البطل لا تعمل في المعركة الملكية: الجميع متساوون"); return; }
         if (hero.useAbility(abilityKey)) {
           const healed = abilityKey === "heal" ? healHero(world, world.leader.maxHp * HERO_HEAL_RATIO) : 0;
           window._dkServerActions?.syncHeroAbility?.(abilityKey);
@@ -1875,9 +1876,9 @@ async function init() {
           };
           const abilityDescs = {
             heal: `+${healed} HP`,
-            powerStrike: `ضرر ×1.8 لمدة 20 ث`,
+            powerStrike: `ضربتك على الوحوش ×1.8 لمدة 8 ث`,
             shield: `دفاع +15 لمدة 8 ث`,
-            rally: `قوة الجيش +30% لمدة 10 ث`
+            rally: `ضرر جنودك +30% لمدة 10 ث`
           };
           ui.showNotification(`${abilityNames[abilityKey] || '⚡ قدرة'} — ${abilityDescs[abilityKey] || ''}`);
           if (btn) {
@@ -1905,7 +1906,7 @@ async function init() {
     if (xpText) xpText.textContent = `${hero.xp}/${hero.xpToNext}`;
     if (!world.running) syncVitals(world); // خارج الخريطة: الترقية تظهر في اللوحة فورًا
     if (hpEl && world.leader) hpEl.textContent = `${Math.ceil(world.leader.hp)}/${Math.round(world.leader.maxHp)}`;
-    if (dmgEl) dmgEl.textContent = hero.damage;
+    if (dmgEl) dmgEl.textContent = Math.floor(heroPveDamage(world) * heroBuffMult(world)).toLocaleString("en-US"); // ضربته الفعلية على الوحوش
     if (defEl) defEl.textContent = hero.defense;
 
     let anyUnlocked = false;

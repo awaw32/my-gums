@@ -157,7 +157,7 @@ function createCombatLoop(deps) {
         // 🏜️ أثناء العاصفة الرملية العالمية: الوحوش تُعاد x2 أسرع (أشبه بمضاعفة الظهور)
         m.respawnTimer -= globalSandstormActive ? dt * 2 : dt;
         if (m.respawnTimer <= 0) {
-          m.alive = true; m.hp = m.maxHp;
+          m.alive = true; m.hp = m.maxHp = m._baseHp || m.maxHp;
           m.x = m.spawnX; m.y = m.spawnY;
           m._spawnTime = now;
           resetCombatState(m);

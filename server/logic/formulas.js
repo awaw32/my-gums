@@ -30,6 +30,25 @@ function computeWeaponDamage(data) {
 // ❤️ مطابق لـ HERO_HP_PER_LEVEL في js/combat-engine.js (tests/vitals.test.js يحمي التطابق)
 const HERO_HP_PER_LEVEL = 3;
 
+// ⚔️ قواعد الضرر مطابقة لـ js/combat-engine.js، وشرحها هناك (tests/damage.test.js يحمي التطابق)
+const BONUS_REF = 600;
+const PRESTIGE_PVE_MULT = [1, 1.5, 2, 2.8, 3.5, 5];
+
+function prestigePveMult(level) {
+  return PRESTIGE_PVE_MULT[Math.max(0, Math.min(PRESTIGE_PVE_MULT.length - 1, Math.floor(Number(level) || 0)))];
+}
+
+function monsterHitBasis({ coreDamage, bonusMult = 1, prestigeLevel = 0, level = 1 }) {
+  const l = Math.max(1, Number(level) || 1);
+  const ref = 12 + (5000 + 700 * l + 30 * l * l) / 10 + l;
+  const core = coreDamage > ref ? Math.sqrt(coreDamage * ref) : coreDamage;
+  return Math.max(1, core * Math.sqrt(bonusMult * prestigePveMult(prestigeLevel)));
+}
+
+function openMonsterHits(level, boss = false) {
+  return boss ? 8 : 2 + Math.min(2, Math.floor((level || 1) / 15));
+}
+
 function computePlayerStats(data) {
   const baseHP = 120;
   const baseDMG = 12;
@@ -68,14 +87,15 @@ function computePlayerStats(data) {
   // (js/combat-engine.js: totalDamage += upgradeTree.getEffect("army"))، والمستوى
   // مُحصَر هنا ضمن الحد الحقيقي الأقصى (5 مستويات) بغض النظر عمّا يرسله الحفظ.
   const upgradeTreeEffects = computeUpgradeTreeEffects(data);
-  let totalDamage = baseDMG
+  const coreDamage = baseDMG
     + Math.floor(armyPower / 10)
     + playerLevel
     + unitLevel * 2
-    + prestigeLevel * 3
-    + weaponStats.weaponDamage
+    + prestigeLevel * 3;
+  const bonusMult = 1 + Math.max(0, weaponStats.weaponDamage
     + allianceBonuses.damageBonus
-    + upgradeTreeEffects.armyDamageBonus;
+    + upgradeTreeEffects.armyDamageBonus) / BONUS_REF;
+  const totalDamage = Math.floor(coreDamage * bonusMult);
 
   let critChance = weaponStats.critChance;
   let critMultiplier = weaponStats.critMultiplier;
@@ -107,6 +127,9 @@ function computePlayerStats(data) {
     maxHp,
     heroMaxHp,
     totalDamage,
+    // 👑 مضاعف الميلاد على الوحوش، والضربة التي تُقاس بها صحتها
+    pveMult: prestigePveMult(prestigeLevel),
+    monsterBasis: monsterHitBasis({ coreDamage, bonusMult, prestigeLevel, level: playerLevel }),
     critChance,
     critMultiplier,
     moveSpeedBuff,
@@ -189,6 +212,9 @@ function applyDefeatPenalty(armyPower) {
 module.exports = {
   computePlayerStats,
   computeWeaponDamage,
+  monsterHitBasis,
+  openMonsterHits,
+  PRESTIGE_PVE_MULT,
   computeArmyYardUpgradeCost,
   computeArmyYardStats,
   computeKnowledgeUpgradeCost,
