@@ -15,6 +15,7 @@ import { heroMonsterBasis } from "./damage.js";
 import { hitBasis, capOpenHit, damageSoldier, heroDodges } from "./vitals.js";
 import { pushRoar } from "./map-scenery.js";
 import { drawEmojiArt } from "./ui/emoji-canvas.js";
+import { addToPouch } from "./ui/loot-pouch.js";
 
 /** فاصل إرسال الضرر المجمّع */
 export const DMG_FLUSH_MS = 120;
@@ -259,6 +260,7 @@ function onChestResponse(w, msg) {
       if (v > 0) w.economy.addRaw(res, v);
     }
   }
+  addToPouch(w, reward);
   chestBurst(w, at.x, at.y, reward);
   if (msg.tier === "rare") {
     (w._lootBeams || (w._lootBeams = [])).push({ x: at.x, y: at.y, t: 0, dur: 2.2 });

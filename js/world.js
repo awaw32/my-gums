@@ -11,7 +11,9 @@ import {
 import { spawnMonsterDeathEffect, spawnComboEffect } from "./combat/combat-effects.js";
 import { combatSound } from "./combat/combat-audio.js";
 import { onKillStreak, bossFall } from "./combat/heroic-moments.js";
-import { burstDrop, onDropCollected, chestBurst } from "./combat/loot-fx.js";
+import { burstDrop, onDropCollected, chestBurst, DROP_REST_SEC } from "./combat/loot-fx.js";
+import { dropKillLoot } from "./combat/kill-loot.js";
+import { resetPouch } from "./ui/loot-pouch.js";
 import { spawnWeaponHit, hitStyleFor } from "./combat/weapon-hit-fx.js";
 import { kickHit, kickAttack, animFrame, sheetFrameBlend } from "./combat/entity-motion.js";
 import { currentPerf } from "./perf-mode.js";
@@ -1026,6 +1028,7 @@ export class WorldMap {
     // 🧱 عناصر الخريطة (لوحة الحدث، بطاقات الغنيمة، الإنعاش) تظهر فقط مع هذا الصنف
     this._leavingMap = false;
     if (typeof document !== "undefined") document.body?.classList.add("dk-on-map");
+    resetPouch(this);
     flushPendingLootCards(this);
     if (window._loadedPosition) {
       this.leader.x = window._loadedPosition.x;
@@ -1605,6 +1608,7 @@ export class WorldMap {
       if (d.collected) continue;
       d.life = (d.life || 25) - dt;
       if (d.life <= 0) { this.drops.splice(i, 1); continue; }
+      if ((d.age ?? 1) < DROP_REST_SEC) continue; // العملات تقفز وترتد أولًا (كانت تُلتقط في لحظة القتل فلا تُرى)
       if (Math.hypot(d.x - this.leader.x, d.y - this.leader.y) < 40 || this.armyUnits.some(u => Math.hypot(d.x - u.x, d.y - u.y) < 30)) {
         this.collectDrop(i);
       }
@@ -2053,6 +2057,7 @@ export class WorldMap {
       // وحش الخادم (العالم أو النمط المشترك): الخادم يحسم موته للجميع. الوحوش المحلية
       // (الكهف، الحشد الفردي، القصة) لا تُرسل: أرقامها لا تعني شيئًا عنده
       sendMonsterKilled(this, monster);
+      dropKillLoot(this, monster);
 
       spawnMonsterDeathEffect(this, monster);
       this._spawnDeathAnim?.(monster);
@@ -2069,6 +2074,7 @@ export class WorldMap {
   _creditServerKill(monster, quiet = false) {
     if (this._onMonsterKilled) this._onMonsterKilled(monster);
     if (this._activeMode) this._activeMode.onMonsterKilled(monster);
+    dropKillLoot(this, monster);
     this.sessionStats.kills++;
     this._comboCount++;
     this._comboTimer = 5;

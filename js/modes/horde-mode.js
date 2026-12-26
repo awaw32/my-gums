@@ -56,6 +56,7 @@ export class HordeMode {
     requestCoopJoin(this); // 🌊🤝 إن كان في حزب: موجات مشتركة مع رفاقه
     this._hordeOver = false;
     this._hordeScore = 0;
+    this._lootGold = 0;
     this._combo = 0;
     this._comboTimer = 0;
     this._bestCombo = 0;
@@ -256,6 +257,14 @@ export class HordeMode {
     }
   }
 
+  /** 🪙 ذهب التقطته: يُضاف لمكافأة النهاية فوزًا أو خسارة */
+  carryLoot(gold) {
+    this._lootGold = (this._lootGold || 0) + gold;
+    return `🪙 +${gold}`;
+  }
+
+  pouchLabel() { return `🪙 ${this._lootGold || 0}`; }
+
   _endHorde(won = false) {
     if (this._hordeOver) return;
     this._hordeOver = true;
@@ -271,6 +280,7 @@ export class HordeMode {
     } else {
       bonus = Math.floor(this._hordeScore * 0.1 + this._wave * 20 + this._hordeKills * 5);
     }
+    bonus += this._lootGold;
     const xpGain = Math.floor(this._hordeScore * 0.5);
 
     // 🛡️ المكافأة تُطلب من الخادم (حد أقصى يومي + فحص معقولية wave/kills) بدل
