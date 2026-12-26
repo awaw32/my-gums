@@ -73,7 +73,7 @@ describe("🐺 هجمات الوحوش من الخادم", () => {
 
   it("الضربة الأرضية للزعيم تصيب قائدي والجنود في مداها", () => {
     const w = world();
-    w.monsters.push({ id: "b", alive: true, x: 150, y: 100, radius: 40 });
+    w.monsters.push({ id: "b", isMapBoss: true, alive: true, x: 150, y: 100, radius: 40 });
     w.armyUnits.push({ x: 160, y: 100, hp: 100 }, { x: 900, y: 900, hp: 100 });
     applyMonsterAttacks(w, [["b", 30, ["me", "x"], "slam", 120]]);
     expect(w.leader.hp).toBe(170);

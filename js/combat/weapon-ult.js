@@ -13,7 +13,7 @@
  * ⚠️ ULTS والثوابت مطابقة لنسخة الخادم (tests/weapon-ult.test.js يحرس التطابق).
  */
 
-import { computePlayerDamage } from "../combat-engine.js";
+import { heroPveDamage } from "../damage.js";
 import { isServerMonster } from "../map-events.js";
 import { kickAttack, kickHit } from "./entity-motion.js";
 import { spawnWeaponHit } from "./weapon-hit-fx.js";
@@ -123,19 +123,6 @@ export function ultBlock(w, now = Date.now()) {
 
 // ───────────────────────────── ⚔️ الإطلاق ─────────────────────────────
 
-function heroDamage(w) {
-  return computePlayerDamage({
-    equippedWeapon: w._equippedWeapon,
-    weapons: w.army?.weapons || [],
-    playerLevel: w.economy?.level || 1,
-    unitLevel: w.army?.unitLevel || 1,
-    prestigeLevel: w.economy?.prestigeLevel || 0,
-    armyPower: w.economy?.power || 5000,
-    upgradeTree: w._upgradeTree,
-    allianceManager: w._allianceManager,
-  }).totalDamage;
-}
-
 const BLOCK_TEXT = {
   charge: "💥 اضرب الأعداء لتشحن الضربة القاضية",
   gap: "💥 الضربة القاضية تلتقط أنفاسها… لحظات",
@@ -159,7 +146,7 @@ export function castWeaponUlt(w, now = Date.now()) {
   const l = w.leader;
   w._ultCharge = 0;
   w._ultCastAt = now;
-  w._ultCast = { ult, t: 0, next: 0, x: l.x, y: l.y, dmg: heroDamage(w), caught: null, mode: w._activeMode || w.mode };
+  w._ultCast = { ult, t: 0, next: 0, x: l.x, y: l.y, dmg: heroPveDamage(w), caught: null, mode: w._activeMode || w.mode };
   startUltFx(w, { ult, x: l.x, y: l.y, ent: l, mine: true });
   kickAttack(l, l.x + (l.facing || 1) * 20, l.y);
   haptic([30, 40, 60]);

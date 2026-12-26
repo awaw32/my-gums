@@ -170,15 +170,15 @@ describe("📡 الخادم", () => {
   it("يرسل ساعته عند الدخول، ويضاعف أول دفعة ضرر من الاختباء فقط", () => {
     vi.useFakeTimers();
     const c = cover("campaign");
-    const mon = { id: "m1", enemyId: "x", name: "m", alive: true, hp: 1000, maxHp: 1000, x: c.x + 100, y: c.y, radius: 14, _spawnTime: 0 };
+    const mon = { id: "m1", enemyId: "x", name: "m", alive: true, hp: 5000, maxHp: 5000, x: c.x + 100, y: c.y, radius: 14, _spawnTime: 0 };
     const { join } = makeEnv({ monsters: [mon] });
     const h = join("h", c.x, c.y);
     expect(h.received.find((m) => m.type === "world_clock")?.now).toBe(Date.now());
     vi.advanceTimersByTime(900);
     h.send({ type: "monster_dmg", h: [["m1", 20]] });
-    expect(mon.hp).toBe(970);
+    expect(mon.hp).toBe(4970);
     h.send({ type: "monster_dmg", h: [["m1", 20]] });
-    expect(mon.hp).toBe(950);
+    expect(mon.hp).toBe(4950);
   });
 
   it("المختبئ الساكن يُبلَّغ بانكشافه بعد 30ث ويراه العدو، بلا أي حركة على الخريطة", () => {

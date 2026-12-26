@@ -25,6 +25,7 @@
 | الميزة | الملفات | المرساة |
 |---|---|---|
 | دم البطل والجنود، العلاج، سقف ضربات الوحوش، الدفاع | `js/vitals.js` · `js/combat-engine.js` ↔ `server/logic/formulas.js` · `tests/vitals.test.js` | `syncVitals` · `hitBasis` · `healHero` · `soldierHpScale` |
+| ضرر البطل والجنود، سيوف الشنطة والخوذة، قدرات البطل، صحة الوحوش | `js/damage.js` · `js/combat-engine.js` ↔ `server/logic/formulas.js` · `server/logic/monsterCombat.js` · `tests/damage.test.js` | `heroPveDamage` · `soldierHit` · `monsterHitBasis` · `fitMonster` |
 
 ## الشاشات (الأسفل: أراضي · الحرب · …)
 

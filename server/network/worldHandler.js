@@ -109,7 +109,7 @@ const { createModeMonsters } = require("../logic/modeMonsters");
 const { createUltCaster } = require("../logic/weaponUlt");
 const { BR_FILL, rivalNames, strikeFactor } = require("../logic/brRivals");
 const monsterMaterials = require("../logic/monsterMaterials");
-const { computePlayerStats } = require("../logic/formulas");
+const { computePlayerStats, openMonsterHits } = require("../logic/formulas");
 
 // ⚔️ أبعد مسافة يُقبل منها ضرر لاعب على وحش (القائد + أبعد جندي/قذيفة/قدرة منطقة)
 const MONSTER_HIT_RANGE = 260;
@@ -244,6 +244,12 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     if (deathManager && deathManager.isInSafeZone(c.x, c.y)) return { applied: 0, reason: "safe_zone" };
     if (!Number.isFinite(c.x) || Math.hypot(c.x - mon.x, c.y - mon.y) > MONSTER_HIT_RANGE + (mon.radius || 0)) return { applied: 0, reason: "too_far" };
     if (now - (mon._spawnTime || 0) < MONSTER_SPAWN_GRACE_MS) return { applied: 0, reason: "just_spawned" };
+    if (!mon._dmgBy) { // 📏 أول ضربة: صحة الوحش تناسب من بدأ القتال
+      try {
+        const p = memStore.get(c.username) || getDefaultPlayer(c.username);
+        monsterCombat.fitMonster(mon, computePlayerStats(p).monsterBasis, openMonsterHits(p?.level, mon.isBoss));
+      } catch { /* بيانات ناقصة: تبقى صحته */ }
+    }
     const want = Math.min(Math.max(0, Math.floor(Number(wanted) || 0)), Math.ceil(mon.hp));
     // free: ضرر حسبه الخادم نفسه (الضربة القاضية) فلا يُقصّ بدلو ضرر الجوال
     const got = free ? want : damageLedger.take(c.username, want);
@@ -335,13 +341,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     keyOf: modeMonsterKey,
     statsOf: (name) => {
       const p = memStore.get(name) || getDefaultPlayer(name);
-      let dmg = 1, strike = 1;
+      let dmg = 1, strike = 1, basis;
       try {
         const stats = computePlayerStats(p);
         dmg = stats.totalDamage || 1;
         strike = strikeFactor(p?.equippedWeapon, stats);
+        basis = stats.monsterBasis;
       } catch { /* بيانات ناقصة */ }
-      return { level: p?.level || 1, dmg, strike };
+      return { level: p?.level || 1, dmg, strike, basis };
     },
     ledger: damageLedger,
     hordeRoom: (key) => coopHorde.rooms.get(String(key).slice("horde:".length)) || null,
@@ -2122,7 +2129,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const p = memStore.get(username) || getDefaultPlayer(username);
         const weaponId = p.equippedWeapon || "";
         const stars = (p.weapons || []).find((w) => w.id === weaponId)?.level || 0;
-        const heroDamage = computePlayerStats(p).totalDamage * (ambush ? mapCover.AMBUSH_MULT : 1);
+        const stats = computePlayerStats(p);
+        const pve = c.mode === "battle_royale" ? 1 : stats.pveMult || 1;
+        const heroDamage = stats.totalDamage * pve * (ambush ? mapCover.AMBUSH_MULT : 1);
         const r = ultCaster.cast(c, { weaponId, stars, heroDamage }, now);
         if (!r.ok) return fail(r.reason);
         const fx = JSON.stringify({ type: "weapon_ult_fx", by: esc(username), w: weaponId, s: stars, x: Math.round(c.x), y: Math.round(c.y) });

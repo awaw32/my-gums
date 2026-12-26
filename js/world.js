@@ -20,7 +20,8 @@ import { pushTrail, steerVelocity, shouldAdvanceWaypoint, arriveFactor, columnTa
 import { drawFlashed } from "./combat/sprite-flash.js";
 import { showPvPDefeat } from "./ui/context-menu.js";
 import { pointInSafeZone } from "./world-ground.js";
-import { computeWeaponDamage, computePlayerDamage, applyRageMultiplier, computePvPDamage, rollCrit } from "./combat-engine.js";
+import { heroHit, heroPveDamage, heroBuffMult, soldierHit } from "./damage.js";
+import { computeWeaponDamage, applyRageMultiplier, computePvPDamage, rollCrit } from "./combat-engine.js";
 import { WeaponAbilityManager } from "./combat/weapon-abilities.js";
 import { gainUltCharge, CHARGE_HIT, CHARGE_EXTRA_ARROW, CHARGE_KILL } from "./combat/weapon-ult.js";
 import { computeKnowledgeBonuses } from "./economy.js";
@@ -32,7 +33,7 @@ import { spriteFactory } from "./sprite-factory.js";
 import { IsometricSystem, DepthSorter } from "./isometric.js";
 import { SOLDIER_ROLES, sanitizeFormation, roleHitMultiplier, roleDodges } from "./army.js";
 import { getBossPhaseConfig, triggerBossPhase } from "./combat/epic-bosses.js";
-import { installMapEvents, queueMonsterDamage, sendMonsterKilled, isServerMonster, clearMapEventUi, flushPendingLootCards, chestInReach } from "./map-events.js";
+import { installMapEvents, queueMonsterDamage, sendMonsterKilled, isServerMonster, fitWorldMonster, clearMapEventUi, flushPendingLootCards, chestInReach } from "./map-events.js";
 import { resetTeamRevive } from "./team-revive.js";
 import { injectPartyMethods, injectPartyExtras } from "./world-party.js";
 import { injectSocialMethods } from "./world-social.js";
@@ -630,25 +631,11 @@ export class WorldMap {
 
   computePvPStats() {
     const e = this.economy;
-    const playerLevel = e?.level || 1;
-    const unitLevel = this.army?.unitLevel || 1;
-    // 🛡️ economy.prestigeLevel لا وجود له — كان البرستيج يُقرأ دائمًا 0 على العميل
-    // بينما الخادم يحسبه، فاختلف ضرر/صحة الطرفين في كل معركة PvP
-    const prestigeLevel = this._prestige?.level ?? e?.prestigeLevel ?? 0;
-    const armyPower = e?.power || 5000;
-
     const maxHp = heroBaseMaxHp(this);
 
     const weaponStats = computeWeaponDamage(this._equippedWeapon || "", this.army?.weapons || []);
 
-    const { totalDamage } = computePlayerDamage({
-      equippedWeapon: this._equippedWeapon || "",
-      weapons: this.army?.weapons || [],
-      playerLevel, unitLevel, prestigeLevel,
-      armyPower,
-      upgradeTree: this._upgradeTree,
-      allianceManager: this._allianceManager,
-    });
+    const { totalDamage } = heroHit(this);
 
     const rageResult = applyRageMultiplier(totalDamage, this.leader?.hp, this.leader?.maxHp || maxHp);
 
@@ -775,7 +762,7 @@ export class WorldMap {
         return true;
       }
       case "aoe": {
-        const aoeDmg = ab.aoeDamage || Math.floor(capOpenHit(this, monster, monster.damage) * 0.8);
+        const aoeDmg = Math.floor(ab.aoeDamage ? capOpenHit(this, monster, ab.aoeDamage) : capOpenHit(this, monster, monster.damage) * 0.8);
         this.worldFx.push({ x: monster.x, y: monster.y, text: `💫 هجوم شامل ${aoeDmg}!`, color: "#9b59b6", life: 1.2, maxLife: 1.2 });
         this._aoeDamageAll(aoeDmg, monster);
         if (this.engine) this.engine.shake(8, 0.2);
@@ -811,7 +798,9 @@ export class WorldMap {
     if (!monster.isBoss) return;
     const hpPct = monster.hp / monster.maxHp;
     const bossId = monster.enemyId || "";
-    const epicConfig = getBossPhaseConfig(bossId);
+    // الإعداد يُبنى جديدًا في كل نداء: يُحفظ مع الزعيم وإلا تكررت المرحلة وتضاعف ضرره مع كل ضربة
+    if (monster._epicConfig === undefined) monster._epicConfig = getBossPhaseConfig(bossId);
+    const epicConfig = monster._epicConfig;
     const phases = epicConfig ? epicConfig.phases : (monster._phases || null);
     if (!phases) return;
 
@@ -1249,7 +1238,7 @@ export class WorldMap {
       knowledgeType: this.economy?.knowledgeType || "economic",
     });
     defBonus += knowBonuses.defensePercent + (Number(this.economy?.researchDefenseBonus) || 0); // بحث الدفاع كان في PvP فقط
-    this.leader.upgradeDmg = dmgBonus;
+    this.leader.upgradeDmg = dmgBonus; // العتاد والقدرات تُضرب فوقه (js/damage.js)
     // 🛡️ دفاع البطل نفسه (مستواه، مكافآته الدائمة، قدرة الدرع) + درع الشنطة. هذه الدالة
     // تعيد الحساب كل إطار، فكان الدرع يُمحى بعد لحظة من ارتدائه
     this.leader.upgradeDef = defBonus + (this._hero?.defense || 0) + this._gearDefense();
@@ -1428,23 +1417,14 @@ export class WorldMap {
   _leaderStrike(target, dmgScale = 1) {
     const h = this.leader;
     if (!target || !target.alive) return;
-    const playerDmg = computePlayerDamage({
-      equippedWeapon: this._equippedWeapon,
-      weapons: this.army?.weapons || [],
-      playerLevel: this.economy?.level || 1,
-      unitLevel: this.army?.unitLevel || 1,
-      prestigeLevel: this.economy?.prestigeLevel || 0,
-      armyPower: this.economy?.power || 5000,
-      upgradeTree: this._upgradeTree,
-      allianceManager: this._allianceManager,
-    });
-    const rageResult = applyRageMultiplier(playerDmg.totalDamage, h.hp, h.maxHp);
+    const playerDmg = heroHit(this);
+    const rageResult = applyRageMultiplier(Math.floor(heroPveDamage(this, playerDmg) * heroBuffMult(this)), h.hp, h.maxHp);
     const critResult = rollCrit(playerDmg.weaponStats.critChance, playerDmg.weaponStats.critMultiplier);
     let totalDmg = computePvPDamage(rageResult.damage, critResult, playerDmg.weaponStats.weaponDamage);
     if (dmgScale !== 1) totalDmg = Math.max(1, Math.floor(totalDmg * dmgScale));
 
     // ── تطبيق قدرة السلاح السلبية ──
-    const passiveResult = this._weaponAbilities.tryPassive(this._equippedWeapon, target);
+    const passiveResult = this._weaponAbilities.tryPassive(this._equippedWeapon, target, totalDmg);
     if (passiveResult) {
       this.worldFx.push({ x: target.x, y: target.y - 20, text: passiveResult.text, color: "#af52de", life: 1.2, maxLife: 1.2 });
       if (passiveResult.type === "crit_boost") {
@@ -1707,7 +1687,7 @@ export class WorldMap {
           if (unit.attackCD <= 0) {
             const crit = this._rollCrit();
             const roleMult = roleHitMultiplier(unit, unit.fighting);
-            const totalDmg = Math.floor((unit.baseDmg + unit.dmgBonus + crit.weaponDmg * 0.3) * (unit.role === "shield" ? 0.7 : crit.multiplier) * roleMult);
+            const totalDmg = Math.floor(soldierHit(this, unit) * (unit.role === "shield" ? 0.7 : crit.multiplier) * roleMult);
             const isCrit = (crit.isCrit && unit.role !== "shield") || roleMult > 1;
             kickAttack(unit, unit.fighting.x, unit.fighting.y);
             this.damageMonster(unit.fighting, totalDmg, isCrit, { style: hitStyleFor(unit), fromX: unit.x, fromY: unit.y, scale: 0.85 });
@@ -1990,6 +1970,10 @@ export class WorldMap {
       dmg = Math.floor(dmg * 0.5);
     }
 
+    // ☠️ «سهم السم» (القوس الطويل) يضعف دفاع هدفه. كان يظهر اسمه ولا يُحسب
+    const weak = this._weaponAbilities?.getDamageModifiers(monster.id).defenseMultiplier ?? 1;
+    if (weak < 1) dmg = Math.floor(dmg * (2 - Math.max(0.8, weak)));
+
     // دودج
     if (monster.ability?.type === "dodge" && Math.random() < (monster.ability.chance || 0)) {
       this.worldFx.push({ x: monster.x, y: monster.y, text: "💨 تفادى!", color: "#4a90d9", life: 0.8, maxLife: 0.8 });
@@ -2003,6 +1987,7 @@ export class WorldMap {
     }
 
     // ⚔️ وحش العالم: الضرر يُرسل للخادم دفعات فيطرحه من الصحة المشتركة (js/map-events.js)
+    if (isServerMonster(this, monster)) fitWorldMonster(this, monster);
     queueMonsterDamage(this, monster, Math.min(dmg, Math.max(0, monster.hp)));
     // 🌿 أول ضربة من الاختباء أقوى. الخادم يضاعف الدفعة نفسها، فنرسل له الضرر الأصلي
     dmg = Math.floor(dmg * ambushStrike(this, isServerMonster(this, monster)));

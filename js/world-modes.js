@@ -105,6 +105,7 @@ export function injectModesMethods(WorldMap) {
     if (this.economy && s.multiplier !== undefined) this.economy.multiplier = s.multiplier;
     this._loadoutItems = [];
     this._loadoutDefense = 0;
+    this._loadoutDamage = null;
   };
 
   WorldMap.prototype.exitCurrentMode = function () {

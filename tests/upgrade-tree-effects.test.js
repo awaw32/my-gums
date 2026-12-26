@@ -58,7 +58,8 @@ describe('🛡️ تأثير شجرة الترقيات يصل فعلياً لح�
   it('computePlayerStats.totalDamage يزيد فعلياً مع مستوى army', () => {
     const noUpgrade = computePlayerStats(basePlayer());
     const withUpgrade = computePlayerStats(basePlayer({ upgrades: { army: 5 } }));
-    expect(withUpgrade.totalDamage).toBe(noUpgrade.totalDamage + ARMY_LEVEL_EFFECTS.reduce((a, b) => a + b, 0));
+    // كل نقطة 1/600 من الضربة: أثرها يكبر مع القوة ولا يذوب فيها
+    expect(withUpgrade.totalDamage).toBe(Math.floor(noUpgrade.totalDamage * (1 + ARMY_LEVEL_EFFECTS.reduce((a, b) => a + b, 0) / 600)));
   });
 
   it('computePlayerStats.defenseBuff يزيد فعلياً مع مستوى defense', () => {

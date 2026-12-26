@@ -76,12 +76,12 @@ describe("⚔️ دلو الضرر", () => {
 
 describe("⚔️ الصحة المشتركة عبر monster_dmg", () => {
   it("ضرر لاعب يُطرح من صحة الوحش على الخادم ويصل للجميع مع المواضع", () => {
-    const mon = wolf();
+    const mon = wolf({ hp: 20000, maxHp: 20000 });
     const e = env({ monsters: [mon], players: { a: { username: "a", level: 10, army_power: 20000 } } });
     const a = e.join("a", 620, 600);
     a.send({ type: "monster_dmg", h: [[7, 250]] });
-    expect(mon.hp).toBe(750);
-    expect(publicMonster(mon).hp).toBe(750);
+    expect(mon.hp).toBe(19750);
+    expect(publicMonster(mon).hp).toBe(19750);
   });
 
   it("رقم ضرر خيالي من جوال معدّل يُقص بسقف اللاعب", () => {
@@ -108,13 +108,13 @@ describe("⚔️ الصحة المشتركة عبر monster_dmg", () => {
   });
 
   it("الغنيمة بنسبة الضرر: القاتل الأول يأخذ نصيبه والمساعد يأخذ نصيبه", () => {
-    const mon = wolf();
+    const mon = wolf({ hp: 1e5, maxHp: 1e5 });
     const lvl = { level: 10, army_power: 200000 };
     const e = env({ monsters: [mon], players: { a: { username: "a", ...lvl }, b: { username: "b", ...lvl } } });
     const a = e.join("a", 620, 600);
     const b = e.join("b", 580, 600);
-    a.send({ type: "monster_dmg", h: [[7, 600]] });
-    b.send({ type: "monster_dmg", h: [[7, 400]] });
+    a.send({ type: "monster_dmg", h: [[7, 60000]] });
+    b.send({ type: "monster_dmg", h: [[7, 40000]] });
     expect(mon.alive).toBe(false);
     const killed = b.ws.received.find((m) => m.type === "monster_killed");
     expect(killed.killedBy).toBe("a");

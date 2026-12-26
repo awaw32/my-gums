@@ -1,3 +1,4 @@
+import { capOpenHit } from "../vitals.js";
 export function getBossPhaseConfig(bossId) {
   const configs = {
     wadi_boss: {
@@ -122,6 +123,8 @@ const PHASE_MINIONS = {
 
 function triggerBossSpecial(world, monster, special, _bossId) {
   const fx = world.worldFx || [];
+  // سقف ضربة الزعيم يسري على ضربته الخاصة أيضًا: كانت لهيبه وزلزاله يقتلان فورًا
+  const base = capOpenHit(world, monster, monster.damage);
 
   switch (special) {
     case "sandstorm_wave": {
@@ -137,7 +140,7 @@ function triggerBossSpecial(world, monster, special, _bossId) {
       break;
     }
     case "desert_fire_aoe": {
-      const dmg = Math.floor(monster.damage * 3);
+      const dmg = Math.floor(base * 3);
       fx.push({ x: monster.x, y: monster.y, text: `🔥🔥 لهيب الصحراء ${dmg}!`, color: "#e74c3c", life: 2, maxLife: 2 });
       world._aoeDamageAll(dmg, monster);
       if (world.engine) world.engine.shake(14, 0.6);
@@ -151,13 +154,13 @@ function triggerBossSpecial(world, monster, special, _bossId) {
         addTelegraph(world, mx - 20, my - 20, 40, 40, "#c4a35a66");
       }
       fx.push({ x: monster.x, y: monster.y, text: "🏜️ زلزال رملي!", color: "#c4a35a", life: 2, maxLife: 2 });
-      const quakeDmg = Math.floor(monster.damage * 2);
+      const quakeDmg = Math.floor(base * 2);
       if (world.leader) world.damageHero(quakeDmg);
       if (world.engine) world.engine.shake(16, 0.5);
       break;
     }
     case "sand_barrage": {
-      const barrageDmg = Math.floor(monster.damage * 1.5);
+      const barrageDmg = Math.floor(base * 1.5);
       for (let i = 0; i < 3; i++) {
         setTimeout(() => {
           if (!monster.alive) return;
@@ -169,7 +172,7 @@ function triggerBossSpecial(world, monster, special, _bossId) {
       break;
     }
     case "swoop_barrage": {
-      const swoopDmg = Math.floor(monster.damage * 2.5);
+      const swoopDmg = Math.floor(base * 2.5);
       fx.push({ x: monster.x, y: monster.y, text: `🦅🦅 انقضاض الصقر ${swoopDmg}!`, color: "#ff6b6b", life: 2, maxLife: 2 });
       if (world.leader) {
         for (let i = 0; i < 3; i++) {
@@ -185,7 +188,7 @@ function triggerBossSpecial(world, monster, special, _bossId) {
     case "sand_curse": {
       world._sandstormActive = true;
       world._sandstormTimer = 5;
-      const curseDmg = Math.floor(monster.damage * 1.5);
+      const curseDmg = Math.floor(base * 1.5);
       if (world.leader) {
         world.damageHero(curseDmg);
         for (let i = 0; i < 3; i++) {
@@ -198,7 +201,7 @@ function triggerBossSpecial(world, monster, special, _bossId) {
       break;
     }
     case "desert_wrath": {
-      const wrathDmg = Math.floor(monster.damage * 2);
+      const wrathDmg = Math.floor(base * 2);
       fx.push({ x: monster.x, y: monster.y, text: `⚡⚡ غضب الصحراء ⚡⚡`, color: "#ffd700", life: 3, maxLife: 3 });
       world._aoeDamageAll(wrathDmg, monster);
       if (world.leader) world.damageHero(Math.floor(wrathDmg * 0.5));

@@ -76,7 +76,7 @@ function brBanditTarget(members) {
  * @param {object} deps
  * @param {Map} deps.worldClients
  * @param {(c) => string|null} deps.keyOf مفتاح نسخة اللاعب (أو null إن كانت وحوشه خاصة به)
- * @param {(username) => {level:number, dmg:number, strike?:number}} deps.statsOf إحصاءات الخادم الموثوقة (strike = أثر السلاح على خصوم المعركة الملكية)
+ * @param {(username) => {level:number, dmg:number, basis?:number, strike?:number}} deps.statsOf إحصاءات الخادم الموثوقة (strike = أثر السلاح على خصوم المعركة الملكية)
  * @param {{take:(u:string, d:number)=>number}} deps.ledger دلو الضرر المشترك مع العالم المفتوح
  * @param {(key) => object|null} [deps.hordeRoom] غرفة الحشد التعاوني لمفتاح horde:<حزب>
  * @param {(key) => object|null} [deps.brMatch] مباراة br:<معرّف> (server/logic/brMatch.js) لخصومها الآليين
@@ -89,16 +89,17 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
   const memberKey = new Map();
 
   function membersInfo(inst) {
-    let level = 1, sum = 0, n = 0, dmg = 1, strikeDmg = 1;
+    let level = 1, sum = 0, n = 0, dmg = 1, basis = 1, strikeDmg = 1;
     for (const name of inst.members) {
       const s = statsOf(name) || {};
       const lv = Math.max(1, Number(s.level) || 1);
       sum += lv; n++;
       dmg = Math.max(dmg, Number(s.dmg) || 1);
+      basis = Math.max(basis, Number(s.basis) || Number(s.dmg) || 1);
       strikeDmg = Math.max(strikeDmg, (Number(s.dmg) || 1) * (Number(s.strike) || 1));
     }
     if (n) level = Math.max(1, Math.round(sum / n));
-    return { level, dmg, strikeDmg, n };
+    return { level, dmg, basis, strikeDmg, n };
   }
 
   function clampPos(inst, v, max) {
@@ -106,9 +107,9 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
   }
 
   function baseMonster(inst, enemy, level, x, y, extra = {}) {
-    const { dmg } = membersInfo(inst);
+    const { basis } = membersInfo(inst);
     const scaled = calculateEnemyPower(enemy, level);
-    const hp = modeMonsterHp(scaled.hp, level, dmg, !!extra.boss);
+    const hp = modeMonsterHp(scaled.hp, level, basis, !!extra.boss);
     return {
       id: `${inst.prefix}${inst.seq++}`,
       enemyId: enemy.id,
@@ -149,10 +150,10 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
 
   /** الوحش العائد يأخذ قوة الفريق الحالي (قد يكون دخل لاعب أقوى) */
   function reviveExtraction(inst, m) {
-    const { level, dmg } = membersInfo(inst);
+    const { level, basis } = membersInfo(inst);
     const enemy = ENEMY_TYPES[m.enemyId] || getEnemyForLevel(level);
     const scaled = calculateEnemyPower(enemy, level);
-    m.maxHp = modeMonsterHp(scaled.hp, level, dmg);
+    m.maxHp = modeMonsterHp(scaled.hp, level, basis);
     m.hp = m.maxHp;
     m.damage = Math.max(1, Math.round(scaled.damage));
     m.alive = true;
@@ -193,8 +194,10 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
       const a = rand() * Math.PI * 2;
       const b = hordeMonster(inst, level, cx + Math.cos(a) * 520, cy + Math.sin(a) * 520);
       const tier = room.wave / 5;
-      b.hp = Math.max(1, Math.round(room.boss.hp));
-      b.maxHp = Math.max(b.hp, Math.round(room.boss.maxHp || b.hp));
+      // صحة زعيم الحشد الفردي نفسها (js/modes/horde-mode.js) وتكبر مع الفريق. كانت رقمًا
+      // ثابتًا للموجة (6000) فيسقط الزعيم بضربة واحدة أمام لاعب متوسط
+      b.hp = b.maxHp = Math.round(Math.max(room.boss.maxHp || room.boss.hp || 1, b.hp * (6 + tier * 2) * (1 + 0.75 * (players.length - 1))));
+      room.boss.hp = room.boss.maxHp = b.hp;
       b.damage = Math.floor(b.damage * (1.4 + tier * 0.15));
       b.radius = Math.round(b.radius * 1.8);
       b.rewardMoney *= 5;
