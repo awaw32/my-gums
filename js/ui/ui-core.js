@@ -22,8 +22,8 @@ import { formatEventRemaining } from "../events.js";
 import { computeToday } from "./today-panel.js";
 import { playGateReveal } from "./screen-transition.js";
 import { STORY_SCENE_ART } from "./art-icons.js";
-import { openTraining } from "../gate-run/index.js";
-import { gateRunState, refreshGateRun, rewardText } from "../gate-run/progress.js";
+import { openDaily, roundInfo } from "../gate-run/index.js";
+import { gateRunState, hasPendingWin, refreshGateRun, rewardText } from "../gate-run/progress.js";
 
 export class GameUI {
   constructor(village, army, economy, world, oasisManager, upgradeTree, researchTree, allianceManager, achievements, dailyLogin, prestige, inventory, events, tutorial, store, quests, warManager, notificationManager, reputation) {
@@ -1893,18 +1893,23 @@ export class GameUI {
     const we = window._weeklyEventUI;
     const run = gateRunState();
     refreshGateRun(() => { if (this.currentScreen === "events_panel") this.renderEvents(); });
-    const gateRunHtml = `<button type="button" class="gr-event" data-gate-run>
-        <span class="gr-event-gates" aria-hidden="true"><b class="gr-c-plus">+1</b><b class="gr-c-mult">×88</b><b class="gr-c-plus">+3</b></span>
+    const guard = run.next ? roundInfo(run.village, run.next) : null;
+    const runDesc = hasPendingWin() ? "فوزك محفوظ، وننتظر الشبكة لتسجيله"
+      : guard ? `الجولة ${run.next} من ${run.rounds}: ${guard.guard} يحرس ${guard.building}`
+        : `أكملت جولات اليوم. تعود بعد ${formatEventRemaining(run.resetAt - Date.now())}`;
+    const gateRunHtml = `<button type="button" class="gr-event" data-gate-run ${guard ? "" : "disabled"}>
+        <span class="gr-event-king" aria-hidden="true"></span>
         <span class="gr-event-info">
-          <span class="gr-event-title">طريق البوابات</span>
-          <span class="gr-event-desc">${run.best >= run.stages ? "أكملت كل المراحل" : "ضاعف جيشك واكسر الحشد قبل أن يصل إليك"}</span>
+          <span class="gr-event-title">طريق البوابات${run.rank ? ` <span class="gr-event-rank">الشدة ${run.rank}</span>` : ""}</span>
+          <span class="gr-event-dots" aria-label="${run.done} من ${run.rounds}">${Array.from({ length: run.rounds }, (_, i) => `<i class="${i < run.done ? "on" : i === run.done ? "now" : ""}"></i>`).join("")}</span>
+          <span class="gr-event-desc">${runDesc}</span>
           ${run.reward ? `<span class="gr-event-prize">الجائزة: ${rewardText(run.reward)}</span>` : ""}
         </span>
-        <span class="gr-event-go">المرحلة ${run.next}</span>
+        ${guard ? '<span class="gr-event-go">العب</span>' : ""}
       </button>`;
     list.innerHTML = (we ? `<div id="we-mini-box">${we.cardHtml()}</div>` : "") + gateRunHtml + activeHtml + nextHtml;
     list.querySelector("[data-gate-run]").addEventListener("click", () => {
-      openTraining({ notify: (t) => this.showNotification(t) });
+      openDaily({ notify: (t) => this.showNotification(t), power: this.economy?.power });
     });
     if (we && !list._weBound) {
       list._weBound = true;

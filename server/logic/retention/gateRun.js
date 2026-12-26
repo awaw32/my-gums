@@ -1,71 +1,91 @@
 "use strict";
 
 /**
- * 🚪 جوائز مراحل «طريق البوابات» في صفحة الأحداث (js/gate-run)
+ * 🚪 التحدي اليومي في «طريق البوابات» (صفحة الأحداث، js/gate-run)
  * ----------------------------------------------------------------------------
- * الجولة نفسها تُحسم على جهاز اللاعب ولا يراها الخادم، لذلك الجوائز محدودة عمدًا:
- *   - كل مرحلة تُدفع مرة واحدة في عمر الحساب (25 مرحلة فقط)، وبالترتيب.
- *   - يجب أن يبدأ اللاعب المرحلة عند الخادم ويمضي وقت لا تُربح قبله.
- *   - الأرقام من هنا وحده، ولا تكبر مع مستوى اللاعب فلا فائدة من تأجيلها.
- *   pData.gateRun = { best: أعلى مرحلة فاز بها }
+ * خمس جولات في اليوم بالترتيب، حارس كل جولة هو حارس المبنى المقابل في قرية اللاعب
+ * الحالية، وجائزتها تكلفة ترقية ذلك المبنى كاملة. إكمال الخمس يرفع «الشدة» درجة:
+ * العدو أصلب والمال أكثر، حتى MAX_RANK، ومع القرية التالية تعود إلى الصفر.
+ *
+ * الجولة تُحسم على جهاز اللاعب ولا يراها الخادم، فالجائزة محدودة عمدًا: خمس في
+ * اليوم، وبين كل فوزين وقت لا تُربح الجولة في أقل منه. لا يُطلب إعلان بداية الجولة:
+ * كان محفوظًا في الذاكرة فيضيع الفوز بانقطاع الشبكة أو تحديث الخادم.
+ *   pData.gateRun = { day, done, rank, village, lastAt, paid: جائزة آخر جولة }
  * ============================================================================
  */
 
-const { grantBundle } = require("./common");
+const { DAY_MS, dayKey, grantBundle } = require("./common");
+const { VILLAGES, stateOf, upgradeCost } = require("../villageServer");
+const { niceRound } = require("../rewardScale");
 
-const STAGES = 25;
+const ROUNDS = 5;
+const MAX_RANK = 10;
+const RANK_BONUS = 0.05;
+const LAST_ROUND_GEMS = 5;
 const MIN_RUN_MS = 12 * 1000; // أسرع فوز ممكن أطول من هذا (tests/gate-run-rewards.test.js)
 
-/** ذهب ومال لكل مرحلة، وصندوق جواهر ومواد بناء كل خمس مراحل */
-function stageReward(level) {
-  const r = { gold: 40 + level * 15, cash: 80 + level * 30 };
-  if (level % 5 === 0) {
-    const tier = level / 5;
-    r.gems = 5 + tier * 5;
-    r.scrolls = 1 + tier;
-    r.hammers = 1 + tier;
-  }
+const int = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
+
+/** تكلفة ترقية المبنى من مستواه الآن (المبنى المكتمل: آخر ترقية له) */
+function roundReward(building, level, rank, round) {
+  const lvl = Math.max(1, Math.min(level, building.maxLevel - 1));
+  const r = upgradeCost(building, lvl);
+  for (const k of ["cash", "gold"]) if (r[k]) r[k] = niceRound(r[k] * (1 + RANK_BONUS * rank));
+  if (round === ROUNDS) r.gems = LAST_ROUND_GEMS;
   return r;
 }
 
 function createGateRun({ memStore, markDirty = () => {}, now = () => Date.now() }) {
-  const runs = new Map(); // username → { level, at }
+  /** سجل اللاعب كما يُحسب في يوم معيّن، بلا كتابة */
+  function record(p, day) {
+    const village = stateOf(p).current;
+    const g = p.gateRun && typeof p.gateRun === "object" ? p.gateRun : {};
+    const today = g.day === day;
+    const rank = g.village === village ? int(g.rank, MAX_RANK) : 0;
+    return { day, done: today ? int(g.done, ROUNDS) : 0, rank, village, lastAt: Number(g.lastAt) || 0, paid: today ? g.paid || null : null };
+  }
 
-  const bestOf = (p) => Math.max(0, Math.min(STAGES, Math.floor(Number(p?.gateRun?.best) || 0)));
+  function rewardFor(p, rec, round) {
+    const village = VILLAGES.find((v) => v.id === rec.village);
+    const b = village.buildings[round - 1];
+    return roundReward(b, Number(stateOf(p).levels?.[village.id]?.[b.id]) || 0, rec.rank, round);
+  }
 
   function getState(username) {
-    const best = bestOf(memStore.get(username));
-    const next = Math.min(STAGES, best + 1);
-    return { best, next, stages: STAGES, reward: best < STAGES ? stageReward(next) : null };
+    const p = memStore.get(username);
+    if (!p) return null;
+    const day = dayKey(now());
+    const rec = record(p, day);
+    const next = rec.done < ROUNDS ? rec.done + 1 : null;
+    return {
+      day, done: rec.done, rounds: ROUNDS, rank: rec.rank,
+      village: VILLAGES.findIndex((v) => v.id === rec.village),
+      next, reward: next ? rewardFor(p, rec, next) : null,
+      resetAt: (day + 1) * DAY_MS,
+    };
   }
 
-  function start(username, level) {
-    if (!memStore.get(username)) return { ok: false, reason: "not_found" };
-    if (level !== getState(username).next) return { ok: false, reason: "wrong_stage" };
-    runs.set(username, { level, at: now() });
-    return { ok: true, level };
-  }
-
-  function claim(username, level) {
+  /** day/round من حالة الخادم وقت بدء الجولة: يصلح الطلب المتأخر والمكرر */
+  function claim(username, day, round) {
     const p = memStore.get(username);
     if (!p) return { ok: false, reason: "not_found" };
-    const run = runs.get(username);
-    if (!run || run.level !== level) return { ok: false, reason: "not_started" };
-    if (now() - run.at < MIN_RUN_MS) return { ok: false, reason: "too_fast" };
-    runs.delete(username);
-    const best = bestOf(p);
-    if (level <= best) return { ok: true, level, granted: null };
-    if (level !== best + 1) return { ok: false, reason: "wrong_stage" };
-    p.gateRun = { best: level };
-    const granted = grantBundle(p, stageReward(level));
+    const today = dayKey(now());
+    // جولة بدأت قبل منتصف الليل تُحسب ليومها، ما لم يبدأ يوم جديد
+    if (!Number.isInteger(day) || day > today || day < today - 1 || (Number(p.gateRun?.day) || 0) > day) return { ok: false, reason: "expired" };
+    const rec = record(p, day);
+    if (!Number.isInteger(round) || round < 1 || round > ROUNDS) return { ok: false, reason: "wrong_round" };
+    if (round === rec.done) return { ok: true, again: true, day, round, granted: rec.paid };
+    if (round !== rec.done + 1) return { ok: false, reason: "wrong_round" };
+    if (now() - rec.lastAt < MIN_RUN_MS) return { ok: false, reason: "too_fast" };
+    const granted = grantBundle(p, rewardFor(p, rec, round));
+    const rank = round === ROUNDS ? Math.min(MAX_RANK, rec.rank + 1) : rec.rank;
+    p.gateRun = { day, done: round, rank, village: rec.village, lastAt: now(), paid: granted };
     memStore.set(username, p);
     markDirty(username);
-    return { ok: true, level, granted };
+    return { ok: true, day, round, granted };
   }
 
-  const forget = (username) => runs.delete(username);
-
-  return { getState, start, claim, forget };
+  return { getState, claim };
 }
 
-module.exports = { createGateRun, stageReward, STAGES, MIN_RUN_MS };
+module.exports = { createGateRun, roundReward, ROUNDS, MAX_RANK, MIN_RUN_MS };

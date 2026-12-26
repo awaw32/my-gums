@@ -17,20 +17,20 @@
 
 .gr-warn { position: absolute; z-index: 2; top: calc(var(--safe-t, 0px) + 84px); left: 50%; transform: translateX(-50%); white-space: nowrap; background: #c4231a; color: #fff; font-weight: 900; font-size: 0.9rem; padding: 6px 16px; border-radius: 999px; animation: gr-pulse 0.5s ease-in-out infinite alternate; pointer-events: none; }
 @keyframes gr-pulse { to { background: #ff5b3d; } }
-.gr-toast { position: absolute; z-index: 2; left: 0; right: 0; bottom: 13%; text-align: center; font-weight: 900; font-size: 1.7rem; color: #fff; -webkit-text-stroke: 6px #14304f; paint-order: stroke fill; opacity: 0; transform: translateY(12px) scale(0.85); transition: opacity 0.15s, transform 0.15s; pointer-events: none; }
+.gr-toast { position: absolute; z-index: 2; left: 0; right: 0; bottom: 7%; text-align: center; font-weight: 900; font-size: 1.7rem; color: #fff; -webkit-text-stroke: 6px #163d27; paint-order: stroke fill; opacity: 0; transform: translateY(12px) scale(0.85); transition: opacity 0.15s, transform 0.15s; pointer-events: none; }
 .gr-toast.gr-show { opacity: 1; transform: none; }
-.gr-toast.gr-t-mult { -webkit-text-stroke-color: #4c0f80; color: #ffe27a; }
+.gr-toast.gr-t-mult { -webkit-text-stroke-color: #5c1014; color: #ffe27a; }
 
 .gr-loading { position: absolute; z-index: 4; inset: 0; display: grid; place-items: center; font-weight: 800; color: #5a2f14; background: #ffdf9f; }
 
 .gr-help { position: absolute; z-index: 2; right: 0; left: 0; bottom: calc(var(--safe-b, 0px) + 14px); padding: 0 14px; pointer-events: none; text-align: center; }
-/* بين البوابة والمدفع: لا تغطي أيًّا منهما */
+/* بين البوابة والملك: لا تغطي أيًّا منهما */
 .gr-help-lanes { position: absolute; left: 14px; right: 14px; bottom: calc(100% + 118px); direction: ltr; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .gr-help-lanes > div { background: rgba(66, 31, 12, 0.86); border-radius: 14px; padding: 8px 6px 9px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .gr-help-lanes span { direction: rtl; color: #fff3d6; font-size: 0.74rem; font-weight: 700; line-height: 1.45; }
 .gr-c-plus, .gr-c-mult, .gr-c-barrel { direction: ltr; display: inline-grid; place-items: center; min-width: 52px; height: 28px; padding: 0 8px; border-radius: 6px; color: #fff; font-weight: 900; font-size: 1.05rem; line-height: 1; }
-.gr-c-plus { background: #0b84c4; }
-.gr-c-mult { background: #8b22e0; }
+.gr-c-plus { background: #1f8a55; }
+.gr-c-mult { background: #b3202c; }
 .gr-c-barrel { background: #8d4f1c; }
 .gr-hand { width: 34px; height: 34px; margin: 0 auto 4px; border-radius: 50%; background: rgba(255, 255, 255, 0.9); border: 4px solid #5a2f14; animation: gr-swipe 1.5s ease-in-out infinite alternate; }
 @keyframes gr-swipe { from { transform: translateX(-90px); } to { transform: translateX(90px); } }
@@ -51,8 +51,14 @@
 .gr-stars i.on { color: #f5a300; }
 
 .gr-event { width: 100%; display: flex; align-items: center; gap: 12px; text-align: right; font: inherit; cursor: pointer; border: 2px solid #d99a2b; border-radius: 18px; padding: 12px; margin-bottom: 10px; background: linear-gradient(100deg, #6b3514, #a9592c); color: #fff3d6; }
-.gr-event-gates { flex: none; display: grid; gap: 3px; }
-.gr-event-gates b { height: 20px; font-size: 0.82rem; }
+.gr-event:disabled { opacity: 0.85; cursor: default; }
+/* الإطار الخامس (وقفة) من شريط حركة الملك */
+.gr-event-king { height: 78px; aspect-ratio: 159 / 200; flex: none; background: url("../assets/images/map/anim/leader-player.webp") calc(100% * 4 / 7) 0 / 800% 100% no-repeat; filter: drop-shadow(0 3px 3px rgba(30, 10, 0, 0.5)); }
+.gr-event-rank { display: inline-block; margin-inline-start: 6px; padding: 0 8px; border-radius: 999px; background: #b3202c; font-size: 0.72rem; }
+.gr-event-dots { display: flex; gap: 5px; margin: 4px 0; }
+.gr-event-dots i { width: 22px; height: 6px; border-radius: 3px; background: rgba(0, 0, 0, 0.35); }
+.gr-event-dots i.on { background: #ffd257; }
+.gr-event-dots i.now { background: #35c07c; }
 .gr-event-info { flex: 1; min-width: 0; }
 .gr-event-title { display: block; font-weight: 900; font-size: 1.02rem; }
 .gr-event-desc { display: block; font-size: 0.76rem; line-height: 1.6; color: #ffe4b5; }

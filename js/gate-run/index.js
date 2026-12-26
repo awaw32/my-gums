@@ -2,45 +2,46 @@
  * 🚪 «طريق البوابات» — شاشة اللعبة: الإدخال، الشريط العلوي، ونتيجة الجولة.
  * القواعد في sim.js والرسم في scene.js (يُحمَّل مع Three.js عند أول فتح فقط).
  *
- * تُلعب قبل فتح مبنى جديد (ui-gameplay.js → doFight) ومن صفحة الأحداث كتحدٍّ متدرّج.
- * لا تعطي موارد بنفسها: الخادم يخصم تكلفة البناء ويمنح جوائز المراحل (progress.js).
+ * تُلعب قبل فتح مبنى جديد (ui-gameplay.js → doFight) ومن صفحة الأحداث كتحدٍّ يومي من خمس جولات.
+ * لا تعطي موارد بنفسها: الخادم يخصم تكلفة البناء ويمنح جوائز الجولات (progress.js).
  */
 import { currentPerf } from "../perf-mode.js";
-import { claimStage, gateRunState, rewardText, startStage } from "./progress.js";
-import { GATE_Z, ROWS, createSim } from "./sim.js";
+import { STORY_VILLAGES } from "../story.js";
+import { ARMY_NAMES } from "./cast.js";
+import { claimRound, gateRunReady, gateRunState, hasPendingWin, rewardText } from "./progress.js";
+import { GATE_Z, ROWS, createSim, levelForBuilding, rankRiders } from "./sim.js";
 
 const TUTORIAL_KEY = "dk_gate_run_seen";
 const STEP = 1 / 60;
 
 let openEl = null;
 
-/** مدافع البداية من قوة جيشك مقابل قوة الحارس: كل ضعف يعطي مدفعًا (حتى 4) */
-export function startCannonsFor(playerPower, enemyPower) {
+/** هجّانة البداية من قوة جيشك مقابل قوة الحارس: كل ضعف يعطي هجّانًا (حتى 4) */
+export function startRidersFor(playerPower, enemyPower) {
   const r = (Number(playerPower) || 0) / Math.max(1, Number(enemyPower) || 1);
   return Math.max(1, Math.min(4, 1 + Math.floor(Math.log2(Math.max(1, r)))));
 }
 
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** «مدفعان / 7 مدافع / 12 مدفعًا» */
-export function cannonsText(n, sign = "") {
-  if (n === 1) return `${sign}مدفع واحد`;
-  if (n === 2) return `${sign}مدفعان`;
-  return `${sign}${n} ${n <= 10 ? "مدافع" : "مدفعًا"}`;
+/** «هجّانان / 7 هجّانة / 12 هجّانًا» */
+export function ridersText(n, sign = "") {
+  if (n === 1) return `${sign}هجّان واحد`;
+  if (n === 2) return `${sign}هجّانان`;
+  return `${sign}${n} ${n <= 10 ? "هجّانة" : "هجّانًا"}`;
 }
 
 /**
  * @param {object} o
  * @param {number} o.level 1..25
  * @param {number} [o.theme] ترتيب القرية (0..4)
- * @param {string} o.title اسم المبنى أو المرحلة
- * @param {string} [o.enemyName]
+ * @param {number} [o.rank] شدة التحدي اليومي (0..10)
+ * @param {string} o.title اسم الحارس أو المبنى
  * @param {string} [o.image] صورة المبنى
- * @param {number} [o.startCannons]
+ * @param {number} [o.startRiders]
  * @param {string} o.winLabel زر الفوز
  * @param {Function} o.onWin بعد ضغط زر الفوز
  * @param {string} [o.prize] نص الجائزة في بطاقة الفوز
- * @param {Function} [o.onRound] بداية كل محاولة
  * @param {Function} [o.onVictory] (النجوم، تغيير نص الجائزة) لحظة الفوز
  * @param {Function} [o.onCancel] خروج بلا نتيجة (ليس خسارة)
  * @param {Function} [o.onUnavailable] الجهاز لا يدعم الرسم ثلاثي الأبعاد
@@ -67,9 +68,9 @@ export async function openGateRun(o) {
     <div class="gr-toast" aria-live="polite"></div>
     <div class="gr-help" hidden>
       <div class="gr-help-lanes">
-        <div><b class="gr-c-plus">+1</b><span>مرّ بها لتزيد مدافعك</span></div>
+        <div><b class="gr-c-plus">+1</b><span>مرّ بها لينضم هجّانة إلى الملك</span></div>
         <div><b class="gr-c-mult">×</b><span>تضاعف جنودك أمام الحشد</span></div>
-        <div><b class="gr-c-barrel">858</b><span>اكسرها ليكبر رقم ×</span></div>
+        <div><b class="gr-c-barrel">858</b><span>اكسرها ليكبر رقم × ويقوى جيشك</span></div>
       </div>
       <div class="gr-hand"></div>
       <div class="gr-help-tip">اسحب إصبعك يمينًا ويسارًا</div>
@@ -149,24 +150,23 @@ export async function openGateRun(o) {
   function newRound() {
     view?.dispose();
     view = null;
-    sim = createSim({ level: o.level, startCannons: o.startCannons, ease: Math.min(0.4, losses * 0.12) });
+    sim = createSim({ level: o.level, startRiders: o.startRiders, rank: o.rank, ease: Math.min(0.4, losses * 0.12) });
     // سياق الرسم القديم أُفرج عنه، فلكل جولة لوحة جديدة
     const cv = document.createElement("canvas");
     cv.className = "gr-canvas gr-view";
     el.querySelector(".gr-view")?.remove();
     el.insertBefore(cv, canvas);
     view = sceneMod.createScene(cv, sim, { theme: o.theme, low: !!currentPerf()?.low, buildingImg: o.image });
-    target = 0; drag = null; acc = 0; last = 0; endIn = 0; shownCannons = sim.cannons;
+    target = 0; drag = null; acc = 0; last = 0; endIn = 0; shownRiders = sim.riders;
     started = losses > 0 || !!localStorage.getItem(TUTORIAL_KEY);
     $(".gr-help").hidden = started;
     $(".gr-result").hidden = true;
     $(".gr-top").classList.remove("gr-off");
-    o.onRound?.();
     if (window.__gateRunDebug) window.__gateRunDebug({ sim, view, setTarget: (x) => { target = x; } });
   }
 
   const bar = $(".gr-bar i"), barText = $(".gr-bar span"), warn = $(".gr-warn"), toast = $(".gr-toast");
-  let shownCannons = 1, toastIn = 0, barAt = 0;
+  let shownRiders = 1, toastIn = 0, barAt = 0;
   const say = (text, cls) => {
     toast.textContent = text;
     toast.className = `gr-toast gr-show ${cls}`;
@@ -182,16 +182,16 @@ export async function openGateRun(o) {
         case "blockHit": sound("hit-bash", 0.18, 200); break;
         case "blockBreak":
           sound("boss-fall", 0.5, 300);
-          say(ev.mult ? `البوابة صارت \u2066×${ev.mult}\u2069` : cannonsText(ev.cannons, "+"), "gr-t-mult");
+          say(ev.mult ? `\u2066×${ev.mult}\u2069 جيشك الآن: ${ARMY_NAMES[sim.tier]}` : ridersText(ev.riders, "+"), "gr-t-mult");
           break;
         case "slam": sound("hit-cleave", 0.7, 200); break;
         case "won": sound("boss-fall", 0.9); audio?.playSound?.("victory"); break;
         case "lost": audio?.playSound?.("defeat"); break;
       }
     }
-    if (sim.cannons !== shownCannons) {
-      shownCannons = sim.cannons;
-      if (toastIn <= 0.6 || !toast.classList.contains("gr-t-mult")) say(cannonsText(sim.cannons), "gr-t-plus");
+    if (sim.riders !== shownRiders) {
+      shownRiders = sim.riders;
+      if (toastIn <= 0.6 || !toast.classList.contains("gr-t-mult")) say(ridersText(sim.riders), "gr-t-plus");
     }
   }
 
@@ -241,8 +241,8 @@ export async function openGateRun(o) {
       <div class="gr-card ${won ? "gr-won" : "gr-lost"}">
         ${won ? `<div class="gr-stars" aria-label="${stars} من 3">${[1, 2, 3].map((i) => `<i class="${i <= stars ? "on" : ""}">★</i>`).join("")}</div>` : ""}
         ${o.image ? `<img src="${esc(o.image)}" alt="">` : ""}
-        <h3>${won ? "سقط الزعيم!" : "وصل الحشد إلى البوابة"}</h3>
-        <p>${won ? esc(o.winText ?? "الطريق مفتوح") : "اجمع +1 أولًا، ثم اكسر البراميل ليكبر رقم ×. الحشد أضعف قليلًا في المحاولة القادمة."}</p>
+        <h3>${won ? "سقط الحارس!" : "وصل الحشد إلى البوابة"}</h3>
+        <p>${won ? esc(o.winText ?? "الطريق مفتوح") : "اجمع +1 أولًا، ثم اكسر القافلة والكنز ليكبر رقم ×. الحشد أضعف قليلًا في المحاولة القادمة."}</p>
         ${won && o.prize ? `<div class="gr-prize">${esc(o.prize)}</div>` : ""}
         <button type="button" class="gr-main">${won ? esc(o.winLabel) : "حاول مجددًا"}</button>
         ${won ? "" : '<button type="button" class="gr-second">خروج</button>'}
@@ -256,7 +256,7 @@ export async function openGateRun(o) {
     if (won) o.onVictory?.(stars, (text, bad) => {
       const p = box.querySelector(".gr-prize");
       if (p) { p.textContent = text; p.classList.toggle("gr-bad", !!bad); }
-      if (bad) box.querySelector(".gr-main").textContent = "أعد المرحلة";
+      if (bad) box.querySelector(".gr-main").textContent = "تم";
     });
   }
 
@@ -274,32 +274,46 @@ export async function openGateRun(o) {
 }
 
 const CLAIM_FAIL = {
-  offline: "لا اتصال بالخادم، فلم تُحفظ المرحلة. أعدها بعد عودة الاتصال",
-  not_started: "انقطع الاتصال أثناء الجولة، فلم تُحفظ المرحلة. أعدها لتأخذ جائزتها",
+  offline: "فوزك محفوظ في جهازك. تصلك جائزته تلقائيًا حين تعود الشبكة",
+  wrong_round: "هذه الجولة مسجلة لك من قبل",
+  expired: "انتهى يوم هذه الجولة قبل وصول فوزك إلى الخادم",
 };
 
-/** تحدي صفحة الأحداث: 25 مرحلة، لكل مرحلة جائزة واحدة يمنحها الخادم */
-export function openTraining({ notify } = {}) {
-  const { next: level, best, stages, reward } = gateRunState();
-  const last = level >= stages;
+/** حارس الجولة: حارس المبنى المقابل لها في قرية اللاعب الحالية */
+export function roundInfo(village, round) {
+  const b = (STORY_VILLAGES[village] || STORY_VILLAGES[0]).buildings[round - 1];
+  return { building: b.name, image: b.img?.built || "", guard: b.monsterName, power: b.monsterPower };
+}
+
+/** التحدي اليومي في صفحة الأحداث: خمس جولات بالترتيب، وجائزة كل جولة من الخادم */
+export function openDaily({ notify, power = 0 } = {}) {
+  const { day, next, rounds, reward, rank, village } = gateRunState();
+  if (hasPendingWin()) return notify?.("ننتظر الشبكة لتسجيل فوزك السابق، ثم تُفتح الجولة التالية");
+  if (!gateRunReady()) return notify?.("لا اتصال بالخادم. حاول بعد قليل");
+  if (!next) return notify?.("أكملت جولات اليوم. يعود الحراس غدًا");
+  const g = roundInfo(village, next);
+  const last = next === rounds;
   let claim = null;
+  let more = !last;
   return openGateRun({
-    level,
-    theme: Math.floor((level - 1) / 5),
-    title: `المرحلة ${level}`,
-    startCannons: 1,
-    winLabel: last ? "العب مجددًا" : "المرحلة التالية",
-    winText: best >= stages ? "أكملت كل المراحل" : "",
+    level: levelForBuilding(village, next - 1),
+    theme: village,
+    rank,
+    title: `الجولة ${next} من ${rounds}: ${g.guard}`,
+    image: g.image,
+    startRiders: startRidersFor(power, g.power) + rankRiders(rank),
+    winLabel: last ? "تم" : "الجولة التالية",
+    winText: last ? "أكملت جولات اليوم. الحراس غدًا أشد وجوائزهم أكبر" : `جائزتك تكفي لترقية ${g.building}`,
     prize: rewardText(reward),
-    onRound: () => startStage(level),
     onVictory: (_stars, setPrize) => {
-      claim = claimStage(level).then((r) => {
-        if (!r.ok) setPrize(CLAIM_FAIL[r.reason] || CLAIM_FAIL.not_started, true);
-        return r;
+      claim = claimRound(day, next).then((r) => {
+        if (r.ok) return;
+        more = false;
+        setPrize(CLAIM_FAIL[r.reason] || CLAIM_FAIL.expired, true);
       });
     },
-    // ينتظر رد الخادم كي تُفتح المرحلة الصحيحة
-    onWin: () => claim.then(() => openTraining({ notify })),
+    // ينتظر رد الخادم كي تُفتح الجولة الصحيحة
+    onWin: () => claim.then(() => { if (more) openDaily({ notify, power }); }),
     onUnavailable: () => notify?.("جهازك لا يدعم الرسم ثلاثي الأبعاد لهذه اللعبة"),
   });
 }
