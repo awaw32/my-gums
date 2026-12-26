@@ -15,7 +15,7 @@ export const MONSTER_SNAP_MS = 50;
 /** ضرباتك على وحش تبقى ظاهرة على صحته حتى يصل ضررك للخادم ويعود مع المواضع */
 export const SELF_HIT_HOLD_MS = 900;
 
-const IDENTITY = ["enemyId", "name", "color", "radius", "maxHp", "damage", "rewardMoney", "rewardGold", "isBoss", "isCaravanGuard", "isRaider", "isMapBoss", "caravanId", "spawnX", "spawnY"];
+const IDENTITY = ["enemyId", "name", "color", "radius", "maxHp", "damage", "rewardMoney", "rewardGold", "isBoss", "isCaravanGuard", "isRaider", "isMapBoss", "isThief", "caravanId", "spawnX", "spawnY"];
 
 /**
  * 🤝 وحوش الأنماط المشتركة (server/logic/modeMonsters.js): مفتاح النسخة k يحدد مصدرها.

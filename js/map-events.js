@@ -17,6 +17,8 @@ import { pushRoar } from "./map-scenery.js";
 import { drawEmojiArt } from "./ui/emoji-canvas.js";
 import { addToPouch } from "./ui/loot-pouch.js";
 import { applyMines, onMineNote, onMineGot } from "./map-mines.js";
+import { THIEF_HITS, onThiefMessage, updateThief, thiefHud } from "./map-thief.js";
+import { onTreasureMessage, treasureHud } from "./map-treasure.js";
 
 /** فاصل إرسال الضرر المجمّع */
 export const DMG_FLUSH_MS = 120;
@@ -44,7 +46,7 @@ export function fitWorldMonster(w, m, now = performance.now()) {
   if (m._inst || m.isMapBoss || m.hp < m.maxHp) return false;
   if (m._fitAt && now - m._fitAt < FIT_HOLD_MS) return false;
   if (!m._baseHp) m._baseHp = m.maxHp;
-  m.maxHp = Math.max(m._baseHp, Math.round(heroMonsterBasis(w) * openMonsterHits(w.economy?.level || 1, m.isBoss)));
+  m.maxHp = Math.max(m._baseHp, Math.round(heroMonsterBasis(w) * (m.isThief ? THIEF_HITS : openMonsterHits(w.economy?.level || 1, m.isBoss))));
   m.hp = m.maxHp;
   m._fitAt = now;
   return true;
@@ -355,7 +357,7 @@ function fmtTime(ms) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/** نص لوحة الحدث الحالي (أولوية: الزعيم النشط، القافلة، الزعيم القادم) */
+/** نص لوحة الحدث الحالي (أولوية: الزعيم النشط، اللص، الكنز، القافلة، الزعيم القادم) */
 export function eventHudModel(w, now = Date.now()) {
   if (!w || w._activeMode || w.mode === "battle_royale") return null;
   const b = w._mapBoss;
@@ -371,6 +373,10 @@ export function eventHudModel(w, now = Date.now()) {
     };
   }
   const cv = w._activeCaravan;
+  // 🗺️ سهم الكنز يسبق القافلة ما لم أكن أرافقها
+  const withCaravan = !!cv?.maxHp && !!w.leader && Math.hypot(cv.x - w.leader.x, cv.y - w.leader.y) <= 260;
+  const quick = thiefHud(w) || treasureHud(w, { near: withCaravan });
+  if (quick) return quick;
   if (cv && cv.maxHp) {
     const dist = w.leader ? Math.round(Math.hypot(cv.x - w.leader.x, cv.y - w.leader.y)) : 0;
     const near = dist <= 260;
@@ -435,11 +441,22 @@ export function updateEventHud(w, now = Date.now()) {
 export const MAP_EVENT_TYPES = new Set([
   "mon_atk", "monster_assist", "map_chests", "map_chest_taken", "map_chest_open_response",
   "map_mines", "mine_note", "mine_got", "map_boss", "map_boss_reward", "caravan_state", "caravan_raid", "caravan_reward",
+  "map_thief", "thief_drop", "thief_reward", "thief_capped",
+  "treasure_state", "treasure_dig", "treasure_reward",
 ]);
 
 export function handleMapEventMessage(w, msg) {
   if (!w || !msg) return false;
   switch (msg.type) {
+    case "map_thief":
+    case "thief_drop":
+    case "thief_reward":
+    case "thief_capped":
+      return onThiefMessage(w, msg);
+    case "treasure_state":
+    case "treasure_dig":
+    case "treasure_reward":
+      return onTreasureMessage(w, msg);
     case "mon_atk":
       applyMonsterAttacks(w, msg.a);
       return true;
@@ -551,7 +568,7 @@ export function clearMapEventUi(w) {
   d.querySelectorAll(".dk-loot-card").forEach((el) => el.remove());
 }
 
-function applyBundle(w, reward) {
+export function applyBundle(w, reward) {
   if (!reward || !w.economy) return;
   for (const k of Object.keys(RES_ICON)) {
     const v = Number(reward[k]) || 0;
@@ -565,6 +582,7 @@ function applyBundle(w, reward) {
 /** حلقة الإطار: الدفعات، استعادة صناديق الخادم بعد الأنماط، الحلقات، اللوحة */
 export function updateMapEvents(w, dt) {
   flushMonsterDamage(w);
+  updateThief(w, dt);
   if (!w._activeMode && w._srvChestList && !w.treasureChests?._srv) applyServerChests(w);
   if (w._slamRings) {
     for (let i = w._slamRings.length - 1; i >= 0; i--) {

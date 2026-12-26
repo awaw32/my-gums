@@ -13,6 +13,7 @@ import { spawnSheetFx } from "./combat/weapon-hit-fx.js";
 import { combatSound } from "./combat/combat-audio.js";
 import { drawDropCoins } from "./combat/loot-fx.js";
 import { addMinesToSorter } from "./map-mines.js";
+import { drawThiefSack } from "./map-thief.js";
 
 const nowMs = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 const DEATH_ANIM_MS = 650;
@@ -306,6 +307,7 @@ export function injectEntitiesMethods(WorldMap) {
       ctx.scale(1 / (m.facing || 1), 1);
     }
 
+    if (m.isThief) drawThiefSack(ctx, m);
     // زعيم الخريطة أطول من غيره: يُرفع شريطه واسمه فوق خوذته
     if (m.isMapBoss) ctx.translate(0, 36 - m.radius * 2.2);
     // HP bar

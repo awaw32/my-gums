@@ -14,6 +14,7 @@ import { updateAmbience, drawAmbienceWorld, drawAmbienceScreen } from "./world-a
 import { updateScenery, drawSceneryGround, drawSceneryFx, drawSceneryScreen } from "./map-scenery.js";
 import { updateFootprints, drawFootprints } from "./map-footprints.js";
 import { drawMinesGround } from "./map-mines.js";
+import { drawTreasureGround } from "./map-treasure.js";
 import { drawStorm } from "./world-storm.js";
 import { queueMonsterDamage, sendMonsterKilled, updateMapEvents } from "./map-events.js";
 import { tickTeamRevive, drawTeamRevive } from "./team-revive.js";
@@ -264,6 +265,7 @@ export function injectUpdateMethods(WorldMap) {
 
     drawSceneryGround(this, ctx); // 🏝️ بركة الواحة، ختم الحلبة، مخلوقات الأرض
     drawFootprints(this, ctx); // 👣
+    drawTreasureGround(this, ctx); // 🗺️ علامة الكنز
     drawMinesGround(this, ctx); // ⛏️ دائرة كل منجم
     this.drawSandParticles(ctx);
     // 🛡️ الواحة الآمنة تحت الكيانات وفوق الأرضية — كانت الدالة مكتوبة وغير مستدعاة
