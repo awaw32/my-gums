@@ -4,6 +4,7 @@ import {
   queueMonsterDamage, flushMonsterDamage, applyMonsterAttacks, applyServerChests,
   handleMapEventMessage, eventHudModel, installMapEvents, rewardText,
 } from "../js/map-events.js";
+import { animFrame, getPose, kickHit } from "../js/combat/entity-motion.js";
 import { applyMonsterPositions, applyMonsterRoster } from "../js/monster-sync.js";
 
 // 🗺️ العميل: الضرر يُرسل دفعات، هجمات الوحوش من الخادم، صناديق الخادم، لوحة الحدث
@@ -79,6 +80,19 @@ describe("🐺 هجمات الوحوش من الخادم", () => {
     expect(w.leader.hp).toBe(170);
     expect(w.armyUnits.map((u) => u.hp)).toEqual([85, 100]);
     expect(w._slamRings).toHaveLength(1);
+  });
+
+  it("زعيم الخريطة له صورته، ويهوي بمطرقته مع كل ضربة أرضية حتى وهو يُضرب", () => {
+    const w = world();
+    applyMonsterRoster(w, [{ id: "mb", enemyId: "wadi_boss", isMapBoss: true, isBoss: true, alive: true, x: 150, y: 100, radius: 40, hp: 100, maxHp: 100 }]);
+    const m = w.monsters.find((x) => x.id === "mb");
+    expect(m.imageKey).toBe("map-boss");
+    applyMonsterAttacks(w, [["mb", 30, ["x"], "slam", 120]]);
+    expect(animFrame(m)).toBe(5);
+    kickHit(m, 100, 100);
+    expect(getPose(m, performance.now(), 40).flash).toBeLessThan(0.3);
+    m._mo.atk = 0.5;
+    expect(animFrame(m)).toBe(6);
   });
 
   it("هجوم على لاعب آخر لا يمسّني", () => {

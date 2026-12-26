@@ -93,6 +93,7 @@ export const ANIM_SHEETS = {
   "unit-siege": { frames: 8, foot: 1.0 },
   "unit-warrior": { frames: 8, foot: 1.0 },
   "wadi-boss": { frames: 8, foot: 0.985 },
+  "map-boss": { frames: 8, foot: 0.985 }, // 👹 زعيم الخريطة: دقته أعلى لأنه يُرسم أكبر من غيره
   "war-sorcerer": { frames: 8, foot: 1.0 },
 };
 // 💥 لوحات تأثيرات الضرب (4 إطارات أفقية لكل صف): الأسلحة الستة + حرجة + غبار الموت + غبار الخطوة
@@ -103,7 +104,7 @@ const MAP_MONSTER_KEYS = [
   "monster-1", "desert-scorpion", "scorpion-elite", "desert-thief", "thief-assassin", "palace-ghost",
   "shadow-knight", "armored-knight", "iron-knight", "fleet-knight", "mountain-eagle", "mountain-warrior",
   "sand-sorcerer", "war-sorcerer", "dark-sorcerer", "mystic-mage", "royal-rebel", "giant-sand", "sand-dragon",
-  "wadi-boss", "palace-boss", "mountain-boss", "plains-boss", "final-boss",
+  "wadi-boss", "palace-boss", "mountain-boss", "plains-boss", "final-boss", "map-boss",
   "cave-fire-wolf", "cave-lava-scorpion", "cave-dark-spirit", "cave-magma-golem", "cave-fire-drake",
 ];
 const MAP_UNIT_KEYS = [

@@ -303,6 +303,8 @@ export function injectEntitiesMethods(WorldMap) {
       ctx.scale(1 / (m.facing || 1), 1);
     }
 
+    // زعيم الخريطة أطول من غيره: يُرفع شريطه واسمه فوق خوذته
+    if (m.isMapBoss) ctx.translate(0, 36 - m.radius * 2.2);
     // HP bar
     // شريط الصحة فوق الرأس تماماً (كان يقطع الوجه/الكوفية)
     const hp = m.hp / m.maxHp;
