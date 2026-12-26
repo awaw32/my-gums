@@ -17,9 +17,11 @@
 import { esc } from "./player-profile.js";
 import { PARTY_MODES } from "../world-social.js";
 import { weaponLook } from "../combat/hero-weapon-look.js";
-import { lobbyState, seatHtml, weaponOf, starsOf, shortName, animateLobbyHeroes, LOBBY_SEATS } from "./team-lobby.js";
+import { lobbyState, seatHtml, friendPresence, weaponOf, starsOf, shortName, animateLobbyHeroes, LOBBY_SEATS } from "./team-lobby.js";
 import { HERO_CHOICES, GAME_WEAPON_CELL, validHero } from "../combat/hero-rig.js";
 import { lastSeen, relationButton } from "./social-ui.js";
+import { togglePeerMute } from "./voice-ui.js";
+import { openDm } from "./dm-chat.js";
 import { lobbyChatStripHtml, openLobbyChat, closeLobbyChat } from "./lobby-chat.js";
 
 /** أنماط الحرب: كلها متاحة وحدك، والفريق يلعب ما في PARTY_MODES فقط */
@@ -135,8 +137,8 @@ export function friendsDropHtml(world, q = "") {
       : p.online ? `<button type="button" class="wl-finv" data-act="wl-finvite" data-name="${n}" ${connected && room ? "" : "disabled"}>ادعُ</button>` : "";
     return `<div class="wl-frow${p.online ? " is-on" : ""}">
       <span class="wl-fdot" aria-hidden="true"></span>
-      <span class="wl-fwho"><b data-no-tr>${n}</b><small>${p.online ? "متصل" : esc(lastSeen(p.lastActive))} · Lv ${Number(p.level) || 1}</small></span>
-      ${act}</div>`;
+      <span class="wl-fwho"><b data-no-tr>${n}</b><small>${p.online ? friendPresence(p).label.replace("● ", "") : esc(lastSeen(p.lastActive))} · Lv ${Number(p.level) || 1}</small></span>
+      <button type="button" class="wl-fmsg" data-act="wl-fmsg" data-name="${n}" aria-label="راسله">💬</button>${act}</div>`;
   };
   const res = world?.store?.get?.("playerSearch");
   const query = q.trim();
@@ -248,7 +250,7 @@ export function heroSheetHtml(world) {
     </div></div>`;
 }
 
-const STORE_KEYS = ["partyCode", "partyMembers", "partyLooks", "partyLobby", "equippedWeapon", "heroId", "voiceUI", "voiceRoster", "friends", "playerSearch"];
+const STORE_KEYS = ["partyCode", "partyMembers", "partyLooks", "partyLobby", "equippedWeapon", "heroId", "voiceUI", "voiceRoster", "friends", "playerSearch", "teamInvite"];
 
 /** يفتح لوبي الحرب صفحة كاملة */
 export function openWarLobby(ui) {
@@ -298,6 +300,7 @@ export function openWarLobby(ui) {
   root._wlCleanup = () => { unsubs.forEach((u) => u?.()); clearInterval(vTimer); };
   world?.requestPartyState?.();
   world?.requestFriends?.();
+  world?.watchFriends?.(root);
 
   const runSearch = () => world?.searchPlayers?.(q);
   root.addEventListener("input", (e) => {
@@ -319,6 +322,8 @@ export function openWarLobby(ui) {
     // لمس بطلك على المنصة يفتح اختيار البطل
     const mySeat = e.target.closest(".wl-seats .lb-seat.me");
     if (mySeat && !e.target.closest("[data-act]")) { sheet = "hero"; paint(); return; }
+    const mate = e.target.closest(".wl-seats .lb-seat[data-voice-name]");
+    if (mate && !e.target.closest("[data-act]")) { world?.openPlayerCardByName?.(mate.dataset.voiceName); return; }
     const b = e.target.closest("[data-act]");
     if (!b || b.disabled || b.tagName === "FORM") return;
     const st = lobbyState(world);
@@ -331,6 +336,8 @@ export function openWarLobby(ui) {
       case "wl-fadd": world?.friendAction?.("friend_request", b.dataset.name); b.disabled = true; break;
       case "wl-faccept": world?.friendAction?.("friend_accept", b.dataset.name); b.disabled = true; break;
       case "wl-fcancel": world?.friendAction?.("friend_cancel", b.dataset.name); b.disabled = true; break;
+      case "wl-fmsg": openDm(world, b.dataset.name); break;
+      case "voice-pmute": togglePeerMute(world, b.dataset.name); break;
       case "wl-page": page++; paint(); break;
       case "wl-modes": sheet = true; paint(); break;
       case "wl-sheet-close": sheet = false; paint(); break;

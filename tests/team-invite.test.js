@@ -324,7 +324,7 @@ describe("💬 شات لوبي الحرب", () => {
     const opened = [];
     const ui = {
       _chatMessageCache: cache.concat([{ username: "me", msg: "أنا", channel: "general" }]),
-      world: { username: "me", partyCode: "P", _sendWS: (m) => sent.push(m), openPlayerCardByName: (n) => opened.push(n) },
+      world: { username: "me", partyCode: "P", sendChat: (channel, message) => { sent.push({ type: "chat", message, channel }); return true; }, openPlayerCardByName: (n) => opened.push(n) },
     };
     const root = openLobbyChat(ui);
     const names = [...root.querySelectorAll(".lc-name")];

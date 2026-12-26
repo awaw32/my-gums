@@ -78,9 +78,30 @@ export function paintVoiceLive(st, me, doc = document) {
   }
 }
 
+/** حالة الاتصال الصوتي بعضو (فارغة حين يعمل) */
+export function linkLabel(st, name) {
+  const l = st?.links?.[name];
+  return l === "failed" ? "⚠️ تعذّر الاتصال بصوته" : l === "connecting" ? "⏳ يتصل…" : "";
+}
+
+/** 🔇 زر كتم صوت عضو على جهازي (data-act="voice-pmute"، المعالج في اللوحة التي تعرضه) */
+export function peerMuteBtn(voice, name, { cls = "so-btn so-btn-icon", label = false } = {}) {
+  const off = !!voice?.isPeerMuted?.(name);
+  const t = off ? "أعد صوته" : "اكتم صوته";
+  return `<button type="button" class="${cls}${off ? " is-muted" : ""}" data-act="voice-pmute" data-name="${esc(name)}" aria-pressed="${off}" title="${t}" aria-label="${t}">${off ? "🔇" : "🔊"}${label ? ` ${t}` : ""}</button>`;
+}
+
+/** كتم/إعادة صوت لاعب مع رسالة توضح أثره */
+export function togglePeerMute(world, name) {
+  const v = typeof window !== "undefined" ? window._voiceChat : null;
+  if (!v || !name) return;
+  const off = v.setPeerMuted(name);
+  world?.store?.set("notification", { text: off ? `🔇 كتمت صوت ${name} عندك` : `🔊 عاد صوت ${name}`, t: Date.now() });
+}
+
 /** مفتاح شكل لوبي الصوت: يتغير فقط حين يلزم إعادة رسم القسم */
 export function voiceLobbyKey(st) {
-  return st ? `${st.active}|${st.modes?.lobby}|${(st.peers || []).join(",")}` : "";
+  return st ? `${st.active}|${st.modes?.lobby}|${(st.peers || []).join(",")}|${JSON.stringify(st.links || {})}|${(st.mutedPeers || []).join(",")}` : "";
 }
 
 /** قسم الصوت داخل لوبي الفريق */
@@ -111,10 +132,12 @@ export function voiceLobbyHtml(world, voice, roster = []) {
     talk = `<div class="so-sub">🔒 ميكروفونك مغلق. اختر «اضغط وتحدث» أو «مفتوح» حين تريد الكلام.</div>`;
   }
   const status = st.transmitting ? `<span class="so-vstat live">● يسمعونك الآن</span>` : `<span class="so-vstat">🔇 لا يُرسل صوتك</span>`;
+  const mates = others.map((n) => `<div class="so-vpeer" data-voice-name="${esc(n)}"><b data-no-tr>${esc(n)}</b><small>${linkLabel(st, n)}</small>${peerMuteBtn(voice, n)}</div>`).join("");
   return `<div class="so-voice" data-state="on">
     <div class="so-vhead"><span>🎧 أنت في صوت الفريق · ${st.peers.length + 1} متصل</span>${status}</div>
     <div class="so-vsegs" role="group" aria-label="الميكروفون في اللوبي">${seg}</div>
     ${talk}
+    ${mates ? `<div class="so-vpeers">${mates}</div>` : ""}
     <button type="button" class="so-btn so-btn-ghost so-wide" data-act="voice-leave">🔕 مغادرة الصوت</button>
   </div>`;
 }
@@ -126,9 +149,13 @@ function dockHtml(world, voice) {
     return `<button type="button" class="vd-btn vd-join" data-vd="join" title="انضم لصوت الفريق (استماع)"><span class="vd-ic">🎧</span><span class="vd-lbl">صوت</span></button>`;
   }
   const mode = st.modes.game;
-  const me = world?.username || "";
-  const names = [me, ...st.peers];
-  const faces = names.map((n) => `<span class="vd-face" data-voice-name="${esc(n)}" title="${esc(n === me ? "أنت" : n)}" data-no-tr>${esc(n === me ? "أنت" : initial(n))}</span>`).join("");
+  // لمس وجه زميل يكتم صوته عندك، ولمسة أخرى تعيده
+  // (وجهي غير معروض: زر المايك يبيّن حالتي، والمكان ضيق داخل الأنماط)
+  const faces = st.peers.map((n) => {
+    const off = voice.isPeerMuted(n);
+    const bad = st.links?.[n] === "failed";
+    return `<button type="button" class="vd-face${off ? " is-muted" : ""}${bad ? " is-bad" : ""}" data-vd="peer" data-name="${esc(n)}" data-voice-name="${esc(n)}" aria-pressed="${off}" title="${esc(`${off ? "أعد صوت" : "اكتم صوت"} ${n}`)}" data-no-tr>${esc(initial(n))}</button>`;
+  }).join("");
   const micIcon = st.transmitting ? "🎤" : mode === "ptt" ? "✋" : "🔇";
   const micLbl = mode === "ptt" ? (st.transmitting ? "تتحدث" : "اضغط") : (st.transmitting ? "مفتوح" : "مكتوم");
   const micTitle = mode === "ptt" ? "اضغط مطولًا لتتحدث (أو مفتاح V)" : (st.transmitting ? "اكتم الميكروفون" : "افتح الميكروفون");
@@ -188,7 +215,7 @@ export function mountVoiceUI(voice, world, { notify = () => {} } = {}) {
     dock.classList.toggle("hidden", !show);
     // لا نعيد رسم الشريط إلا إذا تغيّر شكله (المؤشر يُضاء بـ paintSpeaking)
     // (الحالة الحية — يتحدث/مكتوم — تُحدَّث بلا إعادة رسم كي لا يضيع الضغط المطوّل)
-    const key = show ? JSON.stringify([st.active, st.modes.game, st.peers, world.username]) : "";
+    const key = show ? JSON.stringify([st.active, st.modes.game, st.peers, st.links, st.mutedPeers, world.username]) : "";
     if (key !== lastKey) { lastKey = key; dock.innerHTML = show ? dockHtml(world, voice) : ""; }
     paintVoiceLive(st, world.username);
   };
@@ -200,6 +227,7 @@ export function mountVoiceUI(voice, world, { notify = () => {} } = {}) {
     switch (b.dataset.vd) {
       case "join": join(); break;
       case "leave": voice.stop(); break;
+      case "peer": togglePeerMute(world, b.dataset.name); break;
       case "swap": api.setMode(b.dataset.mode, "game"); break;
       case "mic":
         if (st.modes.game !== "ptt") api.setMode(st.transmitting ? "muted" : "open", "game");

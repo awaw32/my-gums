@@ -35,6 +35,12 @@ export const PARTY_MODES = [
 ];
 
 export const PARTY_CHAT_MAX = 40;
+/** أطول بقليل من حد الخادم (رسالة كل ثانية) */
+export const CHAT_GAP_MS = 1100;
+const FRIENDS_POLL_MS = 8000;
+
+/** بصمة القائمة بلا «آخر ظهور» للمتصلين: التحديث الدوري لا يعيد الرسم إن لم يتغير شيء */
+const friendsKey = (m) => JSON.stringify([m.friends, m.incoming, m.outgoing, m.max], (k, v) => (k === "lastActive" ? undefined : v));
 
 export function injectSocialMethods(WorldMap) {
   const notify = (w, text) => w.store?.set("notification", { text, t: Date.now() });
@@ -62,10 +68,44 @@ export function injectSocialMethods(WorldMap) {
 
   // 💬 دردشة الفريق: قناة "party" في الخادم (أعضاء الحزب فقط). تُمسح عند تغيّر الفريق.
   WorldMap.prototype.sendPartyChat = function (text) {
+    return !!this.partyCode && this.sendChat("party", text);
+  };
+  /**
+   * يرسل رسالة شات لأي قناة. يعيد false إن لم تُرسل (فارغة، أسرع من رسالة في الثانية،
+   * أو بلا اتصال) كي تبقى الرسالة في خانة الكتابة بدل أن تضيع.
+   */
+  WorldMap.prototype.sendChat = function (channel, text, target = "") {
     const message = String(text || "").trim().slice(0, 200);
-    if (!message || !this.partyCode) return false;
-    this._sendWS({ type: "chat", channel: "party", message });
+    if (!message) return false;
+    if (this.netSync && !this.netSync.isConnected) { notify(this, "⚠️ لا يوجد اتصال الآن، حاول بعد لحظات"); return false; }
+    const t = Date.now();
+    if (t - (this._chatSentAt || 0) < CHAT_GAP_MS) { notify(this, "⏳ تمهّل ثانية بين رسالة وأخرى"); return false; }
+    this._chatSentAt = t;
+    this._sendWS({ type: "chat", channel, message, ...(target ? { target } : {}) });
     return true;
+  };
+  WorldMap.prototype._onChatFailed = function (msg) {
+    notify(this, `❌ لم تصل رسالتك: ${msg.reason || "حاول مجددًا"}`);
+  };
+
+  // 💌 الرسائل الخاصة (server/logic/directChat.js ← js/ui/dm-chat.js)
+  WorldMap.prototype.requestDmList = function () { this._sendWS({ type: "dm_list_req" }); };
+  WorldMap.prototype.requestDm = function (name) { if (name) this._sendWS({ type: "dm_open", with: name }); };
+  WorldMap.prototype._onDm = function (msg) {
+    if (msg.type === "dm_history") { this.store?.set("dmHistory", { ...msg, list: msg.list || [], at: Date.now() }); return; }
+    const first = !this._dm;
+    this._dm = { list: msg.list || [], unread: Number(msg.unread) || 0 };
+    this.store?.set("dm", { ...this._dm, at: Date.now() });
+    if (first && this._dm.unread) notify(this, `💌 لديك ${this._dm.unread} رسالة خاصة لم تقرأها`);
+  };
+
+  /** 🟢 يحدّث تواجد الأصدقاء ما دامت اللوحة مفتوحة (كانت تبقى على حالتها لحظة الفتح) */
+  WorldMap.prototype.watchFriends = function (panel) {
+    if (!panel || panel._friendsPoll) return;
+    panel._friendsPoll = setInterval(() => {
+      if (!panel.isConnected) { clearInterval(panel._friendsPoll); panel._friendsPoll = null; return; }
+      if (!document.hidden) this.requestFriends();
+    }, FRIENDS_POLL_MS);
   };
   WorldMap.prototype.partyChatLog = function () {
     const log = this._partyChat;
@@ -100,7 +140,10 @@ export function injectSocialMethods(WorldMap) {
         this.myPid = Number(msg.pid) || 0;
         s?.set("myPid", this.myPid);
         break;
-      case "friends_state":
+      case "friends_state": {
+        const key = friendsKey(msg);
+        if (this._friends && key === this._friendsKey) break;
+        this._friendsKey = key;
         this._friends = {
           friends: msg.friends || [], incoming: msg.incoming || [], outgoing: msg.outgoing || [],
           max: msg.max || 100, t: Date.now(),
@@ -109,6 +152,7 @@ export function injectSocialMethods(WorldMap) {
         s?.set("friends", this._friends);
         s?.set("friendBadge", this._friends.incoming.length);
         break;
+      }
       case "friend_requests_pending":
         s?.set("friendBadge", Number(msg.count) || 0);
         if (msg.count) notify(this, `🤝 لديك ${msg.count} طلب صداقة جديد`);

@@ -157,7 +157,15 @@ export function injectPartyExtras(WorldMap) {
     });
   };
 
+  /** تعذّرت الدعوة: السبب، وتعود الأزرار كما كانت؛ ومن هو في فريق آخر تُفتح بطاقته وفيها «اطلب الانضمام» */
+  WorldMap.prototype._onPartyInviteFailed = function (msg) {
+    this.store?.set("notification", { text: `❌ ${msg.reason || "تعذّرت الدعوة"}`, t: Date.now() });
+    this.store?.set("teamInvite", Date.now());
+    if (msg.status === "ask_join" && msg.to) this.openPlayerCardByName?.(msg.to);
+  };
+
   WorldMap.prototype._onPartyInviteDeclined = function (by) {
+    this.store?.set("teamInvite", Date.now());
     if (by && this.store) this.store.set("notification", { text: `🙅 ${by} اعتذر عن دعوة الفريق`, t: Date.now() });
   };
 

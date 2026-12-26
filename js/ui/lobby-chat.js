@@ -8,6 +8,8 @@
 //  z-index 1500: فوق اللوبي (300) وتحت بطاقة اللاعب (2300).
 // ═══════════════════════════════════════════════════════════════════
 
+import { openDm } from "./dm-chat.js";
+
 const ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
 /** الخادم يهرّب الاسم والرسالة؛ نعرضهما نصًّا (textContent) فنفك التهريب أولًا */
 export function unesc(s) {
@@ -52,6 +54,7 @@ export function openLobbyChat(ui) {
       <div class="lc-tabs" role="tablist">
         <button type="button" class="lc-tab on" data-ch="general" role="tab">العام</button>
         <button type="button" class="lc-tab" data-ch="party" role="tab">الفريق</button>
+        <button type="button" class="lc-tab" data-act="lc-dm">💌 خاص<b class="lc-dn"></b></button>
       </div>
       <button type="button" class="lc-x" data-act="lc-close" aria-label="إغلاق">✕</button></div>
     <div class="lc-tip">المس اسم لاعب لتدعوه لفريقك أو تضيفه صديقًا</div>
@@ -68,6 +71,7 @@ export function openLobbyChat(ui) {
     root.querySelector('.lc-tab[data-ch="party"]').disabled = !inParty;
     if (channel === "party" && !inParty) channel = "general";
     root.querySelectorAll(".lc-tab").forEach((t) => t.classList.toggle("on", t.dataset.ch === channel));
+    root.querySelector(".lc-dn").textContent = world?._dm?.unread ? ` ${world._dm.unread}` : "";
     const msgs = lobbyChatMessages(ui?._chatMessageCache, channel);
     list.innerHTML = "";
     if (!msgs.length) {
@@ -96,11 +100,12 @@ export function openLobbyChat(ui) {
 
   const onChat = () => render();
   window.addEventListener("dk-chat", onChat);
-  const unsub = world?.store?.on?.("partyCode", render);
-  root._lcCleanup = () => { window.removeEventListener("dk-chat", onChat); unsub?.(); };
+  const unsubs = ["partyCode", "dm"].map((k) => world?.store?.on?.(k, render));
+  root._lcCleanup = () => { window.removeEventListener("dk-chat", onChat); unsubs.forEach((u) => u?.()); };
 
   root.addEventListener("click", (e) => {
     if (e.target === root) { closeLobbyChat(); return; }
+    if (e.target.closest('[data-act="lc-dm"]')) { openDm(world); return; }
     const tab = e.target.closest(".lc-tab");
     if (tab && !tab.disabled) { channel = tab.dataset.ch; render(); return; }
     if (e.target.closest('[data-act="lc-close"]')) { closeLobbyChat(); return; }
@@ -110,8 +115,7 @@ export function openLobbyChat(ui) {
   root.querySelector(".lc-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const text = input.value.trim();
-    if (!text || !world?._sendWS) return;
-    world._sendWS({ type: "chat", message: text, channel });
+    if (!text || !world?.sendChat?.(channel, text)) return; // لم تُرسل: تبقى في الخانة
     input.value = "";
     ui?.achievements?.updateProgress?.("chat_messages", 1);
   });

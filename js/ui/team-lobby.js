@@ -15,6 +15,7 @@ import { drawRiggedHero, heroLookFor, heroSheet, weaponSheet, fxSheet, rigFor } 
 import { frameTween, blendRig } from "../combat/rig-anim.js";
 import { weaponArtSVG } from "../combat/weapon-art.js";
 import { MODE_LOADING_ART } from "./art-icons.js";
+import { peerMuteBtn } from "./voice-ui.js";
 
 export const LOBBY_SEATS = 4;
 /** أقصى طول للاسم تحت البطل قبل الاختصار بـ«…» */
@@ -85,11 +86,14 @@ export function seatHtml(world, name, st, { w: cw = 132, h: ch = 168 } = {}) {
   const ready = st.ready.has(name);
   const leader = st.leader === name;
   const roster = new Set(world?._voiceRoster || []);
+  // 🔇 كتم صوت زميل من مقعده (حين نكون معًا في صوت الفريق)
+  const voice = typeof window !== "undefined" ? window._voiceChat : null;
+  const mute = name !== me && voice?.active && roster.has(name) ? peerMuteBtn(voice, name, { cls: "lb-mute" }) : "";
   const shown = name === me ? "أنت" : name;
   return `<div class="lb-seat${name === me ? " me" : ""}${ready ? " ready" : ""}${leader ? " leader" : ""}" data-voice-name="${esc(name)}" data-in-roster="${roster.has(name) ? 1 : 0}" style="--wc:${look.color}">
     <span class="lb-badges">${leader ? `<span class="lb-crown" title="القائد (صانع الغرفة)">👑</span>` : ""}<span class="lb-vc" aria-hidden="true">🎧</span></span>
     <canvas class="lb-hero" width="${cw}" height="${ch}" data-hero="${hero.hero}" data-weapon="${hero.weapon}" data-fx="${hero.fx}" data-stars="${stars}" aria-hidden="true"></canvas>
-    <span class="lb-plat" aria-hidden="true"></span>
+    ${mute}<span class="lb-plat" aria-hidden="true"></span>
     <span class="lb-name" data-no-tr title="${esc(name)}">${esc(shortName(shown))}</span>
     <span class="lb-cls">${look.cls}${stars ? ` <b class="lb-st">${"★".repeat(stars)}</b>` : ""}</span>
     <span class="lb-ready">${ready ? "✓ جاهز" : "يجهّز…"}</span>

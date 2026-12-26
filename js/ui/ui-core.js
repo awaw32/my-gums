@@ -16,6 +16,7 @@ import { shouldOfferInstall, promptInstall } from "../pwa-install.js";
 import { networkManager } from "../network-manager.js";
 import { escapeHtml } from "../dom-utils.js";
 import { unesc as unescChat } from "./lobby-chat.js";
+import { openDm, openDmName } from "./dm-chat.js";
 import { ENEMY_TYPES } from "../enemies.js";
 import { STORY_REWARDS } from "../story.js";
 import { formatEventRemaining } from "../events.js";
@@ -154,21 +155,13 @@ export class GameUI {
     this._chatMessageCache = [];
     const chatInput = document.getElementById("chat-input");
     const chatSend = document.getElementById("chat-send-btn");
-    const whisperTarget = document.getElementById("chat-whisper-target");
     if (chatInput && chatSend) {
       chatSend.addEventListener("click", () => {
         const text = chatInput.value.trim();
         if (!text || !this.world) return;
-        if (this._chatChannel === "whisper") {
-          const target = whisperTarget?.value.trim();
-          if (!target) { this.showNotification('❌ اكتب اسم المستلم أولاً'); return; }
-          this.world._sendWS({ type: "chat", message: text, channel: "whisper", target });
-        } else if (this._chatChannel === "party") {
-          // 👥 نفس دردشة لوبي الفريق: تستمر داخل الجولة
-          if (!this.world.sendPartyChat?.(text)) { this.showNotification('👥 انضم إلى فريق أولًا'); return; }
-        } else {
-          this.world._sendWS({ type: "chat", message: text, channel: this._chatChannel });
-        }
+        // 👥 قناة الفريق هي نفس دردشة لوبي الفريق: تستمر داخل الجولة
+        if (this._chatChannel === "party" && !this.world.partyCode) { this.showNotification('👥 انضم إلى فريق أولًا'); return; }
+        if (!this.world.sendChat(this._chatChannel, text)) return; // تبقى الرسالة في الخانة
         chatInput.value = "";
         if (this.achievements) this.achievements.updateProgress('chat_messages', 1);
       });
@@ -178,10 +171,11 @@ export class GameUI {
     }
     document.querySelectorAll(".chat-tab").forEach(tab => {
       tab.addEventListener("click", () => {
+        // 🤫 الهمس محادثات خاصة لكل لاعب (js/ui/dm-chat.js)
+        if (tab.dataset.channel === "whisper") { openDm(this.world); return; }
         document.querySelectorAll(".chat-tab").forEach(t => t.classList.remove("active"));
         tab.classList.add("active");
         this._chatChannel = tab.dataset.channel;
-        if (whisperTarget) whisperTarget.classList.toggle("hidden", this._chatChannel !== "whisper");
         this._filterChatMessages();
       });
     });
@@ -570,9 +564,9 @@ export class GameUI {
       this.world._onSelfStatsChanged = () => {
         this.updatePlayerPanel(this._lastPlayerList);
       };
-      this.world._onChatMessage = (username, msg, channel, recruit) => {
-        this.addChatMessage(username, msg, channel, recruit);
-        this.addChatToOverlay(username, msg);
+      this.world._onChatMessage = (username, msg, channel, recruit, extra) => {
+        this.addChatMessage(username, msg, channel, recruit, extra);
+        this.addChatToOverlay(unescChat(username), unescChat(msg));
         this._onChatUpdate?.();
       };
       // 💬 سجل الشات العام عند الدخول (بلا عدّ للإنجازات)
@@ -594,25 +588,23 @@ export class GameUI {
     }
   }
 
-  /** 💬 يفتح الشات على «همس» لهذا اللاعب (من بطاقة اللاعب أو دعوة الفريق) */
+  /** 💬 محادثة خاصة مع لاعب (من بطاقته أو قائمة الأصدقاء): تظهر فوق أي شاشة */
   openWhisper(name) {
-    if (!name) return;
-    this._chatPanel?.classList.remove("hidden");
-    document.querySelector('.chat-tab[data-channel="whisper"]')?.click();
-    const target = document.getElementById("chat-whisper-target");
-    if (target) target.value = name;
-    const input = document.getElementById("chat-input");
-    if (input) setTimeout(() => input.focus(), 50);
+    if (name) openDm(this.world, name);
   }
 
-  addChatMessage(username, msg, channel, recruit = null) {
+  addChatMessage(username, msg, channel, recruit = null, extra = null) {
     channel = channel || "general";
-    // 🤫 همس وصلني والشات مغلق: إشعار ظاهر، ولمس الشات يفتحه على الرد له
-    if (channel === "whisper" && username && username !== this.world?.username) {
-      this._lastWhisperFrom = username;
-      if (this._chatPanel?.classList.contains("hidden")) this.showNotification?.(`🤫 ${username}: ${msg}`);
-      const target = document.getElementById("chat-whisper-target");
-      if (target && !target.value) target.value = username;
+    // 💌 رسالة خاصة: تُحدَّث المحادثة المفتوحة، وإلا إشعار وعدّاد غير المقروء
+    if (channel === "whisper") {
+      const from = unescChat(username);
+      const mine = from === this.world?.username;
+      const other = mine ? unescChat(extra?.to) : from;
+      if (openDmName() === other) this.world?.requestDm?.(other);
+      else {
+        this.world?.requestDmList?.();
+        if (!mine) this.showNotification?.(`💌 ${from}: ${unescChat(msg)}`, "info", 5000);
+      }
     }
     this._chatMessageCache.push({ username, msg, channel, recruit });
     if (this._chatMessageCache.length > 200) this._chatMessageCache.shift();
@@ -621,7 +613,7 @@ export class GameUI {
     try { window.dispatchEvent(new CustomEvent("dk-chat")); } catch { /* بيئة بلا window */ }
     if (this._chatChannel !== channel) {
       const overlay = document.getElementById("chat-overlay-msg");
-      if (overlay) overlay.textContent = `${username}: ${msg}`;
+      if (overlay) overlay.textContent = `${unescChat(username)}: ${unescChat(msg)}`;
     }
   }
 
@@ -629,20 +621,19 @@ export class GameUI {
     if (!this._chatMessages) return;
     const channel = this._chatChannel || "general";
     const filtered = channel === "general"
-      ? this._chatMessageCache
+      ? this._chatMessageCache.filter(m => m.channel !== "whisper")
       : this._chatMessageCache.filter(m => m.channel === channel);
     this._chatMessages.innerHTML = "";
     for (const m of filtered) {
       const el = document.createElement("div");
       el.className = "chat-msg";
-      const isMe = m.username === this.world?.username;
+      const isMe = unescChat(m.username) === this.world?.username;
       if (m.channel === "alliance") el.style.borderRight = "2px solid #d97706";
-      if (m.channel === "whisper") el.style.borderRight = "2px solid #9b59b6";
       if (m.channel === "party") el.style.borderRight = "2px solid #3b8ed8";
       const author = document.createElement("span");
       author.className = "chat-author";
       author.style.color = isMe ? '#4cd964' : '#FFD700';
-      author.textContent = `${m.username}: `;
+      author.textContent = `${unescChat(m.username)}: `;
       // 👆 لمس اسم لاعب آخر يفتح بطاقته (ادعُ لفريقك / اطلب الانضمام / أضف صديقًا)
       if (!isMe && m.username) {
         author.classList.add("chat-author-tap");
@@ -650,7 +641,7 @@ export class GameUI {
         author.addEventListener("click", () => this.world?.openPlayerCardByName?.(unescChat(m.username)));
       }
       el.appendChild(author);
-      el.appendChild(document.createTextNode(m.msg));
+      el.appendChild(document.createTextNode(unescChat(m.msg)));
       // 📣 نداء تجنيد من قائد فريق: زر «انضم» يدخلك لوبي فريقه مباشرة
       if (m.recruit?.code && !isMe && m.recruit.code !== this.world?.partyCode) {
         const join = document.createElement("button");

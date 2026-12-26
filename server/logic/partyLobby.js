@@ -25,15 +25,20 @@ function createPartyLobby({ now = () => Date.now() } = {}) {
     return l;
   }
 
-  /** يُستدعى عند كل تغيّر في الأعضاء: يحذف جاهزية من غادر ويعيّن القائد، ويمسح اللوبي الفارغ */
-  function syncMembers(code, members) {
+  /**
+   * يُستدعى عند كل تغيّر في الأعضاء: يحذف جاهزية من غادر ويعيّن القائد، ويمسح اللوبي الفارغ.
+   * away = من انقطع اتصاله قبل لحظات وقد يعود (الخروج من الخريطة يعيد الاتصال أيضًا):
+   * يبقى قائدًا إن كان القائد، ولا يُمسح اللوبي.
+   */
+  function syncMembers(code, members, away = []) {
     if (!code) return null;
-    if (!members || !members.length) { lobbies.delete(code); return null; }
+    if (!members || !members.length) {
+      if (away.length && lobbies.has(code)) return lobbies.get(code); lobbies.delete(code); return null; }
     const l = get(code);
     const before = l.ready.size;
     for (const n of [...l.ready]) if (!members.includes(n)) l.ready.delete(n);
     if (l.ready.size !== before) l.cd = null; // غادر أحد أثناء العدّ: يُلغى
-    if (!members.includes(l.leader)) l.leader = members[0];
+    if (!members.includes(l.leader) && !away.includes(l.leader)) l.leader = members[0];
     if (members.length >= 4) l.open = false;
     return l;
   }

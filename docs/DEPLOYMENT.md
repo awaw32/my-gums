@@ -44,3 +44,33 @@ cd /var/www/my-gums && git pull && npm install && npm run build && pm2 restart m
 1. **توافق الإنتاج:** أي روابط API أو WebSocket أو CORS أو PWA/Service Worker يجب أن تدعم `https://d-king.online` و `wss://d-king.online` وتعمل خلف Reverse Proxy (Caddy).
 2. **الشات الصوتي المستقبلي:** لأن السيرفر بنواة واحدة (`1 vCPU / 4 GB RAM`)، **يُمنع تمرير بث الصوت عبر سيرفر Node.js**؛ يجب استخدام WebRTC (P2P) للمجموعات الصغيرة أو خدمة صوت خارجية (مثل LiveKit أو Agora) لإبقاء السيرفر مفرّغاً للحركة اللحظية والقتال.
 3. **حماية الأداء:** أي ميزات جديدة يجب أن تحترم استهلاك المعالج الواحد والذاكرة (`4 GB`) وتحافظ على ثبات SQLite وعدم كسر `npm run build` و `npx vitest run`.
+
+## 6. خادم TURN لصوت الفريق (اختياري)
+
+يمرر الصوت حين يتعذر الاتصال المباشر بين جوالين. على الخادم، مرة واحدة:
+
+```bash
+apt install -y coturn
+SECRET=$(openssl rand -hex 32)
+cat > /etc/turnserver.conf <<CONF
+listening-port=3478
+external-ip=187.7.25.233
+realm=d-king.online
+use-auth-secret
+static-auth-secret=$SECRET
+min-port=49160
+max-port=49259
+total-quota=60
+no-multicast-peers
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=127.0.0.0-127.255.255.255
+denied-peer-ip=169.254.0.0-169.254.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+CONF
+systemctl enable --now coturn && systemctl restart coturn
+printf 'TURN_URLS=turn:d-king.online:3478?transport=udp,turn:d-king.online:3478?transport=tcp\nTURN_SECRET=%s\n' "$SECRET" >> /var/www/my-gums/.env
+pm2 restart my-gums --update-env
+```
+
+ثم افتح في جدار الحماية (وفي لوحة Hostinger إن كان مفعّلًا): `3478/udp` و`3478/tcp` و`49160-49259/udp`.

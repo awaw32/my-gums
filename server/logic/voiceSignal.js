@@ -10,9 +10,28 @@
  * =============================================================================
  */
 
+const crypto = require("crypto");
+
 const VOICE_MAX_PEERS = 6;
 const VOICE_MAX_SIGNAL_BYTES = 16000;
 const VOICE_SIGNAL_KINDS = new Set(["offer", "answer", "ice"]);
+
+/**
+ * 🧊 خوادم ICE للعميل: STUN يكفي أغلب الشبكات، لكن بيانات جوال كثيرة (NAT متماثل) لا
+ * تتصل مباشرة إلا عبر TURN. يُفعَّل من البيئة: TURN_URLS (بفواصل) و TURN_SECRET
+ * (static-auth-secret في coturn)؛ الاسم مؤقت وكلمة السر HMAC فلا يخرج السر للعميل.
+ */
+const TURN_TTL_S = 12 * 60 * 60;
+function voiceIceServers({ env = process.env, now = Date.now() } = {}) {
+  const out = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
+  const urls = String(env.TURN_URLS || "").split(",").map((u) => u.trim()).filter((u) => /^turns?:/.test(u));
+  if (urls.length && env.TURN_SECRET) {
+    const username = `${Math.floor(now / 1000) + TURN_TTL_S}:voice`;
+    const credential = crypto.createHmac("sha1", env.TURN_SECRET).update(username).digest("base64");
+    out.push({ urls, username, credential });
+  }
+  return out;
+}
 
 function createVoiceRooms() {
   /** كود الحزب ← أسماء من فتحوا الصوت */
@@ -59,4 +78,4 @@ function createVoiceRooms() {
   return { rooms, join, leave, roomOf, signalBlock };
 }
 
-module.exports = { createVoiceRooms, VOICE_MAX_PEERS, VOICE_MAX_SIGNAL_BYTES };
+module.exports = { createVoiceRooms, voiceIceServers, VOICE_MAX_PEERS, VOICE_MAX_SIGNAL_BYTES };

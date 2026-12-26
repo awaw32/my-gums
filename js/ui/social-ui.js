@@ -12,7 +12,8 @@ import { shareText, inviteMessage } from "../share.js";
 import { formatNumber, formatCompact } from "../economy.js";
 import { avatarMarkup, esc, openPlayerProfile } from "./player-profile.js";
 import { formatPid, PARTY_MODES } from "../world-social.js";
-import { voiceLobbyHtml, paintVoiceLive } from "./voice-ui.js";
+import { voiceLobbyHtml, paintVoiceLive, peerMuteBtn, togglePeerMute } from "./voice-ui.js";
+import { openDm } from "./dm-chat.js";
 import { WEAPON_LOOKS } from "../combat/hero-weapon-look.js";
 import { teamLobbyHtml, openPartiesHtml, animateLobbyHeroes, friendPresence, lobbyState } from "./team-lobby.js";
 import { isTeammate, startRevive } from "../team-revive.js";
@@ -71,8 +72,8 @@ function copyText(text, ui, label) {
 
 /* ═══════════════════════ لوحة الأصدقاء والفريق ═══════════════════════ */
 
-const STORE_KEYS = ["friends", "playerSearch", "partyCode", "partyMembers", "quickMatch", "friendGifts", "myPid", "partyChat", "voiceRoster", "voiceUI", "partyLooks", "partyLobby", "partyOpenList", "equippedWeapon"];
-const KEEP_INPUTS = ["so-search-input", "so-chat-input"];
+const STORE_KEYS = ["friends", "playerSearch", "partyCode", "partyMembers", "quickMatch", "friendGifts", "myPid", "partyChat", "voiceRoster", "voiceUI", "partyLooks", "partyLobby", "partyOpenList", "equippedWeapon", "teamInvite", "dm"];
+const KEEP_INPUTS = ["so-search-input", "so-chat-input", "so-code-input"];
 
 /**
  * يرسم لوحة الأصدقاء داخل عنصر، ويعيد رسمها مع كل تحديث من الخادم.
@@ -111,6 +112,7 @@ export function mountFriendsPanel(el, world) {
   world?.requestPartyState?.();
   if (!world?.partyCode) world?.requestOpenParties?.();
   world?.requestGiftStatus?.();
+  world?.watchFriends?.(el);
 }
 
 function friendsPanelHtml(world, st) {
@@ -154,6 +156,7 @@ function friendsPanelHtml(world, st) {
           <button type="submit" class="so-btn so-btn-gold" ${connected ? "" : "disabled"}>بحث</button>
         </form>
         ${searchResultsHtml(world, st)}
+        <button type="button" class="so-btn so-wide" data-act="dm-list">💌 الرسائل الخاصة${world?._dm?.unread ? ` <b class="so-dm-n">${world._dm.unread}</b>` : ""}</button>
         ${giftLine(world)}
         <div class="so-list">${data.friends.length
           ? data.friends.map((p) => rowHtml(p, friendActions(world, p, connected))).join("")
@@ -204,7 +207,8 @@ function friendActions(world, p, connected) {
     : `<button type="button" class="so-btn so-btn-gold" data-act="invite" data-name="${esc(p.username)}" ${connected && p.online ? "" : "disabled"}>✉️ ادعُ</button>`;
   const giftBtn = `<button type="button" class="so-btn so-btn-icon" data-act="gift" data-name="${esc(p.username)}" title="${sent ? "أُهدي اليوم" : "هدية يومية"}" ${connected && !sent && gift.sendsLeft > 0 ? "" : "disabled"}>${sent ? "✅" : "🎁"}</button>`;
   const more = `<button type="button" class="so-btn so-btn-icon so-btn-ghost" data-act="remove" data-name="${esc(p.username)}" title="إزالة من الأصدقاء">✕</button>`;
-  return invite + giftBtn + more;
+  const dm = `<button type="button" class="so-btn so-btn-icon" data-act="dm" data-name="${esc(p.username)}" title="راسله" aria-label="راسله">💬</button>`;
+  return invite + dm + giftBtn + more;
 }
 
 function giftLine(world) {
@@ -255,7 +259,9 @@ export function relationButton(p, { big = false } = {}) {
   const cls = big ? " so-btn-big" : "";
   switch (p.relation) {
     case "self": return `<span class="so-tag">أنت</span>`;
-    case "friend": return `<span class="so-tag so-tag-ok">✓ صديق</span>`;
+    case "friend": return big
+      ? `<button type="button" class="so-btn so-btn-ghost so-btn-big" data-act="unfriend" data-name="${n}">✓ صديق · إزالة</button>`
+      : `<span class="so-tag so-tag-ok">✓ صديق</span>`;
     case "outgoing": return `<button type="button" class="so-btn so-btn-ghost${cls}" data-act="cancel" data-name="${n}">⏳ أُرسل الطلب</button>`;
     case "incoming": return `<button type="button" class="so-btn so-btn-gold${cls}" data-act="accept" data-name="${n}">✓ اقبل صداقته</button>`;
     default: return `<button type="button" class="so-btn so-btn-gold${cls}" data-act="add" data-name="${n}">➕ أضف صديقًا</button>`;
@@ -299,7 +305,7 @@ function teamHtml(world, st, connected) {
   }
   const codeRow = st.showCode
     ? `<form class="so-search so-code" data-act="join-code">
-        <input class="so-code-input" type="text" maxlength="6" autocomplete="off" placeholder="كود الفريق" dir="ltr">
+        <input class="so-code-input" type="text" maxlength="6" autocomplete="off" placeholder="كود الفريق" dir="ltr" value="${esc(st.code || "")}">
         <button type="submit" class="so-btn so-btn-gold" ${connected ? "" : "disabled"}>انضمام</button>
       </form>
       ${code ? `<div class="so-sub">كود فريقك: <b dir="ltr" class="so-code-val">${esc(code)}</b> <button type="button" class="so-link" data-act="copy-code">نسخ</button></div>` : ""}`
@@ -327,7 +333,7 @@ function compactTeamHtml(world, st, connected) {
         <span class="so-who"><span class="so-name" data-no-tr>${esc(name === me ? "أنت" : name)}</span>
         <span class="so-meta">${look ? `${look.cls} · ${"★".repeat(s)}` : "بلا سلاح"}</span></span>
       </button>
-      <span class="so-acts">${state}</span>
+      <span class="so-acts">${name !== me && window._voiceChat?.active && (world?._voiceRoster || []).includes(name) ? peerMuteBtn(window._voiceChat, name) : ""}${state}</span>
     </div>`;
   }).join("");
   return `<div class="so-list">${rows}</div>
@@ -359,6 +365,7 @@ function bindFriendsPanel(el, world, st) {
   };
   el.addEventListener("input", (e) => {
     if (e.target.classList?.contains("so-chat-input")) { st.chat = e.target.value; return; }
+    if (e.target.classList?.contains("so-code-input")) { st.code = e.target.value; return; }
     if (!e.target.classList?.contains("so-search-input")) return;
     st.q = e.target.value;
     clearTimeout(debounce);
@@ -396,8 +403,11 @@ function bindFriendsPanel(el, world, st) {
       case "decline": world?.friendAction?.("friend_decline", name); b.disabled = true; break;
       case "cancel": world?.friendAction?.("friend_cancel", name); b.disabled = true; break;
       case "remove":
-        if (confirm(`إزالة ${name} من أصدقائك؟`)) world?.friendAction?.("friend_remove", name);
+        confirmUnfriend(world, name);
         break;
+      case "dm": openDm(world, name); break;
+      case "dm-list": openDm(world); break;
+      case "voice-pmute": togglePeerMute(world, name); break;
       case "invite": world?.inviteToParty?.(name); b.disabled = true; b.textContent = "✅ أُرسلت"; break;
       case "gift": world?.sendFriendGift?.(name); b.disabled = true; break;
       case "quick": world?.quickMatch?.(b.dataset.mode); el._soPaint?.(); break;
@@ -418,6 +428,14 @@ function bindFriendsPanel(el, world, st) {
       case "show-code": st.showCode = true; el._soPaint?.(); break;
       case "copy-code": copyText(world?.partyCode || "", ui(), "نُسخ كود الفريق"); break;
     }
+  });
+}
+
+/** إزالة صديق بعد تأكيد داخل اللعبة: تُزال الصداقة عند الطرفين */
+function confirmUnfriend(world, name) {
+  uiOf(world)?.showConfirmDialog?.({
+    icon: "💔", title: `إزالة ${name}؟`, desc: "يُزال من قائمتك وتُزال من قائمته. يمكنكما إرسال طلب صداقة جديد لاحقًا.",
+    okLabel: "إزالة", onConfirm: () => world?.friendAction?.("friend_remove", name),
   });
 }
 
@@ -520,6 +538,8 @@ export function openPlayerCard(world, target) {
       case "add": world.friendAction?.("friend_request", name); b.disabled = true; break;
       case "accept": world.friendAction?.("friend_accept", name); b.disabled = true; break;
       case "cancel": world.friendAction?.("friend_cancel", name); b.disabled = true; break;
+      case "unfriend": confirmUnfriend(world, name); break;
+      case "voice-pmute": togglePeerMute(world, name); paint(); break;
       case "invite": world.inviteToParty?.(name); b.disabled = true; b.textContent = "✅ أُرسلت الدعوة"; break;
       case "askjoin": world.askToJoinParty?.(name); b.disabled = true; b.textContent = "✅ أُرسل الطلب"; break;
       case "chat": closePlayerCard(world); uiOf(world)?.openWhisper?.(name); break;
@@ -580,7 +600,7 @@ function playerCardHtml(world, target, card, acts = cardActions(world, target)) 
     ? (acts.attack ? `<button type="button" class="so-btn so-btn-red so-btn-big" data-act="mode-attack" ${acts.attack.disabled ? "disabled" : ""}>${esc(acts.attack.label)}</button>` : "")
     : `<button type="button" class="so-btn so-btn-red so-btn-big" data-act="attack" ${block ? "disabled" : ""}>⚔️ هجوم</button>`}
         ${rel}
-        ${inMyParty ? `<span class="so-tag so-btn-big">👥 في فريقك</span>` : teamButton(card)}
+        ${inMyParty ? `<span class="so-tag so-btn-big">👥 في فريقك</span>${peerMuteBtn(window._voiceChat, p.username, { cls: "so-btn so-btn-big", label: true })}` : teamButton(card)}
         <button type="button" class="so-btn so-btn-big" data-act="chat">💬 راسله</button>
         <button type="button" class="so-btn so-btn-big" data-act="profile">👤 الملف</button>
       </div>

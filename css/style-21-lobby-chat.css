@@ -34,3 +34,39 @@
 
 /* اسم في شات الخريطة يفتح بطاقة اللاعب */
 .chat-author-tap { cursor: pointer; text-decoration: underline dotted; }
+
+/* 💌 الرسائل الخاصة (js/ui/dm-chat.js) */
+.dm { z-index: 2450; }
+.dm .lc-in { height: 72vh; }
+.dm-gap { flex: 1; }
+.dm-st { font-size: 0.72rem; color: #8a6a44; }
+.dm-st.on { color: #1f8a4c; }
+.dm-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 6px 10px; border: 1px solid #ecd6a8; border-radius: 12px; background: #fff; color: #3b2410; font: 700 0.84rem "Cairo", sans-serif; text-align: start; cursor: pointer; }
+.dm-row.new { border-color: #e8a02c; background: #fff4d6; }
+.dm-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #c9b9a0; }
+.dm-dot.on { background: #2fbf6a; }
+.dm-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dm-mid small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #7a5a38; }
+.dm-t { flex: none; font-size: 0.68rem; color: #8a6a44; }
+.dm-n, .so-dm-n { flex: none; min-width: 20px; padding: 0 6px; border-radius: 10px; background: #d8402a; color: #fff; font: 900 0.74rem/20px "Cairo", sans-serif; text-align: center; }
+.lc-dn { color: #d8402a; }
+.dm-msg { align-self: flex-start; max-width: 80%; padding: 6px 10px; border-radius: 12px 12px 12px 3px; background: #fff; color: #3b2410; font-size: 0.86rem; line-height: 1.5; word-break: break-word; }
+.dm-msg.me { align-self: flex-end; border-radius: 12px 12px 3px 12px; background: #d9f3df; }
+.dm-msg small { display: block; font-size: 0.62rem; color: #8a6a44; }
+.dm .lc-form[hidden] { display: none; }
+
+/* 🔇 كتم صوت لاعب بعينه (js/ui/voice-ui.js) */
+.so-vpeers { display: flex; flex-direction: column; gap: 4px; }
+.so-vpeer { display: flex; align-items: center; gap: 8px; padding: 2px 8px; border-radius: 10px; border: 1px solid transparent; }
+.so-vpeer.is-speaking { border-color: #4cd964; }
+.so-vpeer small { flex: 1; font-size: 0.7rem; }
+.lb-mute { position: absolute; z-index: 3; top: 46%; inset-inline-start: 0; width: 38px; height: 38px; padding: 0; border-radius: 50%; border: 2px solid #d9a85a; background: rgba(255, 250, 238, 0.95); font-size: 1rem; line-height: 1; cursor: pointer; }
+.lb-mute.is-muted, .so-btn-icon.is-muted { border-color: #c0392b; background: #ffdfd8; }
+#voice-dock button.vd-face { width: 34px; height: 34px; min-width: 0; min-height: 0; margin: 0; padding: 0; position: relative; cursor: pointer; }
+#voice-dock .vd-face.is-muted { border-color: #c0392b; color: transparent; }
+#voice-dock .vd-face.is-muted::after { content: "🔇"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 14px; }
+#voice-dock .vd-face.is-bad { border-style: dashed; opacity: 0.6; }
+.wl-fmsg { flex: none; width: 36px; height: 36px; padding: 0; border-radius: 10px; border: 1px solid #e3c48a; background: #fff; font-size: 1rem; cursor: pointer; }
+#voice-dock .vd-faces { overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+/* تأكيد بلا تكلفة (مثل إزالة صديق): لا مربع سعر فارغ */
+#confirm-cost:empty { display: none; }

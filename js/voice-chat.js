@@ -13,6 +13,11 @@
  *  - السياق «مخفي» (لا يوجد أي زر صوت ظاهر) يكتم الميكروفون دائمًا.
  *  - المغادرة تغلق كل اتصال، توقف الميكروفون، وتزيل عناصر الصوت ومقاييس المستوى.
  *
+ *  الاتصال: من أرسل العرض يعيد المحاولة إن فشل أو لم يكتمل (تبديل واي فاي ← بيانات)،
+ *  وبعد MAX_TRIES تظهر الحالة «failed» في links. خوادم STUN/TURN تصل من الخادم مع voice_peers.
+ *
+ *  كتم لاعب بعينه (setPeerMuted): على هذا الجهاز فقط، ويُحفظ بين الجلسات.
+ *
  *  المسار الصوتي: كل اتصال له transceiver صوتي «إرسال واستقبال» من البداية،
  *  فيُضاف الميكروفون لاحقًا بـ replaceTrack بلا إعادة تفاوض.
  * =============================================================================
@@ -26,6 +31,13 @@ const PREFS_KEY = "dk_voice_modes";
 const SPEAK_LEVEL = 0.02;   // مستوى RMS يُعدّ كلامًا (بعد كبت الضوضاء)
 const SPEAK_HOLD_MS = 450;  // يبقى المؤشر مضاءً قليلًا بعد آخر مقطع
 const METER_MS = 120;
+const MUTED_KEY = "dk_voice_muted";
+const MUTED_MAX = 100;
+const CONNECT_TIMEOUT_MS = 12000; // لم يكتمل الاتصال خلالها: عرض جديد
+const RETRY_DELAY_MS = 1200;
+const MAX_TRIES = 4;
+const GLARE_MS = 3000;            // عرضان متقاطعان: الاسم الأصغر يفوز
+const VOICE_BITRATE = 40000;      // Opus أحادي واضح للكلام (الافتراضي أقل على بعض الأجهزة)
 
 /** مقياس مستوى صوت لبث (WebAudio)؛ يعيد null إن لم يتوفر */
 function defaultMeterFactory() {
@@ -68,10 +80,18 @@ function readPrefs(storage) {
   } catch { return { ...DEFAULT_MODES }; }
 }
 
+function readMuted(storage) {
+  try {
+    const l = JSON.parse(storage?.getItem?.(MUTED_KEY) || "[]");
+    return new Set(Array.isArray(l) ? l.filter((n) => typeof n === "string").slice(-MUTED_MAX) : []);
+  } catch { return new Set(); }
+}
+
 export class VoiceChat {
   /**
    * @param {(msg:object)=>void} send يرسل عبر WebSocket اللعبة
    * @param {{RTCPeerConnection?:any, getUserMedia?:Function, createAudio?:Function, createMeter?:Function,
+   *   me?:()=>string, setTimeout?:Function, clearTimeout?:Function,
    *   onChange?:Function, storage?:Storage|null, setInterval?:Function, clearInterval?:Function, now?:Function}} [env]
    */
   constructor(send, env = {}) {
@@ -91,7 +111,16 @@ export class VoiceChat {
     this.storage = env.storage !== undefined ? env.storage : (typeof localStorage !== "undefined" ? localStorage : null);
     this._setInterval = env.setInterval || ((f, ms) => setInterval(f, ms));
     this._clearInterval = env.clearInterval || ((id) => clearInterval(id));
+    this._setTimeout = env.setTimeout || ((f, ms) => setTimeout(f, ms));
+    this._clearTimeout = env.clearTimeout || ((id) => clearTimeout(id));
     this._now = env.now || (() => Date.now());
+    this.me = env.me || (() => "");
+    this.iceServers = VOICE_ICE_SERVERS;
+    /** من كتمتُ صوتهم على جهازي */
+    this.mutedPeers = readMuted(this.storage);
+    this._tries = new Map();
+    this._retryTimers = new Map();
+    this._resume = false;
 
     this.active = false;
     this.context = "hidden";
@@ -106,7 +135,7 @@ export class VoiceChat {
     this._meterTimer = null;
     this._speakUntil = new Map();
     this.speaking = new Set();
-    /** @type {Map<string, {pc:any, sender:any, audio:any, meter:any}>} */
+    /** @type {Map<string, {pc:any, sender:any, audio:any, meter:any, offerer:boolean, at:number, state:string, ice:any[], ready:boolean}>} */
     this.peers = new Map();
   }
 
@@ -139,6 +168,8 @@ export class VoiceChat {
       muted: !this.transmitting,
       peers: [...this.peers.keys()],
       speaking: [...this.speaking],
+      links: Object.fromEntries([...this.peers].map(([n, p]) => [n, p.state])),
+      mutedPeers: [...this.mutedPeers],
     };
   }
 
@@ -162,6 +193,10 @@ export class VoiceChat {
     const was = this.active;
     if (was) this.send({ type: "voice_leave" });
     this.active = false;
+    this._resume = false;
+    for (const id of this._retryTimers.values()) this._clearTimeout(id);
+    this._retryTimers.clear();
+    this._tries.clear();
     for (const name of [...this.peers.keys()]) this._close(name, { silent: true });
     this._stopMic();
     this._stopMeters();
@@ -170,6 +205,36 @@ export class VoiceChat {
     if (this.modes.lobby === "open") this.modes.lobby = "muted";
     if (this.modes.game === "open") this.modes.game = "muted";
     if (was) this._emit();
+  }
+
+  /** انقطع اتصال اللعبة: يُغلق الصوت الآن، ويعود «استماعًا» وحده حين نرجع لنفس الفريق */
+  suspend() {
+    const was = this.active || this._resume;
+    this.stop();
+    this._resume = was;
+  }
+
+  /** عاد الاتصال: يستأنف الصوت إن كان يعمل قبل الانقطاع. inParty=false يلغيه */
+  async resume(inParty = true) {
+    if (!this._resume) return false;
+    this._resume = false;
+    if (!inParty || this.active) return false;
+    return this.start();
+  }
+
+  isPeerMuted(name) { return this.mutedPeers.has(name); }
+
+  /** 🔇 كتم صوت لاعب بعينه على جهازي فقط (هو لا يُبلَّغ، والبقية يسمعونه) */
+  setPeerMuted(name, on = !this.mutedPeers.has(name)) {
+    if (!name) return false;
+    this.mutedPeers.delete(name);
+    if (on) this.mutedPeers.add(name);
+    try { this.storage?.setItem?.(MUTED_KEY, JSON.stringify([...this.mutedPeers].slice(-MUTED_MAX))); } catch { /* تخزين ممتلئ */ }
+    const p = this.peers.get(name);
+    if (p?.audio) p.audio.muted = !!on;
+    if (on) { this._speakUntil.delete(name); this.speaking.delete(name); }
+    this._emit();
+    return !!on;
   }
 
   /** يختار حالة الميكروفون للسياق الحالي (أو لسياق محدد) */
@@ -252,11 +317,20 @@ export class VoiceChat {
     if (this.micTrack) return this.micTrack;
     if (!this._micPending) {
       this._micPending = (async () => {
-        const stream = await this.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+        const stream = await this.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }, video: false });
         if (!this.active) { stream?.getTracks?.().forEach((t) => t.stop()); throw new Error("voice_left"); }
         const track = stream.getAudioTracks?.()[0] || null;
         if (!track) throw new Error("no_mic");
         track.enabled = false;
+        try { track.contentHint = "speech"; } catch { /* متصفح قديم */ }
+        // سُحب الميكروفون (مكالمة، فصل السماعة): لا نبقى «مفتوحًا» بلا صوت
+        track.onended = () => {
+          if (this.micTrack !== track) return;
+          this._stopMic();
+          for (const k of ["lobby", "game"]) if (this.modes[k] === "open") this.modes[k] = "muted";
+          this.pttHeld = false;
+          this._apply();
+        };
         this.stream = stream;
         this.micTrack = track;
         for (const p of this.peers.values()) this._attachMic(p);
@@ -280,6 +354,27 @@ export class VoiceChat {
     p.sender.replaceTrack?.(this.micTrack)?.catch?.(() => {});
   }
 
+  /** جودة الكلام: معدل بت أعلى وأولوية للشبكة (بعد اكتمال التفاوض) */
+  _tuneSender(p) {
+    try {
+      const prm = p.sender?.getParameters?.();
+      if (!prm?.encodings?.length) return;
+      prm.encodings[0].maxBitrate = VOICE_BITRATE;
+      prm.encodings[0].priority = "high";
+      p.sender.setParameters(prm)?.catch?.(() => {});
+    } catch { /* متصفح لا يدعمها */ }
+  }
+
+  /** المتصفح منع التشغيل قبل لمسة: نشغّل كل الأصوات عند أول لمسة */
+  _playOnGesture() {
+    if (this._gestureWait || typeof document === "undefined") return;
+    this._gestureWait = true;
+    document.addEventListener("pointerdown", () => {
+      this._gestureWait = false;
+      for (const p of this.peers.values()) p.audio?.play?.()?.catch?.(() => {});
+    }, { once: true });
+  }
+
   _startMeters() {
     if (this._meterTimer) return;
     this._meterTimer = this._setInterval(() => this._tickMeters(), METER_MS);
@@ -301,7 +396,7 @@ export class VoiceChat {
       if (lv >= SPEAK_LEVEL) this._speakUntil.set(key, t + SPEAK_HOLD_MS);
     };
     if (this.transmitting) hear("", this._localMeter);
-    for (const [name, p] of this.peers) hear(name, p.meter);
+    for (const [name, p] of this.peers) if (!this.mutedPeers.has(name)) hear(name, p.meter);
     const now = new Set();
     for (const [k, until] of this._speakUntil) {
       if (until > t && (k === "" || this.peers.has(k))) now.add(k);
@@ -314,8 +409,8 @@ export class VoiceChat {
   _pc(name, { offerer = false } = {}) {
     let p = this.peers.get(name);
     if (p) return p;
-    const pc = new this.RTC({ iceServers: VOICE_ICE_SERVERS });
-    p = { pc, sender: null, audio: null, meter: null };
+    const pc = new this.RTC({ iceServers: this.iceServers });
+    p = { pc, sender: null, audio: null, meter: null, offerer, at: this._now(), state: "connecting", ice: [], ready: false };
     this.peers.set(name, p);
     if (offerer) {
       const tr = pc.addTransceiver("audio", { direction: "sendrecv" });
@@ -329,22 +424,51 @@ export class VoiceChat {
       if (this.peers.get(name) !== p) return;
       const stream = e.streams?.[0] || (e.track && typeof MediaStream !== "undefined" ? new MediaStream([e.track]) : null);
       if (!p.audio) p.audio = this.createAudio();
+      p.audio.muted = this.mutedPeers.has(name);
       p.audio.srcObject = stream;
-      p.audio.play?.()?.catch?.(() => {});
+      p.audio.play?.()?.catch?.(() => this._playOnGesture());
       p.meter?.close?.();
       p.meter = this.createMeter(stream);
     };
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === "failed" || pc.connectionState === "closed") this._close(name);
+      if (this.peers.get(name) !== p) return;
+      if (pc.connectionState === "connected") {
+        this._tries.delete(name);
+        this._cancelRetry(name);
+        p.state = "connected";
+        this._emit();
+      } else if (pc.connectionState === "failed") this._lost(name, p);
     };
     this._emit();
     return p;
+  }
+
+  _cancelRetry(name) {
+    this._clearTimeout(this._retryTimers.get(name));
+    this._retryTimers.delete(name);
+  }
+
+  /** فشل الاتصال بعضو: صاحب العرض يعيد المحاولة، والآخر ينتظر عرضه الجديد */
+  _lost(name, p) {
+    if (!this.active || this.peers.get(name) !== p) return;
+    this._cancelRetry(name);
+    const tries = (this._tries.get(name) || 0) + 1;
+    this._tries.set(name, tries);
+    p.state = "failed";
+    this._emit();
+    if (!p.offerer || tries >= MAX_TRIES) return;
+    this._retryTimers.set(name, this._setTimeout(() => {
+      if (!this.active || this.peers.get(name) !== p) return;
+      this._close(name, { silent: true });
+      this._offer(name).catch(() => {});
+    }, RETRY_DELAY_MS * tries));
   }
 
   _close(name, { silent = false } = {}) {
     const p = this.peers.get(name);
     if (!p) return;
     this.peers.delete(name);
+    this._cancelRetry(name);
     try { p.pc.onicecandidate = null; p.pc.ontrack = null; p.pc.onconnectionstatechange = null; p.pc.close(); } catch { /* مغلق مسبقًا */ }
     p.meter?.close?.();
     if (p.audio) { try { p.audio.pause?.(); } catch { /* */ } p.audio.srcObject = null; p.audio.remove?.(); }
@@ -354,25 +478,40 @@ export class VoiceChat {
   }
 
   async _offer(name) {
-    const { pc } = this._pc(name, { offerer: true });
+    const p = this._pc(name, { offerer: true });
+    const { pc } = p;
+    this._retryTimers.set(name, this._setTimeout(() => { if (p.state !== "connected") this._lost(name, p); }, CONNECT_TIMEOUT_MS));
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
     this.send({ type: "voice_signal", to: name, data: { kind: "offer", sdp: offer.sdp } });
+  }
+
+  /** المرشحات تصل أحيانًا قبل وصف الطرف الآخر: تُحفظ ثم تُضاف (كانت تضيع فيفشل الاتصال) */
+  async _remoteReady(p) {
+    p.ready = true;
+    this._tuneSender(p);
+    for (const c of p.ice.splice(0)) await p.pc.addIceCandidate(c).catch(() => {});
   }
 
   /** رسائل الخادم */
   async handle(msg) {
     if (!this.active) return;
     if (msg.type === "voice_peers") {
-      for (const name of msg.peers || []) await this._offer(name);
+      if (Array.isArray(msg.ice) && msg.ice.length) this.iceServers = msg.ice;
+      // تعذّر عضو واحد لا يمنع الاتصال بالبقية
+      for (const name of msg.peers || []) await this._offer(name).catch(() => {});
     } else if (msg.type === "voice_peer_left") {
+      this._tries.delete(msg.username);
       this._close(msg.username);
     } else if (msg.type === "voice_signal") {
       const { from, data } = msg;
       if (!from || !data) return;
       if (data.kind === "offer") {
         // عرض جديد من نفس الشخص (عاد للغرفة): نبدأ اتصالًا نظيفًا
-        if (this.peers.has(from)) this._close(from, { silent: true });
+        const old = this.peers.get(from);
+        // عرضي وعرضه تقاطعا: الاسم الأصغر يبقى عرضه، والآخر يقبله
+        if (old?.offerer && old.pc.signalingState === "have-local-offer" && this._now() - old.at < GLARE_MS && this.me() && this.me() < from) return;
+        if (old) this._close(from, { silent: true });
         const p = this._pc(from);
         await p.pc.setRemoteDescription({ type: "offer", sdp: data.sdp });
         const tr = p.pc.getTransceivers?.().find((t) => t.receiver?.track?.kind === "audio" || t.mid !== null) || p.pc.getTransceivers?.()[0];
@@ -383,13 +522,18 @@ export class VoiceChat {
         }
         const answer = await p.pc.createAnswer();
         await p.pc.setLocalDescription(answer);
+        await this._remoteReady(p);
         this.send({ type: "voice_signal", to: from, data: { kind: "answer", sdp: answer.sdp } });
       } else if (data.kind === "answer") {
-        const pc = this.peers.get(from)?.pc;
-        if (pc) await pc.setRemoteDescription({ type: "answer", sdp: data.sdp });
+        const p = this.peers.get(from);
+        if (!p?.offerer || p.ready) return;
+        await p.pc.setRemoteDescription({ type: "answer", sdp: data.sdp });
+        await this._remoteReady(p);
       } else if (data.kind === "ice") {
-        const pc = this.peers.get(from)?.pc;
-        if (pc && data.candidate) await pc.addIceCandidate(data.candidate).catch(() => {});
+        const p = this.peers.get(from);
+        if (!p || !data.candidate) return;
+        if (!p.ready) { if (p.ice.length < 60) p.ice.push(data.candidate); return; }
+        await p.pc.addIceCandidate(data.candidate).catch(() => {});
       }
     }
   }

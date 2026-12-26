@@ -72,6 +72,8 @@ const CAMPAIGN_RETURN_TOLERANCE = 80;
 
 // 📶 من انقطع اتصاله يبقى ظاهرًا (واقفًا) عند الآخرين هذه المدة قبل أن يختفي
 const DISCONNECT_GRACE_MS = 4000;
+/** مهلة العودة بعد الخروج من الخريطة قبل أن يُعدّ مغادرًا لفريقه */
+const PARTY_HOLD_MS = 15000;
 
 // 🌿 ضربة الكمين تبقى محفوظة حتى نهاية المعركة المرئية (المعركة الملكية تُحسم بعدها)
 const AMBUSH_PVP_MS = 12000;
@@ -91,7 +93,8 @@ const playerSync = require("../logic/playerSync");
 const { createCoopHorde, COOP_MODE } = require("../logic/coopHorde");
 const { pvpReport } = require("../logic/mailbox");
 const { createBrMatches } = require("../logic/brMatch");
-const { createVoiceRooms } = require("../logic/voiceSignal");
+const { createVoiceRooms, voiceIceServers } = require("../logic/voiceSignal");
+const { createDirectChat } = require("../logic/directChat");
 const { startResearch, finishResearchNow, settleResearch, researchState } = require("../db/research");
 const { rollKillDrops, addServerKills, claimFirstStep } = require("../logic/serverGems");
 const { claimChapter, claimChoice } = require("../logic/storyRewards");
@@ -359,12 +362,25 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     modeOf: (n) => worldClients.get(n)?.mode || "",
     partyOf: (n) => worldClients.get(n)?.partyCode || null,
   });
+  // 💌 الدردشة الخاصة (server/logic/directChat.js)
+  const directChat = createDirectChat({
+    memStore, markDirty,
+    isFriend: (a, b) => !!friends?.isFriend(a, b),
+    isOnline: (n) => friendCtx().isOnline(n),
+  });
+  const sendDmList = (name) => sendTo(name, {
+    type: "dm_list", unread: directChat.unread(name),
+    list: directChat.chats(name).map((c) => ({ ...c, online: friendCtx().isOnline(c.with) })),
+  });
   const teamCard = (t) => ({ status: t.status, reason: t.reason, count: t.count, max: t.max });
   const sendPartyState = (code) => {
     if (!code) return;
     const members = partyMembers(worldClients, code);
     const looks = partyLooks(worldClients, members);
-    partyLobby.syncMembers(code, members);
+    const away = [];
+    worldClients.forEach((c) => { if (c.partyCode === code && c._disconnectedAt) away.push(c.username); });
+    for (const [name, h] of heldParties) if (h.code === code) away.push(name);
+    partyLobby.syncMembers(code, members, away);
     const lobby = partyLobby.snapshot(code);
     for (const m of members) sendTo(m, { type: "party_state", code, members, looks, lobby });
     sendVoiceRoster(code);
@@ -380,6 +396,27 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       // 🎁 من لعبوا معًا في حزب يصيرون أصدقاء يمكن إهداؤهم (يسجلها الخادم وحده)
       friendGifts.recordPlayMates(memStore, getDefaultPlayer, markDirty, partyMembers(worldClients, code));
     } else sendTo(c.username, { type: "party_state", code: null, members: [] });
+  };
+  // 🚪 «leave» = خرج من الخريطة أو أنهى الجولة، واللعبة تعيد الاتصال بعدها فورًا (js/world.js
+  // exitWorldMap). كان ذلك يُخرجه من فريقه وصوته بعد كل جولة وشاشته تعرضه فيه: نحجز مكانه لحظات.
+  const heldParties = new Map(); // username → { code, timer }
+  const holdParty = (name, code) => {
+    if (!code) { partyDisconnect(name, null); return; }
+    clearTimeout(heldParties.get(name)?.timer);
+    const timer = setTimeout(() => {
+      heldParties.delete(name);
+      voiceLeave(name);
+      partyDisconnect(name, code);
+    }, PARTY_HOLD_MS);
+    if (timer.unref) timer.unref();
+    heldParties.set(name, { code, timer });
+  };
+  const takeHeldParty = (name) => {
+    const h = heldParties.get(name);
+    if (!h) return null;
+    clearTimeout(h.timer);
+    heldParties.delete(name);
+    return h.code;
   };
   const partyDisconnect = (name, code) => {
     partyMatch.cancel(name);
@@ -631,6 +668,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     let username = null;
     let worldMsgCount = 0;
     let worldUpdateCount = 0;
+    let voiceSignalCount = 0;
     let worldLastReset = Date.now();
     const _pvpCooldowns = new Map();
     const _pvpCleanupInterval = setInterval(() => {
@@ -644,7 +682,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
 
     ws.on("message", (raw) => {
       const now = Date.now();
-      if (now - worldLastReset > 1000) { worldMsgCount = 0; worldUpdateCount = 0; worldLastReset = now; }
+      if (now - worldLastReset > 1000) { worldMsgCount = 0; worldUpdateCount = 0; voiceSignalCount = 0; worldLastReset = now; }
 
       // 20KB: إشارة الصوت تصل إلى 16KB (VOICE_MAX_SIGNAL_BYTES)، وكان حد 10KB يقطع اتصال من يرسل عرض صوت كبيرًا
       if (raw.length > 20480) { ws.close(1009, "Message too large"); return; }
@@ -655,6 +693,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       // الزائد منها يُهمل بصمت (الموضع التالي يغني عنه) بدل قطع الاتصال.
       if (msg && msg.type === "update") {
         if (++worldUpdateCount > MAX_UPDATES_PER_SEC) return;
+      } else if (msg && msg.type === "voice_signal") {
+        // 🎙️ مرشحات ICE لعدة أعضاء تصل دفعة واحدة: عدّاد مستقل بدل قطع الاتصال
+        if (++voiceSignalCount > 200) return;
       } else if (++worldMsgCount > 60) { ws.close(1008, "Rate limit"); return; }
 
       // 🛡️ استثناء غير متوقع داخل أي معالج رسالة (خطأ برمجي حقيقي) كان يُبتلع
@@ -679,6 +720,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
 
         // 🔁 إعادة اتصال — استعادة حالة اللاعب خلال 30 ثانية
         const existing = worldClients.get(username);
+        const heldCode = takeHeldParty(username);
         if (existing && existing._disconnectedAt) {
           existing.ws = ws;
           delete existing._disconnectedAt;
@@ -699,6 +741,10 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           ws.send(JSON.stringify(monsterSync.fullRosterMessage(worldMonsters)));
           ws.send(JSON.stringify({ type: "world_drops", list: worldDrops }));
           ws.send(JSON.stringify({ type: "world_clock", now: Date.now() }));
+          // 👥 حالة الفريق بعد العودة: كان الزملاء يبقون بلا اسمه، وهو لا يعرف أنه ما زال معهم
+          if (existing.partyCode) sendPartyState(existing.partyCode);
+          else sendTo(username, { type: "party_state", code: null, members: [] });
+          sendDmList(username);
           broadcastWorld();
           logger.info({ username }, "[WorldWS] reconnected");
           return;
@@ -718,7 +764,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           ? (persisted?.equippedWeapon || "")
           : "";
         const equippedDef = trustedWeapons.find(w => w.id === trustedEquipped);
-        const prevModeRun = worldClients.get(username)?._modeRun || null;
+        const prevModeRun = existing?._modeRun || null;
         worldClients.set(username, {
           ws, username, color,
           x: initPos.x,
@@ -756,7 +802,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           // والدفاع/التفادي (research) بلا أي تكلفة قبل معركة PvP يحسمها الخادم.
           buildings: persisted?.buildings || {},
           research: persisted?.research || {},
-          partyCode: null,
+          // اتصال جديد قبل أن يُغلق القديم (إعادة تحميل سريعة): يبقى في فريقه
+          partyCode: existing?.partyCode || heldCode || null,
           // 🎨 مظاهر بصرية بحتة — تُقرأ من البيانات المحفوظة الموثوقة فقط
           cosmetics: persisted?.cosmetics || { swordSkin: "", camelSkin: "", titleColor: "", owned: [] },
         });
@@ -847,11 +894,18 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         }
         if (friends) {
           const pIn = memStore.get(username);
-          for (const f of (Array.isArray(pIn?.friends) ? pIn.friends : [])) sendTo(f, { type: "friend_online", username });
+          if (!existing && !heldCode) for (const f of (Array.isArray(pIn?.friends) ? pIn.friends : [])) sendTo(f, { type: "friend_online", username });
           if (Array.isArray(pIn?.friendIn) && pIn.friendIn.length && ws.readyState === 1) {
             ws.send(JSON.stringify({ type: "friend_requests_pending", count: friends.state(username).incoming.length }));
           }
         }
+        // 👥 «لا فريق» تصل أيضًا: من انقطع أكثر من 30ث أُخرج من فريقه وكانت شاشته تعرضه فيه
+        {
+          const code = worldClients.get(username).partyCode;
+          if (code) sendPartyState(code);
+          else sendTo(username, { type: "party_state", code: null, members: [] });
+        }
+        sendDmList(username);
         broadcastWorld();
         const joinMsg = JSON.stringify({ type: "player_joined", username });
         worldClients.forEach((c) => {
@@ -1012,8 +1066,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           worldClients.delete(username);
           coopLeave(username);
           brEliminate(username, "left");
-          voiceLeave(username);
-          partyDisconnect(username, c.partyCode);
+          holdParty(username, c.partyCode);
           const despawnMsg = JSON.stringify({ type: "player_despawn", username });
           worldClients.forEach((cl) => {
             if (cl.ws.readyState === 1) cl.ws.send(despawnMsg);
@@ -1340,13 +1393,16 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         // 🗨️ دردشة 4 قنوات: عام (الجميع)، قبلي (أعضاء التحالف فقط)، همس (مستلم واحد)،
         // فريق (أعضاء الحزب فقط: لوبي «فريقك» وداخل النمط، لا تُحفظ في السجل العام)
         const channel = ["general", "alliance", "whisper", "party"].includes(msg.channel) ? msg.channel : "general";
-        if (channel === "party" && !worldClients.get(username)?.partyCode) return;
+        // ما لا يصل لأحد يُبلَّغ به المرسل (كان يُسقط بصمت فيظن أن رسالته وصلت)
+        const chatFail = (reason) => sendTo(username, { type: "chat_failed", channel, reason });
+        if (channel === "party" && !worldClients.get(username)?.partyCode) { chatFail("انضم إلى فريق أولًا"); return; }
+        if (channel === "alliance" && !allianceManager?.getMyAlliance(username)) { chatFail("انضم إلى قبيلة أولًا"); return; }
         const cleanMessage = filterChatMessage(String(msg.message || "").slice(0, 200));
         if (!cleanMessage.trim()) return;
         // 🛡️ رسالة واحدة كل ثانية لكل لاعب — حد 60 رسالة/ث العام كان يسمح بإغراق الشات
         const chatClient = worldClients.get(username);
         if (chatClient) {
-          if (now - (chatClient._lastChatAt || 0) < 1000) return;
+          if (now - (chatClient._lastChatAt || 0) < 1000) { chatFail("تمهّل ثانية بين رسالة وأخرى"); return; }
           chatClient._lastChatAt = now;
         }
         { const pd = memStore.get(username); if (pd) { achievementStats.bump(pd, "chat"); markDirty(username); } }
@@ -1356,11 +1412,13 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           const code = worldClients.get(username).partyCode;
           for (const m of partyMembers(worldClients, code)) sendTo(m, { type: "broadcast_chat", ...chatPayload });
         } else if (channel === "whisper") {
-          const targetName = String(msg.target || "");
-          const target = worldClients.get(targetName);
-          const whisperMsg = JSON.stringify({ type: "broadcast_chat", ...chatPayload });
-          if (target && target.ws.readyState === 1) target.ws.send(whisperMsg);
-          if (ws.readyState === 1) ws.send(whisperMsg); // صدى للمرسل نفسه ليرى رسالته
+          // الهدف بالاسم أو برقم الهوية؛ تُحفظ الرسالة ليقرأها الصديق غير المتصل عند دخوله
+          const wanted = String(msg.target || "").trim().slice(0, 30);
+          const r = directChat.send(username, memStore.has(wanted) ? wanted : (playerIds?.usernameOf(wanted) || wanted), cleanMessage);
+          if (!r.ok) { chatFail(r.reason); return; }
+          const whisperMsg = { type: "broadcast_chat", ...chatPayload, to: esc(r.to), t: r.t };
+          sendTo(r.to, whisperMsg);
+          sendTo(username, whisperMsg); // صدى للمرسل نفسه ليرى رسالته
         } else if (channel === "alliance") {
           if (allianceManager) {
             const alliance = allianceManager.getMyAlliance(username);
@@ -1375,6 +1433,13 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           worldClients.forEach((c) => { if (c.ws.readyState === 1) c.ws.send(chatMsg); });
           if (broadcastBus) broadcastBus.publish("chat", chatPayload);
         }
+      } else if (msg.type === "dm_list_req" && username) {
+        sendDmList(username);
+      } else if ((msg.type === "dm_open" || msg.type === "dm_read") && username) {
+        const other = String(msg.with || "").slice(0, 30);
+        directChat.markRead(username, other);
+        if (msg.type === "dm_open") sendTo(username, { type: "dm_history", with: other, online: friendCtx().isOnline(other), list: directChat.history(username, other) });
+        sendDmList(username);
       } else if (msg.type === "auction_bid" && username && auctionManager) {
         const result = auctionManager.placeBid(username, msg.amount);
         if (ws.readyState === 1) {
@@ -1702,6 +1767,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const c = worldClients.get(username);
         if (!c) return;
         const code = String(msg.partyCode || "").toUpperCase().slice(0, 6);
+        teamInvites.settle(username, code); // قبل الدعوة: لم تعد معلّقة
         const members = partyMembers(worldClients, code);
         if (!code || members.length === 0) {
           if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ type: "party_join_failed", reason: "كود غير صحيح" }));
@@ -1804,6 +1870,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const from = String(msg.from || "").slice(0, 40);
         const inviter = worldClients.get(from);
         const code = String(msg.code || "");
+        teamInvites.take(from, username, "invite"); // رُدّ عليها: يمكن دعوته من جديد
         if (inviter && !inviter._disconnectedAt && code && inviter.partyCode === code) {
           sendTo(from, { type: "party_invite_declined", by: username });
         }
@@ -1920,11 +1987,13 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       } else if (msg.type === "voice_join" && username) {
         const c = worldClients.get(username);
         // دخول/خروج متكرر يفتح اتصالات WebRTC جديدة عند الجميع: مرة كل ثانية
-        if (c && now - (c._voiceJoinAt || 0) < 1000) return;
-        if (c) c._voiceJoinAt = now;
+        // (الزائد كان يُهمل بصمت فيرى اللاعب أنه في الصوت وهو خارج الغرفة)
+        const joins = (c?._voiceJoins || []).filter((t) => now - t < 10000);
+        if (joins.length >= 5) { sendTo(username, { type: "voice_error", reason: "تمهّل قليلًا ثم انضم للصوت مجددًا" }); return; }
+        if (c) c._voiceJoins = [...joins, now];
         const r = voiceRooms.join(username, c?.partyCode);
         if (!r.ok) { sendTo(username, { type: "voice_error", reason: r.reason }); return; }
-        sendTo(username, { type: "voice_peers", peers: r.peers });
+        sendTo(username, { type: "voice_peers", peers: r.peers, ice: voiceIceServers() });
         for (const p of r.peers) sendTo(p, { type: "voice_peer_joined", username });
         sendVoiceRoster(r.code);
       } else if (msg.type === "voice_leave" && username) {
@@ -2380,6 +2449,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           // بعد مهلة الظهور: بث يُخرجه من قوائم الآخرين إن لم يعد
           const t = setTimeout(broadcastWorld, DISCONNECT_GRACE_MS + 50);
           if (t.unref) t.unref();
+          // 👥 لم يعد بعد المهلة: يختفي من لوبي فريقه بدل أن يبقى «موجودًا» 30 ثانية
+          if (c.partyCode) {
+            const tp = setTimeout(() => { if (c._disconnectedAt && worldClients.get(username) === c) sendPartyState(c.partyCode); }, DISCONNECT_GRACE_MS + 50);
+            if (tp.unref) tp.unref();
+          }
           logger.info({ username }, "[WorldWS] disconnected (grace period 30s)");
         }
       }

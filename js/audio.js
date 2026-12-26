@@ -16,6 +16,9 @@ function makeImpulse(ctx, sec = 1.1, decay = 3.2) {
   return buf;
 }
 
+/** نسبة أصوات اللعبة أثناء كلام زميل */
+const VOICE_DUCK = { sfx: 0.4, music: 0.25 };
+
 export class AudioManager {
   constructor() {
     this.ctx = null;
@@ -38,10 +41,10 @@ export class AudioManager {
       try {
         this.ctx = new (window.AudioContext || window.webkitAudioContext)();
         this.musicGain = this.ctx.createGain();
-        this.musicGain.gain.value = this.muted ? 0 : (this._musicVolume ?? 0.3);
+        this.musicGain.gain.value = this._level("music");
         this.musicGain.connect(this.ctx.destination);
         this.sfxGain = this.ctx.createGain();
-        this.sfxGain.gain.value = this.muted ? 0 : (this._sfxVolume ?? 0.5);
+        this.sfxGain.gain.value = this._level("sfx");
         // ضاغط يمنع التشويه حين تتراكم ضربات كثيرة في لحظة واحدة
         this._limiter = this.ctx.createDynamicsCompressor();
         this._limiter.threshold.value = -14;
@@ -70,20 +73,34 @@ export class AudioManager {
 
   toggleMute() {
     this.muted = !this.muted;
-    const sfxVol = this.muted ? 0 : (this._sfxVolume ?? 0.5);
-    const musicVol = this.muted ? 0 : (this._musicVolume ?? 0.3);
-    if (this.sfxGain) this.sfxGain.gain.value = sfxVol;
-    if (this.musicGain) this.musicGain.gain.value = musicVol;
+    if (this.sfxGain) this.sfxGain.gain.value = this._level("sfx");
+    if (this.musicGain) this.musicGain.gain.value = this._level("music");
+  }
+
+  /** مستوى القناة الفعلي: صفر مع الكتم، وأخفض حين يتكلم زميل في صوت الفريق */
+  _level(kind) {
+    if (this.muted) return 0;
+    const v = kind === "music" ? (this._musicVolume ?? 0.3) : (this._sfxVolume ?? 0.5);
+    return this._voiceDuck ? v * VOICE_DUCK[kind] : v;
+  }
+
+  /** 🎙️ زميل يتكلم: تنخفض أصوات اللعبة بنعومة كي يُسمع كلامه، ثم تعود */
+  setVoiceDuck(on) {
+    if (!!on === !!this._voiceDuck) return;
+    this._voiceDuck = !!on;
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (const [g, k] of [[this.sfxGain, "sfx"], [this.musicGain, "music"]]) g?.gain.setTargetAtTime(this._level(k), t, on ? 0.06 : 0.35);
   }
 
   setSfxVolume(v) {
     this._sfxVolume = Math.max(0, Math.min(1, v));
-    if (!this.muted && this.sfxGain) this.sfxGain.gain.value = this._sfxVolume;
+    if (!this.muted && this.sfxGain) this.sfxGain.gain.value = this._level("sfx");
   }
 
   setMusicVolume(v) {
     this._musicVolume = Math.max(0, Math.min(1, v));
-    if (!this.muted && this.musicGain) this.musicGain.gain.value = this._musicVolume;
+    if (!this.muted && this.musicGain) this.musicGain.gain.value = this._level("music");
   }
 
   _ensure() { if (!this.ctx) this._init(); }
