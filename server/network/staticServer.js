@@ -4,6 +4,7 @@ const fs = require("fs/promises");
 const path = require("path");
 const zlib = require("zlib");
 const { STATIC_EXTS, BUILD_DIR } = require("../config");
+const { inviteCode, invitePreview } = require("./sharePreview");
 const rootDir = path.resolve(__dirname, "../../", BUILD_DIR);
 
 // ═══ الضغط ═══
@@ -82,7 +83,13 @@ async function serveStatic(rawUrl, req, res) {
     if (!content) return false;
 
   }
-  const etagBase = await computeETag(filePath);
+  let etagBase = await computeETag(filePath);
+  // رابط الدعوة: عنوان ووصف خاصان في المعاينة، وبصمة مختلفة عن الصفحة العادية
+  const invite = isRoot || url === "/index.html" ? inviteCode(rawUrl) : null;
+  if (invite) {
+    content = Buffer.from(invitePreview(content.toString("utf8"), invite));
+    if (etagBase) etagBase = etagBase.replace(/"$/, `-i${invite}"`);
+  }
   const acceptEncoding = String(req.headers["accept-encoding"] || "");
   const canCompress = COMPRESSIBLE_EXTS.has(ext) && content.length > 1024;
   const enc = !canCompress
@@ -106,7 +113,8 @@ async function serveStatic(rawUrl, req, res) {
   if (canCompress) headers["Vary"] = "Accept-Encoding";
   let body = content;
   if (enc) {
-    body = encodeCached(enc === "br" ? BR_CACHE : GZIP_CACHE, `${filePath}|${etagBase}`, content, enc);
+    // صفحات الدعوة بعدد اللاعبين: تُضغط بلا تخزين كي لا تطرد ملفات اللعبة من الكاش
+    body = encodeCached(invite ? new Map() : (enc === "br" ? BR_CACHE : GZIP_CACHE), `${filePath}|${etagBase}`, content, enc);
     headers["Content-Encoding"] = enc;
   }
   headers["Content-Length"] = body.length;
