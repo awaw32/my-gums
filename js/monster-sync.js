@@ -125,6 +125,7 @@ export function applyMonsterRoster(w, list, t = 0, now = performance.now(), k = 
         _srv: true,
         ...(k ? { _inst: k } : {}),
         ...(sm.tag === "boss" ? { _hordeBoss: true } : {}),
+        ...(sm.tag === "rival" ? { _rival: true } : {}),
         ...(sm.peaceful ? { _peaceful: true } : {}),
         imageKey: w._getMonsterImageKey ? w._getMonsterImageKey(sm.enemyId || sm.name || "") : undefined,
         facing: 1, attackCD: 0,

@@ -71,7 +71,7 @@
 | الحشد / الحشد التعاوني | `js/modes/horde-mode.js` · `js/modes/horde-coop.js` · `server/logic/coopHorde.js` | `coop_` |
 | غارة الذهب | `js/modes/extraction-mode.js` · `js/modes/raid-client.js` · `server/logic/raidPvp.js` | `raid_` |
 | الكهف وبوابة الخروج | `js/modes/cave-mode.js` · `js/modes/cave-exit-gate.js` | |
-| المعركة الملكية | `js/world-br.js` · `server/logic/brMatch.js` | `br_` |
+| المعركة الملكية | `js/world-br.js` · `server/logic/brMatch.js` · الخصوم الآليون `server/logic/brRivals.js` | `br_` |
 | واجهة النمط داخل الخريطة | `js/ui/mode-hud.js` · `js/ui/mode-end-screen.js` | |
 | وحوش العالم المفتوح / الأنماط | `server/logic/monsterSync.js` · `server/logic/modeMonsters.js` · `js/monster-sync.js` | `mon_pos` |
 | أحداث الخريطة (زعيم، قافلة، صناديق) | `js/map-events.js` · `server/logic/mapBoss.js` · `server/logic/mapChests.js` · `server/logic/caravan-manager.js` | `map_chest` · `caravan` |

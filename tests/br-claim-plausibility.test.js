@@ -61,7 +61,7 @@ function makeEnv() {
     computeWeaponDamageWithUpgrades: () => ({ weaponDamage: 0, critChance: 0, critMultiplier: 1 }),
     applyBuildingUpgrade: () => ({ ok: false }), BUILDING_DEFS: [],
     applyResearchUpgrade: () => ({ ok: false }), warManager: { handleMessage: () => null },
-    broadcastBus: null, battleRoyaleRewards,
+    broadcastBus: null, battleRoyaleRewards, brFill: 0,
   });
   function connect(username) {
     const received = [];

@@ -26,6 +26,7 @@ const mapCover = require("./mapCover");
 const { ENEMY_TYPES, getEnemyForLevel, calculateEnemyPower } = require("../data/enemies");
 const { publicMonster, rosterSignature } = require("./monsterSync");
 const mc = require("./monsterCombat");
+const rv = require("./brRivals");
 
 const FULL_EVERY_MS = 10000;
 /** نسخة بلا لاعبين تبقى قليلًا (انقطاع شبكة قصير لا يمسح الوحوش) */
@@ -77,9 +78,10 @@ function brBanditTarget(members) {
  * @param {(username) => {level:number, dmg:number}} deps.statsOf إحصاءات الخادم الموثوقة
  * @param {{take:(u:string, d:number)=>number}} deps.ledger دلو الضرر المشترك مع العالم المفتوح
  * @param {(key) => object|null} [deps.hordeRoom] غرفة الحشد التعاوني لمفتاح horde:<حزب>
+ * @param {(key) => object|null} [deps.brMatch] مباراة br:<معرّف> (server/logic/brMatch.js) لخصومها الآليين
  * @param {(inst, mon, killer) => void} [deps.onKill]
  */
-function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = () => null, onKill = () => {}, now = () => Date.now(), rand = Math.random }) {
+function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = () => null, brMatch = () => null, onKill = () => {}, now = () => Date.now(), rand = Math.random }) {
   /** @type {Map<string, object>} */
   const instances = new Map();
   /** username → مفتاح نسخته الحالية */
@@ -249,8 +251,19 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
   }
 
   function topUpBandits(inst) {
-    const alive = inst.monsters.filter((m) => m.alive).length;
+    const alive = inst.monsters.filter((m) => m.alive && m.tag !== "rival").length;
     for (let i = alive; i < brBanditTarget(inst.members.size); i++) spawnBandit(inst);
+  }
+
+  /** 🤖 كل آلي حيّ في المباراة له جسد في النسخة (يعود جسده إن أُنشئت النسخة من جديد) */
+  function syncRivals(inst, match, t) {
+    const have = new Set(inst.monsters.filter((m) => m.tag === "rival").map((m) => m.name));
+    for (const name of match.rivals) {
+      if (have.has(name)) continue;
+      const { level, dmg } = membersInfo(inst);
+      const base = baseMonster(inst, ENEMY_TYPES.bandit, level, 0, 0);
+      inst.monsters.push(rv.makeRival(base, name, { level, hitDmg: dmg, zone: rv.zoneAt(t - match.startedAt, inst.W), humans: memberPositions(inst), rand }));
+    }
   }
 
   // ───────────────────────── الذكاء ─────────────────────────
@@ -368,7 +381,7 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
   // ───────────────────────── البث ─────────────────────────
 
   function fullMessage(inst, t) {
-    return { type: "mode_monsters", k: inst.key, t, list: inst.monsters.map((m) => ({ ...publicMonster(m), ...(m.tag ? { tag: m.tag } : {}), ...(m.peaceful ? { peaceful: true } : {}) })) };
+    return { type: "mode_monsters", k: inst.key, t, list: inst.monsters.map((m) => ({ ...publicMonster(m), ...(m.tag ? { tag: m.tag } : {}), ...(m.tag === "rival" ? { hero: m.hero, weapon: m.weapon } : {}), ...(m.peaceful ? { peaceful: true } : {}) })) };
   }
 
   function posMessage(inst, t) {
@@ -400,6 +413,10 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
       if (inst.kind === "extraction") topUpExtraction(inst);
       else if (inst.kind === "horde") syncHorde(inst);
       else if (inst.kind === "br") topUpBandits(inst);
+      const match = inst.kind === "br" ? brMatch(inst.key) : null;
+      if (match) syncRivals(inst, match, t);
+      const rivals = match ? inst.monsters.filter((m) => m.tag === "rival") : [];
+      const zone = match ? rv.zoneAt(t - match.startedAt, inst.W) : null;
 
       const players = memberPositions(inst);
       const events = [];
@@ -412,6 +429,14 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
           } else if (t - (m._diedAt || 0) > DEAD_REMOVE_MS) {
             inst.monsters.splice(i, 1);
           }
+          continue;
+        }
+        if (m.tag === "rival") {
+          if (!match) continue;
+          const r = rv.stepRival(m, { players, rivals, zone, age: t - match.startedAt, dt, t, rand });
+          if (r.ev) events.push(r.ev);
+          for (const d of r.dead) killMonster(inst, d.m, t, d.by);
+          if (match.ended) break;
           continue;
         }
         const ev = stepMonster(inst, cfg, m, players, dt, t);
@@ -449,12 +474,12 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
     return key ? instances.get(key) || null : null;
   }
 
-  function killMonster(inst, m, t) {
+  function killMonster(inst, m, t, by = null) {
     m.alive = false;
     m.hp = 0;
     m._diedAt = t;
     m.respawnTimer = KINDS[inst.kind].respawnS || 0;
-    const killer = m._lastHitBy || null;
+    const killer = by || m._lastHitBy || null;
     sendInst(inst, { type: "mode_mon_kill", k: inst.key, id: m.id, by: killer || "" });
     try { onKill(inst, m, killer); } catch { /* المكافأة لا توقف الدورة */ }
     mc.resetCombatState(m);

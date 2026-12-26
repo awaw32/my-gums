@@ -150,14 +150,17 @@ export function applyMonsterAttacks(w, a, k = null) {
       mine++;
       const wasUp = (w.leader?.hp || 0) > 0;
       hitOwn(w, m, tgt, k ? modeHit(w, m, dmg) : dmg);
-      // 👑 قاطع طريق أسقطني في المعركة الملكية
-      if (k && wasUp && w.mode === "battle_royale" && tgt === w.leader && w.leader.hp <= 0) w._eliminatePlayer?.(me, "bandit");
+      // 👑 قاطع طريق أو خصم آلي أسقطني في المعركة الملكية
+      if (k && wasUp && w.mode === "battle_royale" && tgt === w.leader && w.leader.hp <= 0) w._eliminatePlayer?.(me, m._rival ? m.name : "bandit");
       kickAttack(m, tgt.x, tgt.y);
       kickHit(tgt, m.x, m.y, 0.8);
       spawnWeaponHit(w, { x: tgt.x, y: tgt.y, fromX: m.x, fromY: m.y, style: "monster", scale: Math.max(0.8, Math.min(1.6, (m.radius || 16) / 16)), bodyR: tgt.radius || 12 });
     } else if (name) {
       const p = w.otherPlayers?.get?.(name);
       if (p) kickAttack(m, p.x, p.y);
+      // 🤖 آلي يضرب آليًا: الهدف وحش في القائمة نفسها
+      const foe = p || !m._rival ? null : (w.monsters || []).find((x) => x.id === name && x.alive);
+      if (foe) { kickAttack(m, foe.x, foe.y); kickHit(foe, m.x, m.y, 0.8); }
     }
   }
   return mine;
