@@ -10,6 +10,8 @@
  * server/logic/weaponUlt.js: نرسل weapon_ult بلا أرقام ونعرض weapon_ult_hit.
  * الوحوش المحلية (الكهف، الحشد الفردي، القصة، بلا اتصال) تُحسب هنا بالقواعد نفسها.
  *
+ * اللاعبون الحقيقيون يصابون بنصيب محدود من دمهم لا يُسقطهم (server/logic/ultPvp.js).
+ *
  * ⚠️ ULTS والثوابت مطابقة لنسخة الخادم (tests/weapon-ult.test.js يحرس التطابق).
  */
 
@@ -49,6 +51,10 @@ export const ULT_INFO = {
   w5: { name: "طوق اللهب", desc: "حلقة نار تنفجر ثم تحرق من أصابته", color: "#ff7a1f" },
   w6: { name: "زلزال الصحراء", desc: "ضربة أرضية تدفع الأعداء وتثبّتهم", color: "#e9a24a" },
 };
+
+/** أقصى ما تأخذه الضربة كاملة من دم لاعب آخر، وأقل دم تتركه له (server/logic/ultPvp.js) */
+export const ULT_PVP_SHARE = { 2: 0.1, 3: 0.13, 4: 0.16, 5: 0.2 };
+export const ULT_PVP_FLOOR = 0.1;
 
 export const ULT_TIER_NAMES = { 2: "خفيفة", 3: "قوية", 4: "عنيفة", 5: "ماكس" };
 
@@ -151,7 +157,11 @@ export function castWeaponUlt(w, now = Date.now()) {
   kickAttack(l, l.x + (l.facing || 1) * 20, l.y);
   haptic([30, 40, 60]);
   // وحوش الخادم يحسبها الخادم من بياناته؛ الرسالة بلا أرقام. النمط الفردي وحوشه هنا فقط
-  if (w.netSync?.isConnected && (w._monInst || !w._activeMode)) w._sendWS?.({ type: "weapon_ult" });
+  if (w.netSync?.isConnected && (w._monInst || !w._activeMode)) {
+    // ⚔️ في العالم المفتوح تصيب من تطارده وحده؛ الخادم يتحقق أن قتاله مسموح
+    const foe = !w._activeMode && w.mode !== "battle_royale" ? w._pvpAttackTarget?.username : null;
+    w._sendWS?.(foe ? { type: "weapon_ult", t: foe } : { type: "weapon_ult" });
+  }
   return true;
 }
 
@@ -209,9 +219,45 @@ export function updateWeaponUlt(w, dt) {
 
 // ───────────────────────────── 📨 رسائل الخادم ─────────────────────────────
 
-export const ULT_MSG_TYPES = new Set(["weapon_ult_hit", "weapon_ult_seen", "weapon_ult_fx", "weapon_ult_failed"]);
+export const ULT_MSG_TYPES = new Set(["weapon_ult_hit", "weapon_ult_hurt", "weapon_ult_seen", "weapon_ult_fx", "weapon_ult_failed"]);
+
+const pctText = (share) => `-${Math.max(1, Math.round(share * 100))}%`;
+
+/** لاعبون أصابتهم الضربة: النسبة فوق كل منهم عند صاحبها ومن يشاهد */
+function showPlayerHits(w, msg, from) {
+  for (const row of Array.isArray(msg.p) ? msg.p : []) {
+    const o = Array.isArray(row) && w.otherPlayers?.get?.(row[0]);
+    const share = Number(row?.[1]) || 0;
+    if (!o || !(share > 0)) continue;
+    w.worldFx?.push({ x: o.x, y: o.y - 34, text: pctText(share), color: ULT_INFO[msg.w]?.color || "#ffd700", life: 1, maxLife: 1, size: 20 });
+    spawnWeaponHit(w, { x: o.x, y: o.y, fromX: from?.x, fromY: from?.y, style: "ult-" + msg.w, bodyR: 16 });
+    kickHit(o, from?.x, from?.y, 1.3);
+  }
+}
+
+/** ضربة لاعب آخر أصابتني: نصيب من دمي، ولا ينزل بها عن ULT_PVP_FLOOR */
+function takePlayerUlt(w, msg) {
+  const l = w.leader;
+  const share = Math.max(0, Math.min(ULT_PVP_SHARE[5], Number(msg.p) || 0));
+  if (!l || !(l.hp > 0) || l.dead || l.downed || !share) return;
+  const cut = (hp, max) => Math.max(Math.min(hp, max * ULT_PVP_FLOOR), hp - max * share);
+  const before = l.hp;
+  l.hp = cut(l.hp, l.maxHp);
+  // معركة جارية: دم البطل يُرسم من رصيدها، فيُنقص منه أيضًا
+  if (w._pvpPool) w._pvpPool.me = cut(w._pvpPool.me, w._pvpPool.meMax);
+  const by = w.otherPlayers?.get?.(msg.by);
+  w.worldFx?.push({ x: l.x, y: l.y - 34, text: `-${Math.max(1, Math.round(before - l.hp))}`, color: "#ff5a4a", life: 1, maxLife: 1, size: 20 });
+  spawnWeaponHit(w, { x: l.x, y: l.y, fromX: by?.x, fromY: by?.y, style: "ult-" + msg.w, bodyR: 16 });
+  kickHit(l, by?.x, by?.y, 1.4);
+  w.engine?.shake?.(5, 0.15);
+  if (!msg.n) {
+    haptic([40, 30, 40]);
+    notify(w, `💥 ${msg.by} أصابك بضربة «${ULT_INFO[msg.w]?.name || ""}»`);
+  }
+}
 
 export function handleUltMessage(w, msg) {
+  if (msg.type === "weapon_ult_hurt") { takePlayerUlt(w, msg); return; }
   if (msg.type === "weapon_ult_failed") {
     // لم تُنفَّذ على الخادم: يعود الشحن ولا تضيع الضربة
     w._ultCharge = CHARGE_FULL;
@@ -237,6 +283,8 @@ export function handleUltMessage(w, msg) {
       w.worldFx?.push({ x: m.x, y: m.y - 14, text: `-${Number(row[1]) || 0}`, color: ULT_INFO[msg.w]?.color || "#ffd700", life: 0.8, maxLife: 0.8, size: 15 });
       spawnWeaponHit(w, { x: m.x, y: m.y, fromX: p?.x, fromY: p?.y, style: "ult-" + msg.w, bodyR: m.radius });
     }
+    // إصابتي أنا وصلتني وحدها في weapon_ult_hurt
+    showPlayerHits(w, msg, p);
     return;
   }
   const l = w.leader;
@@ -258,6 +306,7 @@ export function handleUltMessage(w, msg) {
     }
   }
   if (l) killsText(w, kills, l.x, l.y);
+  showPlayerHits(w, msg, l);
 }
 
 // ───────────────────────────── 🔘 الزر ─────────────────────────────

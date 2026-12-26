@@ -107,6 +107,7 @@ const monsterSync = require("../logic/monsterSync");
 const monsterCombat = require("../logic/monsterCombat");
 const { createModeMonsters } = require("../logic/modeMonsters");
 const { createUltCaster } = require("../logic/weaponUlt");
+const { applyAbilityControl } = require("../logic/weaponControl");
 const { BR_FILL, rivalNames, strikeFactor } = require("../logic/brRivals");
 const monsterMaterials = require("../logic/monsterMaterials");
 const { computePlayerStats, openMonsterHits } = require("../logic/formulas");
@@ -366,7 +367,52 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     return [...worldClients.values()].filter((o) => o !== c && !o._disconnectedAt && o.ws.readyState === 1
       && (o.mode || "campaign") === mode && modeMonsterKey(o) === key && Math.hypot(o.x - c.x, o.y - c.y) <= 900);
   };
+  /** سبب منع القتال بين لاعبين في العالم المفتوح الآن، أو null */
+  function openPvpBlock(c, tc, now) {
+    // 👥 لا قتال داخل الفريق الواحد
+    if (c.partyCode && c.partyCode === tc.partyCode) return "👥 في فريقك — لا هجوم على فريقك";
+    // 💀 لا قتال مع لاعب ساقط ينتظر إنعاش فريقه، ولا من ساقط
+    if (raid.isDowned(c, now) || raid.isDowned(tc, now)) return "💀 لاعب ساقط — لا قتال الآن";
+    // 🗺️ القتال الحر في العالم المفتوح فقط، وبين لاعبين في الوضع نفسه
+    if ((c.mode || "campaign") !== "campaign" || (tc.mode || "campaign") !== "campaign") return "القتال بين اللاعبين متاح في العالم المفتوح فقط";
+    if (Math.hypot(c.x - tc.x, c.y - tc.y) > 200) return "الخصم بعيد جداً";
+    // 🛡️ المنطقة الآمنة: ممنوع بدء/استلام أي PvP داخلها (المهاجم أو المدافع)
+    if (deathManager && (deathManager.isInSafeZone(c.x, c.y) || deathManager.isInSafeZone(tc.x, tc.y))) return "🚫 المنطقة الآمنة — لا يُسمح بـ PvP هنا";
+    // 🤝 التحالف: العضوية من memStore (آخر حفظ موثوق) لا من c.allianceId المخزّن وقت
+    // الدخول، حتى لا يسمح الحارس بمهاجمة حليف انضم للتوّ أو يمنع حليفًا سابقًا.
+    const atkAlliance = memStore.get(c.username)?.allianceId || c.allianceId || "";
+    const defAlliance = memStore.get(tc.username)?.allianceId || tc.allianceId || "";
+    if (atkAlliance && atkAlliance === defAlliance) return "🤝 أنتما في التحالف نفسه — PvP بين الحلفاء ممنوع";
+    // ⏳ حماية 30 ثانية بعد الهزيمة، على الطرفين
+    if (c.protectedUntil && now < c.protectedUntil) return `🛡️ أنت محمي بعد هزيمتك — انتظر ${Math.ceil((c.protectedUntil - now) / 1000)}ث`;
+    if (tc.protectedUntil && now < tc.protectedUntil) return "🛡️ الخصم محمي بعد هزيمته — لا يمكن مهاجمته الآن";
+    // 🛡️ حماية اللاعب الجديد: الخسارة = 3% من قوة الخاسر نقدًا، أي رصيد المبتدئ كله
+    // تقريبًا. المستوى يُقرأ من الحفظ الموثوق.
+    return newbieShieldReason(pvpLevel(c), pvpLevel(tc)) || null;
+  }
+
+  /**
+   * 💥 من تصيبه الضربة القاضية من اللاعبين: كل حيّ آخر في مباراتي (المعركة الملكية)،
+   * وكل غريب في الغارة، ومن أطارده أنا وحده في العالم المفتوح — فلا يتأذى من يقاتل
+   * زعيم الخريطة بجانبي. الأنماط التعاونية بلا أذى بين اللاعبين.
+   */
+  function ultFoes(c, targetName, now = Date.now()) {
+    const mode = c.mode || "campaign";
+    const ok = (o) => !!o && o !== c && !o._disconnectedAt && Number.isFinite(o.x) && Number.isFinite(o.y) && mapCover.canSee(c, o, now);
+    if (mode === "battle_royale") {
+      const m = brMatches.matchOf(c.username);
+      if (!m || m.ended || !m.alive.has(c.username)) return [];
+      return [...m.alive].map((n) => worldClients.get(n)).filter((o) => ok(o) && o.mode === "battle_royale");
+    }
+    if (mode === raid.RAID_MODE) return [...worldClients.values()].filter((o) => ok(o) && !raid.raidFoeBlock(c, o, now, memStore));
+    if (mode !== "campaign" || !targetName) return [];
+    const o = worldClients.get(targetName);
+    return ok(o) && !openPvpBlock(c, o, now) ? [o] : [];
+  }
+
   const ultCaster = createUltCaster({
+    foesOf: ultFoes,
+    onPlayerHit: (victim, c, msg) => sendTo(victim.username, { ...msg, by: esc(c.username) }),
     arenaOf: (c) => {
       const inst = modeMonsters.instanceOf(c.username);
       if (inst) {
@@ -383,10 +429,11 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         canMoveTo: (x, y) => x > 40 && y > 40 && x < 2360 && y < 2360 && !deathManager?.isInSafeZone(x, y),
       };
     },
-    onHits: (c, msg) => {
+    onHits: (c, hit) => {
+      const msg = hit.p ? { ...hit, p: hit.p.map(([name, share]) => [esc(name), share]) } : hit;
       sendTo(c.username, msg);
       // من يشاهد الضربة يرى أرقام قوتها أيضًا (عرض فقط: القتلة والغنيمة لصاحبها)
-      const seen = JSON.stringify({ type: "weapon_ult_seen", by: esc(c.username), w: msg.w, h: msg.h.slice(0, 24) });
+      const seen = JSON.stringify({ type: "weapon_ult_seen", by: esc(c.username), w: msg.w, h: msg.h.slice(0, 24), ...(msg.p ? { p: msg.p } : {}) });
       ultViewers(c).forEach((o) => o.ws.send(seen));
     },
   });
@@ -1172,7 +1219,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         for (const row of msg.h.slice(0, MONSTER_DMG_MAX_ROWS)) {
           if (!Array.isArray(row)) continue;
           const mon = worldMonsters.find((m) => m.id === row[0]);
-          hitMonster(c, mon, ambush ? row[1] * mapCover.AMBUSH_MULT : row[1], now);
+          const r = hitMonster(c, mon, ambush ? row[1] * mapCover.AMBUSH_MULT : row[1], now);
+          if (row[2] && r.applied) applyAbilityControl(c, memStore.get(username)?.equippedWeapon, row[2], mon, now);
         }
       } else if (msg.type === "monster_killed" && username) {
         // ☠️ الوحش مات على جوال اللاعب: آخر ضرره (ما بقي من صحته) يمر بالحراس نفسها،
@@ -1265,59 +1313,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           brEliminate(loser, winner);
           return;
         }
-        // 👥 لا قتال داخل الفريق الواحد
-        if (c.partyCode && c.partyCode === tc.partyCode) {
-          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "👥 في فريقك — لا هجوم على فريقك" }));
-          return;
-        }
-        // 💀 لا قتال مع لاعب ساقط ينتظر إنعاش فريقه، ولا من ساقط
-        if (raid.isDowned(c, now) || raid.isDowned(tc, now)) {
-          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "💀 لاعب ساقط — لا قتال الآن" }));
-          return;
-        }
-        // 🗺️ القتال الحر في العالم المفتوح فقط، وبين لاعبين في الوضع نفسه
-        if ((c.mode || "campaign") !== "campaign" || (tc.mode || "campaign") !== "campaign") {
-          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "القتال بين اللاعبين متاح في العالم المفتوح فقط" }));
-          return;
-        }
-
-        const dx = c.x - tc.x;
-        const dy = c.y - tc.y;
-        if (Math.hypot(dx, dy) > 200) {
-          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "الخصم بعيد جداً" }));
-          return;
-        }
-        // 🛡️ المنطقة الآمنة: ممنوع بدء/استلام أي PvP داخلها (المهاجم أو المدافع)
-        if (deathManager && (deathManager.isInSafeZone(c.x, c.y) || deathManager.isInSafeZone(tc.x, tc.y))) {
-          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "🚫 المنطقة الآمنة — لا يُسمح بـ PvP هنا" }));
-          return;
-        }
-        // 🤝 التحالف: لا يُسمح بهجوم لاعب على حليفه (كلا الطرفين).
-        // نقرأ العضوية من memStore (آخر حفظ موثوق) لا من c.allianceId المخزّن وقت
-        // الدخول، حتى لا يسمح الحارس بمهاجمة حليف انضم للتوّ أو يمنع حليفاً سابقاً.
-        const atkAlliance = memStore.get(c.username)?.allianceId || c.allianceId || "";
-        const defAlliance = memStore.get(tc.username)?.allianceId || tc.allianceId || "";
-        if (atkAlliance && defAlliance && atkAlliance === defAlliance) {
-          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "🤝 أنتما في التحالف نفسه — PvP بين الحلفاء ممنوع" }));
-          return;
-        }
-        // ⏳ حماية 30 ثانية بعد الهزيمة — كانت موجودة في العميل فقط، وأي عميل
-        // معدّل كان يتجاوزها. الآن الخادم يفرضها على الطرفين.
-        if (c.protectedUntil && now < c.protectedUntil) {
-          const secs = Math.ceil((c.protectedUntil - now) / 1000);
-          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: `🛡️ أنت محمي بعد هزيمتك — انتظر ${secs}ث` }));
-          return;
-        }
-        if (tc.protectedUntil && now < tc.protectedUntil) {
-          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: "🛡️ الخصم محمي بعد هزيمته — لا يمكن مهاجمته الآن" }));
-          return;
-        }
-        // 🛡️ حماية اللاعب الجديد من PvP (كان درع الدقيقتين في العميل فقط فيتجاوزه أي عميل معدّل).
-        // الخسارة = 3% من قوة الخاسر نقدًا، أي رصيد المبتدئ الترحيبي كله تقريبًا،
-        // ولاعب قوي يستطيع مطاردة المبتدئين خارج الواحة. المستوى يُقرأ من الحفظ الموثوق.
-        const shield = newbieShieldReason(pvpLevel(c), pvpLevel(tc));
-        if (shield) {
-          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: shield }));
+        const block = openPvpBlock(c, tc, now);
+        if (block) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: "error", message: block }));
           return;
         }
         const lastPvP = Math.max(_pvpCooldowns.get(username) || 0, _pvpCooldownByUser.get(username) || 0);
@@ -2120,7 +2118,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         if (!c || !Array.isArray(msg.h)) return;
         const t = Date.now();
         for (const row of msg.h.slice(0, MONSTER_DMG_MAX_ROWS)) {
-          if (Array.isArray(row) && typeof row[0] === "string") modeMonsters.hit(c, row[0], ambush ? row[1] * mapCover.AMBUSH_MULT : row[1], t);
+          if (!Array.isArray(row) || typeof row[0] !== "string") continue;
+          const r = modeMonsters.hit(c, row[0], ambush ? row[1] * mapCover.AMBUSH_MULT : row[1], t);
+          if (row[2] && r.applied) applyAbilityControl(c, memStore.get(username)?.equippedWeapon, row[2], r.monster, t);
         }
       } else if (msg.type === "weapon_ult" && username) {
         // 💥 الضربة القاضية: السلاح ونجومه والقوة من الحفظ الموثوق، لا من الرسالة
@@ -2135,7 +2135,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const stats = computePlayerStats(p);
         const pve = c.mode === "battle_royale" ? 1 : stats.pveMult || 1;
         const heroDamage = stats.totalDamage * pve * (ambush ? mapCover.AMBUSH_MULT : 1);
-        const r = ultCaster.cast(c, { weaponId, stars, heroDamage }, now);
+        const r = ultCaster.cast(c, { weaponId, stars, heroDamage, target: typeof msg.t === "string" ? msg.t : null }, now);
         if (!r.ok) return fail(r.reason);
         const fx = JSON.stringify({ type: "weapon_ult_fx", by: esc(username), w: weaponId, s: stars, x: Math.round(c.x), y: Math.round(c.y) });
         ultViewers(c).forEach((o) => o.ws.send(fx));

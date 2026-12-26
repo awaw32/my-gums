@@ -7,6 +7,7 @@ const { WEAPON_DEFS } = require("../db/databaseHelper");
 const { getAllianceBonuses } = require("./allianceManager");
 const { getAlliance } = require("../db/allianceHelper");
 const { computeUpgradeTreeEffects } = require("../db/upgradeTree");
+const { woundMult } = require("./ultPvp");
 
 // 🛡️ لم تكن هذه النسخة مقروءة من أي منطق قتال فعلي في هذا الملف (الضرر الحقيقي
 // يمر عبر computePlayerStats → weaponUpgrade.js)، بل كانت نسخة ثامنة منفصلة
@@ -216,8 +217,10 @@ function simulatePvPFull(attacker, defender, { openingMult = 1 } = {}) {
   // الأولى، ويموت الطرفان معًا فيُحسب الفوز للمدافع دائمًا — المهاجم يخسر ولو كان
   // أقوى بعشرين ضعفًا. بهذه الإضافة تستمر المعركة المتكافئة ~5 جولات، والأقوى
   // بضعفين يفوز بثبات.
-  const aHp = aStats.maxHp + Math.floor(Math.max(0, attacker.army_power || 0) * PVP_ARMY_HP_FACTOR);
-  const bHp = bStats.maxHp + Math.floor(Math.max(0, defender.army_power || 0) * PVP_ARMY_HP_FACTOR);
+  // 💥 من أصابته ضربة قاضية قبل قليل يدخل جريحًا (server/logic/ultPvp.js)
+  const poolOf = (p, s) => Math.max(1, Math.floor((s.maxHp + Math.floor(Math.max(0, p.army_power || 0) * PVP_ARMY_HP_FACTOR)) * woundMult(p)));
+  const aHp = poolOf(attacker, aStats);
+  const bHp = poolOf(defender, bStats);
 
   const aDmg = Math.max(1, Math.floor(aStats.totalDamage * 0.6));
   const bDmg = Math.max(1, Math.floor(bStats.totalDamage * 0.6));
