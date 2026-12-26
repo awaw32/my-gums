@@ -16,7 +16,7 @@ const BUILDING_DEFS = {
     baseCost: { cash: 300, gold: 5, hammers: 2 },
     costScale: 1.20,
     hpPerLevel: 500,
-    desc: "كل لفل يزيد Max HP للجيش بـ 500 نقطة، ويفتح سعة أكبر للجنود، ويعيد إنعاش 10% بعد الهزيمة",
+    desc: "كل مستوى: +500 صحة لجيشك في قتال اللاعبين، و+5% دم لجنودك على الخريطة",
   },
   armoryVault: {
     id: "armoryVault",

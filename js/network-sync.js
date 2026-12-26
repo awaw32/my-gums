@@ -22,6 +22,7 @@ export const PLAYER_SEND_MS = 50;
 const REMOTE_SNAP_MS = 50;
 import { playChargeCry, _ENGAGE_MEMORY_MS } from "./combat/remote-army.js";
 import { raidCarryValue } from "./modes/raid-client.js";
+import { shownHp } from "./vitals.js";
 
 /** وضع العالم الحالي كما يفهمه الخادم: campaign (العالم المفتوح) أو battle_royale أو وضع فردي */
 export function currentWorldMode(w) {
@@ -194,7 +195,7 @@ export class NetworkSync {
     // عُشر بكسل لا بكسل كامل: تقريب 1px من خطوة ~11px كان يذبذب السرعة المرسومة ±10%
     const px = Math.round(w.leader.x * 10) / 10;
     const py = Math.round(w.leader.y * 10) / 10;
-    const hp = Math.floor(w.leader.hp);
+    const hp = shownHp(w.leader);
     const now = Date.now();
     if (!force && this._lastSentState &&
         this._lastSentState.x === px && this._lastSentState.y === py &&
@@ -445,7 +446,7 @@ export class NetworkSync {
         coinsEarned: w?.sessionStats?.coinsEarned || 0,
         unitLevel: w?.army?.unitLevel || 1,
         armyAlive: w?.armyUnits?.filter(u => u.hp > 0).length || 0,
-        hp: Math.floor(w?.leader?.hp || 120),
+        hp: w?.leader ? shownHp(w.leader) : 120,
         maxHp: Math.floor(w?.leader?.maxHp || 120),
         level: w?.economy?.level || 1,
         trainingLevel: w?.army?.trainingLevel || 1,
@@ -590,7 +591,7 @@ export class NetworkSync {
           mh.alive = true;
         }
         if (msg.returnDamage > 0 && w.leader) {
-          w.leader.hp = Math.max(0, w.leader.hp - msg.returnDamage);
+          w.damageHero?.(msg.returnDamage);
         }
         if (msg.abilities && msg.abilities.length > 0 && w.worldFx) {
           const mx = mh ? mh.x : (w.leader?.x || 0);
@@ -950,9 +951,8 @@ export class NetworkSync {
         if (w.store) w.store.set('notification', { text: `💀 ${msg.username} قُتل في PvP`, t: Date.now() });
         break;
       case "poison_tick":
-        if (msg.username === this.username && w.leader) {
-          w.leader.hp = Math.min(w.leader.hp, msg.hp);
-        }
+        if (msg.username !== this.username) break; // سم غيري لا يظهر فوق بطلي
+        if (w.leader) w.leader.hp = Math.min(w.leader.hp, msg.hp);
         if (w.worldFx) {
           w.worldFx.push({ x: w.leader?.x || 0, y: w.leader?.y || 0, text: `☠️ ${msg.damage}`, color: "#a855f7", life: 1, maxLife: 1 });
         }

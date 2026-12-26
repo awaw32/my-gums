@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { createModeMonsters, extractionCount, modeMonsterHp, kindOf } from "../server/logic/modeMonsters.js";
 import { createDamageLedger } from "../server/logic/monsterCombat.js";
 import { createWorldHandler } from "../server/network/worldHandler.js";
+import { hitBasis } from "../js/vitals.js";
 import { applyMonsterRoster, applyMonsterPositions, applyModeKill, acceptsModeInstance, releaseModeMonsters } from "../js/monster-sync.js";
 import { isServerMonster, flushMonsterDamage, queueMonsterDamage, applyMonsterAttacks, sendMonsterKilled } from "../js/map-events.js";
 
@@ -297,11 +298,13 @@ describe("🐺🤝 وحوش الأنماط المشتركة (العميل)", () 
     const w = fakeWorld();
     applyMonsterRoster(w, [srvMon("x1", { x: 0, y: 0 })], 0, 0, "extraction");
     applyMonsterAttacks(w, [["x1", 999999, ["me"]]], "extraction");
-    expect(w.leader.hp).toBe(1000 - 80);
+    const hit = Math.ceil(hitBasis(w) * 0.08);
+    expect(hit).toBeLessThan(80); // من طوّر دمه يتحمل ضربات أكثر من غيره
+    expect(w.leader.hp).toBe(1000 - hit);
     // هجمات نسخة أخرى أو هجمات العالم لا تُطبق هنا
     applyMonsterAttacks(w, [["x1", 50, ["me"]]], "horde:Z");
     applyMonsterAttacks(w, [["x1", 50, ["me"]]]);
-    expect(w.leader.hp).toBe(920);
+    expect(w.leader.hp).toBe(1000 - hit);
   });
 
   it("تحرير الوحوش يعيدها محلية", () => {

@@ -10,6 +10,7 @@ import { showPvPResult } from "./ui/pvp-result.js";
 // فتستمر المعركة المتكافئة ~5 جولات (≈4 ثوانٍ مرئية) بدل الحسم من الضربة الأولى
 export const PVP_ARMY_HP_FACTOR = 0.3;
 const PVP_HIT_FACTOR = 0.6;
+const BARRACKS_PVP_HP = 500;
 
 /** تقدير معركة الخصم بنفس معادلات الخادم ومن حقوله المبثوثة (القوة، السلاح، المستويات) */
 export function estimateEnemyBattle(target) {
@@ -74,7 +75,9 @@ export function injectPvPCombatMethods(WorldMap) {
         const hpRatio = Math.max(0.05, (this.leader.hp || 1) / (this.leader.maxHp || me.maxHp || 120));
         const foe = estimateEnemyBattle(target);
         if (ambush) ambushText(this);
-        this._pvpPool = { me: (me.maxHp + Math.floor(myPower * PVP_ARMY_HP_FACTOR)) * hpRatio, meMax: me.maxHp + Math.floor(myPower * PVP_ARMY_HP_FACTOR), foe: foe.pool, foeMax: foe.pool, foeHit: foe.hit, opening: ambush ? AMBUSH_MULT : 1 };
+        // ثكنات الفرسان: +500 صحة جيش لكل مستوى، كما يحسبها الخادم (server/db/buildings.js)
+        const meMax = me.maxHp + Math.floor(myPower * PVP_ARMY_HP_FACTOR) + (Number(this.economy?.buildings?.troopBarracks) || 0) * BARRACKS_PVP_HP;
+        this._pvpPool = { me: meMax * hpRatio, meMax, foe: foe.pool, foeMax: foe.pool, foeHit: foe.hit, opening: ambush ? AMBUSH_MULT : 1 };
       }
       this._isPvPEngaged = true;
     }

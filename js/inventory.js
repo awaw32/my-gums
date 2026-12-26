@@ -5,6 +5,8 @@
  * شنطة محدودة الحجم، صناعة، تطوير، إسقاط، التقاط، علاج الآخرين
  */
 
+import { healHero, healAmount, healRefusal } from "./vitals.js";
+
 // ═══════════════════════════════════════════════════════════════════
 //  تعريف الأدوات — كل أداة لها وزن ومستوى أقصى
 // ═══════════════════════════════════════════════════════════════════
@@ -403,19 +405,17 @@ export class InventoryManager {
 
     switch (productId) {
       case 'bandage':
-        // الباندج يُعالج القائد فوراً (يُستهلك في الـ switch ثم في النهاية)
-        if (world && world.leader) {
-          world.leader.hp = Math.min(world.leader.maxHp, world.leader.hp + stats.heal);
-          if (world.store) world.store.set('notification', { text: `🩹 ${stats.name}! +${stats.heal} HP`, t: Date.now() });
+      case 'heal_potion': {
+        // ❤️ لا يُستهلك إن لم يفد (دم كامل، بطل ساقط، معركة ملكية) — js/vitals.js
+        if (!world?.leader) return false;
+        const got = healHero(world, healAmount(world.leader.maxHp, stats.heal));
+        if (!got) {
+          if (world.store) world.store.set('notification', { text: healRefusal(world), t: Date.now() });
+          return false;
         }
+        if (world.store) world.store.set('notification', { text: `${productId === 'bandage' ? '🩹' : '🧪'} ${stats.name}! +${got} HP`, t: Date.now() });
         break;
-
-      case 'heal_potion':
-        if (world && world.leader) {
-          world.leader.hp = Math.min(world.leader.maxHp, world.leader.hp + stats.heal);
-          if (world.store) world.store.set('notification', { text: `🧪 ${stats.name}! +${stats.heal} HP`, t: Date.now() });
-        }
-        break;
+      }
 
       case 'xp_scroll':
         if (this.economy) {
@@ -455,8 +455,7 @@ export class InventoryManager {
 
       case 'desert_shield':
         if (world && world.leader) {
-          world.leader.upgradeDef += stats.defense;
-          setTimeout(() => { if (world.leader) world.leader.upgradeDef -= stats.defense; }, stats.duration);
+          world._shieldBuff = { defense: stats.defense, until: Date.now() + stats.duration };
           if (world.store) world.store.set('notification', { text: `🛡️ ${stats.name}! دفاع +${stats.defense}`, t: Date.now() });
         }
         break;
@@ -484,8 +483,8 @@ export class InventoryManager {
       case 'tower_blueprint':
         // 📐 مخطط البرج يرفع baseDef الدائم للبطل (يُحفظ مع البطل) — كان يضيف
         // upgradeDef المؤقت الذي يُصفّر عند إعادة تحميل العالم
-        if (world && world.leader) {
-          world.leader.baseDef = (world.leader.baseDef || 0) + 20;
+        if (world && world._hero) {
+          world._hero.baseDef += 20;
           if (world.store) world.store.set('notification', { text: '📐 مخطط برج! دفاع دائم +20', t: Date.now() });
         }
         break;

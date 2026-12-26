@@ -29,6 +29,7 @@ import { unesc } from "./lobby-chat.js";
 import { mountAvatarProfile, closeProfileModal } from "./player-profile.js";
 import { installRankingUI } from "./ranking-ui.js";
 import { installAllianceUI } from "./alliance-ui.js";
+import { soldierHpScale } from "../vitals.js";
 
 const RES_ICON = {
   gold: "🪙",
@@ -1202,6 +1203,7 @@ function renderArmyYard(ui) {
   const totalP = Math.round(army.totalArmyPower || 0);
   const maxU = army.getMaxUnits ? army.getMaxUnits(army.barracksLevel) : 0;
 
+  const hpScale = soldierHpScale({ unitLevel: unitLvl, trainingLevel: trainLvl, barracks: Number(eco?.buildings?.troopBarracks) || 0 });
   const weapons = army.weapons || [];
   const equippedId = ui.world?._equippedWeapon || "";
 
@@ -1235,7 +1237,7 @@ function renderArmyYard(ui) {
           <div class="dk-ay-unit-ic"><img src="${u.img}" alt="${u.name}" loading="lazy" draggable="false"></div>
           <div class="dk-ay-unit-name">${u.name}</div>
           <div class="dk-ay-unit-stats">
-            <span>⚔ ${u.dmg}</span><span>🎯 ${u.range}</span><span>❤ ${u.hp}</span>
+            <span>⚔ ${u.dmg}</span><span>🎯 ${u.range}</span><span>❤ ${Math.round(u.hp * hpScale)}</span>
           </div>
           ${SOLDIER_ROLES[u.id]?.desc ? `<div class="dk-ay-unit-desc">${SOLDIER_ROLES[u.id].desc}</div>` : ""}
         </div>`;
@@ -1250,6 +1252,7 @@ function renderArmyYard(ui) {
         <div class="dk-ay-up-head"><span>مستوى الجنود</span><b>Lv.${unitLvl}</b></div>
         ${bar((unitLvl / maxUnit) * 100, "#3f9b46")}
         <div class="dk-ay-up-row"><span>القوة</span><b>👊 ${formatNumber(unitP)}</b></div>
+        <div class="dk-ay-up-row"><span>دم الجنود</span><b>❤ +${Math.round((hpScale - 1) * 100)}%</b></div>
         <div class="dk-ay-up-row"><span>التكلفة</span><b>💵 ${formatNumber(unitCost)}</b></div>
         <button class="dk-ay-btn ${canUnit ? "" : "off"}" id="ay-unit-btn" ${unitLvl >= maxUnit ? "disabled" : canUnit ? "" : needAttr(eco, { cash: unitCost }) + ' data-need-title="ترقية الجنود"'}>
           ${unitLvl >= maxUnit ? "★ الأقصى" : canUnit ? "▲ ترقية" : "مال غير كافٍ · من أين؟"}

@@ -20,10 +20,11 @@ import { pushTrail, steerVelocity, shouldAdvanceWaypoint, arriveFactor, columnTa
 import { drawFlashed } from "./combat/sprite-flash.js";
 import { showPvPDefeat } from "./ui/context-menu.js";
 import { pointInSafeZone } from "./world-ground.js";
-import { computeWeaponDamage, computePlayerMaxHp, computePlayerDamage, applyRageMultiplier, computePvPDamage, rollCrit } from "./combat-engine.js";
+import { computeWeaponDamage, computePlayerDamage, applyRageMultiplier, computePvPDamage, rollCrit } from "./combat-engine.js";
 import { WeaponAbilityManager } from "./combat/weapon-abilities.js";
 import { gainUltCharge, CHARGE_HIT, CHARGE_EXTRA_ARROW, CHARGE_KILL } from "./combat/weapon-ult.js";
 import { computeKnowledgeBonuses } from "./economy.js";
+import { syncVitals, regenVitals, soldierScaleOf, heroBaseMaxHp, damageSoldier, capOpenHit, defenseCut, heroDodges } from "./vitals.js";
 import { getVisualTroopCount, getTroopFormation } from "./combat/troop-visuals.js";
 import { drawWeaponGlow, drawWeaponStarIcons } from "./combat/weapon-visuals.js";
 import { titleView, titleId, cosmeticImage, auraColor, auraId, drawAura } from "./cosmetics-catalog.js";
@@ -46,7 +47,7 @@ import { injectPvPMenuMethods } from "./world-pvp-menu.js";
 import { injectWipeHudMethods } from "./world-wipe-hud.js";
 import { injectEntitiesMethods } from "./world-entities.js";
 import { injectUpdateMethods } from "./world-update.js";
-import { injectPvPCombatMethods } from "./world-pvp-combat.js";
+import { injectPvPCombatMethods, estimateEnemyBattle } from "./world-pvp-combat.js";
 import { playGateReveal, gateModeFor } from "./ui/screen-transition.js";
 
 // 🎞️ لوحات حركة (8 إطارات أفقية تواجه اليمين: 0-3 مشي، 4 وقوف، 5 تحضير، 6 ضربة، 7 تألم).
@@ -631,14 +632,12 @@ export class WorldMap {
     const e = this.economy;
     const playerLevel = e?.level || 1;
     const unitLevel = this.army?.unitLevel || 1;
-    const trainingLevel = this.army?.trainingLevel || 1;
     // 🛡️ economy.prestigeLevel لا وجود له — كان البرستيج يُقرأ دائمًا 0 على العميل
     // بينما الخادم يحسبه، فاختلف ضرر/صحة الطرفين في كل معركة PvP
     const prestigeLevel = this._prestige?.level ?? e?.prestigeLevel ?? 0;
     const armyPower = e?.power || 5000;
-    const armyYardLevel = e?.armyYardLevel || 1;
 
-    const maxHp = computePlayerMaxHp({ playerLevel, unitLevel, trainingLevel, prestigeLevel, armyYardLevel });
+    const maxHp = heroBaseMaxHp(this);
 
     const weaponStats = computeWeaponDamage(this._equippedWeapon || "", this.army?.weapons || []);
 
@@ -651,7 +650,7 @@ export class WorldMap {
       allianceManager: this._allianceManager,
     });
 
-    const rageResult = applyRageMultiplier(totalDamage, this.leader?.hp, maxHp);
+    const rageResult = applyRageMultiplier(totalDamage, this.leader?.hp, this.leader?.maxHp || maxHp);
 
     const knowledgeBonuses = computeKnowledgeBonuses({
       knowledgeLevel: e?.knowledgeLevel || 1,
@@ -719,11 +718,11 @@ export class WorldMap {
       }
       case "charge": {
         const mult = ab.chargeMultiplier || 2;
-        const chargeDmg = Math.floor(monster.damage * mult);
+        const chargeDmg = Math.floor(capOpenHit(this, monster, monster.damage) * mult);
         if (target === this.leader) {
           this.damageHero(chargeDmg);
         } else {
-          target.hp = Math.max(0, target.hp - chargeDmg);
+          damageSoldier(this, target, chargeDmg);
         }
         this.worldFx.push({ x: monster.x, y: monster.y, text: `💥 ${chargeDmg}!`, color: "#ff4444", life: 1, maxLife: 1 });
         if (this.engine) this.engine.shake(6, 0.15);
@@ -746,7 +745,7 @@ export class WorldMap {
       }
       case "fire_breath": {
         const fbMult = ab.chargeMultiplier || 3;
-        const fbDmg = Math.floor(monster.damage * fbMult);
+        const fbDmg = Math.floor(capOpenHit(this, monster, monster.damage) * fbMult);
         this.worldFx.push({ x: monster.x, y: monster.y, text: `🔥 نفس النار ${fbDmg}!`, color: "#e74c3c", life: 1.5, maxLife: 1.5 });
         this._aoeDamageAll(fbDmg, monster);
         if (this.engine) this.engine.shake(10, 0.4);
@@ -755,7 +754,7 @@ export class WorldMap {
       }
       case "swoop": {
         const swMult = ab.chargeMultiplier || 3;
-        const swDmg = Math.floor(monster.damage * swMult);
+        const swDmg = Math.floor(capOpenHit(this, monster, monster.damage) * swMult);
         if (this.leader) this.damageHero(swDmg);
         this.worldFx.push({ x: monster.x, y: monster.y, text: `🦅 انقضاض ${swDmg}!`, color: "#ff6b6b", life: 1, maxLife: 1 });
         if (this.engine) this.engine.shake(8, 0.25);
@@ -763,12 +762,12 @@ export class WorldMap {
         return true;
       }
       case "stomp": {
-        const stompDmg = Math.floor(monster.damage * 1.5);
+        const stompDmg = Math.floor(capOpenHit(this, monster, monster.damage) * 1.5);
         this._stompSlowTimer = 2;
         if (target === this.leader) {
           this.damageHero(stompDmg);
         } else if (target) {
-          target.hp = Math.max(0, target.hp - stompDmg);
+          damageSoldier(this, target, stompDmg);
         }
         this.worldFx.push({ x: monster.x, y: monster.y, text: `🗿 دكة ${stompDmg}!`, color: "#c4a35a", life: 1, maxLife: 1 });
         if (this.engine) this.engine.shake(12, 0.35);
@@ -776,7 +775,7 @@ export class WorldMap {
         return true;
       }
       case "aoe": {
-        const aoeDmg = ab.aoeDamage || Math.floor(monster.damage * 0.8);
+        const aoeDmg = ab.aoeDamage || Math.floor(capOpenHit(this, monster, monster.damage) * 0.8);
         this.worldFx.push({ x: monster.x, y: monster.y, text: `💫 هجوم شامل ${aoeDmg}!`, color: "#9b59b6", life: 1.2, maxLife: 1.2 });
         this._aoeDamageAll(aoeDmg, monster);
         if (this.engine) this.engine.shake(8, 0.2);
@@ -790,11 +789,8 @@ export class WorldMap {
 
   _aoeDamageAll(dmg, _source) {
     if (this.leader) this.damageHero(Math.floor(dmg * 0.5));
-    if (this.army && this.army.units) {
-      for (const u of this.army.units) {
-        if (u && u.alive !== false) u.hp = Math.max(0, (u.hp || 100) - Math.floor(dmg * 0.3));
-      }
-    }
+    // كانت تقرأ army.units (لا وجود لها) فلا يصيب الهجوم الشامل أي جندي
+    for (const u of this.armyUnits) if (u.hp > 0) damageSoldier(this, u, Math.floor(dmg * 0.3));
   }
 
   /**
@@ -842,9 +838,9 @@ export class WorldMap {
   estimateEnemyStats(target) {
     const u = target.unitLevel || 1;
     const ap = target.army_power || 5000;
-    const maxHp = 120 + u * 3 + Math.floor(ap / 20);
-    const curHp = target._hp ?? target.hp ?? maxHp;
-    const ratio = Math.max(0, Math.min(1, curHp / maxHp));
+    // الصحة نفسها التي يقاتل بها على الخادم (بطله + جيشه)، ونسبة دمه من سقفه هو
+    const maxHp = estimateEnemyBattle(target).pool;
+    const ratio = Math.max(0, Math.min(1, target._hp != null ? target._hp / maxHp : (target.hp ?? 120) / (target.maxHp || 120)));
     const effectivePower = Math.max(500, Math.floor(ap * ratio));
     return {
       maxHp,
@@ -994,6 +990,7 @@ export class WorldMap {
     this.armyUnits = [];
     // 🪖 تشكيلة اللاعب من ساحة الجيش (الأدوار المقفلة تعود للافتراضي)
     const roles = sanitizeFormation(this.army?.formation, this.army?.unitLevel || 1);
+    const hpScale = soldierScaleOf(this); // ❤️ ترقيات الجنود والتدريب والثكنات (js/vitals.js)
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const dist = 20 + Math.random() * 25;
@@ -1004,8 +1001,9 @@ export class WorldMap {
         y: this.leader.y + Math.sin(a) * dist,
         speed: role.speed + Math.random() * 10,
         radius: 10,
-        hp: role.hp,
-        maxHp: role.hp,
+        baseHp: role.hp,
+        hp: Math.round(role.hp * hpScale),
+        maxHp: Math.round(role.hp * hpScale),
         baseDmg: role.baseDmg,
         dmgBonus: 0,
         defBonus: 0,
@@ -1227,14 +1225,9 @@ export class WorldMap {
     for (let i = this._poisonEffects.length - 1; i >= 0; i--) {
       const p = this._poisonEffects[i];
       p.timer -= dt;
-      // ضرر السم
-      if (p.timer % 1 < dt || p.timer >= p.duration - dt) {
-        if (p.target === this.leader) {
-          this.damageHero(p.dps * dt);
-        } else {
-          p.target.hp = Math.max(0, p.target.hp - p.dps * dt);
-        }
-      }
+      // ضرر السم كل إطار: كان يُحسب لإطار واحد من كل ثانية فيساوي صفرًا تقريبًا
+      if (p.target === this.leader) this.damageHero(p.dps * dt);
+      else damageSoldier(this, p.target, p.dps * dt);
       if (p.timer <= 0) {
         this._poisonEffects.splice(i, 1);
       }
@@ -1255,13 +1248,21 @@ export class WorldMap {
       knowledgeLevel: this.economy?.knowledgeLevel || 1,
       knowledgeType: this.economy?.knowledgeType || "economic",
     });
-    defBonus += knowBonuses.defensePercent;
+    defBonus += knowBonuses.defensePercent + (Number(this.economy?.researchDefenseBonus) || 0); // بحث الدفاع كان في PvP فقط
     this.leader.upgradeDmg = dmgBonus;
-    this.leader.upgradeDef = defBonus;
+    // 🛡️ دفاع البطل نفسه (مستواه، مكافآته الدائمة، قدرة الدرع) + درع الشنطة. هذه الدالة
+    // تعيد الحساب كل إطار، فكان الدرع يُمحى بعد لحظة من ارتدائه
+    this.leader.upgradeDef = defBonus + (this._hero?.defense || 0) + this._gearDefense();
     for (const u of this.armyUnits) {
       u.dmgBonus = dmgBonus;
       u.defBonus = defBonus;
     }
+  }
+
+  /** 🛡️ دفاع العتاد: درع الشنطة طوال النمط، والدرع المستخدم من الحقيبة حتى تنتهي مدته */
+  _gearDefense() {
+    const timed = this._shieldBuff && this._shieldBuff.until > Date.now() ? this._shieldBuff.defense : 0;
+    return timed + (this._activeMode ? this._loadoutDefense || 0 : 0);
   }
 
   /** أقرب وحش حيّ ضمن المدى (للهجوم التلقائي) */
@@ -1279,6 +1280,7 @@ export class WorldMap {
 
   updateLeader(dt) {
     this._syncBonuses();
+    syncVitals(this); // ❤️ أي ترقية تصل لصحة البطل وجنوده فورًا
     const h = this.leader;
 
     // 🧵 أثر القائد للجيش التابع: نقطة كل بضع بكسلات يقطعها (لا كل إطار)
@@ -1607,15 +1609,7 @@ export class WorldMap {
 
   updateArmy(dt) {
     this.armyUnits = this.armyUnits.filter(u => u.hp > 0);
-    // تجديد صحة الجيش تدريجياً (كل 5 ثوان يتعافى 1 HP إذا مش في قتال)
-    for (const u of this.armyUnits) {
-      if (!u.fighting && u.hp < u.maxHp) {
-        u.hp = Math.min(u.maxHp, u.hp + dt * 0.2);
-      }
-    }
-    if (this.leader && !this.leader.fighting && this.leader.hp > 0 && this.leader.hp < this.leader.maxHp) { // الميت لا يتعافى قبل فحص السقوط
-      this.leader.hp = Math.min(this.leader.maxHp, this.leader.hp + dt * 0.1);
-    }
+    regenVitals(this, dt);
     // جمع تلقائي للـ drops عندما يمر الجيش فوقها
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d = this.drops[i];
@@ -1889,14 +1883,15 @@ export class WorldMap {
             m._telegraphActive = false;
             // قدرة الوحش الخاصة
             if (target === this.leader) this._lastHitBy = { name: m.name || "وحش", isPlayer: false };
-            if (m.ability && !this._applyMonsterAbility(m, target)) {
+            // الأتباع المستدعون بلا قدرة كانوا يطاردون ولا يضربون أبدًا
+            if (!this._applyMonsterAbility(m, target)) {
               // هجوم عادي
-              if (target === this.leader) {
-                this.damageHero(m.damage);
-              } else if (roleDodges(target)) {
+              if (target === this.leader ? heroDodges(this) : roleDodges(target)) {
                 this.worldFx.push({ x: target.x, y: target.y - 18, text: "تفادى!", color: "#9be7ff", life: 0.6, maxLife: 0.6 });
+              } else if (target === this.leader) {
+                this.damageHero(capOpenHit(this, m, m.damage));
               } else {
-                target.hp = Math.max(0, target.hp - m.damage);
+                damageSoldier(this, target, capOpenHit(this, m, m.damage));
               }
               // تأثير هجوم عادي: مخالب الوحش + ارتداد الهدف
               kickAttack(m, target.x, target.y);
@@ -2099,8 +2094,7 @@ export class WorldMap {
     ) return;
     // 🛡️ الدفاع المكتسب (شجرة الترقية + المعرفة + القبيلة) يخفف الضربة: كان محسوبًا
     // في leader.upgradeDef بلا أي أثر على ضرر الوحوش. تناقص متدرّج وحد أقصى 50%.
-    const def = this.mode === "battle_royale" ? 0 : Math.max(0, Number(this.leader.upgradeDef) || 0);
-    const cut = Math.min(0.5, def / (def + 100));
+    const cut = this.mode === "battle_royale" ? 0 : defenseCut(this.leader.upgradeDef);
     this.leader.hp = Math.max(0, this.leader.hp - dmg * (1 - cut));
   }
 

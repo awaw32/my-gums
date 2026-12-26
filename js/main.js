@@ -59,6 +59,7 @@ import { VoiceChat } from "./voice-chat.js";
 import { mountVoiceUI, voiceLobbyKey } from "./ui/voice-ui.js";
 import { VillageSync } from "./village-sync.js";
 import { reportLoginSeen } from "./onboarding-report.js";
+import { syncVitals, canHeal, healHero, healAmount, healRefusal, starve, HERO_HEAL_RATIO } from "./vitals.js";
 
 const API_BASE = ""; // سيرفر اللعبة يخدم الـ API والواجهة من نفس المنفذ
 
@@ -814,6 +815,7 @@ async function init() {
   world._upgradeTree = upgradeTree;
   world._reputation = reputation;
   world._prestige = prestige;
+  world._hero = hero; // ❤️ مستواه يزيد صحة القائد، ودفاعه ودرعه يصدّان الضربات (js/vitals.js)
   // 🎨 مظاهر بصرية بحتة — تُحمَّل من حفظ السيرفر، وتُحدَّث لاحقاً عبر cosmetic_purchase/equip
   world._myCosmetics = window._loadedCosmetics || { swordSkin: "", camelSkin: "", titleColor: "", owned: [] };
 
@@ -1438,10 +1440,9 @@ async function init() {
         break;
 
       case "heal":
+        if (!canHeal(world)) { ui.showNotification(healRefusal(world)); break; }
         if (economy.spend("cash", 20)) {
-          if (world.leader) {
-            world.leader.hp = Math.min(world.leader.maxHp, world.leader.hp + 30);
-          }
+          healHero(world, healAmount(world.leader.maxHp, 30));
           audio.playSound('heal');
           saveToDB(); persistGameSession(economy, village, army);
           ui.updateTopBar();
@@ -1774,8 +1775,6 @@ async function init() {
   hero._onLevelUp = (lvl) => {
     ui.showNotification(`🦸 البطل وصل المستوى ${lvl}!`);
     audio.playSound('hero_levelup');
-    hero.maxHp = 120 + (lvl - 1) * 10;
-    hero.hp = hero.maxHp;
   };
 
   hero._onAbilityUnlock = (key) => {
@@ -1798,7 +1797,7 @@ async function init() {
     ui.showNotification(`🔄 Prestige ${lvl}! القوة تتضاعف!`);
     achievements.updateProgress('prestige', 1);
     saveToDB(); persistGameSession(economy, village, army);
-    if (world.leader) world.leader.maxHp = 100 + lvl * 20;
+    syncVitals(world);
     if (world.leader) world.leader.hp = world.leader.maxHp;
   };
 
@@ -1859,7 +1858,13 @@ async function init() {
     const btn = document.getElementById(btnId);
     if (btn) {
       btn.onclick = () => {
+        // 💚 العلاج يشفي القائد على الخريطة: كان يزيد رقمًا في لوحة البطل لا يُستعمل في القتال
+        const ab = hero.abilities[abilityKey];
+        const ready = ab?.unlocked && !(ab.cooldown > 0);
+        if (ready && abilityKey === "heal" && !canHeal(world)) { ui.showNotification(healRefusal(world)); return; }
+        if (ready && abilityKey === "shield" && world.mode === "battle_royale") { ui.showNotification("🛡️ الدرع لا يعمل في المعركة الملكية: الجميع متساوون"); return; }
         if (hero.useAbility(abilityKey)) {
+          const healed = abilityKey === "heal" ? healHero(world, world.leader.maxHp * HERO_HEAL_RATIO) : 0;
           window._dkServerActions?.syncHeroAbility?.(abilityKey);
           audio.playSound('ability');
           const abilityNames = {
@@ -1869,7 +1874,7 @@ async function init() {
             rally: '📯 نداء الحرب'
           };
           const abilityDescs = {
-            heal: `+${Math.floor(hero.maxHp * 0.4)} HP`,
+            heal: `+${healed} HP`,
             powerStrike: `ضرر ×1.8 لمدة 20 ث`,
             shield: `دفاع +15 لمدة 8 ث`,
             rally: `قوة الجيش +30% لمدة 10 ث`
@@ -1898,7 +1903,8 @@ async function init() {
     if (levelLabel) levelLabel.textContent = `المستوى ${hero.level}`;
     if (xpFill) xpFill.style.width = `${Math.min(100, (hero.xp / hero.xpToNext) * 100)}%`;
     if (xpText) xpText.textContent = `${hero.xp}/${hero.xpToNext}`;
-    if (hpEl) hpEl.textContent = hero.hp;
+    if (!world.running) syncVitals(world); // خارج الخريطة: الترقية تظهر في اللوحة فورًا
+    if (hpEl && world.leader) hpEl.textContent = `${Math.ceil(world.leader.hp)}/${Math.round(world.leader.maxHp)}`;
     if (dmgEl) dmgEl.textContent = hero.damage;
     if (defEl) defEl.textContent = hero.defense;
 
@@ -2267,6 +2273,7 @@ async function init() {
       const effects = researchTree.getEffects();
       economy.researchGoldBonus = 1 + (effects.goldProduction / 100);
       economy.researchDefenseBonus = effects.defensePercent;
+      economy.researchDodge = effects.dodgePercent;
     }
     // تطبيق تأثيرات شجرة الترقيات (المعرفة)
     if (upgradeTree) {
@@ -2285,10 +2292,7 @@ async function init() {
         economy.addRaw("food", -foodCost);
       } else {
         economy.food = 0;
-        for (const u of world.armyUnits) {
-          if (u.hp > 0) u.hp = Math.max(0, u.hp - 2);
-        }
-        if (world.leader) world.leader.hp = Math.max(0, world.leader.hp - 1);
+        starve(world);
       }
     }
 

@@ -27,6 +27,9 @@ function computeWeaponDamage(data) {
   return computeWeaponDamageWithUpgrades(data);
 }
 
+// ❤️ مطابق لـ HERO_HP_PER_LEVEL في js/combat-engine.js (tests/vitals.test.js يحمي التطابق)
+const HERO_HP_PER_LEVEL = 3;
+
 function computePlayerStats(data) {
   const baseHP = 120;
   const baseDMG = 12;
@@ -44,13 +47,16 @@ function computePlayerStats(data) {
   const barracksHp = buildingEffects.hpBonus || 0;
   const researchEff = getResearchEffects(data);
 
-  const maxHp = baseHP
+  // صحة البطل نفسه كما يحملها على الخريطة، وفوقها صحة جيش الثكنات (قتال اللاعبين فقط)
+  const heroLevel = Math.max(1, Math.floor(Number(data.hero?.level) || 1));
+  const heroMaxHp = baseHP
     + playerLevel * 2
     + unitLevel * 3
     + trainingLevel * 2
     + prestigeLevel * 5
     + armyYardHpBonus
-    + barracksHp;
+    + (heroLevel - 1) * HERO_HP_PER_LEVEL;
+  const maxHp = heroMaxHp + barracksHp;
 
   const weaponStats = computeWeaponDamageWithUpgrades(data);
   // 🛡️ مكافأة ضرر مستوى التحالف — كانت تُطبَّق على العميل فقط (js/combat-engine.js
@@ -99,6 +105,7 @@ function computePlayerStats(data) {
 
   return {
     maxHp,
+    heroMaxHp,
     totalDamage,
     critChance,
     critMultiplier,

@@ -12,7 +12,7 @@ import { needAttr } from "./ui/resource-sources.js";
 
 export const KINGDOM_BUILDING_DEFS = {
   chiefPalace: { id: "chiefPalace", name: "بيت الزعيم", icon: "🏰", maxLevel: 50, baseCost: { cash: 500, gold: 10 }, costScale: 1.25, desc: "المستوى الأعلى لجميع المباني والبحوث لا يمكن أن يتجاوز مستواه" },
-  troopBarracks: { id: "troopBarracks", name: "ثكنات الفرسان", icon: "🏇", maxLevel: 40, baseCost: { cash: 300, gold: 5, hammers: 2 }, costScale: 1.2, hpPerLevel: 500, desc: "كل مستوى يزيد صحة الجيش 500 نقطة ويعيد إنعاش 10% بعد الهزيمة" },
+  troopBarracks: { id: "troopBarracks", name: "ثكنات الفرسان", icon: "🏇", maxLevel: 40, baseCost: { cash: 300, gold: 5, hammers: 2 }, costScale: 1.2, hpPerLevel: 500, desc: "كل مستوى: +500 صحة لجيشك في قتال اللاعبين، و+5% دم لجنودك على الخريطة" },
   armoryVault: { id: "armoryVault", name: "مكتبة القطع الأسطورية", icon: "📚", maxLevel: 5, baseCost: { cash: 1000, gold: 25, scrolls: 3 }, costScale: 2.0, desc: "يحدد الحد الأقصى لنجوم الأسلحة (نجوم = مستواه)" },
   researchAcademy: { id: "researchAcademy", name: "خيمة الحكيم", icon: "🧙", maxLevel: 30, baseCost: { cash: 400, gold: 8, scrolls: 1 }, costScale: 1.3, desc: "يفتح مستويات جديدة لشجرة البحوث (مستويان لكل مستوى)" },
   resourceDepot: { id: "resourceDepot", name: "خزانة الموارد", icon: "🏺", maxLevel: 25, baseCost: { cash: 200, gold: 3 }, costScale: 1.18, goldPerMinPerLevel: 5, protectPercentPerLevel: 2, desc: "يزيد إنتاج الذهب التلقائي (+5/دقيقة لكل مستوى) وحماية الموارد من النهب" },

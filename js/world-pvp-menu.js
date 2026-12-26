@@ -126,10 +126,6 @@ export function injectPvPMenuMethods(WorldMap) {
   };
 
   WorldMap.prototype._startPvPAttack = function (target) {
-    const myStats = this.computePvPStats();
-    this.leader.maxHp = myStats.maxHp;
-    if (this.leader.hp > this.leader.maxHp) this.leader.hp = this.leader.maxHp;
-
     target._hp = null;
     this._pvpAttackTarget = target;
     this._isPvPEngaged = false;

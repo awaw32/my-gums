@@ -116,7 +116,9 @@ describe('InventoryManager', () => {
     it('should decrease item count after use', () => {
       inv.craft('r1');
       expect(inv.getItemCount('bandage')).toBe(1);
-      inv.useItem('bandage', null);
+      expect(inv.useItem('bandage', { leader: { hp: 120, maxHp: 120 } })).toBe(false); // دم كامل: لا يُهدر
+      expect(inv.getItemCount('bandage')).toBe(1);
+      expect(inv.useItem('bandage', { leader: { hp: 50, maxHp: 120 } })).toBe(true);
       expect(inv.getItemCount('bandage')).toBe(0);
     });
 

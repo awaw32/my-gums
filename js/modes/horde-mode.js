@@ -1,6 +1,7 @@
 import { showModeEndScreen, RES_IMG } from "../ui/mode-end-screen.js";
 import { updateModeHud, showModeBanner, formatClock, drawPointer } from "../ui/mode-hud.js";
 import { requestCoopJoin, isCoop, onCoopState, tickCoop, onCoopKill, interceptCoopDeath, coopHud } from "./horde-coop.js";
+import { healSquad } from "../vitals.js";
 
 /** 🔥 الكومبو: كل قتلة خلال هذه المدة من السابقة ترفع العدّاد، وكل درجة تزيد نقاط القتلة 5% */
 const COMBO_WINDOW = 2.5;
@@ -153,8 +154,7 @@ export class HordeMode {
       // بدء تأخير قبل الموجة التالية
       this._waveDelayTimer = this._waveDelayDuration;
       // 🩹 استراحة المحارب: 10% من الدم بين الموجات
-      const heal = Math.round((w.leader.maxHp || 0) * 0.1);
-      if (heal > 0) w.leader.hp = Math.min(w.leader.maxHp, w.leader.hp + heal);
+      const heal = healSquad(w, 0.1);
       const nextIsBoss = (this._wave + 1) % BOSS_EVERY === 0;
       showModeBanner(`✅ الموجة ${this._wave} انتهت`, nextIsBoss ? "👹 استعد… الزعيم قادم!" : `+${heal} ❤️ استراحة قصيرة`, nextIsBoss ? "red" : "green", 2200);
       return;
@@ -239,8 +239,7 @@ export class HordeMode {
     if (monster._hordeBoss) {
       this._boss = null;
       this._hordeScore += 150 * (this._wave / BOSS_EVERY);
-      const heal = Math.round((w.leader.maxHp || 0) * 0.3);
-      if (heal > 0) w.leader.hp = Math.min(w.leader.maxHp, w.leader.hp + heal);
+      const heal = healSquad(w, 0.3);
       if (w.engine) w.engine.shake(10, 0.35);
       showModeBanner("🏆 سقط الزعيم!", `+${heal} ❤️ ونقاط مضاعفة`, "gold", 2400);
     }

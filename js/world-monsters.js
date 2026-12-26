@@ -1,5 +1,6 @@
 import { getEnemyForLevel, getEnemiesForVillage, getBossForVillage, calculateEnemyPower } from "./enemies.js";
 import { computePlayerDamage, computePlayerMaxHp } from "./combat-engine.js";
+import { heroHpInputs, hitBasis } from "./vitals.js";
 
 /** أقصى ضربة لوحش عادي/زعيم في الأنماط، نسبةً من صحة القائد */
 export const MODE_MONSTER_MAX_HIT = 0.08;
@@ -82,13 +83,7 @@ export function injectMonstersMethods(WorldMap) {
    * القائد 120 ثابتًا، و+15% لكل مستوى من «الدرع» في تطويرات الاستخراج.
    */
   WorldMap.prototype._modeLeaderMaxHp = function (modeName, progress) {
-    const base = modeLeaderBaseHp({
-      playerLevel: this.economy?.level || 1,
-      unitLevel: this.army?.unitLevel || 1,
-      trainingLevel: this.army?.trainingLevel || 1,
-      prestigeLevel: this._prestige?.level ?? this.economy?.prestigeLevel ?? 0,
-      armyYardLevel: this.economy?.armyYardLevel || 1,
-    });
+    const base = modeLeaderBaseHp(heroHpInputs(this));
     const armor = modeName === "extraction" ? (progress?.get?.("extraction")?.upgrades?.armor || 1) : 1;
     return Math.round(base * (1 + (armor - 1) * 0.15));
   };
@@ -106,7 +101,8 @@ export function injectMonstersMethods(WorldMap) {
       // وضرباته تُحسّ لكن لا تقتل بضربة: بين 4% و8% من صحة القائد (الزعيم 12%–20%).
       // كان ضرر الوحش يكبر مع المستوى وصحة القائد ثابتة 120، فعملاق الرمال في
       // المستوى 40 يضرب 168 ويقتل القائد من الضربة الأولى.
-      const maxHp = this.leader?.maxHp || 120;
+      // النسبة من hitBasis لا من الصحة الفعلية، وإلا كبرت الضربة مع كل ترقية للدم فلا تفيد
+      const maxHp = hitBasis(this);
       const minDmg = Math.ceil(maxHp * (enemy.isBoss ? 0.12 : 0.04));
       const maxDmg = Math.ceil(maxHp * (enemy.isBoss ? MODE_BOSS_MAX_HIT : MODE_MONSTER_MAX_HIT));
       scaled.damage = Math.max(minDmg, Math.min(maxDmg, scaled.damage));

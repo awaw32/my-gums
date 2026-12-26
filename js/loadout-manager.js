@@ -302,7 +302,7 @@ export class LoadoutManager {
     if (!world || !world.leader) return;
     const b = this.getActiveBonuses();
     if (b.damage) world.leader.upgradeDmg = (world.leader.upgradeDmg || 0) + b.damage;
-    if (b.defense) world.leader.upgradeDef = (world.leader.upgradeDef || 0) + b.defense;
+    world._loadoutDefense = b.defense || 0; // 🛡️ يُجمع مع بقية الدفاع في WorldMap._syncBonuses
     if (b.armyBonus && world.armyUnits) {
       for (const u of world.armyUnits) u.dmgBonus = (u.dmgBonus || 0) + b.armyBonus;
     }
