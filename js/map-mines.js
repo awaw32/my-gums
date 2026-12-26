@@ -6,6 +6,7 @@
 import { drawEmojiArt } from "./ui/emoji-canvas.js";
 import { flyToLeader } from "./combat/loot-fx.js";
 import { addToPouch } from "./ui/loot-pouch.js";
+import { nightLabel } from "./night-labels.js";
 
 const LOOK = {
   gold: { name: "منجم الذهب", icon: "🪙", color: "#ffd24a" },
@@ -138,7 +139,7 @@ function drawMine(w, ctx, m, now = performance.now()) {
     ctx.restore();
   }
   ctx.globalAlpha = 1;
-  label(ctx, w, m, look, s, now);
+  nightLabel(w, ctx, (c) => label(c, w, m, look, s, now)); // مقروءة ليلًا أيضًا
   ctx.restore();
 }
 

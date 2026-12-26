@@ -82,6 +82,8 @@
 | واجهة النمط داخل الخريطة | `js/ui/mode-hud.js` · `js/ui/mode-end-screen.js` | |
 | وحوش العالم المفتوح / الأنماط | `server/logic/monsterSync.js` · `server/logic/modeMonsters.js` · `js/monster-sync.js` | `mon_pos` |
 | أحداث الخريطة (زعيم، قافلة، صناديق) | `js/map-events.js` · `server/logic/mapBoss.js` · `server/logic/mapChests.js` · `server/logic/caravan-manager.js` | `map_chest` · `caravan` |
+| لص الذهب الهارب | `server/logic/mapThief.js` · `js/map-thief.js` | `map_thief` · `thief_drop` · `thief_reward` · `isThief` |
+| خريطة الكنز (القطع والحفر) | `server/logic/mapTreasure.js` · `js/map-treasure.js` | `treasure_state` · `treasure_dig` · `treasure_reward` |
 | مناجم الخريطة المتنافس عليها | `server/logic/mapMines.js` · `js/map-mines.js` | `map_mines` · `mine_note` · `mine_got` · `MINES` |
 | الاختباء في الشجيرات (تطابق عميل/خادم) | `js/map-cover.js` ↔ `server/logic/mapCover.js` · `server/network/worldHandler.js` | `MAP_COVERS` · `cover_state` · `cover_rustle` |
 | ضربة الكمين وزئير الزعيم وحد الاختباء | `server/logic/mapCover.js` · `js/map-scenery.js` · `js/map-events.js` | `strike` · `bossRoar` · `ambushStrike` · `HIDE_MAX_MS` |

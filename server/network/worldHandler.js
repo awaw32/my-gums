@@ -110,6 +110,7 @@ const { createUltCaster } = require("../logic/weaponUlt");
 const { BR_FILL, rivalNames, strikeFactor } = require("../logic/brRivals");
 const monsterMaterials = require("../logic/monsterMaterials");
 const { computePlayerStats, openMonsterHits } = require("../logic/formulas");
+const { THIEF_HITS } = require("../logic/mapThief");
 
 // ⚔️ أبعد مسافة يُقبل منها ضرر لاعب على وحش (القائد + أبعد جندي/قذيفة/قدرة منطقة)
 const MONSTER_HIT_RANGE = 260;
@@ -117,7 +118,7 @@ const MONSTER_HIT_RANGE = 260;
 const MONSTER_SPAWN_GRACE_MS = 800;
 const MONSTER_DMG_MAX_ROWS = 16;
 
-function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null, allianceHelp = null, modeKills = null, mapBoss = null, mapChests = null, mapMines = null, partyCountdownMs = 3000, brFill = BR_FILL }) {
+function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null, allianceHelp = null, modeKills = null, mapBoss = null, mapChests = null, mapMines = null, mapThief = null, mapTreasure = null, partyCountdownMs = 3000, brFill = BR_FILL }) {
   /** المستوى من الحفظ الموثوق لا من رسالة العميل */
   const pvpLevel = (cl) => Number(memStore.get(cl.username)?.level ?? cl.level) || 1;
 
@@ -180,8 +181,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     mon.hp = 0;
     mon.respawnTimer = 25;
     if (mon.isMapBoss) {
-      mapBoss?.onKilled(mon, now);
+      for (const g of mapBoss?.onKilled(mon, now) || []) mapTreasure?.addPiece(g.username, now);
       monsterCombat.resetCombatState(mon);
+      return;
+    }
+    if (mon.isThief) { // 🏃 كيسه يُقسم في حدثه (server/logic/mapThief.js)
+      mapThief?.onKilled(mon, now);
+      monsterCombat.resetCombatState(mon);
+      broadcastAll({ type: "monster_killed", id: mon.id, killedBy: "", loot: null, bossLoot: null, share: 100 });
       return;
     }
     const receivers = monsterCombat.lootReceivers(mon);
@@ -192,6 +199,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
       const full = computeMonsterReward(mon, memStore.get(top.username) || getDefaultPlayer(top.username));
       topLoot = { ...full, ...monsterCombat.splitLoot(full, top.share) };
       grantMonsterLoot(top.username, mon, topLoot, { drops: true });
+      mapTreasure?.onKill(top.username, now); // 🗺️ قطعة خريطة أحيانًا
     }
     const killedBy = top ? esc(top.username) : "";
     broadcastAll({
@@ -247,7 +255,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     if (!mon._dmgBy) { // 📏 أول ضربة: صحة الوحش تناسب من بدأ القتال
       try {
         const p = memStore.get(c.username) || getDefaultPlayer(c.username);
-        monsterCombat.fitMonster(mon, computePlayerStats(p).monsterBasis, openMonsterHits(p?.level, mon.isBoss));
+        monsterCombat.fitMonster(mon, computePlayerStats(p).monsterBasis, mon.isThief ? THIEF_HITS : openMonsterHits(p?.level, mon.isBoss));
       } catch { /* بيانات ناقصة: تبقى صحته */ }
     }
     const want = Math.min(Math.max(0, Math.floor(Number(wanted) || 0)), Math.ceil(mon.hp));
@@ -952,6 +960,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (mapChests) ws.send(JSON.stringify(mapChests.listMessage()));
           if (mapMines) ws.send(JSON.stringify(mapMines.publicState()));
           if (mapBoss) ws.send(JSON.stringify(mapBoss.publicState()));
+          if (mapThief) ws.send(JSON.stringify(mapThief.publicState()));
+          if (mapTreasure) ws.send(JSON.stringify(mapTreasure.stateOf(username)));
           if (caravanManager?.publicState) ws.send(JSON.stringify(caravanManager.publicState()));
         }
         if (retention && ws.readyState === 1) {
