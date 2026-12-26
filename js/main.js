@@ -27,6 +27,7 @@ import { WarManager } from "./war-manager.js";
 import { NotificationManager } from "./notification-manager.js";
 import { AchievementManager } from "./achievements.js";
 import { DailyLoginManager } from "./daily-login.js";
+import { heroPveDamage, heroBuffMult } from "./damage.js";
 import { PrestigeManager } from "./prestige.js";
 import { InventoryManager, ITEM_DEFS } from "./inventory.js";
 import { DroppedItemsManager } from "./dropped-items.js";
@@ -175,6 +176,13 @@ async function getOrPromptUsername() {
     errorEl.textContent = msg || '';
   };
 
+  /** رسالة مفهومة بدل «HTTP 429» عند كثرة المحاولات أو تعطل الخادم */
+  const failText = (result, dflt) => {
+    if (result.status === 429) return "⏳ محاولات كثيرة، انتظر دقيقة ثم حاول مجددًا";
+    if (result.status >= 500) return "🛠️ الخادم مشغول الآن، حاول بعد قليل";
+    return "❌ " + (result.error && !/^HTTP \d/.test(result.error) ? result.error : dflt);
+  };
+
   const doLogin = async (isRegister) => {
     const name = sanitizeUsername(nameInput.value);
     const pass = sanitizePassword(passInput.value);
@@ -206,9 +214,9 @@ async function getOrPromptUsername() {
 
     // معالجة الأخطاء
     if (result.status === 409) {
-      showError('⚠️ هذا الاسم مستخدم بالفعل — جرّب اسماً آخر، أو اضغط "تسجيل دخول"');
+      showError('⚠️ هذا الاسم مستخدم بالفعل — جرّب اسماً آخر، أو اضغط «دخول المملكة»');
     } else if (result.status === 404) {
-      showError('⚠️ لا يوجد حساب بهذا الاسم — اضغط "إنشاء حساب" لإنشائه');
+      showError('⚠️ لا يوجد حساب بهذا الاسم — اضغط «حساب جديد» لإنشائه');
     } else if (result.status === 401) {
       showError('❌ ' + (result.error || 'كلمة المرور خاطئة'));
     } else if (result.status === 400) {
@@ -216,7 +224,7 @@ async function getOrPromptUsername() {
     } else if (result.status === 0) {
       showError('🌐 لا يمكن الاتصال بالخادم');
     } else {
-      showError('❌ ' + (result.error || 'حدث خطأ'));
+      showError(failText(result, 'حدث خطأ'));
     }
 
     return null; // فشل
@@ -236,7 +244,7 @@ async function getOrPromptUsername() {
       }
       // تصادم نادر في اسم المستخدم (401) → إعادة المحاولة باسم عشوائي جديد
       if (result.status !== 401) {
-        showError('❌ ' + (result.error || 'تعذر إنشاء حساب الضيف'));
+        showError(failText(result, 'تعذر إنشاء حساب الضيف'));
         return null;
       }
     }
@@ -1862,7 +1870,7 @@ async function init() {
         const ab = hero.abilities[abilityKey];
         const ready = ab?.unlocked && !(ab.cooldown > 0);
         if (ready && abilityKey === "heal" && !canHeal(world)) { ui.showNotification(healRefusal(world)); return; }
-        if (ready && abilityKey === "shield" && world.mode === "battle_royale") { ui.showNotification("🛡️ الدرع لا يعمل في المعركة الملكية: الجميع متساوون"); return; }
+        if (ready && abilityKey !== "heal" && world.mode === "battle_royale") { ui.showNotification("⚔️ قدرات البطل لا تعمل في المعركة الملكية: الجميع متساوون"); return; }
         if (hero.useAbility(abilityKey)) {
           const healed = abilityKey === "heal" ? healHero(world, world.leader.maxHp * HERO_HEAL_RATIO) : 0;
           window._dkServerActions?.syncHeroAbility?.(abilityKey);
@@ -1875,9 +1883,9 @@ async function init() {
           };
           const abilityDescs = {
             heal: `+${healed} HP`,
-            powerStrike: `ضرر ×1.8 لمدة 20 ث`,
+            powerStrike: `ضربتك على الوحوش ×1.8 لمدة 8 ث`,
             shield: `دفاع +15 لمدة 8 ث`,
-            rally: `قوة الجيش +30% لمدة 10 ث`
+            rally: `ضرر جنودك +30% لمدة 10 ث`
           };
           ui.showNotification(`${abilityNames[abilityKey] || '⚡ قدرة'} — ${abilityDescs[abilityKey] || ''}`);
           if (btn) {
@@ -1905,7 +1913,7 @@ async function init() {
     if (xpText) xpText.textContent = `${hero.xp}/${hero.xpToNext}`;
     if (!world.running) syncVitals(world); // خارج الخريطة: الترقية تظهر في اللوحة فورًا
     if (hpEl && world.leader) hpEl.textContent = `${Math.ceil(world.leader.hp)}/${Math.round(world.leader.maxHp)}`;
-    if (dmgEl) dmgEl.textContent = hero.damage;
+    if (dmgEl) dmgEl.textContent = Math.floor(heroPveDamage(world) * heroBuffMult(world)).toLocaleString("en-US"); // ضربته الفعلية على الوحوش
     if (defEl) defEl.textContent = hero.defense;
 
     let anyUnlocked = false;

@@ -10,6 +10,8 @@ import { spawnWeaponHit } from "./combat/weapon-hit-fx.js";
 import { combatSound } from "./combat/combat-audio.js";
 import { chestBurst } from "./combat/loot-fx.js";
 import { roleDodges } from "./army.js";
+import { openMonsterHits } from "./combat-engine.js";
+import { heroMonsterBasis } from "./damage.js";
 import { hitBasis, capOpenHit, damageSoldier, heroDodges } from "./vitals.js";
 import { pushRoar } from "./map-scenery.js";
 import { drawEmojiArt } from "./ui/emoji-canvas.js";
@@ -28,6 +30,23 @@ const MAX_ROWS = 16;
 export function isServerMonster(w, m) {
   if (!m || !m._srv || m._local || !w.netSync?.isConnected) return false;
   return m._inst ? w._monInst === m._inst : !w._activeMode;
+}
+
+/** بعد ضبط الصحة عندي أنتظر سقفها من الخادم هذه المدة قبل قبول صحته القديمة */
+export const FIT_HOLD_MS = 900;
+
+/**
+ * 📏 أول ضربة على وحش العالم تضبط صحته على من بدأ القتال. الخادم يفعل الشيء نفسه
+ * (fitMonster في server/logic/monsterCombat.js) ثم يصل سقفه مع المواضع.
+ */
+export function fitWorldMonster(w, m, now = performance.now()) {
+  if (m._inst || m.isMapBoss || m.hp < m.maxHp) return false;
+  if (m._fitAt && now - m._fitAt < FIT_HOLD_MS) return false;
+  if (!m._baseHp) m._baseHp = m.maxHp;
+  m.maxHp = Math.max(m._baseHp, Math.round(heroMonsterBasis(w) * openMonsterHits(w.economy?.level || 1, m.isBoss)));
+  m.hp = m.maxHp;
+  m._fitAt = now;
+  return true;
 }
 
 /** نوع رسائل الضرر/القتل حسب مصدر الوحوش الحالي */
@@ -389,12 +408,18 @@ export function updateEventHud(w, now = Date.now()) {
   el.querySelector("i").textContent = model.icon;
   el.querySelector("b").textContent = model.title;
   // سهم نحو الحدث (اتجاه الشاشة)
-  let arrow = "";
+  const em = el.querySelector("em");
+  let far = false;
   if (w.leader && Number.isFinite(model.x)) {
     const dx = model.x - w.leader.x, dy = model.y - w.leader.y;
-    if (Math.hypot(dx, dy) > 260) arrow = ["➡️", "↘️", "⬇️", "↙️", "⬅️", "↖️", "⬆️", "↗️"][(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8];
+    far = Math.hypot(dx, dy) > 260;
+    // أيقونة سهم واحدة تدور نحو الهدف (الأسهم المائلة كانت تظهر رموزًا زرقاء من نظام الجوال)
+    if (far) em.style.transform = `rotate(${Math.round((Math.atan2(dy, dx) * 180) / Math.PI)}deg)`;
   }
-  el.querySelector("em").textContent = arrow;
+  if (em.dataset.on !== String(far)) {
+    em.dataset.on = String(far);
+    em.textContent = far ? "➡️" : "";
+  }
   el.querySelector("small").textContent = model.line;
   const bar = el.querySelector(".me-bar");
   bar.style.display = model.pct >= 0 ? "" : "none";

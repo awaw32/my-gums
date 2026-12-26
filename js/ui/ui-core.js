@@ -1217,7 +1217,7 @@ export class GameUI {
           ? '<div class="quest-claimed-badge">✅ تم الاستلام</div>'
           : q.done
             ? `<button class="action-btn quest-claim-btn dq-claim" data-dq="${q.id}" ${claiming ? 'disabled' : ''}>${claiming ? 'جاري الاستلام...' : 'استلم الجائزة 🎁'}</button>`
-            : `<button class="action-btn quest-claim-btn dq-go" data-go="${q.go}">اذهب ➜</button>`;
+            : `<button class="action-btn quest-claim-btn dq-go" data-go="${q.go}">اذهب ←</button>`;
         html += `
           <div class="quest-card${q.done ? ' quest-completed' : ''}">
             <div class="quest-header">
@@ -1321,7 +1321,7 @@ export class GameUI {
             <div class="quest-reward">🏆 <span dir="ltr">${rewardLine(quest.reward)}</span></div>
             ${claimed ? '<div class="quest-claimed-badge">✅ تم الاستلام</div>' : completed
               ? `<button class="action-btn quest-claim-btn" data-quest-id="${quest.id}">استلم المكافأة 🎁</button>`
-              : '<button class="action-btn quest-claim-btn dq-go" data-go="alliance">ساهم في الخزينة ➜</button>'}
+              : '<button class="action-btn quest-claim-btn dq-go" data-go="alliance">ساهم في الخزينة ←</button>'}
           </div>
         `;
       }
@@ -1754,14 +1754,14 @@ export class GameUI {
       const itemTooltips = {
         bandage: '<div class="tt-name">🩹 باندج</div><div class="tt-desc">ضمادة بسيطة لمعالجة الجروح</div><div class="tt-sep"></div><div class="tt-stat"><span class="tt-stat-label">العلاج</span><span class="tt-stat-value">+30 HP</span></div><div class="tt-stat"><span class="tt-stat-label">الفئة</span><span class="tt-stat-value">علاج</span></div>',
         heal_potion: '<div class="tt-name">🧪 جرعة علاج</div><div class="tt-desc">جرعة سحرية لاستعادة الصحة</div><div class="tt-sep"></div><div class="tt-stat"><span class="tt-stat-label">العلاج</span><span class="tt-stat-value">+50 HP</span></div><div class="tt-stat"><span class="tt-stat-label">الفئة</span><span class="tt-stat-value">علاج</span></div>',
-        fire_sword: '<div class="tt-name">🗡️ سيف ناري</div><div class="tt-desc">سيف مشتعل يسبب حرقاً إضافياً</div><div class="tt-sep"></div><div class="tt-stat"><span class="tt-stat-label">الضرر</span><span class="tt-stat-value">+40%</span></div><div class="tt-stat"><span class="tt-stat-label">المدة</span><span class="tt-stat-value">30 ثانية</span></div><div class="tt-stat"><span class="tt-stat-label">الفئة</span><span class="tt-stat-value">سلاح</span></div>',
+        fire_sword: '<div class="tt-name">🗡️ سيف ناري</div><div class="tt-desc">سيف مشتعل يزيد ضربتك على الوحوش</div><div class="tt-sep"></div><div class="tt-stat"><span class="tt-stat-label">الضرر</span><span class="tt-stat-value">+40%</span></div><div class="tt-stat"><span class="tt-stat-label">المدة</span><span class="tt-stat-value">30 ثانية</span></div><div class="tt-stat"><span class="tt-stat-label">الفئة</span><span class="tt-stat-value">سلاح</span></div>',
         desert_shield: '<div class="tt-name">🛡️ درع صحراوي</div><div class="tt-desc">درع بدوي يقاوم الرمال والرياح</div><div class="tt-sep"></div><div class="tt-stat"><span class="tt-stat-label">الدفاع</span><span class="tt-stat-value">+50%</span></div><div class="tt-stat"><span class="tt-stat-label">المدة</span><span class="tt-stat-value">60 ثانية</span></div><div class="tt-stat"><span class="tt-stat-label">الفئة</span><span class="tt-stat-value">دفاع</span></div>',
-        power_helmet: '<div class="tt-name">⛑️ خوذة القوة</div><div class="tt-desc">خوذة تعزز قوة المعركة</div><div class="tt-sep"></div><div class="tt-stat"><span class="tt-stat-label">القوة</span><span class="tt-stat-value">+30%</span></div><div class="tt-stat"><span class="tt-stat-label">المدة</span><span class="tt-stat-value">60 ثانية</span></div><div class="tt-stat"><span class="tt-stat-label">الفئة</span><span class="tt-stat-value">تعزيز</span></div>',
+        power_helmet: '<div class="tt-name">⛑️ خوذة القوة</div><div class="tt-desc">خوذة تزيد ضرر جنودك</div><div class="tt-sep"></div><div class="tt-stat"><span class="tt-stat-label">القوة</span><span class="tt-stat-value">+30%</span></div><div class="tt-stat"><span class="tt-stat-label">المدة</span><span class="tt-stat-value">60 ثانية</span></div><div class="tt-stat"><span class="tt-stat-label">الفئة</span><span class="tt-stat-value">تعزيز</span></div>',
         xp_scroll: '<div class="tt-name">📜 لفافة خبرة</div><div class="tt-desc">لفافة قديمة تحتوي على معرفة أجدادية</div><div class="tt-sep"></div><div class="tt-stat"><span class="tt-stat-label">الخبرة</span><span class="tt-stat-value">+500 XP</span></div><div class="tt-stat"><span class="tt-stat-label">الفئة</span><span class="tt-stat-value">مورد</span></div>',
-        power_gem: '<div class="tt-name">💎 جوهرة القوة</div><div class="tt-desc">جوهرة نادرة تضاعف ضرباتك</div><div class="tt-sep"></div><div class="tt-stat"><span class="tt-stat-label">الضرر</span><span class="tt-stat-value">×2</span></div><div class="tt-stat"><span class="tt-stat-label">المدة</span><span class="tt-stat-value">5 دقائق</span></div><div class="tt-stat"><span class="tt-stat-label">الفئة</span><span class="tt-stat-value">تعزيز</span></div>',
+        power_gem: '<div class="tt-name">💎 جوهرة القوة</div><div class="tt-desc">جوهرة نادرة تضاعف كل العملات</div><div class="tt-sep"></div><div class="tt-stat"><span class="tt-stat-label">العملات</span><span class="tt-stat-value">×2</span></div><div class="tt-stat"><span class="tt-stat-label">المدة</span><span class="tt-stat-value">5 دقائق</span></div><div class="tt-stat"><span class="tt-stat-label">الفئة</span><span class="tt-stat-value">تعزيز</span></div>',
         arena_ticket: '<div class="tt-name">🎫 تذكرة ساحة</div><div class="tt-desc">تذكرة دخول لساحة القتال</div><div class="tt-sep"></div><div class="tt-stat"><span class="tt-stat-label">الاستخدام</span><span class="tt-stat-value">دخول الساحة</span></div><div class="tt-stat"><span class="tt-stat-label">الفئة</span><span class="tt-stat-value">خاص</span></div>',
         tower_blueprint: '<div class="tt-name">📐 مخطط برج</div><div class="tt-desc">رسمة هندسية لبناء أبراج دفاعية</div><div class="tt-sep"></div><div class="tt-stat"><span class="tt-stat-label">الاستخدام</span><span class="tt-stat-value">بناء البرج</span></div><div class="tt-stat"><span class="tt-stat-label">الفئة</span><span class="tt-stat-value">خاص</span></div>',
-        iron_sword: '<div class="tt-name">🗡️ سيف حديدي</div><div class="tt-desc">سيف صلب من الحديد المطاوع</div><div class="tt-sep"></div><div class="tt-stat"><span class="tt-stat-label">الضرر الأساسي</span><span class="tt-stat-value">150</span></div><div class="tt-stat"><span class="tt-stat-label">المدة</span><span class="tt-stat-value">30 ثانية</span></div><div class="tt-stat"><span class="tt-stat-label">التحسين</span><span class="tt-stat-value">+150 ضرر/مستوى</span></div><div class="tt-stat"><span class="tt-stat-label">الفئة</span><span class="tt-stat-value">سلاح</span></div>',
+        iron_sword: '<div class="tt-name">🗡️ سيف حديدي</div><div class="tt-desc">سيف صلب من الحديد المطاوع</div><div class="tt-sep"></div><div class="tt-stat"><span class="tt-stat-label">الضرر</span><span class="tt-stat-value">+60%</span></div><div class="tt-stat"><span class="tt-stat-label">المدة</span><span class="tt-stat-value">30 ثانية</span></div><div class="tt-stat"><span class="tt-stat-label">بعد الترقية</span><span class="tt-stat-value">+85% ثم +120%</span></div><div class="tt-stat"><span class="tt-stat-label">الفئة</span><span class="tt-stat-value">سلاح</span></div>',
       };
       itemsEl.innerHTML = Object.keys(state.items).length === 0
         ? '<div class="empty-state"><div class="empty-state-icon">📭</div><div class="empty-state-title">المخزون فارغ</div><div class="empty-state-desc">القطع تسقط من وحوش أنماط الحرب وصناديقها، أو اصنعها بالأسفل من موارد قريتك.</div><button class="action-btn inv-empty-war" type="button">⚔️ اذهب للحرب واجمع الغنائم</button></div>'
@@ -1889,7 +1889,7 @@ export class GameUI {
       <div class="prestige-card">
         <div class="prestige-level">${state.level > 0 && state.icon && state.icon !== "—" ? `${state.icon} ` : ""}إعادة الميلاد <bdi dir="ltr">${state.level} / ${state.maxLevel}</bdi></div>
         <div class="prestige-title">${state.level > 0 && state.title && state.title !== "—" ? `اللقب: ${state.title}` : "لم تولد من جديد بعد: أول ميلاد يمنحك لقبًا ذهبيًا"}</div>
-        <div class="prestige-bonus">${state.level > 0 ? `⚔️ ضربتك الآن ×${state.dmgMult.toFixed(1)}` : `⚔️ الميلاد الأول: ضرر ×${(this.prestige.getBonusForLevel?.(1)?.dmgMult ?? 1.5)}`}</div>
+        <div class="prestige-bonus">${state.level > 0 ? `⚔️ ضربتك على الوحوش ×${state.dmgMult.toFixed(1)}` : `⚔️ الميلاد الأول: ضربتك على الوحوش ×${(this.prestige.getBonusForLevel?.(1)?.dmgMult ?? 1.5)}`}</div>
         <div class="prestige-desc">عند المستوى 110 تستطيع إعادة الميلاد: تبدأ من جديد وتحتفظ ببونص دائم.</div>
       </div>
     `;

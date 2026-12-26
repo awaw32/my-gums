@@ -736,10 +736,10 @@ GameUI.prototype._renderShopPage = function() {
   let html = `
     <div class="shop-summary" style="background:var(--bg-card);border-radius:14px;padding:10px;margin-bottom:12px;border:1px solid var(--border-light);text-align:center;box-shadow:var(--shadow-card)">
       <div style="display:flex;justify-content:space-around;gap:8px">
-        <div><span style="font-size:0.65rem;color:var(--text-secondary)">🏺 قطع أثرية</span><br><span style="font-size:1rem;font-weight:900;color:#8e44ad">${artifacts}</span></div>
-        <div><span style="font-size:0.65rem;color:var(--text-secondary)">📜 مخطوطات</span><br><span style="font-size:1rem;font-weight:900;color:#f39c12">${scrolls}</span></div>
-        <div><span style="font-size:0.65rem;color:var(--text-secondary)">🔨 مطارق</span><br><span style="font-size:1rem;font-weight:900;color:#e74c3c">${hammers}</span></div>
-        <div><span style="font-size:0.65rem;color:var(--text-secondary)">💠 جوهرة</span><br><span style="font-size:1rem;font-weight:900;color:#00ffff">${desertGem}</span></div>
+        <div><span style="font-size:0.65rem;color:var(--text-secondary)">🏺 قطع أثرية</span><br><span style="font-size:1rem;font-weight:900;color:#3a2312">${artifacts}</span></div>
+        <div><span style="font-size:0.65rem;color:var(--text-secondary)">📜 مخطوطات</span><br><span style="font-size:1rem;font-weight:900;color:#3a2312">${scrolls}</span></div>
+        <div><span style="font-size:0.65rem;color:var(--text-secondary)">🔨 مطارق</span><br><span style="font-size:1rem;font-weight:900;color:#3a2312">${hammers}</span></div>
+        <div><span style="font-size:0.65rem;color:var(--text-secondary)">💠 جوهرة</span><br><span style="font-size:1rem;font-weight:900;color:#3a2312">${desertGem}</span></div>
       </div>
     </div>
 

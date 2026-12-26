@@ -67,7 +67,7 @@ GameUI.prototype.openCosmeticsShop = function() {
         <span class="market-title">متجر المظاهر</span>
         <button class="market-close-btn" id="cosmetics-shop-close-btn">✕</button>
       </div>
-      <div style="padding:6px 12px;font-size:0.72rem;color:#9a8a6a;text-align:center">
+      <div style="padding:6px 12px;font-size:0.72rem;color:#7a5a30;text-align:center">
         💎 رصيدك: <span id="cosmetics-gems-balance">0</span> جوهرة — بصري 100%، ممنوع بيع قوة
       </div>
       <div id="cosmetics-shop-content" style="padding:8px 12px;overflow-y:auto;flex:1"></div>
@@ -98,7 +98,7 @@ GameUI.prototype._renderCosmeticsShop = function(overlay) {
 
   let html = '';
   for (const category of ['sword', 'camel', 'title']) {
-    html += `<div style="font-weight:800;color:#f5e6c8;margin:12px 0 8px;font-size:0.85rem">${CATEGORY_LABELS[category]}</div>`;
+    html += `<div style="font-weight:800;color:#6b3a10;margin:12px 0 8px;font-size:0.85rem">${CATEGORY_LABELS[category]}</div>`;
     html += `<div style="display:flex;flex-direction:column;gap:8px">`;
     for (const item of COSMETIC_CATALOG.filter(i => i.category === category)) {
       const isOwned = owned.includes(item.id);
@@ -109,8 +109,8 @@ GameUI.prototype._renderCosmeticsShop = function(overlay) {
         <div style="display:flex;align-items:center;gap:10px;background:var(--bg-card,#1a1208);border:2px solid ${isEquipped ? item.color : 'var(--border-light,#3a2f1f)'};border-radius:12px;padding:10px">
           <div style="font-size:1.6rem;width:44px;text-align:center">${item.img ? `<img class="shop-skin-img" src="${item.img}" alt="${item.icon}" loading="lazy" decoding="async">` : item.icon}</div>
           <div style="flex:1">
-            <div style="font-weight:700;font-size:0.8rem;color:${item.color}">${item.name}</div>
-            <div style="font-size:0.65rem;color:#9a8a6a">${isOwned ? (isEquipped ? '✔ مجهّز حالياً' : 'مملوك') : `${item.price} 💎`}</div>
+            <div style="font-weight:700;font-size:0.8rem;color:#3a2312">${item.name}</div>
+            <div style="font-size:0.65rem;color:#7a5a30">${isOwned ? (isEquipped ? '✔ مجهّز حالياً' : 'مملوك') : `${item.price} 💎`}</div>
           </div>
           <button class="cosmetic-action-btn" data-item="${item.id}" data-owned="${isOwned}" style="padding:8px 14px;border:none;border-radius:8px;font-size:0.72rem;font-weight:800;cursor:pointer;font-family:inherit;background:${isEquipped ? '#4a4a4a' : `linear-gradient(135deg,${item.color},#5a3d2b)`};color:#fff" ${isEquipped ? 'disabled' : ''}>
             ${isEquipped ? '✔ مجهّز' : (isOwned ? '🏹 تجهيز' : '🛒 شراء')}

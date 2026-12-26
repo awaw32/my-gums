@@ -1,0 +1,139 @@
+/* ══════════════════════════════════════════════════════════════════
+   توحيد الشكل (26 ديسمبر): السوق بألوان اللعبة، صفحات لا تُقص فوق شريط
+   التنقل، نصوص مقروءة، وخانات بلا فراغات. يُحمَّل آخرًا.
+   ══════════════════════════════════════════════════════════════════ */
+
+/* 1) 🏪 السوق ومتجر المظاهر: ورقة كريمية وأزرار ذهبية مثل باقي النوافذ (كانا أسود وأحمر) */
+.market-panel {
+  background: linear-gradient(180deg, #fff8e8 0%, #f3e0b8 100%) !important;
+  border: 2px solid #c9a24a !important; color: #3a2312;
+}
+.market-header { border-bottom-color: rgba(164, 118, 58, 0.35); }
+.market-title { color: #3a2312; font-weight: 900; font-size: 1.1rem; }
+.market-close-btn {
+  width: 40px !important; height: 40px !important; min-width: 0 !important; min-height: 0 !important; padding: 0 !important;
+  background: linear-gradient(180deg, #ffe9a8, #e9b949 60%, #c88f22) !important; color: #3a2312 !important;
+  border: 2px solid #fff1c2 !important; box-shadow: 0 2px 0 #7a4f12 !important; font-weight: 900;
+}
+.market-tabs { background: #ead3a2; border-radius: 14px; padding: 4px; }
+.market-tab { color: #6b4a22 !important; font-weight: 800; white-space: nowrap; }
+.market-tab.active {
+  background: linear-gradient(180deg, #ffe9a8, #e9b949 60%, #c88f22) !important; color: #3a2312 !important;
+  box-shadow: 0 2px 0 #9a6a1c; border-radius: 11px;
+}
+.market-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.market-filter-btn {
+  min-height: 36px !important; padding: 5px 11px !important; border-radius: 999px !important;
+  background: #fffaf0 !important; border: 1.5px solid #d9b46a !important; color: #5a3d1c !important; font-weight: 800;
+}
+.market-filter-btn.active { background: #6b4018 !important; border-color: #c9a24a !important; color: #ffe9a8 !important; }
+.market-search {
+  flex: 1 1 100%; min-height: 42px; background: #fffaf0 !important; border: 1.5px solid #d9b46a !important; color: #3a2312 !important; border-radius: 12px !important;
+}
+.market-search::placeholder { color: #8a6f4a; }
+.market-listings { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+.market-empty { grid-column: 1 / -1; color: #6b4a22; }
+.market-item-card { background: #fffaf0; border-color: #d9b46a; display: flex; flex-direction: column; align-items: center; box-shadow: 0 2px 6px rgba(90, 52, 24, 0.12); }
+.market-item-card:hover { background: #fffdf6; border-color: #c88f22; }
+.market-item-icon { font-size: 2.2rem; }
+.market-item-name { color: #3a2312; font-weight: 800; max-width: 100%; }
+.market-item-rarity { border-radius: 999px; padding: 1px 9px; }
+.market-item-level, .market-item-seller { color: #7a5a30; }
+.market-item-qty { color: #5a3d1c; font-weight: 700; }
+.market-item-price { color: #8a5a10; font-weight: 900; font-size: 0.95rem; }
+.market-item-price small { font-size: 0.62rem; font-weight: 700; color: #7a5a30; }
+.market-item-seller { margin-bottom: 4px; }
+.market-buy-btn, .market-sell-list-btn, .market-convert-btn, .market-sell-npc-btn {
+  background: linear-gradient(180deg, #ffe9a8, #e9b949 55%, #c88f22) !important; color: #3a2312 !important;
+  border: 1.5px solid #fff1c2 !important; box-shadow: 0 2px 0 #9a6a1c !important; font-weight: 900 !important; border-radius: 10px !important;
+}
+.market-buy-btn { margin-top: auto; }
+.cosmetic-action-btn:not(:disabled) {
+  background: linear-gradient(180deg, #ffe9a8, #e9b949 55%, #c88f22) !important; color: #3a2312 !important;
+  border: 1.5px solid #fff1c2 !important; box-shadow: 0 2px 0 #9a6a1c !important;
+}
+.market-convert-btn:disabled { background: #d9ccb4 !important; color: #7a6a52 !important; border-color: #bfae8e !important; box-shadow: none !important; }
+.market-sell-item { background: #fffaf0; border: 1.5px solid #d9b46a; flex-wrap: wrap; }
+.market-sell-name { font-weight: 800; color: #3a2312; }
+.market-sell-count { color: #7a5a30; }
+.market-sell-price-input, .market-convert-input { background: #fff !important; border: 1.5px solid #d9b46a !important; color: #3a2312 !important; }
+.market-footer { color: #6b4a22; border-top-color: rgba(164, 118, 58, 0.35); }
+.market-convert-section.mx, .mx-rates { background: rgba(255, 253, 246, 0.75); border-color: #d9b46a; }
+.mx-title { color: #6b3a10; }
+.mx-label, .mx-chip-bal, .mx-rates-title { color: #7a5a30; }
+.mx-chip { background: #fffaf0 !important; border-color: #d9b46a !important; color: #3a2312 !important; }
+.mx-chip.on { background: linear-gradient(180deg, #ffe9a8, #f0c75e) !important; border-color: #a86f14 !important; color: #3a2312 !important; box-shadow: 0 0 0 2px rgba(200, 143, 34, 0.3) !important; }
+.mx-chip.on .mx-chip-bal { color: #6b3a10; }
+.mx-swap { background: #6b4018 !important; border-color: #c9a24a !important; color: #ffe9a8 !important; }
+.mx-q { background: #fffaf0 !important; border-color: #d9b46a !important; color: #6b3a10 !important; }
+.mx-preview, .mx-rate { color: #3a2312; }
+.mx-preview b { color: #8a5a10; }
+.mx-preview .mx-hint, .mx-rate-eq { color: #7a5a30; }
+.mx-poor { color: #b02a1a; }
+.goldpack-row { color: #3a2312; }
+
+/* 2) القوائم الطويلة تصل إلى شريط التنقل بدل أن تُقص فوقه بشريط داكن فارغ */
+body:not(.dk-lands-mode) #screen-content:has(> .dk-screen) { padding-bottom: 0 !important; }
+body:not(.dk-lands-mode) #screen-content > .dk-screen {
+  height: calc(100vh - 66px - var(--safe-t) - var(--bottom-h) - var(--safe-b)) !important;
+  height: calc(100dvh - 66px - var(--safe-t) - var(--bottom-h) - var(--safe-b)) !important;
+  max-height: none !important; padding-bottom: 34px !important;
+}
+
+/* 3) شريط التنقل: «أراضي» مقروءة وهي غير مفعّلة (كانت بنّي داكنًا على بنّي داكن) */
+#bottom-bar .nav-btn-center:not(.active) .nav-label { color: #ffe3a0; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
+
+/* 4) المكافأة اليومية: 3 خانات في الصف، فلا يبقى فراغ بعد اليوم السادس */
+#daily-content .daily-grid { grid-template-columns: repeat(3, 1fr); }
+#daily-content .daily-grid > :last-child { grid-column: 1 / -1; }
+#daily-content .daily-streak:not(.daily-streak-hot), .prestige-bonus { color: #9a4a08 !important; font-weight: 900; }
+
+/* 5) الحقيبة الفارغة في وسط الصفحة لا على طرفها */
+.s10-inv-grid > .empty-state { grid-column: 1 / -1; justify-self: center; width: 100%; padding-block: 18px; }
+
+/* 6) الإعدادات: صفوف الصوت بنفس حشو باقي الصفوف (كانت الأيقونة تخرج من الحافة) */
+#settings-content .setting-slider-row { padding: 10px 14px !important; }
+#settings-content .setting-slider-row > label { white-space: nowrap; flex: 0 0 auto; }
+#settings-content .setting-slider-row input[type="range"] { min-width: 0; }
+.setting-account .name-input::placeholder { font-size: 0.82rem; }
+
+/* 7) لوحة البطل: رأس البطل ظاهر في اللافتة */
+.hero-banner { background-position: center 12%; height: 124px; }
+
+/* 8) شجرة المعرفة: العنوان وزر الإغلاق في سطر واحد */
+#knowledge-page { position: relative; }
+#knowledge-page > .promo-back-btn { position: absolute; top: 0; inset-inline-end: 0; margin: 0 !important; z-index: 2; }
+#knowledge-page > .panel-header { justify-content: center; min-height: 40px; padding: 0 48px !important; font-size: 1.35rem !important; }
+
+/* 9) المتجر: كل عرض في صف واحد (صورة، شرح، زر) بدل بطاقة كبيرة شبه فارغة، وزر البيع ذهبي */
+#shop-content .shop-item { display: flex !important; flex-direction: row !important; align-items: center; gap: 10px; padding: 10px 12px !important; text-align: start; min-height: 0 !important; }
+#shop-content .shop-item > div:nth-child(2) { flex: 1 1 auto !important; min-width: 0; text-align: start; }
+#shop-content .shop-buy-btn:not(:disabled) {
+  background: linear-gradient(180deg, #ffe9a8, #e9b949 55%, #c88f22) !important; color: #3a2312 !important;
+  border: 1.5px solid #fff1c2 !important; box-shadow: 0 2px 0 #9a6a1c !important; font-weight: 900 !important;
+}
+#shop-content .shop-buy-btn:disabled { background: #d9ccb4 !important; color: #7a6a52 !important; }
+
+/* 10) الأراضي: خطوات الدليل المقفلة تُقرأ (كانت شبه شفافة فوق الرسم) */
+body .dk-guide-card.is-locked { opacity: 0.94; filter: saturate(0.7); }
+body .dk-guide-title { font-size: 0.66rem; }
+body .dk-guide-need, body .dk-guide-val { font-size: 0.6rem; }
+
+/* 11) أشرطة التقدم: النص في سطر واحد لا يُقص، ومقروء على البطاقة الداكنة */
+.rt-xp span, .rt-hp span { white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 3px; }
+.nb-final .rt-xp { background: rgba(255, 240, 205, 0.85); }
+
+/* 12) لافتة سلسلة القتل: حد حول الكلمة كلها لا داخل الحروف العربية */
+.hm-streak-title {
+  -webkit-text-stroke: 5px #3b1d00; paint-order: stroke fill; text-shadow: 0 3px 0 #3b1d00, 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+/* 13) صورة السلاح في بلاطة «الترقية» بإطار مثل صورة ساحة الجيش */
+#promo-hub-grid .dk-tile-art .dk-wa, #promo-hub-grid .dk-tile-art .dk-wa-tile { border-radius: 14px; border: 2px solid #c9a24a; overflow: hidden; }
+
+/* 14) شاشة الدخول: الحقول بعرض البطاقة، فلا تُقص «كلمة المرور (4 أحرف على الأقل)» */
+#name-overlay .login-form { width: 100%; align-self: stretch; }
+#name-overlay #password-input::placeholder { font-size: 0.86rem; }
+
+/* 15) سهم اتجاه حدث الخريطة: يدور حول مركزه */
+#dk-map-event .me-row em { display: inline-block; line-height: 1; }

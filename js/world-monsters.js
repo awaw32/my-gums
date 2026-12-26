@@ -1,5 +1,6 @@
 import { getEnemyForLevel, getEnemiesForVillage, getBossForVillage, calculateEnemyPower } from "./enemies.js";
-import { computePlayerDamage, computePlayerMaxHp } from "./combat-engine.js";
+import { computePlayerMaxHp, openMonsterHits } from "./combat-engine.js";
+import { heroMonsterBasis } from "./damage.js";
 import { heroHpInputs, hitBasis } from "./vitals.js";
 
 /** أقصى ضربة لوحش عادي/زعيم في الأنماط، نسبةً من صحة القائد */
@@ -62,19 +63,10 @@ export function injectMonstersMethods(WorldMap) {
     }
   };
 
-  /** ضرر ضربة القائد المعتادة (بلا حظ ولا غضب) لضبط صحة وحوش الأنماط */
+  /** الضربة التي تُضبط بها صحة الوحوش (monsterHitBasis في js/combat-engine.js) */
   WorldMap.prototype._modeHitDamage = function () {
     try {
-      return computePlayerDamage({
-        equippedWeapon: this._equippedWeapon,
-        weapons: this.army?.weapons || [],
-        playerLevel: this.economy?.level || 1,
-        unitLevel: this.army?.unitLevel || 1,
-        prestigeLevel: this.economy?.prestigeLevel || 0,
-        armyPower: this.economy?.power || 5000,
-        upgradeTree: this._upgradeTree,
-        allianceManager: this._allianceManager,
-      }).totalDamage || 1;
+      return heroMonsterBasis(this);
     } catch { return 1; }
   };
 
@@ -106,6 +98,9 @@ export function injectMonstersMethods(WorldMap) {
       const minDmg = Math.ceil(maxHp * (enemy.isBoss ? 0.12 : 0.04));
       const maxDmg = Math.ceil(maxHp * (enemy.isBoss ? MODE_BOSS_MAX_HIT : MODE_MONSTER_MAX_HIT));
       scaled.damage = Math.max(minDmg, Math.min(maxDmg, scaled.damage));
+    } else {
+      // 📖 القصة والعالم بلا اتصال: كان حتى زعيم الفصل يموت من أول ضربة
+      scaled.hp = Math.max(scaled.hp, Math.round(this._modeHitDamage() * openMonsterHits(playerLevel, enemy.isBoss)));
     }
     return {
       id,

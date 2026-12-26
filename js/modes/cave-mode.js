@@ -4,7 +4,7 @@ import { showModeEndScreen, RES_IMG } from "../ui/mode-end-screen.js";
 import { updateModeHud, showModeBanner, drawPointer, renderLootBar } from "../ui/mode-hud.js";
 import { RelicBag } from "./relic-loot.js";
 import { drawCaveExitGate, EXIT_RADIUS } from "./cave-exit-gate.js";
-import { healSquad } from "../vitals.js";
+import { healSquad, hitBasis } from "../vitals.js";
 
 const MAX_DEPTH = 10;
 
@@ -114,6 +114,11 @@ export class CaveMode {
     }
   }
 
+  /** كل طابق أصلب من سابقه 5% */
+  _depthToughness() {
+    return 1 + (this._caveDepth - 1) * 0.05;
+  }
+
   _spawnCaveMonsters() {
     const w = this.world;
     const count = 10 + this._caveDepth * 3;
@@ -126,9 +131,10 @@ export class CaveMode {
       const enemyDef = this._caveEnemies[Math.floor(Math.random() * (this._caveEnemies.length - 1))]; // exclude boss from random
       const scaled = calculateEnemyPower(enemyDef, this._caveDepth * 5);
       const monster = w.createMonster(i, x, y, enemyDef);
-      monster.hp = scaled.hp;
-      monster.maxHp = scaled.hp;
-      monster.damage = scaled.damage;
+      // 🐺 صحة العمق أو عدة ضربات من البطل، أيهما أكبر. كانت صحة العمق وحدها فيموت كل
+      // وحش من أول ضربة في كل الطوابق
+      monster.hp = monster.maxHp = Math.max(scaled.hp, Math.round(monster.maxHp * 0.7 * this._depthToughness()));
+      monster.damage = Math.min(scaled.damage, Math.ceil(hitBasis(w) * 0.07 * this._depthToughness())); // الوحش يعيش أطول، فضربته لها سقف
       monster.rewardMoney = scaled.reward.cash;
       monster.rewardGold = scaled.reward.gold;
       monster._caveMonster = true;
@@ -141,9 +147,8 @@ export class CaveMode {
       const bossDef = this._caveEnemies[this._caveEnemies.length - 1];
       const scaled = calculateEnemyPower(bossDef, this._caveDepth * (isFinalDepth ? 10 : 7));
       const boss = w.createMonster('cave_boss', w.W / 2 + 200, w.H / 2, bossDef);
-      boss.hp = scaled.hp;
-      boss.maxHp = scaled.hp;
-      boss.damage = scaled.damage;
+      boss.hp = boss.maxHp = Math.max(scaled.hp, Math.round(boss.maxHp / 22 * (isFinalDepth ? 22 : 12) * this._depthToughness()));
+      boss.damage = Math.min(scaled.damage, Math.ceil(hitBasis(w) * 0.15 * this._depthToughness()));
       boss.rewardMoney = scaled.reward.cash * (isFinalDepth ? 6 : 3);
       boss.rewardGold = scaled.reward.gold * (isFinalDepth ? 6 : 3);
       boss.isBoss = true;

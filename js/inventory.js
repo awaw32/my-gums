@@ -6,6 +6,7 @@
  */
 
 import { healHero, healAmount, healRefusal } from "./vitals.js";
+import { startGearBuff } from "./damage.js";
 
 // ═══════════════════════════════════════════════════════════════════
 //  تعريف الأدوات — كل أداة لها وزن ومستوى أقصى
@@ -62,11 +63,11 @@ export const ITEM_DEFS = {
     weight: 3,
     maxLevel: 3,
     dropSize: 16,
-    description: "سلاح مؤقت بقوة 100",
+    description: "ضربتك على الوحوش +40% لمدة 30 ث",
     levelStats: [
-      { damage: 100, duration: 30000, name: "سيف ناري" },
-      { damage: 200, duration: 45000, name: "سيف ناري II" },
-      { damage: 350, duration: 60000, name: "سيف ناري III" },
+      { damagePct: 40, duration: 30000, name: "سيف ناري" },
+      { damagePct: 60, duration: 45000, name: "سيف ناري II" },
+      { damagePct: 85, duration: 60000, name: "سيف ناري III" },
     ],
     upgradeCost: [
       null,
@@ -102,11 +103,11 @@ export const ITEM_DEFS = {
     weight: 3,
     maxLevel: 3,
     dropSize: 15,
-    description: "قوة جيش +50",
+    description: "ضرر جنودك +30% لمدة 60 ث",
     levelStats: [
-      { bonus: 50, duration: 60000, name: "خوذة عادية" },
-      { bonus: 100, duration: 90000, name: "خوذة محسنة" },
-      { bonus: 180, duration: 120000, name: "خوذة متقدمة" },
+      { armyPct: 30, duration: 60000, name: "خوذة عادية" },
+      { armyPct: 50, duration: 90000, name: "خوذة محسنة" },
+      { armyPct: 80, duration: 120000, name: "خوذة متقدمة" },
     ],
     upgradeCost: [
       null,
@@ -190,11 +191,11 @@ export const ITEM_DEFS = {
     weight: 3,
     maxLevel: 3,
     dropSize: 16,
-    description: "سيف حديدي ثقيل بضرر عالي",
+    description: "ضربتك على الوحوش +60% لمدة 30 ث",
     levelStats: [
-      { damage: 150, duration: 30000, name: "سيف حديدي" },
-      { damage: 300, duration: 45000, name: "سيف حديدي II" },
-      { damage: 500, duration: 60000, name: "سيف حديدي III" },
+      { damagePct: 60, duration: 30000, name: "سيف حديدي" },
+      { damagePct: 85, duration: 45000, name: "سيف حديدي II" },
+      { damagePct: 120, duration: 60000, name: "سيف حديدي III" },
     ],
     upgradeCost: [
       null,
@@ -233,7 +234,7 @@ export const RECIPES = [
   {
     id: "r3", name: "سيف ناري", icon: "🗡️", product: "fire_sword",
     ingredients: { gold: 50, hammers: 10, scrolls: 5 },
-    description: "سلاح مؤقت بقوة 100",
+    description: "ضربتك على الوحوش +40% لمدة 30 ث",
   },
   {
     id: "r4", name: "درع صحراوي", icon: "🛡️", product: "desert_shield",
@@ -243,7 +244,7 @@ export const RECIPES = [
   {
     id: "r5", name: "خوذة القوة", icon: "⛑️", product: "power_helmet",
     ingredients: { gold: 100, gems: 8, scrolls: 12 },
-    description: "قوة جيش +50",
+    description: "ضرر جنودك +30% لمدة 60 ث",
   },
   {
     id: "r6", name: "لفافة خبرة", icon: "📜", product: "xp_scroll",
@@ -438,33 +439,24 @@ export class InventoryManager {
         break;
 
       case 'fire_sword':
-        if (world && world.leader) {
-          world.leader.upgradeDmg += stats.damage;
-          setTimeout(() => { if (world.leader) world.leader.upgradeDmg -= stats.damage; }, stats.duration);
-          if (world.store) world.store.set('notification', { text: `🗡️ ${stats.name}! +${stats.damage} ضرر`, t: Date.now() });
-        }
-        break;
-
       case 'iron_sword':
-        if (world && world.leader) {
-          world.leader.upgradeDmg += stats.damage;
-          setTimeout(() => { if (world.leader) world.leader.upgradeDmg -= stats.damage; }, stats.duration);
-          if (world.store) world.store.set('notification', { text: `🗡️ ${stats.name}! +${stats.damage} ضرر`, t: Date.now() });
+      case 'power_helmet': {
+        // ⚔️ كانت تُضاف لأرقام يعيد العالم حسابها كل إطار فتضيع فورًا (js/damage.js)
+        if (!world?.leader) return false;
+        if (world.mode === 'battle_royale') {
+          world.store?.set('notification', { text: '⚔️ العتاد لا يعمل في المعركة الملكية: الجميع متساوون', t: Date.now() });
+          return false;
         }
+        const army = !!stats.armyPct;
+        startGearBuff(world, productId, army ? 'army' : 'hero', stats.armyPct || stats.damagePct, stats.duration);
+        if (world.store) world.store.set('notification', { text: army ? `⛑️ ${stats.name}! ضرر جنودك +${stats.armyPct}%` : `🗡️ ${stats.name}! ضربتك على الوحوش +${stats.damagePct}%`, t: Date.now() });
         break;
+      }
 
       case 'desert_shield':
         if (world && world.leader) {
           world._shieldBuff = { defense: stats.defense, until: Date.now() + stats.duration };
           if (world.store) world.store.set('notification', { text: `🛡️ ${stats.name}! دفاع +${stats.defense}`, t: Date.now() });
-        }
-        break;
-
-      case 'power_helmet':
-        if (world) {
-          for (const u of world.armyUnits) u.dmgBonus += stats.bonus;
-          setTimeout(() => { for (const u of world.armyUnits) u.dmgBonus = Math.max(0, u.dmgBonus - stats.bonus); }, stats.duration);
-          if (world.store) world.store.set('notification', { text: `⛑️ ${stats.name}! +${stats.bonus} قوة`, t: Date.now() });
         }
         break;
 

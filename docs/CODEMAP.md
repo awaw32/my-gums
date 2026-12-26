@@ -25,6 +25,7 @@
 | الميزة | الملفات | المرساة |
 |---|---|---|
 | دم البطل والجنود، العلاج، سقف ضربات الوحوش، الدفاع | `js/vitals.js` · `js/combat-engine.js` ↔ `server/logic/formulas.js` · `tests/vitals.test.js` | `syncVitals` · `hitBasis` · `healHero` · `soldierHpScale` |
+| ضرر البطل والجنود، سيوف الشنطة والخوذة، قدرات البطل، صحة الوحوش | `js/damage.js` · `js/combat-engine.js` ↔ `server/logic/formulas.js` · `server/logic/monsterCombat.js` · `tests/damage.test.js` | `heroPveDamage` · `soldierHit` · `monsterHitBasis` · `fitMonster` |
 
 ## الشاشات (الأسفل: أراضي · الحرب · …)
 
@@ -93,7 +94,11 @@
 | شكل البطل حسب السلاح والحركة | `js/combat/hero-weapon-look.js` · `js/combat/hero-rig.js` · `js/combat/rig-anim.js` | `weaponLook` |
 | رسم الأسلحة (SVG) وتأثير الضرب | `js/combat/weapon-art.js` · `js/combat/weapon-hit-fx.js` | `weaponArtSVG` |
 | الضربة القاضية لكل سلاح (شحن، زر، هالة، تطابق عميل/خادم) | `js/combat/weapon-ult.js` ↔ `server/logic/weaponUlt.js` · الرسم `js/combat/weapon-ult-fx.js` · `css/style-23-weapon-ult.css` | `ULTS` · `castWeaponUlt` · `createUltCaster` · `weapon_ult` |
+<<<<<<< HEAD
 | غنائم القتل: السقوط والالتقاط وما جمعته | `js/combat/kill-loot.js` · `js/combat/loot-fx.js` · `js/world-interaction.js` · `js/ui/loot-pouch.js` · `css/style-24-loot.css` | `dropKillLoot` · `dropCredited` · `carryLoot` · `collectDrop` |
+=======
+| توحيد الشكل (السوق، المتجر، القوائم، شاشة الدخول) | `css/style-24-consistency.css` (يُحمَّل آخرًا) · `removeWarLobby` في `js/dom-utils.js` | |
+>>>>>>> origin/main
 | ترقية الأسلحة (الخادم) | `server/logic/weaponUpgrade.js` · `js/army.js` | `UPGRADE_COSTS` |
 
 ## الاقتصاد والتقدم

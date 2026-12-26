@@ -30,6 +30,7 @@ import { mountAvatarProfile, closeProfileModal } from "./player-profile.js";
 import { installRankingUI } from "./ranking-ui.js";
 import { installAllianceUI } from "./alliance-ui.js";
 import { soldierHpScale } from "../vitals.js";
+import { removeWarLobby } from "../dom-utils.js";
 
 const RES_ICON = {
   gold: "🪙",
@@ -1588,6 +1589,7 @@ export function injectDesertKingdomUI(GameUI) {
   const originalShowScreen = GameUI.prototype.showScreen;
   GameUI.prototype.showScreen = function (name) {
     if (name !== "territories") closeBuildingSheet();
+    if (name !== "war") removeWarLobby();
     closeWallet();
     closeProfileModal();
     window._onScreenSave?.();
