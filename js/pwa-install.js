@@ -119,7 +119,7 @@ export async function promptInstall() {
 /** شريط دعوة لطيف يظهر مرة بعد دقيقة لعب تقريبًا، ويُخفى أسبوعًا عند الرفض. */
 function showInviteBanner() {
   // لا نُعترض على مشهد قصة أو تدريب أو مكافأة يومية (تجنب تداخل نوافذ)
-  if (document.getElementById("story-overlay") || document.getElementById("tutorial-overlay") || document.querySelector(".daily-reward-overlay, .daily-reward-dialog")) {
+  if (document.querySelector("#story-overlay, .rt-overlay, .gate-run") || !window._retentionUI?.ui?.tutorial?.completed) {
     setTimeout(showInviteBanner, 15000);
     return;
   }

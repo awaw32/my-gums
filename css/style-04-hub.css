@@ -64,41 +64,6 @@
 }
 .daily-done-msg { font-size: 0.85rem !important; font-weight: 800; color: #1e8449 !important; padding: 10px; }
 
-/* ====== Tutorial ====== */
-.tutorial-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 2000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0,0,0,0.6);
-}
-.tutorial-box {
-  background: var(--bg-card);
-  border: 2px solid var(--border-light);
-  border-radius: 20px;
-  padding: 30px 24px;
-  max-width: 320px;
-  width: 85%;
-  text-align: center;
-  box-shadow: var(--shadow-card);
-}
-.tutorial-icon { font-size: 3rem; margin-bottom: 10px; }
-.tutorial-text { font-size: 1rem; color: var(--text-primary); line-height: 1.6; margin-bottom: 20px; }
-.tutorial-buttons { display: flex; gap: 10px; justify-content: center; }
-.tutorial-btn {
-  padding: 10px 24px;
-  border-radius: 10px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  border: none;
-  cursor: pointer;
-  font-family: inherit;
-}
-.tutorial-next { background: var(--accent-red); color: #fff; }
-.tutorial-skip { background: var(--bg-input); color: var(--text-secondary); }
-
 /* ====== Power Display ====== */
 #power-display { font-weight: 700; color: #ff6b6b; direction: ltr; }
 

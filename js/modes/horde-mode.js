@@ -23,7 +23,7 @@ export class HordeMode {
     this._hordeOver = false;
     this._hordeScore = 0;
     this._initialCount = 8;
-    this._hordeAggroRange = 500;
+    this._hordeAggroRange = 3000; // الموجة كلها تهجم من أي مكان (مثل الحشد التعاوني في الخادم)
     this._waveDelayTimer = 0;
     this._waveDelayDuration = 3; // استراحة قصيرة بين الموجات (عدّ تنازلي ظاهر)
     this._maxWave = 20; // 20 موجة للفوز (توازن أفضل)

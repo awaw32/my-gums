@@ -66,7 +66,7 @@ describe("HordeMode", () => {
     expect(world.monsters.length).toBe(8);
     expect(world.monsters.every(m => m._hordeMode)).toBe(true);
     for (const m of world.monsters) {
-      expect(m._aggressiveRange).toBe(500);
+      expect(m._aggressiveRange).toBe(3000);
     }
   });
 
