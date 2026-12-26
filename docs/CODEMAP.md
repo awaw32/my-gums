@@ -93,6 +93,7 @@
 | شكل البطل حسب السلاح والحركة | `js/combat/hero-weapon-look.js` · `js/combat/hero-rig.js` · `js/combat/rig-anim.js` | `weaponLook` |
 | رسم الأسلحة (SVG) وتأثير الضرب | `js/combat/weapon-art.js` · `js/combat/weapon-hit-fx.js` | `weaponArtSVG` |
 | الضربة القاضية لكل سلاح (شحن، زر، هالة، تطابق عميل/خادم) | `js/combat/weapon-ult.js` ↔ `server/logic/weaponUlt.js` · الرسم `js/combat/weapon-ult-fx.js` · `css/style-23-weapon-ult.css` | `ULTS` · `castWeaponUlt` · `createUltCaster` · `weapon_ult` |
+| غنائم القتل: السقوط والالتقاط وما جمعته | `js/combat/kill-loot.js` · `js/combat/loot-fx.js` · `js/world-interaction.js` · `js/ui/loot-pouch.js` · `css/style-24-loot.css` | `dropKillLoot` · `dropCredited` · `carryLoot` · `collectDrop` |
 | ترقية الأسلحة (الخادم) | `server/logic/weaponUpgrade.js` · `js/army.js` | `UPGRADE_COSTS` |
 
 ## الاقتصاد والتقدم

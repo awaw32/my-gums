@@ -58,6 +58,7 @@ export class CaveMode {
     this._exploredRooms = new Set(["entrance"]);
     this._currentRoom = "entrance";
     this._relics = new RelicBag(4);
+    this._lootGold = 0;
 
     w.leader.x = w.W / 2;
     w.leader.y = w.H - 200;
@@ -368,6 +369,14 @@ export class CaveMode {
     else showModeBanner(`⬇️ العمق ${this._caveDepth}`, "الظلام أشد… والوحوش أقوى", "purple", 2200);
   }
 
+  /** 🪙 ذهب التقطته: لا يُحسب إلا عند الخروج من البوابة */
+  carryLoot(gold) {
+    this._lootGold = (this._lootGold || 0) + gold;
+    return `🪙 +${gold}`;
+  }
+
+  pouchLabel() { return `🪙 ${this._lootGold || 0}`; }
+
   _exitCave() {
     if (!this._caveActive) return;
     const w = this.world;
@@ -377,6 +386,7 @@ export class CaveMode {
     const relics = this._relics ? this._relics.cashOut() : { value: 0, count: 0 };
     let bonus = Math.floor(this._caveScore * 0.2 + this._rareItemsCollected * 50 + this._caveDepth * 30 + relics.value);
     if (this._caveVictoryAchieved) bonus *= 2; // مضاعفة المكافأة لمن هزم حارس الكهف الأخير
+    bonus += this._lootGold;
     const xpGain = Math.floor(this._caveScore * 0.3);
 
     // 🛡️ المكافأة تُطلب من الخادم (حد أقصى يومي + فحص معقولية depth/rareItems)
@@ -441,6 +451,7 @@ export class CaveMode {
         { label: "القتلى", value: this._caveMonstersKilled },
       ],
       lost: [
+        { img: RES_IMG.gold, icon: "🪙", n: this._lootGold, label: "ذهب محمول", rarity: "gold" },
         { img: RES_IMG.rare, icon: "💎", n: lostRare, label: "جوهرات نادرة", rarity: "epic" },
         { img: RES_IMG.relics, icon: "🏺", n: lostRelics, label: `آثار (${relicValue} 🪙)`, rarity: "rare" },
       ],

@@ -1,4 +1,6 @@
 import { computePath } from "./pathfinding.js";
+import { showLootCard } from "./map-events.js";
+import { addToPouch } from "./ui/loot-pouch.js";
 
 export function injectInteractionMethods(WorldMap) {
   WorldMap.prototype.findDropAt = function (x, y) {
@@ -15,32 +17,22 @@ export function injectInteractionMethods(WorldMap) {
     drop.collected = true;
     const money = drop.money || 0;
     const gold = drop.gold || 0;
-    if (this._activeMode && this._activeMode.modeName === "extraction" && gold > 0) {
-      const bagMult = 1 + ((this._activeMode._currentUpgrades?.bagSize || 1) - 1) * 0.1;
-      const goldToCarry = Math.floor(gold * bagMult);
-      this._activeMode._carryingGold = Math.min(
-        this._activeMode._carryingGold + goldToCarry,
-        this._activeMode._getMaxBag()
-      );
-      this.worldFx.push({
-        x: drop.x, y: drop.y,
-        text: `🪙 +${goldToCarry} (${this._activeMode._carryingGold}/${this._activeMode._getMaxBag()})`,
-        color: "#FFD700", life: 0.8, maxLife: 0.8
-      });
+    const mode = this._activeMode;
+    if (typeof mode?.carryLoot === "function") {
+      // 🎒 الأنماط: الذهب يُحمل ولا يصير رصيدًا إلا عبر الخادم (js/combat/kill-loot.js)
+      const text = mode.carryLoot(gold);
+      if (text) this.worldFx.push({ x: drop.x, y: drop.y, text, color: "#FFD700", life: 0.8, maxLife: 0.8 });
       if (this._onSelfStatsChanged) this._onSelfStatsChanged();
-      if (money > 0 && this.economy) {
-        this.economy.addRaw("cash", money);
-        this.sessionStats.coinsEarned += money;
-        if (this._onCashEarned) this._onCashEarned(money);
-      }
     } else {
-      if (this.economy) {
+      if (this.economy && !drop.credited) {
         if (money > 0) this.economy.addRaw("cash", money);
         if (gold > 0) this.economy.addRaw("gold", gold);
-        if (money > 0 && this._onCashEarned) this._onCashEarned(money);
       }
+      if (money > 0 && this._onCashEarned) this._onCashEarned(money);
       this.sessionStats.coinsEarned += money;
-      this.worldFx.push({ x: drop.x, y: drop.y, text: `+${money} 💵${gold > 0 ? ` +${gold} 🪙` : ''}`, color: "#FFD700", life: 0.8, maxLife: 0.8 });
+      addToPouch(this, { cash: money, gold });
+      const text = [money > 0 && `+${money} 💵`, gold > 0 && `+${gold} 🪙`].filter(Boolean).join(" ");
+      this.worldFx.push({ x: drop.x, y: drop.y, text, color: "#FFD700", life: 0.8, maxLife: 0.8 });
     }
     this.drops.splice(index, 1);
     if (this._onDropCollected) this._onDropCollected();
@@ -88,12 +80,8 @@ export function injectInteractionMethods(WorldMap) {
       }
     }
     const pos = chest || this.leader || { x: 0, y: 0 };
-    const gemText = reward.desertGem > 0 ? ` 💠x${reward.desertGem}` : '';
-    this.worldFx.push({
-      x: pos.x, y: pos.y,
-      text: `🎁 ${reward.artifacts || 0} 🏺 +${reward.cash || 0} 💵 +${reward.gold || 0} 🪙${gemText}`,
-      color: "#ffd700", life: 2.0, maxLife: 2.0
-    });
+    addToPouch(this, reward);
+    showLootCard("🎁 صندوق كنز", reward); // البطاقة نفسها في العالم المفتوح (كان سطرًا طافيًا يتداخل فوق البطل)
     if (msg.rareItem && this._activeMode?.onRareChest) this._activeMode.onRareChest(pos);
     if (this._onTreasureOpened) this._onTreasureOpened(reward);
   };

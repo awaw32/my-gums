@@ -23,6 +23,7 @@ const REMOTE_SNAP_MS = 50;
 import { playChargeCry, _ENGAGE_MEMORY_MS } from "./combat/remote-army.js";
 import { raidCarryValue } from "./modes/raid-client.js";
 import { shownHp } from "./vitals.js";
+import { dropCredited } from "./combat/kill-loot.js";
 
 /** وضع العالم الحالي كما يفهمه الخادم: campaign (العالم المفتوح) أو battle_royale أو وضع فردي */
 export function currentWorldMode(w) {
@@ -639,7 +640,8 @@ export class NetworkSync {
           if (loot.gems > 0 && !msg.bossLoot && w.store) {
             w.store.set('notification', { text: `🎁 +${loot.gems} 💎`, t: Date.now() });
           }
-          if (w.createDrop && mon) w.createDrop(mon.x, mon.y, loot.cash, loot.gold);
+          // الرصيد أُضيف أعلاه: العملات على الأرض للعرض، والتقاطها لا يضيف ثانية
+          if (w.createDrop && mon) dropCredited(w, mon.x, mon.y, loot.cash, loot.gold);
           if (msg.bossLoot) {
             const bl = msg.bossLoot;
             celebrate('boss_kill', `🏺 +${bl.artifacts || 0}${bl.cashBonus ? ` 💰+${bl.cashBonus}` : ''}`);
