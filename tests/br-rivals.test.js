@@ -126,11 +126,11 @@ describe("🤖 الخصوم الآليون في المعركة الملكية", 
     for (let seed = 1; seed <= 10; seed++) {
       const g = match({ seed });
       g.run(59_000);
-      const byStorm = g.down.filter((d) => d.by === "zone").length;
-      expect(g.m.rivals.size + byStorm).toBeGreaterThanOrEqual(6);
+      const byStorm = () => g.down.filter((d) => d.by === "zone").length;
+      expect(g.m.rivals.size + byStorm()).toBeGreaterThanOrEqual(6);
       expect(g.m.rivals.size).toBeGreaterThanOrEqual(5);
       g.run(100_000);
-      expect(g.m.rivals.size).toBeGreaterThanOrEqual(4);
+      expect(g.m.rivals.size + byStorm()).toBeGreaterThanOrEqual(4); // العاصفة لا يقيدها MIN_LEFT
       g.run(240_000);
       expect(g.m.rivals.size).toBeLessThanOrEqual(2);
       expect(g.down.some((d) => d.by.startsWith("🤖"))).toBe(true);
@@ -181,10 +181,20 @@ describe("⚖️ صعوبة الآليين حسب مستوى اللاعب", () =
     const { WEAPON_ABILITIES } = await import("../js/combat/weapon-abilities.js");
     for (const [id, mult] of Object.entries(rv.ABILITY_MULT)) {
       const a = WEAPON_ABILITIES[id].active, p = WEAPON_ABILITIES[id].passive;
-      // قدرة بلا chance تعمل مع كل ضربة، والدائرة (radius) تضرب الهدف نفسه مرة ثانية
-      const active = (a.chance ?? 1) * a.multiplier * (a.radius ? 2 : 1);
+      expect(a.chance, `${id}: قدرة بلا فرصة تعمل مع كل ضربة`).toBeGreaterThan(0);
+      // الدائرة (radius) تضرب الهدف نفسه مرة ثانية
+      const active = a.chance * a.multiplier * (a.radius ? 2 : 1);
       const passive = p.type === "crit_boost" ? 1 + p.chance * p.bonusCritDamage : 1;
       expect(Math.abs(mult / ((1 + active) * passive) - 1), id).toBeLessThan(0.08);
+    }
+  });
+
+  it("السلاح الأغلى أقوى ضربة عند كل عدد نجوم", () => {
+    const { WEAPON_DEFS } = require("../server/db/databaseHelper.js");
+    const byPrice = [...WEAPON_DEFS].sort((a, b) => a.cashPrice - b.cashPrice).map((w) => w.id);
+    for (let stars = 0; stars <= 5; stars++) {
+      const power = byPrice.map((id) => rv.strikeFactor(id, computePlayerStats({ level: 20, army_power: 20000, equippedWeapon: id, weapons: [{ id, level: stars }] })));
+      for (let i = 1; i < power.length; i++) expect(power[i], `${byPrice[i]} عند ${stars} نجوم`).toBeGreaterThan(power[i - 1]);
     }
   });
 
