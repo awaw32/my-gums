@@ -4,6 +4,8 @@ import { BOSS_FRAMES, bossArtSrc, bossFrame, castFor } from "../js/gate-run/cast
 import { emojiIconSrc } from "../js/ui/emoji-icons.js";
 import { drawEmojiArt } from "../js/ui/emoji-canvas.js";
 import { beginNightLabels, flushNightLabels, nightLabel } from "../js/night-labels.js";
+import { MAP_PROP_KEYS } from "../js/world.js";
+import { MOVE_FRAMES, rigFor } from "../js/combat/hero-rig.js";
 import { DAY_MS, hourAt, timeTint } from "../js/world-clock.js";
 
 const at = (ok) => { for (let t = 0; t < DAY_MS; t += DAY_MS / 96) if (ok(timeTint(hourAt(t)))) return t; };
@@ -59,5 +61,19 @@ describe("الأسماء ليلًا فوق طبقة اللون", () => {
     expect(ctx.globalAlpha).toBe(0.5);
     flushNightLabels(w, ctx);
     expect(draw).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("لوحات 26 ديسمبر", () => {
+  it("للصندوق الذهبي رسمة تُحمَّل مع الخريطة", () => {
+    expect(MAP_PROP_KEYS).toContain("chest-gold");
+    expect(existsSync("assets/images/map/props/chest-gold.webp")).toBe(true);
+  });
+  it("قبضة المقنّع وذي القرنين تتبع لوحة حركتهما", () => {
+    for (const h of ["hooded", "horned"]) {
+      const r = rigFor(MOVE_FRAMES.midSwing, 0, h);
+      expect(r.x).toBeGreaterThan(0.75);
+      expect(r.y).toBeLessThan(0.4);
+    }
   });
 });

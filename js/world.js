@@ -107,7 +107,7 @@ const MAP_UNIT_KEYS = [
   "leader-player", "leader-enemy", "leader-ally", "soldier-enemy", "bandit-br", "unit-downed",
   "unit-warrior", "unit-archer", "unit-shield", "unit-cavalry", "unit-scout", "unit-siege",
 ];
-export const MAP_PROP_KEYS = ["rocks", "palm", "bones", "pillars", "tent", "crates", "deadtree", "lava", "crystal", "chest", "campfire", "cart",
+export const MAP_PROP_KEYS = ["rocks", "palm", "bones", "pillars", "tent", "crates", "deadtree", "lava", "crystal", "chest", "chest-gold", "campfire", "cart",
   // 🏜️ تضاريس العالم المفتوح (لوحة صاحب المشروع 4×3، منظور 2.5D)
   "boulder", "rock-cluster", "mesa", "rock-arch", "cliff", "dune", "stones", "slab", "cactus", "thornbush", "pillar-buried", "bones-pile"];
 // 🏰 معالم كبيرة + حصن واحة الأمان (fort-front = السور الأمامي يُرسم فوق الكائنات)

@@ -732,7 +732,7 @@ async function init() {
         };
         if (villageCash > 0) addRow(RES_IMG + "money_32.png", "دخل القرية", villageCash);
         if (oasisGold > 0) addRow(RES_IMG + "gold_32.png", "ذهب الواحات", oasisGold);
-        const MATERIAL_LABELS = { water: ["water_32_hd.png", "ماء المضخة"], leather: ["leather_32_hd.png", "جلود"], copper: ["copper_32_hd.png", "نحاس المنجم"], herbs: ["herbs_32_hd.png", "أعشاب الواحات"] };
+        const MATERIAL_LABELS = { water: ["water_32.png", "ماء المضخة"], leather: ["leather_32.png", "جلود"], copper: ["copper_32.png", "نحاس المنجم"], herbs: ["herbs_32.png", "أعشاب الواحات"] };
         for (const [res, amount] of Object.entries(offlineMaterials)) {
           const label = MATERIAL_LABELS[res];
           const n = Number(amount) || 0;

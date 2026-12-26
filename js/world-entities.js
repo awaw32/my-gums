@@ -755,7 +755,7 @@ export function injectEntitiesMethods(WorldMap) {
     ctx.shadowBlur = 18 * pulse;
 
     // 🖼️ صندوق الكنز المرسوم إن حُمّل
-    if (this._drawMapSprite?.(ctx, "prop-chest", 40, 8)) {
+    if ((c.tier === "rare" && this._drawMapSprite?.(ctx, "prop-chest-gold", 46, 8)) || this._drawMapSprite?.(ctx, "prop-chest", 40, 8)) {
       ctx.restore();
       return;
     }
