@@ -16,6 +16,9 @@ const FRIEND_ERRORS = {
   their_requests_full: "طلباته ممتلئة الآن",
   no_request: "الطلب لم يعد موجودًا",
   not_friends: "ليس في أصدقائك",
+  you_blocked: "حظرت هذا اللاعب. ألغِ الحظر أولًا",
+  not_accepting: "لا يستقبل طلباتك",
+  block_list_full: "قائمة الحظر ممتلئة",
   slow_down: "تمهّل قليلًا",
 };
 
@@ -40,7 +43,7 @@ export const CHAT_GAP_MS = 1100;
 const FRIENDS_POLL_MS = 8000;
 
 /** بصمة القائمة بلا «آخر ظهور» للمتصلين: التحديث الدوري لا يعيد الرسم إن لم يتغير شيء */
-const friendsKey = (m) => JSON.stringify([m.friends, m.incoming, m.outgoing, m.max], (k, v) => (k === "lastActive" ? undefined : v));
+const friendsKey = (m) => JSON.stringify([m.friends, m.incoming, m.outgoing, m.max, m.blocked], (k, v) => (k === "lastActive" ? undefined : v));
 
 export function injectSocialMethods(WorldMap) {
   const notify = (w, text) => w.store?.set("notification", { text, t: Date.now() });
@@ -125,6 +128,18 @@ export function injectSocialMethods(WorldMap) {
     this.store?.set("voiceRoster", this._voiceRoster.join(","));
   };
 
+  WorldMap.prototype.isBlocked = function (name) {
+    return !!this._friends?.blocked?.includes(name);
+  };
+  /** يخفي ما ظهر من رسائل المحظور في الشات ودردشة الفريق (الجديد يمنعه الخادم) */
+  WorldMap.prototype._hideChatOf = function (name) {
+    this._ui?.dropChatOf?.(name);
+    if (this._partyChat) {
+      this._partyChat.list = this._partyChat.list.filter((m) => m.username !== name);
+      this.store?.set("partyChat", { code: this._partyChat.code, n: this._partyChat.list.length, t: Date.now() });
+    }
+  };
+
   /** بعد تغيّر علاقة: نحدّث نتائج البحث والبطاقة المفتوحة لنفس اللاعب */
   WorldMap.prototype._refreshRelations = function (name) {
     const ps = this.store?.get?.("playerSearch");
@@ -146,7 +161,7 @@ export function injectSocialMethods(WorldMap) {
         this._friendsKey = key;
         this._friends = {
           friends: msg.friends || [], incoming: msg.incoming || [], outgoing: msg.outgoing || [],
-          max: msg.max || 100, t: Date.now(),
+          max: msg.max || 100, blocked: msg.blocked || [], t: Date.now(),
         };
         if (msg.pid) { this.myPid = Number(msg.pid); s?.set("myPid", this.myPid); }
         s?.set("friends", this._friends);
@@ -165,8 +180,11 @@ export function injectSocialMethods(WorldMap) {
           accepted: `🤝 أصبحت أنت و${msg.to} أصدقاء!`,
           declined: "تم رفض الطلب",
           cancelled: "أُلغي الطلب",
+          blocked: `🚫 حظرت ${msg.to}: لن تصلك رسائله ولا دعواته`,
+          unblocked: `✅ ألغيت حظر ${msg.to}`,
           removed: `أُزيل ${msg.to} من أصدقائك`,
         };
+        if (msg.status === "blocked") this._hideChatOf(msg.to);
         if (texts[msg.status]) notify(this, texts[msg.status]);
         this._refreshRelations(msg.to);
         break;

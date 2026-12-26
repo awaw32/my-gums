@@ -20,6 +20,17 @@ export function dmTime(t, now = Date.now()) {
   return same ? d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : `${d.getDate()}/${d.getMonth() + 1}`;
 }
 
+/** 🚫 حظر لاعب (بعد تأكيد) أو إلغاء حظره */
+export function toggleBlock(world, name) {
+  if (!name) return;
+  if (world?.isBlocked?.(name)) { world.friendAction?.("friend_unblock", name); return; }
+  world?._ui?.showConfirmDialog?.({
+    icon: "🚫", title: `حظر ${name}؟`,
+    desc: "لن تصلك رسائله ولا دعواته ولا طلبات صداقته، وتُزال الصداقة بينكما إن وُجدت. لا يصله إشعار بذلك.",
+    okLabel: "حظر", onConfirm: () => world.friendAction?.("friend_block", name),
+  });
+}
+
 /** اسم من محادثته مفتوحة أمامي الآن (فلا إشعار لرسالته) */
 export function openDmName() {
   return (typeof document !== "undefined" && document.getElementById("dm-sheet")?.dataset.with) || "";
@@ -80,14 +91,18 @@ export function openDm(world, name = "") {
   };
 
   const paintChat = () => {
-    form.hidden = false;
+    const blocked = !!world.isBlocked?.(name);
+    form.hidden = blocked;
     const h = world.store?.get?.("dmHistory");
     const ready = h && h.with === name;
     const back = el("button", "lc-x", "➜");
     back.type = "button"; back.dataset.act = "back"; back.setAttribute("aria-label", "كل الرسائل");
     const who = el("button", "lc-name", name);
     who.type = "button"; who.dataset.act = "card"; who.setAttribute("data-no-tr", "");
-    head.replaceChildren(back, who, el("small", `dm-st${ready && h.online ? " on" : ""}`, ready ? (h.online ? "● متصل" : "غير متصل، تصله عند دخوله") : ""), el("span", "dm-gap"), closeBtn());
+    const blockBtn = el("button", "dm-block", blocked ? "إلغاء الحظر" : "🚫 حظر");
+    blockBtn.type = "button"; blockBtn.dataset.act = "block";
+    head.replaceChildren(back, who, el("small", `dm-st${ready && h.online ? " on" : ""}`, ready ? (h.online ? "● متصل" : "غير متصل، تصله عند دخوله") : ""), el("span", "dm-gap"), blockBtn, closeBtn());
+    if (blocked) { body.replaceChildren(el("div", "lc-empty", "🚫 حظرت هذا اللاعب، فلا رسائل بينكما")); return; }
     if (!ready) { body.replaceChildren(el("div", "lc-empty", "⏳")); return; }
     body.replaceChildren(...h.list.map((m) => {
       const b = el("div", `dm-msg${m.mine ? " me" : ""}`);
@@ -107,7 +122,7 @@ export function openDm(world, name = "") {
     paint();
     if (n) setTimeout(() => input.focus(), 50);
   };
-  const unsubs = ["dm", "dmHistory"].map((k) => world.store?.on?.(k, paint));
+  const unsubs = ["dm", "dmHistory", "friends"].map((k) => world.store?.on?.(k, paint));
   root._dmCleanup = () => unsubs.forEach((u) => u?.());
 
   root.addEventListener("click", (e) => {
@@ -117,6 +132,7 @@ export function openDm(world, name = "") {
     const act = e.target.closest("[data-act]")?.dataset.act;
     if (act === "close") closeDm();
     else if (act === "back") go("");
+    else if (act === "block") toggleBlock(world, name);
     else if (act === "card") { const n = name; closeDm(); world.openPlayerCardByName?.(n); }
   });
   form.addEventListener("submit", (e) => {

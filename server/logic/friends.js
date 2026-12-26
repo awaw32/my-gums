@@ -7,6 +7,7 @@
  *   pData.friends   = [username]            الأصدقاء
  *   pData.friendIn  = [{ u, at }]           طلبات وصلتني
  *   pData.friendOut = [{ u, at }]           طلبات أرسلتها
+ *   pData.blockedPlayers = [username]      من حظرتهم (لا رسائل ولا دعوات ولا طلبات صداقة بيننا)
  * مخطط الحفظ صارم (validation/player.js) فلا يستطيع العميل كتابة أي منها.
  *
  * - طلب إلى من أرسل لي طلبًا من قبل = قبول فوري.
@@ -20,6 +21,7 @@ const MAX_INCOMING = 50;
 const MAX_OUTGOING = 30;
 const REQUEST_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const SEARCH_LIMIT = 12;
+const MAX_BLOCKED = 100;
 
 const isName = (s) => typeof s === "string" && s.length > 0 && s.length <= 30;
 
@@ -63,6 +65,8 @@ function createFriends({ memStore, markDirty = () => {}, playerIds = null, now =
     const other = get(to);
     if (!me) return { ok: false, reason: "invalid_target" };
     if (!other) return { ok: false, reason: "not_found" };
+    if (isBlocked(from, to)) return { ok: false, reason: "you_blocked" };
+    if (isBlocked(to, from)) return { ok: false, reason: "not_accepting" };
     const t = now();
     lists(me, t); lists(other, t);
     if (me.friends.includes(to)) return { ok: false, reason: "already_friends" };
@@ -131,6 +135,37 @@ function createFriends({ memStore, markDirty = () => {}, playerIds = null, now =
     return { ok: true, status: "removed", to: other };
   }
 
+  const blockedOf = (name) => { const l = get(name)?.blockedPlayers; return Array.isArray(l) ? l : []; };
+  /** هل حظر me اللاعبَ other؟ */
+  function isBlocked(me, other) { return blockedOf(me).includes(other); }
+
+  /** 🚫 حظر لاعب: يزيل الصداقة والطلبات بيننا. المحظور لا يُبلَّغ */
+  function block(me, other) {
+    const mine = get(me);
+    const theirs = get(other);
+    if (!mine || !isName(other) || other === me) return { ok: false, reason: "invalid_target" };
+    if (!theirs) return { ok: false, reason: "not_found" };
+    if (isBlocked(me, other)) return { ok: true, status: "blocked", to: other };
+    if (blockedOf(me).length >= MAX_BLOCKED) return { ok: false, reason: "block_list_full" };
+    for (const [pData, who] of [[mine, other], [theirs, me]]) {
+      lists(pData, now());
+      pData.friends = pData.friends.filter((n) => n !== who);
+      pData.friendIn = pData.friendIn.filter((r) => r.u !== who);
+      pData.friendOut = pData.friendOut.filter((r) => r.u !== who);
+    }
+    mine.blockedPlayers = [other, ...blockedOf(me)];
+    save(me, mine); save(other, theirs);
+    return { ok: true, status: "blocked", to: other };
+  }
+
+  function unblock(me, other) {
+    const mine = get(me);
+    if (!mine) return { ok: false, reason: "not_found" };
+    mine.blockedPlayers = blockedOf(me).filter((n) => n !== other);
+    save(me, mine);
+    return { ok: true, status: "unblocked", to: other };
+  }
+
   /** ملخص عام قصير للاعب (يظهر في القوائم وبطاقة الخريطة) — لا موارد */
   function summary(name, { isOnline = () => false, modeOf = () => "", partyOf = () => null } = {}) {
     const p = memStore.get(name);
@@ -164,6 +199,7 @@ function createFriends({ memStore, markDirty = () => {}, playerIds = null, now =
       incoming: mine.friendIn.map((r) => ({ ...summary(r.u, ctx), at: r.at })).filter((r) => !r.missing),
       outgoing: mine.friendOut.map((r) => ({ ...summary(r.u, ctx), at: r.at })).filter((r) => !r.missing),
       max: MAX_FRIENDS,
+      blocked: [...blockedOf(me)],
     };
   }
 
@@ -205,7 +241,7 @@ function createFriends({ memStore, markDirty = () => {}, playerIds = null, now =
     return !!p && Array.isArray(p.friends) && p.friends.includes(b);
   }
 
-  return { request, accept, decline, cancel, remove, state, search, summary, isFriend, relation: (a, b) => relationOf(get(a), b, now()) };
+  return { request, accept, decline, cancel, remove, block, unblock, isBlocked, state, search, summary, isFriend, relation: (a, b) => relationOf(get(a), b, now()) };
 }
 
 module.exports = { createFriends, relationOf, MAX_FRIENDS, MAX_INCOMING, MAX_OUTGOING, REQUEST_TTL_MS };

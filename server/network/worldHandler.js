@@ -293,11 +293,19 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   const partyLobby = createPartyLobby();
   const teamInvites = createTeamInvites();
   /** 👥 هل أدعوه لفريقي أم أطلب الانضمام لفريقه؟ (server/logic/teamInvite.js) */
-  const teamStatus = (from, to) => inviteStatus({
-    from, to, clients: worldClients, max: MAX_PARTY,
-    membersOf: (code) => partyMembers(worldClients, code),
-    isPending: teamInvites.isPending,
-  });
+  /** 🚫 هل حظر me اللاعبَ other؟ (server/logic/friends.js) */
+  const hasBlocked = (me, other) => !!friends?.isBlocked(me, other);
+  const teamStatus = (from, to) => {
+    const t = inviteStatus({
+      from, to, clients: worldClients, max: MAX_PARTY,
+      membersOf: (code) => partyMembers(worldClients, code),
+      isPending: teamInvites.isPending,
+    });
+    if (!t.ok) return t;
+    if (hasBlocked(from, to)) return { ...t, ok: false, kind: "", status: "blocked", reason: "حظرت هذا اللاعب" };
+    if (hasBlocked(to, from)) return { ...t, ok: false, kind: "", status: "blocked", reason: "لا يستقبل دعواتك" };
+    return t;
+  };
   const PARTY_START_MODES = new Set(["horde", "extraction"]);
 
   // 🐺🤝 وحوش الأنماط المشتركة على الخادم (server/logic/modeMonsters.js): غارة الذهب،
@@ -345,7 +353,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   }, monsterSync.MONSTER_TICK_MS);
   if (modeMonsterTimer.unref) modeMonsterTimer.unref();
   // 🤝 رسائل الأصدقاء (الحد: 8 رسائل كل 4 ثوانٍ لكل اتصال)
-  const FRIEND_MSG_TYPES = new Set(["friends_state_req", "player_search", "player_card_req", "friend_request", "friend_accept", "friend_decline", "friend_cancel", "friend_remove"]);
+  const FRIEND_MSG_TYPES = new Set(["friends_state_req", "player_search", "player_card_req", "friend_request", "friend_accept", "friend_decline", "friend_cancel", "friend_remove", "friend_block", "friend_unblock"]);
   const MAIL_MSG_TYPES = new Set(["mail_list", "mail_read", "mail_claim", "mail_delete", "mail_tribe"]);
   const ARENA_MSG_TYPES = new Set(["arena_get", "arena_refresh", "arena_attack", "arena_top"]);
   const RALLY_MSG_TYPES = new Set(["rally_get", "rally_open", "rally_join"]);
@@ -367,6 +375,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     memStore, markDirty,
     isFriend: (a, b) => !!friends?.isFriend(a, b),
     isOnline: (n) => friendCtx().isOnline(n),
+    isBlocked: (a, b) => hasBlocked(a, b),
   });
   const sendDmList = (name) => sendTo(name, {
     type: "dm_list", unread: directChat.unread(name),
@@ -849,7 +858,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           ws.send(JSON.stringify({ type: "season_pass_state", ...seasonPassManager.getSeasonState(username) }));
         }
         if (chatHistory.length && ws.readyState === 1) {
-          ws.send(JSON.stringify({ type: "chat_history", list: chatHistory }));
+          const hidden = new Set((memStore.get(username)?.blockedPlayers || []).map(esc));
+          ws.send(JSON.stringify({ type: "chat_history", list: chatHistory.filter((m) => !hidden.has(m.username)) }));
         }
         // 🏪 مزامنة قوائم السوق النشطة (إن وُجدت) للاعب المنضمّ حديثاً
         if (marketManager && ws.readyState === 1) {
@@ -1410,7 +1420,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
 
         if (channel === "party") {
           const code = worldClients.get(username).partyCode;
-          for (const m of partyMembers(worldClients, code)) sendTo(m, { type: "broadcast_chat", ...chatPayload });
+          for (const m of partyMembers(worldClients, code)) if (!hasBlocked(m, username)) sendTo(m, { type: "broadcast_chat", ...chatPayload });
         } else if (channel === "whisper") {
           // الهدف بالاسم أو برقم الهوية؛ تُحفظ الرسالة ليقرأها الصديق غير المتصل عند دخوله
           const wanted = String(msg.target || "").trim().slice(0, 30);
@@ -1423,14 +1433,14 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (allianceManager) {
             const alliance = allianceManager.getMyAlliance(username);
             if (alliance) {
-              allianceManager.broadcastToMembers(alliance, { type: "broadcast_chat", ...chatPayload });
+              allianceManager.broadcastToMembers(alliance, { type: "broadcast_chat", ...chatPayload }, (n) => hasBlocked(n, username));
             }
           }
         } else {
           chatHistory.push(chatPayload);
           if (chatHistory.length > CHAT_HISTORY_MAX) chatHistory.shift();
           const chatMsg = JSON.stringify({ type: "broadcast_chat", ...chatPayload });
-          worldClients.forEach((c) => { if (c.ws.readyState === 1) c.ws.send(chatMsg); });
+          worldClients.forEach((c) => { if (c.ws.readyState === 1 && !hasBlocked(c.username, username)) c.ws.send(chatMsg); });
           if (broadcastBus) broadcastBus.publish("chat", chatPayload);
         }
       } else if (msg.type === "dm_list_req" && username) {
@@ -1675,9 +1685,9 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
           if (!memStore.has(resolved)) { sendTo(username, { type: "player_card", username: target, missing: true }); return; }
           const pData = memStore.get(resolved);
           const tribe = pData?.allianceId ? (allianceManager?.getMyAlliance?.(resolved)?.name || "") : "";
-          sendTo(username, { type: "player_card", ...friends.summary(resolved, ctx), alliance: tribe || "", relation: friends.relation(username, resolved), kills: Math.floor(Number(pData?.kills) || 0), team: teamCard(teamStatus(username, resolved)) });
+          sendTo(username, { type: "player_card", ...friends.summary(resolved, ctx), alliance: tribe || "", relation: friends.relation(username, resolved), blocked: hasBlocked(username, resolved), kills: Math.floor(Number(pData?.kills) || 0), team: teamCard(teamStatus(username, resolved)) });
         } else {
-          const act = { friend_request: friends.request, friend_accept: friends.accept, friend_decline: friends.decline, friend_cancel: friends.cancel, friend_remove: friends.remove }[msg.type];
+          const act = { friend_request: friends.request, friend_accept: friends.accept, friend_decline: friends.decline, friend_cancel: friends.cancel, friend_remove: friends.remove, friend_block: friends.block, friend_unblock: friends.unblock }[msg.type];
           const r = act(username, target);
           sendTo(username, { type: "friend_result", action: msg.type, ...r });
           if (r.ok) {
@@ -1685,6 +1695,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
             const other = r.to;
             if (msg.type === "friend_request" && r.status === "sent") sendTo(other, { type: "friend_request_received", from: username, pid: playerIds?.pidOf(username) || 0 });
             if (r.status === "accepted") sendTo(other, { type: "friend_accepted", by: username });
+            if (r.status === "blocked" || r.status === "unblocked") sendDmList(username);
             if (worldClients.has(other)) sendTo(other, { type: "friends_state", ...friends.state(other, ctx) });
           }
         }
@@ -1755,7 +1766,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         chatHistory.push(payload);
         if (chatHistory.length > CHAT_HISTORY_MAX) chatHistory.shift();
         const chatMsg = JSON.stringify({ type: "broadcast_chat", ...payload });
-        worldClients.forEach((cl) => { if (cl.ws.readyState === 1) cl.ws.send(chatMsg); });
+        worldClients.forEach((cl) => { if (cl.ws.readyState === 1 && !hasBlocked(cl.username, username)) cl.ws.send(chatMsg); });
         sendPartyState(c.partyCode);
       } else if (msg.type === "party_create" && username) {
         const c = worldClients.get(username);
