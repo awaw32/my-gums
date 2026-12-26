@@ -23,6 +23,7 @@ import { formatEventRemaining } from "../events.js";
 import { computeToday } from "./today-panel.js";
 import { playGateReveal } from "./screen-transition.js";
 import { STORY_SCENE_ART } from "./art-icons.js";
+import { reportOnboarding } from "../onboarding-report.js";
 import { openDaily, roundInfo } from "../gate-run/index.js";
 import { gateRunState, hasPendingWin, refreshGateRun, rewardText } from "../gate-run/progress.js";
 
@@ -250,7 +251,7 @@ export class GameUI {
     }
     // مشهد واحد عند الدخول ثم اللعب فورًا؛ الباقي يأتي بعد كل مبنى (maybeShowStoryBeat)
     setTimeout(() => {
-      this.showStoryScene(() => this.initTutorial(), { limit: 1 });
+      this.showStoryScene(() => { reportOnboarding("story"); this.initTutorial(); }, { limit: 1 });
     }, 1000);
   }
 

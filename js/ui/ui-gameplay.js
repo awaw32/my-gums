@@ -7,6 +7,7 @@ import { showResourceSources, showPowerSources } from "./resource-sources.js";
 import { VILLAGE_FAIL_TEXT } from "../village-sync.js";
 import { STORY_VILLAGES } from "../story.js";
 import { openGateRun, startRidersFor } from "../gate-run/index.js";
+import { reportOnboarding } from "../onboarding-report.js";
 import { levelForBuilding } from "../gate-run/sim.js";
 
 export function injectGameplayMethods(GameUI) {
@@ -1865,6 +1866,7 @@ GameUI.prototype.doFight = function(b, card) {
   if (playerPower >= enemyPower && b.state === "locked" && !b._raidWon) {
     const slot = (this.village?.buildings || []).indexOf(b);
     const theme = Math.max(0, STORY_VILLAGES.findIndex((v) => v.id === b.villageId));
+    reportOnboarding("raid_open");
     openGateRun({
       level: levelForBuilding(theme, slot),
       theme,
@@ -1873,6 +1875,7 @@ GameUI.prototype.doFight = function(b, card) {
       startRiders: startRidersFor(playerPower, enemyPower),
       winLabel: "ابدأ البناء",
       winText: `هزمت ${b.monsterName}. الأرض جاهزة لبناء ${b.name}`,
+      onVictory: () => reportOnboarding("raid_won"),
       onWin: () => { b._raidWon = "played"; this.doFight(b, card); },
       onUnavailable: () => { b._raidWon = "skipped"; this.doFight(b, card); },
     });

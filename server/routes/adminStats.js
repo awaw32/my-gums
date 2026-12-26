@@ -9,6 +9,7 @@
 const crypto = require("crypto");
 const { computePlayerStats } = require("../logic/opsMonitor");
 const { powerCeiling } = require("../validation/saveClamps");
+const { computeOnboarding } = require("../logic/onboarding");
 
 const ADMIN_STATS_PAGE = "/admin/stats";
 const ADMIN_STATS_API = "/api/admin/stats";
@@ -67,7 +68,11 @@ function createAdminStatsRoutes({
       },
       backup: databaseHelper.getBackupStatus?.() || null,
       clientErrors: opsMonitor?.errorSummary(now) || [],
-      events: analytics?.getCounters?.() || {},
+      onboarding: computeOnboarding(memStore.values(), {
+        now,
+        openedIn: (days) => (analytics?.getDaily?.(days) || []).reduce((n, d) => n + (d.counters.login_seen || 0), 0),
+      }),
+      daily: analytics?.getDaily?.(7) || [],
     };
   }
 
@@ -126,6 +131,12 @@ input{background:#120c06;color:#f3e6cf}button{background:#c9a14a;color:#1d140b;f
 section{background:#24190d;border:1px solid #4a3519;border-radius:14px;padding:12px}
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px;border-bottom:1px solid #3d2c15;text-align:start}
 .bar{height:10px;background:#c9a14a;border-radius:5px}.ok{color:#7bd389}.bad{color:#ff8a7a}.msg{min-height:20px;color:#e9c46a}
+#out{display:grid;gap:14px;min-width:0}section{min-width:0}.scroll{overflow-x:auto}.scroll td,.scroll th{padding:6px 3px;white-space:nowrap}
+.tabs button{padding:6px 14px;background:transparent;color:#f3e6cf}.tabs button[aria-pressed=true]{background:#c9a14a;color:#1d140b}
+.head{margin:12px 0 8px;font-size:15px}.note{font-size:12px;color:#cdb98f;margin:10px 0 0;line-height:1.7}
+.fr{display:grid;grid-template-columns:minmax(0,1fr) 72px 84px 64px;gap:8px;align-items:center;padding:8px 6px;border-bottom:1px solid #3d2c15;font-size:13px}
+.fh{color:#cdb98f;font-size:12px}.fl i{display:block;height:6px;border-radius:3px;background:#c9a14a;margin-top:5px;min-width:2px}
+.fr small{color:#cdb98f}.worst{background:#3a1c14;border-radius:8px}.worst .fl i{background:#ff8a7a}
 </style></head><body><main>
 <h1>📊 لوحة ملك الصحراء</h1>
 <div class="row"><input id="k" type="password" placeholder="مفتاح الإدارة (ADMIN_KEY)" autocomplete="off">
@@ -141,9 +152,30 @@ function n(v){v=Number(v)||0;return v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e4?Math.ro
 function ago(t){if(!t)return'—';var s=Math.round((Date.now()-t)/1000);return s<90?s+' ث':s<5400?Math.round(s/60)+' د':Math.round(s/3600)+' س';}
 function card(v,l){return '<div class="card"><b>'+v+'</b><span>'+l+'</span></div>';}
 function auth(){try{sessionStorage.setItem('dk_admin_key',k.value);}catch(e){}return{'Authorization':'Bearer '+k.value};}
+function dur(s){return s==null?'—':s<90?s+' ث':s<5400?Math.round(s/60)+' د':s<172800?Math.round(s/3600)+' س':Math.round(s/86400)+' يوم';}
+var ob={},obDays=7;
+function renderOb(){
+var o=ob[obDays],el=document.getElementById('ob');if(!o||!el)return;
+var names={1:'اليوم',7:'7 أيام',30:'30 يومًا'};
+var h='<h2>🚪 أين يتوقف اللاعبون الجدد</h2><div class="row tabs">'+[1,7,30].map(function(d){return '<button type="button" data-d="'+d+'" aria-pressed="'+(d===obDays)+'">'+names[d]+'</button>';}).join('')+'</div>';
+if(!o.registered&&!o.opened){el.innerHTML=h+'<p class="note">لا لاعبين جدد في هذه الفترة. تُحسب الحسابات المنشأة بعد إضافة هذه اللوحة.</p>';return;}
+var w=o.steps.filter(function(s){return s.id===o.worst;})[0];
+h+='<p class="head">'+(w?'أكثر توقف: <b class="bad">'+w.stopped+'</b> لاعب لم يصل إلى «'+esc(w.label)+'»':'لم يتوقف أحد حتى الآن')+'</p>';
+h+='<div class="fn"><div class="fr fh"><span>الخطوة</span><span>وصل</span><span>توقف قبلها</span><span>الوقت المعتاد</span></div>';
+if(o.opened)h+='<div class="fr"><span class="fl">فتح شاشة الدخول<i style="width:100%"></i></span><span>'+o.opened+'</span><span>—</span><span>—</span></div>';
+h+=o.steps.map(function(s,i){return '<div class="fr'+(s.id===o.worst?' worst':'')+'"><span class="fl">'+esc(s.label)+'<i style="width:'+(s.pct||0)+'%"></i></span><span>'+s.reached+' <small>'+(s.pct==null?'—':s.pct+'%')+'</small></span><span class="'+(s.stopped?'bad':'')+'">'+(i?s.stopped:(o.opened?Math.max(0,o.opened-o.registered):'—'))+(s.playing?' <small>+'+s.playing+' نشط</small>':'')+'</span><span>'+(i?dur(s.medianSec):'—')+'</span></div>';}).join('')+'</div>';
+h+='<div class="cards" style="margin-top:10px">'+card(o.finished,'أكمل كل الخطوات')+o.milestones.map(function(m){return card(m.pct==null?'—':m.pct+'%',esc(m.label)+' ('+m.reached+')');}).join('')+card(o.returnPct==null?'—':o.returnPct+'%','عاد في اليوم التالي ('+o.returned+' من '+o.returnCohort+')')+'</div>';
+h+='<p class="note">النسب من كل من أنشأ حسابًا في الفترة. «توقف» يعني أنه لم يلعب منذ 24 ساعة، ويُحسب عند أول خطوة لم يكملها، و«نشط» لعب خلالها. من فتح شاشة الدخول ولم ينشئ حسابًا قد يكون لاعبًا قديمًا دخل من جهاز جديد. «الوقت المعتاد» من إنشاء الحساب حتى الخطوة.</p>';
+el.innerHTML=h;}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#ob [data-d]');if(b){obDays=Number(b.getAttribute('data-d'));renderOb();}});
+var EV={login_seen:'أجهزة جديدة',guest_registered:'ضيوف جدد',player_registered:'حسابات جديدة',invite_joined:'بدعوة صديق',caravan_killed:'قوافل هُزمت',death_crate_created:'صناديق الموت',auction_won:'مزادات بيعت'};
+function daily(days){
+if(!days.length)return '';days=days.slice().reverse();
+return '<section><h2>📈 آخر 7 أيام</h2><div class="scroll"><table><tr><th>الحدث</th>'+days.map(function(d,i){return '<th>'+(i?Number(d.day.slice(8))+'/'+Number(d.day.slice(5,7)):'اليوم')+'</th>';}).join('')+'</tr>'+Object.keys(EV).map(function(k){return '<tr><td>'+EV[k]+'</td>'+days.map(function(d){return '<td>'+(d.counters[k]||0)+'</td>';}).join('')+'</tr>';}).join('')+'</table></div></section>';}
 function render(d){
 var p=d.players,s=d.server,b=d.backup||{},h='';
 h+='<section><h2>👥 اللاعبون</h2><div class="cards">'+card(n(p.online),'متصل الآن')+card(n(p.active24),'نشط آخر 24 ساعة')+card(n(p.active7),'نشط آخر 7 أيام')+card(n(p.new24),'جديد اليوم')+card(n(p.new7),'جديد هذا الأسبوع')+card(p.returnRate==null?'—':p.returnRate+'%','عادوا في اليوم التالي ('+p.returnCohort+')')+card(n(p.stored),'كل الحسابات')+card(n(p.guests),'ضيوف بلا كلمة مرور')+card(n(p.medianPower),'القوة الوسطى')+card(n(p.totalGems),'جواهر عند اللاعبين')+'</div></section>';
+h+='<section id="ob"></section>';
 var max=Math.max.apply(null,p.levels.map(function(x){return x.count;}).concat([1]));
 h+='<section><h2>⭐ توزيع المستويات</h2><table>'+p.levels.map(function(x){return '<tr><td style="width:70px">'+esc(x.label)+'</td><td><div class="bar" style="width:'+Math.round(x.count/max*100)+'%"></div></td><td style="width:50px">'+x.count+'</td></tr>';}).join('')+'</table></section>';
 h+='<section><h2>🏆 الأقوى</h2><table><tr><th>اللاعب</th><th>المستوى</th><th>القوة</th></tr>'+p.top.map(function(x){return '<tr><td>'+esc(x.name)+'</td><td>'+x.level+'</td><td>'+n(x.power)+'</td></tr>';}).join('')+'</table></section>';
@@ -151,11 +183,10 @@ h+='<section><h2>🖥️ الخادم</h2><div class="cards">'+card(esc(s.build)
 var st=b.lastOk===true?'<span class="ok">✅ سليمة</span>':b.lastOk===false?'<span class="bad">❌ فشلت: '+esc(b.lastError)+'</span>':'—';
 var off=b.offsiteLastAt?('<div>النسخة الخارجية: '+ago(b.offsiteLastAt)+' — '+(b.offsiteLastOk===true?'<span class="ok">✅ رُفعت</span>':b.offsiteLastOk===false?'<span class="bad">❌ فشلت: '+esc(b.offsiteLastError)+'</span>':'—')+'</div>'):'';
 h+='<section><h2>💾 النسخ الاحتياطية</h2><div>آخر نسخة: '+ago(b.lastAt)+' — '+st+(b.lastPlayers?' — '+b.lastPlayers+' لاعب':'')+'</div>'+off+'<table>'+(b.files||[]).slice(0,10).map(function(f){return '<tr><td>'+esc(f.name)+'</td><td>'+(f.size/1048576).toFixed(1)+' MB</td><td>'+ago(f.at)+'</td></tr>';}).join('')+'</table></section>';
-var ev=d.events||{};
-h+='<section><h2>📈 أحداث اليوم (تحليل مجهول)</h2><table>'+Object.keys(ev).map(function(x){return '<tr><td>'+esc(x)+'</td><td>'+ev[x]+'</td></tr>';}).join('')+'</table></section>';
+h+=daily(d.daily||[]);
 h+='<section><h2>⚠️ فوق سقف القوة</h2>'+((d.powerAnomalies&&d.powerAnomalies.length)?'<table><tr><th>اللاعب</th><th>المستوى</th><th>القوة</th><th>السقف</th></tr>'+d.powerAnomalies.map(function(a){return '<tr><td>'+esc(a.name)+'</td><td>'+a.level+'</td><td>'+n(a.power)+'</td><td>'+n(a.ceiling)+'</td></tr>';}).join('')+'</table>':'<div class="ok">لا حالات 👍</div>')+'</section>';
 h+='<section><h2>🐞 أخطاء أجهزة اللاعبين (24 ساعة)</h2>'+(d.clientErrors.length?'<table><tr><th>الخطأ</th><th>المرات</th><th>آخرها</th></tr>'+d.clientErrors.map(function(e){return '<tr><td>'+esc(e.message)+'</td><td>'+e.count+'</td><td>'+ago(e.lastAt)+'</td></tr>';}).join('')+'</table>':'<div class="ok">لا أخطاء 👍</div>')+'</section>';
-out.innerHTML=h;}
+out.innerHTML=h;ob=d.onboarding||{};renderOb();}
 function load(){msg.textContent='…';fetch('/api/admin/stats',{headers:auth()}).then(function(r){if(r.status===401){throw new Error('المفتاح غير صحيح');}if(!r.ok){throw new Error('تعذّر التحميل');}return r.json();}).then(function(d){msg.textContent='';render(d);}).catch(function(e){msg.textContent=e.message;});}
 document.getElementById('load').onclick=load;
 document.getElementById('bk').onclick=function(){msg.textContent='جارٍ النسخ…';fetch('/api/admin/backup',{method:'POST',headers:auth()}).then(function(r){return r.json();}).then(function(d){msg.textContent=d.ok?'✅ تمت النسخة ('+d.players+' لاعب)':'❌ '+(d.error||'فشل');load();}).catch(function(){msg.textContent='تعذّر الاتصال';});};
