@@ -9,6 +9,8 @@ import { combatSound } from "./combat-audio.js";
 const GRAV = 620;
 const MAGNET_RANGE = 150;
 const MAGNET_DELAY = 0.45;
+/** مهلة قبل التقاط الغنيمة كي تُرى وهي تنفجر وترتد */
+export const DROP_REST_SEC = 0.55;
 const FLY_DUR = 0.38;
 const MAX_FLY = 80;
 

@@ -7,6 +7,8 @@ import { drawUltGround, drawUltFront, drawUltReady } from "./combat/weapon-ult-f
 import { updateCombatAudio } from "./combat/combat-audio.js";
 import { heroicTimeScale, updateHeroic } from "./combat/heroic-moments.js";
 import { updateLootFx, drawLootFly } from "./combat/loot-fx.js";
+import { dropKillLoot } from "./combat/kill-loot.js";
+import { drawPouch } from "./ui/loot-pouch.js";
 import { beginNightLabels, flushNightLabels } from "./night-labels.js";
 import { updateAmbience, drawAmbienceWorld, drawAmbienceScreen } from "./world-ambience.js";
 import { updateScenery, drawSceneryGround, drawSceneryFx, drawSceneryScreen } from "./map-scenery.js";
@@ -42,6 +44,12 @@ export function injectUpdateMethods(WorldMap) {
       if (this.monsters.some((m) => m.alive && !m._ally && inUltArea(ult, l.x, l.y, m))) drawUltReady(ctx, l.x, l.y, ult, this._glowTime || 0);
     }
     drawUltGround(this, ctx);
+  };
+
+  /** القائد يمشي أو يقاتل الآن */
+  WorldMap.prototype._leaderBusy = function () {
+    const l = this.leader;
+    return !!l && (!!l.fighting?.alive || Math.hypot(l.vx || 0, l.vy || 0) > 15);
   };
 
   WorldMap.prototype._followLeaderCamera = function (dt, cam) {
@@ -82,7 +90,7 @@ export function injectUpdateMethods(WorldMap) {
             // 🐺 وحش الخادم: الخادم يحسم القتل للجميع (كان يموت عندك فقط ثم يعود حيًا)
             sendMonsterKilled(this, m);
             this.sessionStats.kills++;
-            this.createDrop(m.x, m.y, m.rewardMoney ?? 10, m.rewardGold ?? 5);
+            dropKillLoot(this, m);
             this.worldFx.push({ x: m.x, y: m.y, text: `💀 ${m.name}`, color: "#FFD700", life: 1.5, maxLife: 1.5 });
           }
         }
@@ -230,7 +238,8 @@ export function injectUpdateMethods(WorldMap) {
 
     // 🎥 في الأنماط تتبع الكاميرا القائد بنعومة (كان يخرج من الشاشة حتى يُضغط 📍).
     // سحب اللاعب للخريطة يوقف التتبع ثانيتين كي يستطيع النظر حوله.
-    if (this._activeMode || this.mode === "battle_royale") this._followLeaderCamera(dt, cam);
+    // في العالم المفتوح تتبعه وهو يمشي أو يقاتل فقط: الواقف يستطيع النظر حول الخريطة كما يشاء
+    if (this._activeMode || this.mode === "battle_royale" || this._leaderBusy()) this._followLeaderCamera(dt, cam);
 
     // 🛡️ منع الكاميرا من الخروج عن حدود الخريطة الحالية إلى فراغ (تختلف الحدود حسب النمط)
     if (typeof cam.clamp === "function") cam.clamp(this.W, this.H);
@@ -294,6 +303,7 @@ export function injectUpdateMethods(WorldMap) {
     this.drawPvPMenu(ctx, cam);
     // 🛡️ واجهة BR (المؤقت/اللاعبون/القتلى) عنصر DOM واحد فقط (#br-timer/#br-players/#br-kills) — لا نسخة مكررة على الـ canvas
     if (this._activeMode) this._activeMode.drawUI(ctx, cam);
+    drawPouch(this);
     // 🆘 سهم وعلامة لكل حليف ساقط ينتظر إنعاشك
     drawTeamRevive(this, ctx, cam);
   };

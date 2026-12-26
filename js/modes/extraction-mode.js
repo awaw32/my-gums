@@ -397,9 +397,7 @@ export class ExtractionMode {
     this._relics?.maybeDrop(monster.x, monster.y, 0.3);
     if (this.world._onSelfStatsChanged) this.world._onSelfStatsChanged();
     
-    // 🟢 ملاحظة: الذهب يُضاف تلقائياً إلى المحمول عند التقاط الـ drop
-    // (collectDrop في world.js يتعامل مع التحميل في نمط الاستخراج)
-    // هذه الدالة تتعامل مع العدادات والتأثيرات فقط
+    // الذهب يسقط على الأرض (js/combat/kill-loot.js) ويدخل الحقيبة في carryLoot عند التقاطه
     
     this.world.worldFx.push({
       x: monster.x, y: monster.y - 20,
@@ -455,6 +453,18 @@ export class ExtractionMode {
       lost,
     });
   }
+
+  /** 🎒 ذهب التقطته: إلى الحقيبة حتى تمتلئ. يعيد النص الطافي */
+  carryLoot(gold) {
+    const max = this._getMaxBag();
+    const room = Math.max(0, max - this._carryingGold);
+    const bagMult = 1 + ((this._currentUpgrades?.bagSize || 1) - 1) * 0.1;
+    const add = Math.min(room, Math.floor(gold * bagMult));
+    this._carryingGold += add;
+    return add > 0 ? `🪙 +${add}` : "🎒 الحقيبة ممتلئة";
+  }
+
+  pouchLabel() { return `🎒 ${this._carryingGold}/${this._getMaxBag()} 🪙`; }
 
   _getMaxBag() {
     return this._carryingMax + (this._currentUpgrades.bagSize - 1) * 100;

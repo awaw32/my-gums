@@ -1,0 +1,25 @@
+/* 👝 ما جمعته في هذه الطلعة (js/ui/loot-pouch.js)، تحت شارة «الجنود» */
+#loot-pouch {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 41px);
+  right: 10px;
+  z-index: 72; /* فوق لوحة الخريطة وتحت بطاقة الغنيمة (80) */
+  padding: 2px 11px;
+  border-radius: 13px;
+  background: rgba(40, 22, 8, 0.82);
+  border: 1.5px solid rgba(255, 201, 60, 0.55);
+  color: #ffe9a8;
+  font: 800 12px/1.6 Cairo, sans-serif;
+  direction: ltr;
+  white-space: nowrap;
+  pointer-events: none;
+  display: none;
+}
+body.dk-on-map #loot-pouch.show { display: block; }
+#loot-pouch.bump { animation: loot-pouch-bump 0.3s ease-out; }
+@keyframes loot-pouch-bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.18); background: rgba(150, 95, 15, 0.95); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { #loot-pouch.bump { animation: none; } }
