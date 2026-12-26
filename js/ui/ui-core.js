@@ -1,3 +1,4 @@
+import { drawMinesOnMiniMap } from "../map-mines.js";
 import { formatNumber, formatCompact } from "../economy.js";
 import { applyPerf, normalizePerfMode } from "../perf-mode.js";
 import { getLang, setLang } from "../i18n.js";
@@ -2354,6 +2355,8 @@ export class GameUI {
         ctx.stroke();
       }
     }
+
+    drawMinesOnMiniMap(w, ctx, scaleX, scaleY); // ⛏️
 
     // 👹 الوحوش الأحياء
     if (w.monsters) {

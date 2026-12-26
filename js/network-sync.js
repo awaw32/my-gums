@@ -202,12 +202,13 @@ export class NetworkSync {
         this._lastSentState.x === px && this._lastSentState.y === py &&
         this._lastSentState.hp === hp &&
         this._lastSentState.mode === currentWorldMode(w) &&
+        this._lastSentState.running === !!w.running &&
         this._lastSentState.kills === w.sessionStats.kills &&
         this._lastSentState.carry === raidCarryValue(w._activeMode) &&
         now - this._lastSentState.ts < 1000) {
       return;
     }
-    this._lastSentState = { x: px, y: py, hp, kills: w.sessionStats.kills, ts: now, mode: currentWorldMode(w), carry: raidCarryValue(w._activeMode) };
+    this._lastSentState = { x: px, y: py, hp, kills: w.sessionStats.kills, ts: now, mode: currentWorldMode(w), running: !!w.running, carry: raidCarryValue(w._activeMode) };
     const update = {
       type: "update",
       // ⏱️ وقت أخذ هذا الموضع بساعة هذا الجوال: يرسم به الآخرون حركتنا بسرعتها الحقيقية
@@ -223,6 +224,8 @@ export class NetworkSync {
       hp,
       maxHp: Math.floor(w.leader.maxHp),
     };
+    // 🗺️ الاتصال يبقى في القرية بآخر موضع: المناجم لا تحسب إلا من خريطته مفتوحة
+    if (w.running) update.on_map = 1;
     // 🏴 ما تحمله في الغارة (الخادم يقصّه ويعتبره رهان القتال فقط)
     if (w.mode === "extraction") update.raid_carry = raidCarryValue(w._activeMode);
     if (w.mode === "battle_royale") {

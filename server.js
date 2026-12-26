@@ -129,6 +129,18 @@ const mapBoss = createMapBoss({
   sendTo: sendWorld,
   onEvent: (...a) => retentionHub?.onEvent(...a),
 });
+// ⛏️ مناجم الخريطة: جمع مشترك يتنافس عليه اللاعبون
+const { createMapMines } = require("./server/logic/mapMines");
+const mapMines = createMapMines({
+  worldClients, memStore, markDirty, sendTo: sendWorld,
+  broadcast: (obj) => { const msg = JSON.stringify(obj); worldClients.forEach((c) => { if (!c._disconnectedAt && c.ws.readyState === 1) c.ws.send(msg); }); },
+  isDowned: require("./server/logic/raidPvp").isDowned,
+  // من لا يجوز قتاله لا يعطّل المنجم على غيره
+  shielded: (a, b, t) => {
+    const lv = (c) => Number(memStore.get(c.username)?.level ?? c.level) || 1;
+    return (a.protectedUntil || 0) > t || (b.protectedUntil || 0) > t || !!require("./server/network/worldHandler").newbieShieldReason(lv(a), lv(b));
+  },
+});
 // 🧪 تجربة محلية فقط: MAP_BOSS_SOON_MS=20000 يبدأ عدّ الزعيم بعد 20 ثانية من الإقلاع
 if (process.env.NODE_ENV !== "production" && Number(process.env.MAP_BOSS_SOON_MS) > 0) {
   setTimeout(() => mapBoss.forceSoon(), Number(process.env.MAP_BOSS_SOON_MS));
@@ -148,7 +160,7 @@ const deathManager = createDeathManager({
 const { createCombatLoop } = require("./server/logic/combatLoop");
 const combatSystem = createCombatLoop({
   WORLD_W, TICK_MS, worldMonsters, worldClients, SAFE_ZONE, WORLD_W2, WORLD_H2,
-  broadcastBus, isOwner: SIM_OWNER, caravanManager, mapBoss, mapChests,
+  broadcastBus, isOwner: SIM_OWNER, caravanManager, mapBoss, mapChests, mapMines,
 });
 if (SIM_OWNER) caravanManager.initCaravans();
 
@@ -290,7 +302,7 @@ const handleWorldConnection = createWorldHandler({
   applyBuildingUpgrade, BUILDING_DEFS, sanitizePlayerData,
   warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager,
   cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards,
-  retention: retentionHub, playerIds, friends, mailbox, arena, rally, allianceHelp, modeKills, mapBoss, mapChests,
+  retention: retentionHub, playerIds, friends, mailbox, arena, rally, allianceHelp, modeKills, mapBoss, mapChests, mapMines,
 });
 
 // 🔔 تذكير دوري بالهدية المجانية للاعبين غير المتصلين — no-op بلا مفاتيح VAPID

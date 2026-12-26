@@ -22,7 +22,7 @@ function attacksMessage(events, now = Date.now()) {
 }
 
 function createCombatLoop(deps) {
-  const { TICK_MS, worldMonsters, worldClients, SAFE_ZONE, WORLD_W2, WORLD_H2, broadcastBus, isOwner = true, caravanManager = null, mapBoss = null, mapChests = null } = deps;
+  const { TICK_MS, worldMonsters, worldClients, SAFE_ZONE, WORLD_W2, WORLD_H2, broadcastBus, isOwner = true, caravanManager = null, mapBoss = null, mapChests = null, mapMines = null } = deps;
 
   let lastTickTime = performance.now();
   let globalSandstormActive = false;
@@ -187,6 +187,7 @@ function createCombatLoop(deps) {
       if (Array.isArray(ev)) events.push(...ev);
     }
     // 🎁 صناديق جديدة ظهرت مكان ما فُتح
+    mapMines?.step(now); // ⛏️ جمع المناجم والتنافس عليها
     if (mapChests && mapChests.step().length && worldClients.size) sendAll(mapChests.listMessage(), () => true);
     if (worldClients.size === 0) return events;
     // 📡 القائمة الكاملة عند تغيّر التشكيلة، وإلا المواضع فقط (server/logic/monsterSync.js)

@@ -13,6 +13,7 @@ import { beginNightLabels, flushNightLabels } from "./night-labels.js";
 import { updateAmbience, drawAmbienceWorld, drawAmbienceScreen } from "./world-ambience.js";
 import { updateScenery, drawSceneryGround, drawSceneryFx, drawSceneryScreen } from "./map-scenery.js";
 import { updateFootprints, drawFootprints } from "./map-footprints.js";
+import { drawMinesGround } from "./map-mines.js";
 import { drawStorm } from "./world-storm.js";
 import { queueMonsterDamage, sendMonsterKilled, updateMapEvents } from "./map-events.js";
 import { tickTeamRevive, drawTeamRevive } from "./team-revive.js";
@@ -263,6 +264,7 @@ export function injectUpdateMethods(WorldMap) {
 
     drawSceneryGround(this, ctx); // 🏝️ بركة الواحة، ختم الحلبة، مخلوقات الأرض
     drawFootprints(this, ctx); // 👣
+    drawMinesGround(this, ctx); // ⛏️ دائرة كل منجم
     this.drawSandParticles(ctx);
     // 🛡️ الواحة الآمنة تحت الكيانات وفوق الأرضية — كانت الدالة مكتوبة وغير مستدعاة
     this.drawSafeZone(ctx);

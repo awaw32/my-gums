@@ -5,12 +5,12 @@
  */
 import { rewardParts } from "../map-events.js";
 
-const KEYS = ["cash", "gold"];
+const KEYS = ["cash", "gold", "salt", "copper"];
 let shown = "";
 
 /** بداية طلعة أو جولة جديدة */
 export function resetPouch(w) {
-  if (w) w._pouch = { cash: 0, gold: 0 };
+  if (w) w._pouch = Object.fromEntries(KEYS.map((k) => [k, 0]));
 }
 
 /** يضيف ما جُمع للتو */

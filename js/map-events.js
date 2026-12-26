@@ -16,6 +16,7 @@ import { hitBasis, capOpenHit, damageSoldier, heroDodges } from "./vitals.js";
 import { pushRoar } from "./map-scenery.js";
 import { drawEmojiArt } from "./ui/emoji-canvas.js";
 import { addToPouch } from "./ui/loot-pouch.js";
+import { applyMines, onMineNote, onMineGot } from "./map-mines.js";
 
 /** فاصل إرسال الضرر المجمّع */
 export const DMG_FLUSH_MS = 120;
@@ -304,7 +305,7 @@ export function drawChestDecor(ctx, c, t = performance.now()) {
 
 // ───────────────────────────── 🪧 لوحة الحدث ─────────────────────────────
 
-const RES_ICON = { cash: "💵", gold: "🪙", gems: "💎", artifacts: "🏺", desertGem: "💠", scrolls: "📜", hammers: "🔨" };
+const RES_ICON = { cash: "💵", gold: "🪙", gems: "💎", artifacts: "🏺", desertGem: "💠", scrolls: "📜", hammers: "🔨", salt: "🧂", copper: "⛏️" };
 
 export function rewardText(reward) {
   return rewardParts(reward).join("  ");
@@ -430,7 +431,7 @@ export function updateEventHud(w, now = Date.now()) {
 
 export const MAP_EVENT_TYPES = new Set([
   "mon_atk", "monster_assist", "map_chests", "map_chest_taken", "map_chest_open_response",
-  "map_boss", "map_boss_reward", "caravan_state", "caravan_raid", "caravan_reward",
+  "map_mines", "mine_note", "mine_got", "map_boss", "map_boss_reward", "caravan_state", "caravan_raid", "caravan_reward",
 ]);
 
 export function handleMapEventMessage(w, msg) {
@@ -450,6 +451,15 @@ export function handleMapEventMessage(w, msg) {
       if (at) w.worldFx?.push({ x: at.x, y: at.y - 16, text: `🤝 مساعدة ${msg.share || 0}% +${loot.cash || 0} 💵`, color: "#7fd3ff", life: 1.4, maxLife: 1.4 });
       return true;
     }
+    case "map_mines":
+      applyMines(w, msg);
+      return true;
+    case "mine_note":
+      onMineNote(w, msg);
+      return true;
+    case "mine_got":
+      onMineGot(w, msg);
+      return true;
     case "map_chests":
       applyServerChests(w, msg.list);
       return true;
