@@ -213,6 +213,7 @@ export function injectEntitiesMethods(WorldMap) {
     // 🌴 النباتات والعناصر الطويلة مع الشخصيات حسب العمق (js/map-scenery.js):
     // ما يقف بطلك خلفه يصبح شفافًا فلا يضيع
     addSceneryToSorter(this, ds);
+    this.addObstaclesToSorter?.(ds);
 
     // إضافة القائد بعمقه الحقيقي؛ مختبئًا يُرسم شفافًا
     const hidden = leaderHidden(this);

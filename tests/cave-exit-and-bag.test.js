@@ -38,7 +38,6 @@ describe("بوابة الخروج من الكهف", () => {
 
 describe("زر الحقيبة في بطاقة النمط", () => {
   it("يظهر عدد الآثار المحمولة على الزر حتى والحقيبة مطوية", () => {
-    localStorage.removeItem("mh_collapsed");
     mountModeHud("cave");
     const root = document.getElementById("mode-hud");
     expect(root.classList.contains("mh-has-bag")).toBe(false);

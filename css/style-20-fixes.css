@@ -65,35 +65,10 @@
 .mx-rate .mx-ic { width: 18px; height: 18px; }
 .mx-rate-eq { color: #8a7a62; margin: 0 2px; }
 
-/* 2) 🎒 حقيبة الأنماط: زر صغير بالعدد بدل مربع داكن كبير، والحقيبة تنفتح تحت البطاقة */
-.mode-hud .mh-toggle {
-  width: auto !important; min-width: 0 !important; height: 32px !important; min-height: 0 !important;
-  padding: 0 8px 0 6px !important; gap: 3px; border-radius: 999px !important;
-  background: linear-gradient(180deg, #4a2f10, #2a1906) !important; border: 1.5px solid #ffd75a !important;
-  color: #ffe9b0 !important; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4) !important;
-}
-.mode-hud:not(.mh-has-bag) .mh-toggle { display: none !important; }
-.mh-toggle .mh-bag-ic { font-size: 1.05rem; line-height: 1; display: inline-flex; }
-.mh-toggle .mh-bag-ic img { width: 20px !important; height: 20px !important; }
-.mh-toggle .mh-bag-n { font-size: 0.74rem; font-weight: 900; direction: ltr; font-variant-numeric: tabular-nums; }
-.mh-toggle .mh-bag-caret { font-size: 0.6rem; opacity: 0.8; }
-.mh-toggle.full { border-color: #ff9a5a !important; }
-.mh-toggle.full .mh-bag-n { color: #ffb27a; }
-.mh-toggle[aria-expanded="true"] { background: linear-gradient(180deg, #ffd75a, #c8961e) !important; color: #2a1906 !important; }
-.mh-toggle.bump { animation: mh-bag-bump 0.5s ease-out; }
-@keyframes mh-bag-bump { 30% { transform: scale(1.25); } 60% { transform: scale(0.95); } }
-.mode-hud:not(.mh-collapsed) .mh-loot {
-  margin-top: 8px; padding: 8px; border-top: 0; border-radius: 12px;
-  background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 215, 90, 0.25);
-  animation: mh-bag-open 0.18s ease-out;
-}
-@keyframes mh-bag-open { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
-.mh-loot-title { display: none; font-weight: 900; font-size: 0.8rem; color: #ffd75a; }
-.mh-loot-title small { font-weight: 700; font-size: 0.62rem; color: #c9b48e; margin-inline-start: 4px; }
-.mode-hud:not(.mh-collapsed) .mh-loot-title { display: block; }
-.mode-hud:not(.mh-collapsed) .mh-slot { width: 40px; height: 40px; border-radius: 10px; }
-.mode-hud.mh-collapsed .mh-loot-title { display: none; }
-.mode-hud.mh-has-bag.mh-collapsed .mh-card { width: min(272px, 70vw); max-width: min(272px, 70vw); }
+/* 2) ⚔️ داخل أنماط الحرب: زر عودة أصغر، وشريط الصوت لا يصل لأزرار الحقيبة والعلاج يمينًا */
+body.dk-war-mode #exit-world-btn { padding: 4px 12px !important; min-height: 36px !important; height: 36px !important; font-size: 0.72rem !important; }
+body.dk-war-mode #voice-dock { max-width: calc(100vw - 218px); }
+body.dk-war-mode #voice-dock .vd-faces { min-width: 0; overflow: hidden; }
 
 /* 3) 🗡️ مكتبة الأسلحة: عنوان لا يُقص، رأس بمواد الترقية الحقيقية، وسطر «الترقية التالية» بدل صندوق المقارنة */
 .weapons-library .wl-title {

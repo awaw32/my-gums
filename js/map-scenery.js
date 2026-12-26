@@ -21,7 +21,7 @@ export const SCENERY = Object.freeze({
   extraction: [
     ["market-tent", 1050, 1050, 0],
     ["market-stall", 1350, 1040, 0],
-    ["market-tent", 1380, 1360, 0],
+    ["market-tent", 1420, 1360, 0],
     ["jars", 1119, 1324, 1],
     ["saddle", 1450, 1200, 1],
     ["trough", 1230, 1418, 0],
@@ -39,7 +39,7 @@ export const SCENERY = Object.freeze({
     ["arch-gate", 2185, 945, 0],
     ["trough", 2140, 1141, 1],
     ["cart-broken", 441, 1242, 0],
-    ["sacks", 1165, 1868, 1],
+    ["sacks", 1140, 1870, 1],
     ["jars", 1141, 1548, 1],
     ["crates-stack", 1957, 167, 0],
     ["saddle", 896, 199, 1],
@@ -58,12 +58,12 @@ export const SCENERY = Object.freeze({
   br: [
     ["mud-house", 860, 880, 1],
     ["mud-house", 850, 1150, 0],
-    ["mud-house", 1160, 1160, 1],
+    ["mud-house", 1350, 1230, 1],
     ["mud-wall", 1000, 820, 0],
     ["hay-bales", 906, 1020, 1],
     ["supply-crate", 1080, 1000, 1],
-    ["watchtower", 549, 500, 1],
-    ["watchtower", 617, 1469, 0],
+    ["watchtower", 610, 500, 1],
+    ["watchtower", 730, 1530, 0],
     ["watchtower", 1440, 1440, 0],
     ["supply-crate", 1595, 292, 1],
     ["rock-pillars", 590, 1626, 1],
@@ -80,18 +80,18 @@ export const SCENERY = Object.freeze({
     ["boulders", 1884, 1604, 0],
     ["log", 256, 1293, 0],
     ["tent-torn", 707, 1867, 1],
-    ["hay-cart", 1754, 886, 1],
+    ["hay-cart", 1730, 890, 1],
     ["skull-totem", 1298, 1603, 0],
     ["mud-wall", 772, 1335, 0],
-    ["hay-bales", 556, 1262, 1],
+    ["hay-bales", 560, 1230, 1],
     ["boulders", 1324, 1094, 1],
     ["supply-crate", 453, 593, 0],
-    ["rock-pillars", 147, 1054, 1],
+    ["rock-pillars", 150, 1120, 1],
     ["boulders", 538, 1872, 1],
-    ["log", 1764, 1830, 0],
+    ["log", 1720, 1790, 0],
     ["tent-torn", 1903, 1246, 0],
     ["hay-cart", 1508, 113, 0],
-    ["skull-totem", 1144, 1396, 1],
+    ["skull-totem", 1170, 1440, 1],
     ["mud-wall", 1634, 1372, 1],
     ["hay-bales", 77, 453, 0],
     ["boulders", 1288, 1465, 1],
@@ -102,7 +102,7 @@ export const SCENERY = Object.freeze({
     ["column", 733, 1438, 0],
     ["column", 651, 1115, 0],
     ["column", 891, 842, 0],
-    ["column", 1311, 779, 1],
+    ["column", 1270, 780, 1],
     ["column", 1663, 961, 1],
     ["brazier", 1532, 1455, 1],
     ["brazier", 868, 1455, 1],
@@ -116,7 +116,7 @@ export const SCENERY = Object.freeze({
     ["arena-steps", 1200, 640, 1],
     ["statue", 1393, 309, 1],
     ["obelisk", 2248, 807, 1],
-    ["weapon-rack", 1014, 178, 0],
+    ["weapon-rack", 960, 180, 0],
     ["war-banner", 306, 1241, 1],
     ["rubble", 642, 197, 1],
     ["ruin-wall", 1942, 1659, 1],
@@ -126,7 +126,7 @@ export const SCENERY = Object.freeze({
     ["ruin-wall", 579, 572, 0],
     ["statue", 1686, 1989, 1],
     ["obelisk", 753, 320, 1],
-    ["weapon-rack", 821, 2270, 1],
+    ["weapon-rack", 990, 2270, 1],
     ["war-banner", 2018, 594, 1],
     ["rubble", 282, 577, 1],
     ["ruin-wall", 669, 430, 0],
@@ -135,7 +135,7 @@ export const SCENERY = Object.freeze({
     ["column", 558, 1727, 0],
     ["ruin-wall", 2052, 1261, 1],
     ["statue", 2240, 1581, 1],
-    ["obelisk", 1936, 2074, 1],
+    ["obelisk", 1940, 2110, 1],
     ["weapon-rack", 1958, 667, 0],
     ["war-banner", 732, 206, 0],
     ["rubble", 693, 1930, 1],
@@ -151,14 +151,14 @@ export const SCENERY = Object.freeze({
     ["oil-lamp", 1357, 906, 1],
     ["bones-skull", 806, 371, 0],
     ["lava-vent", 1242, 2011, 1],
-    ["mine-cart", 434, 1170, 1],
+    ["mine-cart", 430, 1130, 1],
     ["stalagmites", 2137, 1223, 0],
     ["crystal-blue", 1908, 249, 0],
     ["stalagmites", 85, 1822, 0],
     ["crystal-blue", 523, 762, 0],
     ["crystal-red", 1850, 1523, 0],
     ["glow-shrooms", 269, 915, 0],
-    ["cave-boulder", 1505, 799, 0],
+    ["cave-boulder", 1500, 820, 0],
     ["mine-beams", 599, 1623, 1],
     ["oil-lamp", 548, 1824, 0],
     ["bones-skull", 949, 1456, 0],
@@ -201,7 +201,7 @@ export const SCENERY = Object.freeze({
 });
 
 /** عرض كل عنصر بوحدات الخريطة */
-const SCENERY_W = {
+export const SCENERY_W = {
   "market-tent": 170, "market-stall": 140, "cart-broken": 120, jars: 80, sacks: 90, saddle: 85, trough: 110, "arch-gate": 150,
   "torch-post": 40, "crates-stack": 95, "caravan-banner": 80, "well-small": 90,
   watchtower: 120, "supply-crate": 80, "mud-wall": 140, "rock-pillars": 130, "tent-torn": 140, "skull-totem": 50, "hay-cart": 120,
@@ -217,7 +217,7 @@ const SCENERY_FIRE = { "torch-post": ["env-torch", 0.93, 26], brazier: ["env-bra
 const SCENERY_GLOW = { "crystal-blue": "90,170,255", "crystal-red": "255,80,80", "glow-shrooms": "80,255,220", "oil-lamp": "255,190,90", "lava-vent": "255,110,40" };
 
 /** رسم النباتات: عرضها بوحدات الخريطة، ونوع مؤثر الدخول */
-const COVER_DRAW = {
+export const COVER_DRAW = {
   bush: { w: 104, fx: "hide-leaves" },
   grass: { w: 112, fx: "hide-straw" },
   palm: { w: 150, fx: "hide-leaves", tall: true },
@@ -641,12 +641,15 @@ function drawCritters(ctx, st, t, flying) {
   }
 }
 
+/** مقاس منصة التسليم: مركز المنصة الحجرية في الصورة يقع على نقطة التسليم نفسها */
+export const DEPOSIT_ART = Object.freeze({ w: 200, anchorY: 0.7 });
+
 /** 🛒 منصة التسليم في غارة الذهب (بدل العربة الصغيرة). يعيد false قبل تحميل الصورة */
 export function drawDepositArt(ctx, x, y) {
   const im = img("scenery/deposit");
   if (!im) return false;
-  const dw = 200, dh = dw * im.naturalHeight / im.naturalWidth;
-  ctx.drawImage(im, x - dw / 2, y - dh * 0.62, dw, dh);
+  const dw = DEPOSIT_ART.w, dh = dw * im.naturalHeight / im.naturalWidth;
+  ctx.drawImage(im, x - dw / 2, y - dh * DEPOSIT_ART.anchorY, dw, dh);
   return true;
 }
 
