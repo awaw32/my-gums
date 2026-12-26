@@ -1087,11 +1087,11 @@ export class NetworkSync {
       // ==================== 🐫 رسائل القوافل ====================
       case "caravan_spawn":
         w._activeCaravan = { id: msg.id, x: msg.x, y: msg.y, toX: msg.toX, toY: msg.toY, gold: msg.gold, hp: msg.maxHp || 0, maxHp: msg.maxHp || 0, escorts: 0, raiders: 0 };
-        if (w.store) w.store.set('notification', { text: `🐫 قافلة ذهب ظهرت! رافقها ضد قطاع الطرق، أو اغزُ حراسها`, t: Date.now() });
+        if (w.store && !w._activeMode && w.mode !== "battle_royale") w.store.set('notification', { text: `🐫 قافلة ذهب ظهرت! رافقها ضد قطاع الطرق، أو اغزُ حراسها`, t: Date.now() });
         break;
       case "caravan_despawn":
         if (w._activeCaravan && w._activeCaravan.id === msg.id) {
-          const near = w.leader && Math.hypot((w._activeCaravan.x || 0) - w.leader.x, (w._activeCaravan.y || 0) - w.leader.y) < 700;
+          const near = !w._activeMode && w.mode !== "battle_royale" && w.leader && Math.hypot((w._activeCaravan.x || 0) - w.leader.x, (w._activeCaravan.y || 0) - w.leader.y) < 700;
           if (near && w.store && msg.reason === "lost") w.store.set('notification', { text: `💀 قطاع الطرق نهبوا القافلة`, t: Date.now() });
           if (near && w.store && msg.reason === "killed") w.store.set('notification', { text: `🗡️ سقط حراس القافلة… نُهبت`, t: Date.now() });
           w._activeCaravan = null;

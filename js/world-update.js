@@ -211,7 +211,7 @@ export function injectUpdateMethods(WorldMap) {
 
     // 🎥 في الأنماط تتبع الكاميرا القائد بنعومة (كان يخرج من الشاشة حتى يُضغط 📍).
     // سحب اللاعب للخريطة يوقف التتبع ثانيتين كي يستطيع النظر حوله.
-    if (this._activeMode) this._followLeaderCamera(dt, cam);
+    if (this._activeMode || this.mode === "battle_royale") this._followLeaderCamera(dt, cam);
 
     // 🛡️ منع الكاميرا من الخروج عن حدود الخريطة الحالية إلى فراغ (تختلف الحدود حسب النمط)
     if (typeof cam.clamp === "function") cam.clamp(this.W, this.H);

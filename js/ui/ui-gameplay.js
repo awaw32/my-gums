@@ -1453,13 +1453,6 @@ GameUI.prototype._modeInfoParts = function(modeName) {
 
 /** الدخول المباشر للنمط (بعد تطبيق العتاد) */
 GameUI.prototype._enterModeDirect = function(modeName) {
-  // درس القرية لا يبقى فوق النمط: يُخفى ويعود بعد الخروج منه
-  const tut = document.getElementById("tutorial-overlay");
-  if (tut && tut.style.display === "flex") {
-    tut.style.display = "none";
-    setTimeout(() => this.showTutorialStep?.(), 4000);
-  }
-  
   // إخفاء واجهة شاشة الحرب إذا كانت مفتوحة
   const warOverlay = document.querySelector('.screen-panel');
   if (warOverlay) {

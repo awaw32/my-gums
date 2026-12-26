@@ -59,6 +59,8 @@ export function timeLeft(ms) {
 
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString("en-US");
 
+const DAILY_AFTER_FIRST_BUILDING_MS = 60 * 1000;
+
 export class RetentionUI {
   constructor(ui, world) {
     this.ui = ui;
@@ -582,8 +584,13 @@ export class RetentionUI {
     this._dailyPopupTried = true;
     let tries = 0;
     const attempt = () => {
-      tries++;
       if (!dl.getState().canClaim) return;
+      // 🏕️ لاعب جديد: أول مبنى أولًا، ثم دقيقة لعب قبل نافذة المكافأة
+      if (this.ui?.tutorial?.needsTutorial || Date.now() - (window._firstBuildingAt || 0) < DAILY_AFTER_FIRST_BUILDING_MS) {
+        setTimeout(attempt, 3000);
+        return;
+      }
+      tries++;
       if (this.isBusyScreen()) { if (tries < 40) setTimeout(attempt, 3000); return; }
       try { localStorage.setItem("dk_daily_popup", today); } catch { /* بلا تخزين */ }
       this.showDailyPopup();
@@ -595,13 +602,13 @@ export class RetentionUI {
   isBusyScreen() {
     if (typeof window === "undefined") return true;
     if (window._newPlayerStoryPending || window._isNewPlayer) return true;
-    if (this.ui?.tutorial?.active || this.world?._activeMode) return true;
+    if (this.world?._activeMode) return true;
     const blocking = ["loadout-overlay", "market-overlay", "rt-overlay", "daily-popup"];
     if (blocking.some(id => document.getElementById(id))) return true;
     const visible = (sel) => [...document.querySelectorAll(sel)].some(n => n.offsetParent !== null);
     // تظهر على الشاشة الرئيسية «أراضي» فقط، لا وسط الخريطة أو صفحة أخرى
     if (!visible("#dk-hud-toggle")) return true;
-    return visible("#confirm-overlay:not(.hidden), .story-overlay, .cinematic-overlay, #tutorial-overlay, .ftue-overlay");
+    return visible("#confirm-overlay:not(.hidden), .story-overlay, .cinematic-overlay, .ftue-overlay");
   }
 
   showDailyPopup() {

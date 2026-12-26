@@ -1,5 +1,32 @@
 import { drawSandstormWall } from "./map-scenery.js";
 
+/**
+ * عدد الأحياء والمجموع في المعركة الملكية. قائمة الخادم تشمل اللاعب نفسه ومن هم
+ * في الخريطة المفتوحة والأنماط الأخرى، فنعدّ غيرنا ممن في الملكية ثم نضيف أنفسنا.
+ */
+export function brHeadcount(list, me, meAlive = true) {
+  const others = (list || []).filter((p) => p.username !== me && p.mode === "battle_royale");
+  return {
+    alive: others.filter((p) => p.br_alive !== false).length + (meAlive ? 1 : 0),
+    total: others.length + 1,
+  };
+}
+
+/** يُبعد النقطة عن الصخور: يجرّب دوائر أوسع حولها حتى يجد أرضًا مكشوفة داخل الخريطة */
+export function clearOfRocks(pt, rocks, size, gap = 45) {
+  const free = (x, y) => x > gap && y > gap && x < size - gap && y < size - gap
+    && !(rocks || []).some((o) => Math.hypot(x - o.x, y - o.y) < o.r + gap);
+  if (free(pt.x, pt.y)) return pt;
+  for (let r = 40; r <= 600; r += 40) {
+    for (let i = 0; i < 16; i++) {
+      const a = (Math.PI * 2 * i) / 16;
+      const x = pt.x + Math.cos(a) * r, y = pt.y + Math.sin(a) * r;
+      if (free(x, y)) return { x, y };
+    }
+  }
+  return pt;
+}
+
 // ==================== Battle Royale Methods ====================
 // BR constants: map size 2000px, zone starts at 45% of map, min zone 100px,
 // shrink every 30s, extraction zone radius 70px, spawn margin 120px
@@ -214,7 +241,7 @@ export function injectBRMethods(WorldMap) {
         y: this.brMapSize / 2 + Math.sin(angleStep * i + Math.random() * 0.3) * spawnRadius + (Math.random() - 0.5) * 100,
       });
     }
-    return pts;
+    return pts.map((p) => clearOfRocks(p, this.MAP_OBSTACLES, this.brMapSize));
   };
 
   // BR bandit stats: base hp 40, hp per level 3, base dmg 10, dmg per level 2,

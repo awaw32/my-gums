@@ -32,6 +32,7 @@ import { InventoryManager, ITEM_DEFS } from "./inventory.js";
 import { DroppedItemsManager } from "./dropped-items.js";
 import { EventManager } from "./events.js";
 import { TutorialManager } from "./tutorial.js";
+import { brHeadcount } from "./world-br.js";
 import { GameStore } from "./game-store.js";
 import { NetworkSync } from "./network-sync.js";
 import { ResearchTree } from "./research-tree.js";
@@ -1801,10 +1802,7 @@ async function init() {
 
   // توصيل Tutorial
   tutorial._onComplete = () => {
-    // «تخطي» يُنهي البرنامج أيضًا، لكن تهنئة «أكملت» لمن أكمله فعلًا فقط
-    if (!tutorial.dismissed) ui.showNotification('🎉 أكملت البرنامج التعليمي!');
-    const tutEl = document.getElementById('tutorial-overlay');
-    if (tutEl) tutEl.style.display = 'none';
+    window._firstBuildingAt = Date.now(); // تؤخَّر بعدها نافذة المكافأة اليومية قليلًا
     // 🎁 هدية الترحيب مرة واحدة: تريه ما وصله ومكافآت خطواته الأولى وأول هدف
     setTimeout(() => {
       import('./ui/welcome-gift.js').then(({ showWelcomeGift }) => {
@@ -2012,8 +2010,8 @@ async function init() {
       // (يبقى 300×150) ولا تعمل حلقة الرسم ولا يُربط زر الخروج — شاشة سوداء بلا مخرج.
       if (!world.running) world.start();
       world.initBR();
+      world.startBRMatch(); // ينقل البطل إلى نقطة البداية، فالتوسيط بعده لا قبله
       world.recenterCamera?.();
-      world.startBRMatch();
       ui.showNotification('🚀 بدأت المعركة الملكية! كن آخر من يبقى!');
     });
   }
@@ -2129,9 +2127,9 @@ async function init() {
     ui.updatePlayerPanel(list);
     if (world.mode !== 'battle_royale') return;
     if (brAliveCount && brTotalCount) {
-      const alive = list.filter(p => p.br_alive !== false).length + 1;
+      const { alive, total } = brHeadcount(list, world.username, (world.leader?.hp || 0) > 0);
       brAliveCount.textContent = alive;
-      brTotalCount.textContent = list.length + 1;
+      brTotalCount.textContent = total;
     }
   });
 

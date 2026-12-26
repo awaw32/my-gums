@@ -2,7 +2,7 @@
 
 /**
  * 🎁 هدية الترحيب — أول دقائق اللاعب الجديد.
- * بعد انتهاء الدرس القصير تظهر مرة واحدة لكل حساب: تُريه ما وصله فعلًا
+ * بعد اكتمال أول مبنى تظهر مرة واحدة لكل حساب: تُريه ما وصله فعلًا
  * (جواهر الترحيب يمنحها الخادم عند التسجيل) ومكافآت خطواته الأولى القادمة،
  * ثم تدله على أول هدف في «ماذا تبقّى لك» وتبرزه.
  * عرض فقط: لا تمنح شيئًا بنفسها (الخادم هو مصدر المكافآت).
@@ -39,13 +39,14 @@ export function showWelcomeGift(ui, { username } = {}) {
     <div class="rt-card" role="dialog" aria-label="هدية الترحيب">
       <button class="rt-close" type="button" aria-label="إغلاق">✕</button>
       <div class="wg-icon" aria-hidden="true">🎁</div>
-      <div class="wg-title">أهلًا بك في الصحراء!</div>
+      <div class="wg-title">بنيت أول مبنى!</div>
       <div class="wg-sub">وصلتك هدية الترحيب</div>
       <div class="wg-rewards"><span class="wg-reward">💎 ${WELCOME_GEMS}</span></div>
       <div class="wg-next">
         <b>🎯 مكافآت خطواتك الأولى:</b><br>
         ${FIRST_STEP_REWARDS.map((s) => `${s.icon} ${s.text}: <b>${s.reward}</b>`).join("<br>")}
-        ${firstGoal ? `<br><br><b>ابدأ الآن:</b> ${escapeHtml(firstGoal)}` : ""}
+        ${firstGoal ? `<br><br><b>هدفك التالي:</b> ${escapeHtml(firstGoal)}` : ""}
+        <br><br>⚔️ من «حرب» تصطاد الوحوش لترفع قوتك.<br>☰ في «القائمة» المهام والبطل والمخزون.
       </div>
       <button class="action-btn wg-go" type="button">⚔️ لنبدأ!</button>
     </div>`;

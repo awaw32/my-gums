@@ -249,8 +249,12 @@ body:has(.story-overlay) .notification-container { display: none !important; }
 }
 
 /* 25) المعركة الملكية: شارة «الجنود» (مرسومة أعلى اليمين) كانت تغطي عدّاد القتل — نرتّبها صفوفًا */
-#br-kills { top: calc(var(--safe-t) + 44px) !important; }
-#br-timer { top: calc(var(--safe-t) + 74px) !important; }
+#br-kills { top: calc(var(--safe-t) + 70px) !important; }
+#br-timer {
+  top: calc(var(--safe-t) + 100px) !important; padding: 1px 9px; border-radius: 999px;
+  background: rgba(36, 20, 8, 0.82); color: #ffe9b8 !important;
+}
+#br-timer.warning { color: #ff8a75 !important; }
 
 /* 26) لوبي الحرب: نص «بلا سلاح» و«الأصدقاء» يُقرأ فوق الرمل والسماء، ومقعد «ادعُ» أوضح */
 .wl-stage .lb-cls {

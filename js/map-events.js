@@ -453,7 +453,8 @@ export function handleMapEventMessage(w, msg) {
       w._activeCaravan = { ...(w._activeCaravan || {}), ...msg };
       return true;
     case "caravan_raid":
-      if (w.leader && Math.hypot(msg.x - w.leader.x, msg.y - w.leader.y) < 700) {
+      // حدث الخريطة المفتوحة وحدها: إحداثياتها لا تعني من هو داخل نمط
+      if (!w._activeMode && w.mode !== "battle_royale" && w.leader && Math.hypot(msg.x - w.leader.x, msg.y - w.leader.y) < 700) {
         w.store?.set("notification", { text: `🗡️ ${msg.count} من قطاع الطرق يهاجمون القافلة!`, t: Date.now(), scope: "map" });
       }
       return true;

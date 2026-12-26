@@ -1,10 +1,6 @@
-// ثلاث خطوات فقط: ما يحتاجه اللاعب ليبدأ. الباقي تشرحه الأيقونات حين تُفتح له
-// (فتح تدريجي في الشريط العلوي) بدل جولة طويلة قبل أول لعب.
-const TUTORIAL_STEPS = [
-  { id: "territories", target: "[data-screen='territories']", text: "🗺️ هذه قريتك. اضغط «بناء» على خيمة القائد، واهزم حارسها لتبدأ.", side: "top" },
-  { id: "war", target: "[data-screen='war']", text: "⚔️ من «حرب» تدخل الماب: اصطد الوحوش لترفع قوتك وتجمع الذهب.", side: "top" },
-  { id: "menu", target: "#dk-hud-toggle", text: "☰ هنا القائمة: المهام والبطل والمخزون. أيقونات جديدة تظهر كلما تقدمت.", side: "bottom" },
-];
+// خطوة واحدة بلا نافذة: بطاقة «ماذا تبقّى» تلمع حتى يُبنى أول مبنى، وعندها تظهر هدية
+// الترحيب وفيها ما يلزمه بعد ذلك. الباقي تشرحه الأيقونات حين تُفتح له.
+const TUTORIAL_STEPS = [{ id: "first_building" }];
 
 export class TutorialManager {
   constructor() {
@@ -46,6 +42,8 @@ export class TutorialManager {
     this.completed = saved.completed || false;
     this.currentStep = saved.currentStep || 0;
     this.dismissed = saved.dismissed || false;
+    // من توقف وسط الدرس القديم (ثلاث خطوات) تجاوز خطوته الوحيدة الآن
+    if (this.currentStep >= TUTORIAL_STEPS.length) this.completed = true;
   }
 
   getSaveData() {

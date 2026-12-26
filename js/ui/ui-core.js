@@ -274,8 +274,7 @@ export class GameUI {
     const attempt = () => {
       this._storyBeatTimer = null;
       if (!due() || document.getElementById("story-overlay")) return;
-      const busy = this.world?._activeMode || document.querySelector(".battle-scene, .victory-banner")
-        || document.getElementById("tutorial-overlay")?.style.display === "flex"
+      const busy = this.world?._activeMode || document.querySelector(".battle-scene, .victory-banner, #welcome-gift, #daily-popup")
         || !document.getElementById("modal-overlay")?.classList.contains("hidden");
       if (busy) {
         if (++tries < 30) this._storyBeatTimer = setTimeout(attempt, 2000);
@@ -477,58 +476,27 @@ export class GameUI {
     };
   }
 
+  /** 🏕️ أول هدف بلا نافذة: تلمع بطاقته في «أراضي» حتى يكتمل أول مبنى، ثم هدية الترحيب */
   showTutorialStep() {
-    let step = this.tutorial.current;
-    // خطوة «ابنِ خيمة القائد» لا معنى لها إن بنى اللاعب مبنى قبل ظهورها
-    if (step?.id === "territories" && this.village?.buildings?.some((b) => b.state === "ready" || b.state === "building")) {
+    clearTimeout(this._tutorialWaitTimer);
+    if (!this.tutorial?.needsTutorial) return;
+    const built = this.village?.buildings?.some((b) => b.state === "ready");
+    const onLands = this.currentScreen === "territories" && !this.world?._activeMode;
+    const blocking = !document.getElementById("modal-overlay")?.classList.contains("hidden")
+      || document.querySelector(".cinematic-dialogue, .cinematic-overlay, #story-overlay, .battle-scene, .gate-run, .rt-overlay");
+    if (built && onLands && !blocking) {
       this.tutorial.next();
-      this.tutorial.saveToDisk?.();
-      step = this.tutorial.current;
-    }
-    if (!step) return;
-    // لا يُفتح الدرس فوق مشهد قصة أو حوار سينمائي ما زال على الشاشة (كانا يظهران
-    // معًا للاعب الجديد، والحوار يحجب أزرار الدرس). ننتظر حتى يُغلق.
-    const modalOpen = !document.getElementById("modal-overlay")?.classList.contains("hidden");
-    // ولا داخل نمط حرب (الدرس عن القرية): ينتظر بلا حد حتى العودة
-    const inMode = !!this.world?._activeMode;
-    // ولا فوق شاشة أخرى: «هذه قريتك» كانت تغطي الإنجازات والسوق والترتيب وكل شاشة
-    const wrongScreen = step.id === "territories" && this.currentScreen && this.currentScreen !== "territories";
-    const overlayEl = document.getElementById("tutorial-overlay");
-    if (wrongScreen && overlayEl) overlayEl.style.display = "none";
-    const blocking = modalOpen || document.querySelector(".cinematic-dialogue, .cinematic-overlay, #story-overlay, .battle-scene");
-    if (inMode || wrongScreen || (blocking && (this._tutorialWaits = (this._tutorialWaits || 0) + 1) <= 120)) {
-      clearTimeout(this._tutorialWaitTimer);
-      this._tutorialWaitTimer = setTimeout(() => this.showTutorialStep(), 1000);
+      this.tutorial.saveToDisk();
       return;
     }
-    const overlay = document.getElementById("tutorial-overlay");
-    const textEl = document.getElementById("tutorial-text");
-    const nextBtn = document.getElementById("tutorial-next-btn");
-    const skipBtn = document.getElementById("tutorial-skip-btn");
-    if (!overlay || !textEl) return;
-    overlay.style.display = "flex";
-    textEl.textContent = step.text;
-    if (nextBtn) {
-      nextBtn.onclick = () => {
-        this.tutorial.next();
-        this.tutorial.saveToDisk();
-        const nextStep = this.tutorial.current;
-        if (nextStep) this.showTutorialStep();
-        else overlay.style.display = "none";
-      };
-    }
-    if (skipBtn) {
-      skipBtn.onclick = () => {
-        this.tutorial.skip();
-        this.tutorial.saveToDisk();
-        overlay.style.display = "none";
-      };
-    }
+    if (!built && onLands) document.querySelector("#dk-guide .dk-guide-card")?.classList.add("dk-guide-pulse");
+    this._tutorialWaitTimer = setTimeout(() => this.showTutorialStep(), 1000);
   }
 
   initDailyCheck() {
     if (!this.dailyLogin) return;
-    if (this.dailyLogin.checkDaily()) {
+    // اللاعب الجديد يبني أول مبنى أولًا، ثم تأتيه نافذة المكافأة (retention-ui.js)
+    if (this.dailyLogin.checkDaily() && !this.tutorial?.needsTutorial) {
       setTimeout(() => {
         this.showNotification(`📅 لديك مكافأة يومية! افتحها من مجلس الشيوخ في القائمة.`);
       }, 5000);
@@ -1490,10 +1458,6 @@ export class GameUI {
     // زر إغلاق السوق يعيد اللاعب إلى الصفحة التي جاء منها (js/ui/ui-market.js)
     if (name === "market" && this.currentScreen !== "market") this._marketPrevScreen = this.currentScreen;
     this.currentScreen = name;
-    // درس «هذه قريتك» يظهر في القرية فقط: يختفي عند تركها ويعود عند الرجوع
-    if (this.tutorial?.current?.id === "territories" && document.getElementById("tutorial-overlay")?.style.display === "flex") {
-      this.showTutorialStep();
-    }
     const content = this.els.content;
     content.textContent = "";
     if (this.screens[name]) {
