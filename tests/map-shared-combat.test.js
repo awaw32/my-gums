@@ -214,7 +214,7 @@ describe("👹 زعيم الخريطة الجماعي", () => {
     const e = bossEnv();
     const at = nextSpawnAt(0);
     e.boss.step(0.1, at - WARNING_MS);
-    expect(e.out.at(-1)).toMatchObject({ type: "map_boss", phase: "soon", x: 600, y: 600 });
+    expect(e.out.at(-1)).toMatchObject({ type: "map_boss", phase: "soon", x: 600, y: 600, name: "زعيم الصحراء" });
     e.boss.step(0.1, at);
     const b = e.worldMonsters[0];
     expect(b).toMatchObject({ isMapBoss: true, isBoss: true, alive: true, maxHp: bossHpFor([100, 100]) });

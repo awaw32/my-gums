@@ -526,6 +526,7 @@ export default {
 "فأس ضخمة ثنائية اليد": "A huge two-handed axe",
 "انتصار ساحق": "Crushing Victory",
 "سقط الزعيم": "Boss Down",
+"زعيم الصحراء": "Desert Overlord",
 "أنت الملك": "You Are the King",
 "إخلاء ناجح": "Successful Evacuation",
 "مهمة مكتملة": "Mission Complete",
