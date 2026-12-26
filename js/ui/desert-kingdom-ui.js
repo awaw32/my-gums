@@ -19,6 +19,7 @@
 import { formatNumber, RESOURCE_TYPES } from "../economy.js";
 import { weaponTier, weaponTierName } from "../combat/weapon-art.js";
 import { WEAPON_COMBAT_STATS } from "../combat-engine.js";
+import { ULTS, ULT_INFO } from "../combat/weapon-ult.js";
 import { computeLandsGuide, withFirstStep } from "./lands-guide.js";
 import { computeToday } from "./today-panel.js";
 import { MENU_ICON_IMG, BANNER_IMG } from "./art-icons.js";
@@ -1402,6 +1403,12 @@ function renderWeaponsLibrary(ui) {
           }</div>
           <span class="dk-weapon-tier">${weaponTierName(w.level)} · ${w.level}/${w.maxLevel}</span>
         </div>
+
+        ${ULTS[w.id] ? `
+        <div class="ult-info${w.level >= ULTS[w.id].unlock ? " open" : ""}" style="--ult:${ULT_INFO[w.id].color}">
+          <b>💥 ${ULT_INFO[w.id].name}</b><i>${w.level >= ULTS[w.id].unlock ? "مفتوحة" : `تُفتح عند ${ULTS[w.id].unlock}⭐`}</i>
+          <small>${ULT_INFO[w.id].desc}</small>
+        </div>` : ""}
 
         ${w.owned && !isMaxed ? `
         <div class="wl-next">

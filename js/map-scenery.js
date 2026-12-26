@@ -289,7 +289,7 @@ export function leaderHiddenFromMonster(w, m) {
 }
 
 /** هجوم أو فتح صندوق: ينكشف البطل محليًا (الخادم يفعل الشيء نفسه) */
-const REVEAL_TYPES = new Set(["monster_dmg", "mode_mon_dmg", "map_chest_open", "chest_open", "pvp_attack", "raid_attack", "resolve_pvp", "death_crate_claim", "coop_horde_boss_hit"]);
+const REVEAL_TYPES = new Set(["monster_dmg", "mode_mon_dmg", "map_chest_open", "chest_open", "pvp_attack", "raid_attack", "resolve_pvp", "death_crate_claim", "coop_horde_boss_hit", "weapon_ult"]);
 export function noteOutgoing(w, data) {
   if (!data || !REVEAL_TYPES.has(data.type) || !w?._scn) return;
   w._scn.ambushUntil = 0; // دفعة الكمين أُرسلت: ما بعدها ضربات عادية (كما في الخادم)

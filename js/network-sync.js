@@ -4,6 +4,7 @@ import { onGateRunMessage } from "./gate-run/progress.js";
 import { onTeamDownAck, onAllyDowned, onAllyUp, onTeamRevived, onReviveOk } from "./team-revive.js";
 import { celebrate } from "./celebrations.js";
 import { pushSnap, createClock, remoteToLocal, touchClock } from "./net-interp.js";
+import { ULT_MSG_TYPES, handleUltMessage } from "./combat/weapon-ult.js";
 import { MAP_EVENT_TYPES, handleMapEventMessage, applyMonsterAttacks } from "./map-events.js";
 import { applyMonsterRoster, applyMonsterPositions, applyModeKill } from "./monster-sync.js";
 
@@ -539,6 +540,7 @@ export class NetworkSync {
       if (!this._rewardWaits) for (const fn of this._rewardWaiters?.splice(0) || []) fn(true);
     }
     // 🗺️ أحداث الخريطة المشتركة (هجمات الوحوش، الصناديق، الزعيم الجماعي، القافلة)
+    if (ULT_MSG_TYPES.has(msg.type)) { handleUltMessage(w, msg); return; }
     if (MAP_EVENT_TYPES.has(msg.type)) { handleMapEventMessage(w, msg); return; }
     switch (msg.type) {
       case "world_players":

@@ -26,6 +26,7 @@ const mapCover = require("./mapCover");
 const { ENEMY_TYPES, getEnemyForLevel, calculateEnemyPower } = require("../data/enemies");
 const { publicMonster, rosterSignature } = require("./monsterSync");
 const mc = require("./monsterCombat");
+const { controlFactor } = require("./weaponUlt");
 const rv = require("./brRivals");
 
 const FULL_EVERY_MS = 10000;
@@ -293,6 +294,9 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
   }
 
   function stepMonster(inst, cfg, m, players, dt, t) {
+    // 💫 مثبَّت أو مبطَّأ بضربة قاضية (server/logic/weaponUlt.js)
+    const ctl = controlFactor(m, t);
+    if (!ctl) return null;
     const cands = cfg.peaceful ? peacefulCandidates(cfg, m, players, t) : players;
     const target = mc.pickTarget(m, cands, t, cfg.peaceful ? 1e9 : cfg.aggro, cfg.leash);
     if (!target) {
@@ -308,7 +312,7 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
     }
     m._target = target.name;
     const reach = mc.attackReach(m);
-    const left = mc.moveToward(m, target.x, target.y, cfg.chase, dt, null, reach * 0.8);
+    const left = mc.moveToward(m, target.x, target.y, cfg.chase * ctl, dt, null, reach * 0.8);
     m.x = clampPos(inst, m.x, inst.W);
     m.y = clampPos(inst, m.y, inst.H);
     m._atkCd = Math.max(0, (m._atkCd || 0) - dt);
@@ -489,7 +493,7 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
    * ضرر لاعب على وحش في نسخته. يعيد { applied, killed, reason }.
    * الحراس نفسها في العالم المفتوح: المسافة، مهلة الظهور، ودلو الضرر.
    */
-  function hit(c, id, wanted, t = now()) {
+  function hit(c, id, wanted, t = now(), { free = false } = {}) {
     const inst = c && instanceOf(c.username);
     if (!inst) return { applied: 0, reason: "no_instance" };
     const m = inst.monsters.find((x) => x.id === id);
@@ -498,7 +502,7 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
     if (!Number.isFinite(c.x) || Math.hypot(c.x - m.x, c.y - m.y) > HIT_RANGE + (m.radius || 0)) return { applied: 0, reason: "too_far" };
     if (t - (m._spawnTime || 0) < SPAWN_GRACE_MS) return { applied: 0, reason: "just_spawned" };
     const want = Math.min(Math.max(0, Math.floor(Number(wanted) || 0)), Math.ceil(m.hp));
-    const got = ledger.take(c.username, want);
+    const got = free ? want : ledger.take(c.username, want);
     if (!got) return { applied: 0, reason: "budget" };
     const killed = mc.applyDamage(m, c.username, got, t);
     if (killed) killMonster(inst, m, t);

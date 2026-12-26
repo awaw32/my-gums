@@ -146,6 +146,7 @@
     <link rel="stylesheet" href="css/style-20-fixes.css" />
     <link rel="stylesheet" href="css/style-21-lobby-chat.css" />
     <link rel="stylesheet" href="css/style-22-gate-run.css" />
+    <link rel="stylesheet" href="css/style-23-weapon-ult.css" />
   <link rel="icon" type="image/png" href="assets/images/icons/favicon-64.png">
   <link rel="preload" as="image" href="assets/images/bg/splash-poster.webp" type="image/webp">
   <!-- 🛡️ Safari على iOS لا يدعم SVG لـ apple-touch-icon تحديداً (بعكس favicon
@@ -334,6 +335,7 @@
       <button id="pvp-targets-btn" data-label="أهداف" class="chat-toggle-btn pvp-targets-world-btn" title="أهداف مقترحة">🎯</button>
       <button id="tribe-help-btn" data-label="نجدة" class="chat-toggle-btn tribe-help-world-btn" title="النجدة!">🆘</button>
       <div id="hero-quickbar" class="hero-quickbar hidden">
+        <button class="hero-quick-btn weapon-ult-btn hidden" id="weapon-ult-btn" title="الضربة القاضية"><span class="ult-art"></span><span class="ult-tag"></span></button>
         <button class="hero-quick-btn" id="hero-quick-1" title="علاج" disabled><span class="hero-quick-icon">💚</span><span class="hero-quick-cd" id="hero-quick-cd-1"></span></button>
         <button class="hero-quick-btn" id="hero-quick-2" title="ضربة قوية" disabled><span class="hero-quick-icon">⚡</span><span class="hero-quick-cd" id="hero-quick-cd-2"></span></button>
         <button class="hero-quick-btn" id="hero-quick-3" title="درع" disabled><span class="hero-quick-icon">🛡️</span><span class="hero-quick-cd" id="hero-quick-cd-3"></span></button>
