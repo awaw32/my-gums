@@ -5,6 +5,7 @@ import { drawBowZone, drawBowMark, bowTargets } from "./combat/bow-zone.js";
 import { updateCombatAudio } from "./combat/combat-audio.js";
 import { heroicTimeScale, updateHeroic } from "./combat/heroic-moments.js";
 import { updateLootFx, drawLootFly } from "./combat/loot-fx.js";
+import { beginNightLabels, flushNightLabels } from "./night-labels.js";
 import { updateAmbience, drawAmbienceWorld, drawAmbienceScreen } from "./world-ambience.js";
 import { updateScenery, drawSceneryGround, drawSceneryFx, drawSceneryScreen } from "./map-scenery.js";
 import { updateFootprints, drawFootprints } from "./map-footprints.js";
@@ -246,6 +247,7 @@ export function injectUpdateMethods(WorldMap) {
     this._drawBowZoneGround(ctx);
 
     // ── رسم الكائنات مع Depth Sorting ──
+    beginNightLabels(this, cam);
     this._drawEntitiesSorted(ctx);
     // 🛡️ السور الأمامي وأبراجه ولافتة الواحة فوق الكائنات (منظور 2.5D)
     this.drawSafeZone(ctx, "front");
@@ -264,6 +266,7 @@ export function injectUpdateMethods(WorldMap) {
     ctx.restore();
 
     drawAmbienceScreen(this, ctx, cam);
+    flushNightLabels(this, ctx); // 🌙 الأسماء والقوة مقروءة فوق لون الليل
     drawStorm(this, ctx, cam); // 🏜️
     drawSceneryScreen(this, ctx); // 🌿 إطار الأوراق وشارة «مختبئ»
     this.drawArmyHUD(dt, ctx);

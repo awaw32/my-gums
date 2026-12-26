@@ -175,6 +175,19 @@ function nudgeLandsBuildings() {
     const dy = Math.max(0, Math.min(24, Math.ceil(hudBottom + 6 - top)));
     if (dy > 0) el.style.setProperty("--dk-nudge-y", dy + "px");
   });
+  liftPlatesAboveChat(box);
+}
+
+/** شريط الشات يعوم أسفل الخريطة: الاسم الذي يقع خلفه يُرفع وحده فوق قاعدة مبناه */
+function liftPlatesAboveChat(box) {
+  const strip = document.getElementById("dk-chat-strip")?.getBoundingClientRect();
+  box.querySelectorAll(".dk-b-plate").forEach((plate) => {
+    plate.style.removeProperty("--dk-plate-lift");
+    if (!strip?.height) return;
+    const r = plate.getBoundingClientRect();
+    const dy = Math.ceil(r.bottom + 6 - strip.top);
+    if (r.height && dy > 0 && r.top < strip.bottom) plate.style.setProperty("--dk-plate-lift", -Math.min(dy, 64) + "px");
+  });
 }
 /* ══════════════════════════════════════════════════════════════════
  *  💰 المحفظة — كل عملة مستخدمة فعلاً في اللعبة، ومكانها الواحد

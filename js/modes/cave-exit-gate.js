@@ -8,6 +8,7 @@
  *  - مفتوحة: ضوء ذهبي يخرج من القوس وحلقة على الأرض تبيّن مكان الوقوف.
  *  إن لم تُحمَّل صورة القوس يُرسم قوس حجري بسيط بالـ canvas.
  */
+import { drawEmojiArt } from "../ui/emoji-canvas.js";
 
 const ARCH_SRC = "assets/images/map/props/rock-arch.webp";
 let archImg = null;
@@ -138,10 +139,7 @@ export function drawCaveExitGate(ctx, exit, { open = false, near = false, t = Da
     ctx.moveTo(gx + 2, gy + 34);
     ctx.lineTo(gx + gw - 2, gy + 34);
     ctx.stroke();
-    ctx.font = "22px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("🔒", x, gy + 58);
+    drawEmojiArt(ctx, "🔒", x, gy + 58, 28);
   }
 
   // 🏷️ لافتة فوق القوس

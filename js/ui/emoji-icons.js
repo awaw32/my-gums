@@ -293,7 +293,7 @@ export function renderEmojiIcons(root, opts = {}) {
   let replaced = 0;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
-      if (!node.nodeValue || !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{231A}-\u{23FF}\u{21A9}\u{2B05}-\u{2B07}]/u.test(node.nodeValue)) {
+      if (!node.nodeValue || !/[\u{1F198}\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{231A}-\u{23FF}\u{21A9}\u{2B05}-\u{2B07}]/u.test(node.nodeValue)) {
         return NodeFilter.FILTER_REJECT;
       }
       const p = node.parentElement;
@@ -312,7 +312,7 @@ export function renderEmojiIcons(root, opts = {}) {
   for (const node of targets) {
     // نطابق أزواج الإيموجي (بعض الرموز يحتاج \uFE0F)
     const text = node.nodeValue;
-    const re = /([\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{231A}-\u{23FF}\u{21A9}\u{2B05}-\u{2B07}])\u{FE0F}?/gu;
+    const re = /([\u{1F198}\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{231A}-\u{23FF}\u{21A9}\u{2B05}-\u{2B07}])\u{FE0F}?/gu;
     if (!re.test(text)) continue;
     re.lastIndex = 0;
 

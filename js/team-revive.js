@@ -20,6 +20,7 @@
  */
 
 import { drawPointer } from "./ui/mode-hud.js";
+import { drawEmojiArt } from "./ui/emoji-canvas.js";
 
 export const TEAM_DOWN_MS = 25000;
 export const TEAM_REVIVE_REACH = 140; // أقل من مدى الخادم (160)
@@ -250,10 +251,9 @@ export function drawTeamRevive(w, ctx, cam) {
     ctx.beginPath();
     ctx.ellipse(sx, sy + 6, 26 + pulse * 8, 11 + pulse * 3, 0, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.font = "20px sans-serif";
+    drawEmojiArt(ctx, "🆘", sx, sy - 62 - pulse * 4, 32);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("🆘", sx, sy - 62 - pulse * 4);
     const until = w._allyDownAt?.get?.(p.username);
     if (until) {
       ctx.font = "bold 11px Cairo, sans-serif";

@@ -80,7 +80,7 @@ export function renderResearchTreeView(ui, container) {
   }).join("");
 
   container.innerHTML = `
-    <div class="rt" data-no-emoji>
+    <div class="rt">
       <div class="rt-top">
         <div class="rt-root">
           <span class="rt-root-orb">🧙</span>
@@ -88,9 +88,9 @@ export function renderResearchTreeView(ui, container) {
         </div>
         ${a && aDef ? `
           <div class="rt-active">
-            <div class="rt-active-row"><span>${esc(aDef.icon || "🔬")} قيد البحث: <b>${esc(aDef.name)}</b> ← Lv.${rt.getLevel(a.cat, a.skill) + 1}</span><b class="rt-left" id="rt-left"></b></div>
+            <div class="rt-active-row"><span>${esc(aDef.icon || "🔬")} قيد البحث: <b>${esc(aDef.name)}</b> ← Lv.${rt.getLevel(a.cat, a.skill) + 1}</span><b class="rt-left">⏳ <span id="rt-left"></span></b></div>
             <div class="rt-bar"><i id="rt-fill"></i></div>
-            <button type="button" class="rt-finish" id="rt-finish"></button>
+            <button type="button" class="rt-finish" id="rt-finish">💎 أنهِ الآن (<span id="rt-gems"></span>)</button>
             ${a.helpReq
               ? `<div class="rt-help-on">🤝 مساعدات القبيلة: ${a.helps || 0}/10</div>`
               : `<button type="button" class="rt-help-btn" id="rt-help">🤝 اطلب مساعدة القبيلة</button>`}
@@ -113,10 +113,10 @@ export function renderResearchTreeView(ui, container) {
       const left = rt.remainingMs();
       const fill = container.querySelector("#rt-fill");
       const leftEl = container.querySelector("#rt-left");
-      const fin = container.querySelector("#rt-finish");
+      const gems = container.querySelector("#rt-gems");
       if (fill) fill.style.width = `${Math.min(100, 100 - (left / (rt.active.total || 1)) * 100)}%`;
-      if (leftEl) leftEl.textContent = `⏳ ${formatDuration(left / 1000)}`;
-      if (fin) fin.textContent = `💎 أنهِ الآن (${finishNowGems(left)})`;
+      if (leftEl) leftEl.textContent = formatDuration(left / 1000);
+      if (gems) gems.textContent = finishNowGems(left);
     };
     paint();
     container._rtTimer = setInterval(paint, 500);
@@ -163,7 +163,6 @@ export function openResearchNode(ui, catId, skillId, onChange) {
   const el = document.createElement("div");
   el.id = "rt-sheet";
   el.className = "res-source-overlay";
-  el.setAttribute("data-no-emoji", "");
   el.innerHTML = `
     <div class="rso-card rt-card">
       <button type="button" class="rso-x" data-close aria-label="إغلاق">✕</button>
