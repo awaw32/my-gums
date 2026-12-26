@@ -3,6 +3,8 @@ import S from "../server/logic/weaponUlt.js";
 import * as C from "../js/combat/weapon-ult.js";
 import monsterCombat from "../server/logic/monsterCombat.js";
 import { createWorldHandler } from "../server/network/worldHandler.js";
+import { ULT_ART, ultArtStage } from "../js/combat/weapon-ult-fx.js";
+import { existsSync } from "node:fs";
 
 const mon = (id, x, y, extra = {}) => ({ id, x, y, hp: 1000, maxHp: 1000, radius: 12, alive: true, ...extra });
 
@@ -205,5 +207,20 @@ describe("💥 الضربة القاضية: العميل", () => {
     C.handleUltMessage(w, msg);
     C.handleUltMessage(w, msg);
     expect(credited).toBe(1);
+  });
+});
+
+describe("🎨 لوحات الضربة القاضية", () => {
+  it("لكل سلاح لوحة، وذروتها تبدأ قبل أول نبضة ضرر بقليل", () => {
+    expect(Object.keys(ULT_ART)).toEqual(Object.keys(C.ULTS));
+    for (const [id, art] of Object.entries(ULT_ART)) {
+      expect(existsSync(`assets/images/map/fx/ult-${id}.webp`), id).toBe(true);
+      const first = C.ULTS[id].pulses[0][0];
+      expect(art.at[1]).toBeLessThanOrEqual(first);
+      expect(first - art.at[1]).toBeLessThan(0.2);
+      expect(ultArtStage(id, 0).i).toBe(0);
+      expect(ultArtStage(id, first).i).toBe(1);
+      expect(ultArtStage(id, 99).i).toBe(3);
+    }
   });
 });

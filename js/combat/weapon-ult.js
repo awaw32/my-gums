@@ -19,7 +19,7 @@ import { kickAttack, kickHit } from "./entity-motion.js";
 import { spawnWeaponHit } from "./weapon-hit-fx.js";
 import { weaponArtSVG } from "./weapon-art.js";
 import { weaponImage } from "./hero-weapon-look.js";
-import { startUltFx, updateUltFx, cancelUltFx } from "./weapon-ult-fx.js";
+import { startUltFx, updateUltFx, cancelUltFx, ensureUltArt } from "./weapon-ult-fx.js";
 import { haptic } from "../ui/juice.js";
 
 export const ULTS = {
@@ -269,6 +269,7 @@ export function updateUltButton(w, dt = BTN_EVERY) {
   }
   btn._ultWorld = w;
   const stars = equippedStars(w);
+  if (stars >= base.unlock) ensureUltArt(w, id); // جاهزة قبل أول ضغطة
   const art = `${id}:${stars}`;
   if (btn.dataset.art !== art) {
     btn.dataset.art = art;

@@ -7,8 +7,9 @@
  *  ألسنة لهب) يُرسم خلف البطل أو أمامه حسب موضعه فتبدو الدائرة حوله لا فوقه.
  *  تبدأ بنجمة ثمانية تحت البطل وصور السلاح تدور حوله، ثم الضربة نفسها.
  *
- *  تستعمل لوحات تأثير السلاح الموجودة (map:fx-w1..w6)، ولوحة الضربة الخاصة
- *  (map:fx-ult-w1..w6) إن وُجدت. بصري بحت.
+ *  الهالة نفسها لوحة صاحب المشروع (assets/images/map/fx/ult-<سلاح>.webp، 4 مراحل:
+ *  تجمّع، ذروة، انتشار، خفوت) تُحمَّل عند الحاجة فقط؛ وقبل وصولها يُرسم بديل بالكود.
+ *  بصري بحت.
  */
 
 import { burst, HIT_STYLES } from "./weapon-hit-fx.js";
@@ -88,9 +89,36 @@ function buildProps(id, R, low, rng) {
   return [];
 }
 
+/**
+ * مراحل اللوحة لكل ضربة: لحظة بدء كل إطار (ثانية) وسرعة دورانه (راديان/ثانية).
+ * الذروة تبدأ قبيل أول نبضة ضرر، والخفوت في آخر المدة.
+ */
+export const ULT_ART = {
+  w1: { at: [0, 0.22, 1.0, 1.3], spin: [1.5, 9, 5, 2] },
+  w2: { at: [0, 0.36, 1.45, 2.0], spin: [0.8, 0.25, 3.5, 1.5] },
+  w3: { at: [0, 0.32, 1.3, 1.95], spin: [0.8, 0, 0, 0] },
+  w4: { at: [0, 0.24, 0.8, 1.15], spin: [2, 10, 4, 1] },
+  w5: { at: [0, 0.3, 0.85, 3.1], spin: [1, 0.3, 0.9, 0.3] },
+  w6: { at: [0, 0.42, 1.0, 1.65], spin: [0.6, 0, 0, 0] },
+};
+const ART_BLEND = 0.14; // تلاشي الإطار السابق تحت الجديد
+
+/** يطلب لوحة ضربة السلاح مرة واحدة (نحو 300 ك.ب، فلا تُحمَّل إلا لسلاح يُستعمل) */
+export function ensureUltArt(w, id) {
+  if (!ULT_ART[id] || !w?.images?.set || typeof Image === "undefined") return;
+  const req = w._ultArtRequested || (w._ultArtRequested = new Set());
+  if (req.has(id)) return;
+  req.add(id);
+  const img = new Image();
+  img.onload = () => w.images.set("map:fx-ult-" + id, img);
+  img.onerror = () => {};
+  img.src = `assets/images/map/fx/ult-${id}.webp?v=${globalThis.window?._buildId || "1"}`;
+}
+
 export function startUltFx(w, { ult, x, y, ent = null, mine = false, rng = Math.random }) {
   const look = LOOKS[ult.weaponId];
   if (!look) return null;
+  ensureUltArt(w, ult.weaponId);
   const low = !!currentPerf().low;
   const f = {
     id: ult.weaponId, look, R: ult.radius, stars: ult.stars, x, y, t: 0, low, mine,
@@ -157,6 +185,46 @@ function sheetImg(w, key) {
 function frame(ctx, img, i, size) {
   const fw = img.naturalWidth / 4;
   ctx.drawImage(img, fw * i, 0, fw, img.naturalHeight, -size / 2, -size / 2, size, size);
+}
+
+/** مرحلة اللوحة عند t: الإطار الحالي وعمره */
+export function ultArtStage(id, t) {
+  const { at } = ULT_ART[id];
+  let i = 0;
+  while (i < 3 && t >= at[i + 1]) i++;
+  return { i, age: t - at[i] };
+}
+
+/** هالة صاحب المشروع مسطّحة على الأرض: تنفتح، تنبض مع كل ضربة، ثم تتسع وتخفت */
+function drawArt(ctx, f, img) {
+  const { t, look, R } = f;
+  const { at, spin } = ULT_ART[f.id];
+  const { i, age } = ultArtStage(f.id, t);
+  let beat = 0;
+  for (const p of f.pulses) if (t >= p) beat = Math.max(beat, 1 - (t - p) / 0.25);
+  const size = [
+    (n) => 0.35 + 0.65 * easeOut(clamp01(n / at[1])),
+    (n) => 0.78 + 0.22 * easeBack(clamp01(n / 0.2)),
+    (n) => 1 + 0.06 * clamp01(n / 0.5),
+    (n) => 1.06 + 0.1 * clamp01(n / 0.4),
+  ];
+  const one = (k, alpha) => {
+    if (alpha <= 0) return;
+    const n = t - at[k];
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.rotate(n * spin[k]);
+    frame(ctx, img, k, R * 2.5 * size[k](n) * (1 + 0.05 * beat));
+    ctx.restore();
+  };
+  ctx.save();
+  ctx.translate(0, 6);
+  ctx.scale(1, SQ);
+  const mix = f.low ? 1 : clamp01(age / ART_BLEND);
+  const out = clamp01((look.dur - t) / 0.35);
+  if (i && mix < 1) one(i - 1, 1 - mix);
+  one(i, (i ? 0.35 + 0.65 * mix : clamp01(t / 0.12)) * out);
+  ctx.restore();
 }
 
 /** حلقة متوهجة بلا shadowBlur (ثقيل على الجوال): ثلاث طبقات متداخلة */
@@ -236,7 +304,7 @@ function orbitWeapons(ctx, f, front, { n, r, rot, size, alpha, tangent = false }
 
 // ───────────────────────────── 🌍 الأرض ─────────────────────────────
 
-function drawGround(w, ctx, f) {
+function drawGround(w, ctx, f, art) {
   const { look, R, t } = f;
   const hit = look.hit, dur = look.dur;
   const grow = easeOut(clamp01(t / hit));
@@ -255,7 +323,7 @@ function drawGround(w, ctx, f) {
   ctx.beginPath(); ctx.arc(0, 0, R * 1.05, 0, TAU); ctx.fill();
   ctx.globalAlpha = 1;
 
-  if (f.id === "w6") {
+  if (f.id === "w6" && !art) {
     // شقوق متوهجة تمتد من مركز الضربة ثم تبرد
     const p = clamp01((t - hit) / 0.22);
     if (p > 0) {
@@ -289,9 +357,11 @@ function drawGround(w, ctx, f) {
   ctx.globalAlpha = 1;
 
   ctx.globalCompositeOperation = "source-over"; // الإضافة فوق الرمل الفاتح تُبيّض اللون
-  const star = (f.id === "w6" ? clamp01(1 - (t - hit) / 0.4) : 1) * fade * clamp01(t / 0.12);
-  octagram(ctx, R * 0.72 * grow, t * 0.9, look.rgb, star * 0.9);
-  glowRing(ctx, R * grow, 3.2, look.rgb, fade * clamp01(t / 0.1));
+  if (!art) {
+    const star = (f.id === "w6" ? clamp01(1 - (t - hit) / 0.4) : 1) * fade * clamp01(t / 0.12);
+    octagram(ctx, R * 0.72 * grow, t * 0.9, look.rgb, star * 0.9);
+    glowRing(ctx, R * grow, 3.2, look.rgb, fade * clamp01(t / 0.1));
+  }
 
   // موجة صدم عند كل نبضة تخرج من الدائرة
   for (const at of f.id === "w5" ? f.pulses.slice(0, 1) : f.pulses) {
@@ -305,7 +375,8 @@ function drawGround(w, ctx, f) {
 
 const DRAW = {
   /** سيف بدوي: سيوف تدور وخلفها أهلة ذهبية */
-  w1(w, ctx, f, front) {
+  w1(w, ctx, f, front, art) {
+    if (art) return; // السيوف والأهلة مرسومة في اللوحة
     const { t, R, look } = f;
     const k = easeOut(clamp01(t / look.hit)) * clamp01((look.dur - t) / 0.35);
     const rot = -1.2 + t * 11;
@@ -326,13 +397,13 @@ const DRAW = {
   },
 
   /** قوس طويل: سهام تهوي من السماء وتنغرس */
-  w2(w, ctx, f, front) {
+  w2(w, ctx, f, front, art) {
     const { t, look } = f;
     const orb = clamp01(t / 0.25) * clamp01((0.75 - t) / 0.3);
     orbitWeapons(ctx, f, front, { n: 5, r: 52, rot: t * 3, size: 40, alpha: orb });
     const FALL = 0.2, H = 330;
-    for (const a of f.props) {
-      if ((a.y >= 0) !== front) continue;
+    for (const [i, a] of f.props.entries()) {
+      if ((a.y >= 0) !== front || (art && i % 2)) continue;
       const p = (t - a.at + FALL) / FALL;
       if (p <= 0) continue;
       const left = 1 - Math.min(1, p);
@@ -366,9 +437,10 @@ const DRAW = {
   },
 
   /** رمح: ثلاث حلقات رماح تخرج من الأرض */
-  w3(w, ctx, f, front) {
+  w3(w, ctx, f, front, art) {
     const { t, look } = f;
     orbitWeapons(ctx, f, front, { n: 6, r: 48 + t * 40, rot: t * 2, size: 44, alpha: clamp01(t / 0.2) * clamp01((0.45 - t) / 0.12) });
+    if (art) return; // الرماح مرسومة في اللوحة
     for (const s of f.props) {
       if ((s.y >= 0) !== front) continue;
       const up = clamp01((t - s.at) / 0.16);
@@ -401,10 +473,10 @@ const DRAW = {
   },
 
   /** سيف دمشقي: هلالان عملاقان متعاكسان ثم شظايا بلورية */
-  w4(w, ctx, f, front) {
+  w4(w, ctx, f, front, art) {
     const { t, R, look } = f;
     orbitWeapons(ctx, f, front, { n: 2, r: 46, rot: -t * 9, size: 74, alpha: clamp01(t / 0.15) * clamp01((look.dur - t) / 0.4), tangent: true });
-    if (!front) return;
+    if (!front || art) return;
     ctx.save();
     ctx.translate(0, -10);
     ctx.scale(1, SQ);
@@ -433,12 +505,12 @@ const DRAW = {
   },
 
   /** قوس ناري: انفجار حلقة نار ثم سور لهب على حافتها */
-  w5(w, ctx, f, front) {
+  w5(w, ctx, f, front, art) {
     const { t, R, look } = f;
     orbitWeapons(ctx, f, front, { n: 5, r: 50, rot: t * 4, size: 42, alpha: clamp01(t / 0.2) * clamp01((0.55 - t) / 0.2) });
     const p = clamp01((t - look.hit + 0.12) / 0.5);
     const img = sheetImg(w, "w5");
-    if (!front && img && p > 0 && p < 1) {
+    if (!art && !front && img && p > 0 && p < 1) {
       ctx.save();
       ctx.scale(1, SQ);
       ctx.globalAlpha = Math.min(1, (1 - p) * 1.6);
@@ -446,7 +518,7 @@ const DRAW = {
       frame(ctx, img, 2, R * 2.5 * easeOut(p));
       ctx.restore();
     }
-    if (p <= 0) return;
+    if (p <= 0 || art) return;
     const spread = easeOut(p);
     const fade = clamp01((look.dur - t) / 0.7);
     ctx.save();
@@ -473,12 +545,12 @@ const DRAW = {
   },
 
   /** فأس: فأس عملاقة تهوي، انفجار صخر وغبار */
-  w6(w, ctx, f, front) {
+  w6(w, ctx, f, front, art) {
     const { t, R, look } = f;
     const img = sheetImg(w, "w6");
     const q = (t - look.hit) / 0.9;
     if (!front) {
-      if (img && q > 0 && q < 1) {
+      if (!art && img && q > 0 && q < 1) {
         ctx.save();
         ctx.translate(0, -8);
         ctx.globalAlpha = Math.min(1, (1 - q) * 1.4);
@@ -511,20 +583,11 @@ const DRAW = {
   },
 };
 
-function drawBody(w, ctx, f, front) {
+function drawBody(w, ctx, f, front, art) {
   ctx.save();
   ctx.translate(f.x, f.y);
-  DRAW[f.id](w, ctx, f, front);
-  // لوحة الضربة الخاصة بالسلاح من صاحب المشروع (4 إطارات: تجمّع، ذروة، انتشار، خفوت)
-  const own = sheetImg(w, "ult-" + f.id);
-  if (own && !front) {
-    const p = clamp01(f.t / f.look.dur);
-    ctx.save();
-    ctx.scale(1, SQ);
-    ctx.globalAlpha = Math.min(1, (1 - p) * 3);
-    frame(ctx, own, f.t < f.look.hit ? 0 : p < 0.5 ? 1 : p < 0.8 ? 2 : 3, f.R * 2.5);
-    ctx.restore();
-  }
+  if (art && !front) drawArt(ctx, f, art);
+  DRAW[f.id](w, ctx, f, front, art);
   // ومضة لحظة الضربة
   const flash = (f.t - f.look.hit) / 0.16;
   if (front && flash > 0 && flash < 1) {
@@ -544,14 +607,15 @@ function drawBody(w, ctx, f, front) {
 /** تحت الكائنات: الأرض والنصف الخلفي من الهالة */
 export function drawUltGround(w, ctx) {
   for (const f of w._ultFx || []) {
-    drawGround(w, ctx, f);
-    drawBody(w, ctx, f, false);
+    const art = sheetImg(w, "ult-" + f.id);
+    drawGround(w, ctx, f, art);
+    drawBody(w, ctx, f, false, art);
   }
 }
 
 /** فوق الكائنات: النصف الأمامي */
 export function drawUltFront(w, ctx) {
-  for (const f of w._ultFx || []) drawBody(w, ctx, f, true);
+  for (const f of w._ultFx || []) drawBody(w, ctx, f, true, sheetImg(w, "ult-" + f.id));
 }
 
 /** حلقة خفيفة تُظهر مدى الضربة وهي جاهزة وعدو داخل المدى */
