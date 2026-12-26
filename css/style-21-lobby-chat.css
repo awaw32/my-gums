@@ -70,3 +70,4 @@
 #voice-dock .vd-faces { overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
 /* تأكيد بلا تكلفة (مثل إزالة صديق): لا مربع سعر فارغ */
 #confirm-cost:empty { display: none; }
+.dm-block { flex: none; min-height: 36px; padding: 0 10px; border-radius: 10px; border: 2px solid #d98a78; background: #fff; color: #a8321e; font: 800 0.76rem "Cairo", sans-serif; cursor: pointer; }

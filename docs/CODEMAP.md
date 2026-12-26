@@ -56,6 +56,7 @@
 | الرسائل الخاصة (تُحفظ، وتصل للصديق غير المتصل) | `server/logic/directChat.js` · `js/ui/dm-chat.js` · `js/world-social.js` | `openDm` · `openWhisper` · `dm_open` · `dm_list` |
 | البقاء في الفريق بعد الجولة أو الانقطاع | `worldHandler.js` | `holdParty` · `takeHeldParty` · `PARTY_HOLD_MS` |
 | الصوت (WebRTC) | `js/voice-chat.js` · `js/ui/voice-ui.js` · `server/logic/voiceSignal.js` | `voice_` · `voiceIceServers` · `suspend` |
+| حظر لاعب (رسائل، دعوات، صداقة) | `server/logic/friends.js` · `js/ui/dm-chat.js` · `js/ui/social-ui.js` | `isBlocked` · `hasBlocked` · `toggleBlock` · `friend_block` |
 | كتم صوت لاعب بعينه | `js/voice-chat.js` · `js/ui/voice-ui.js` | `setPeerMuted` · `peerMuteBtn` · `voice-pmute` |
 | خفض أصوات اللعبة حين يتكلم زميل | `js/audio.js` | `setVoiceDuck` |
 | روابط الدعوة للعبة | `server/logic/invites.js` · `js/share.js` | `?invite=` |
