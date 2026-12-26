@@ -1220,6 +1220,7 @@ export class NetworkSync {
       case "br_match_start":
         if (msg.matchId) w._activeBrMatchId = msg.matchId;
         w._setBrCount?.(msg);
+        w._syncBrClock?.(msg);
         break;
       case "br_claim_reward_response":
         if (w._handleBRRewardResponse) w._handleBRRewardResponse(msg);
