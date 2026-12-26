@@ -56,7 +56,7 @@ export function confettiBurst(count = 24) {
   if (!container) return;
   for (let i = 0; i < count; i++) {
     setTimeout(() => {
-      if (!document || !container.isConnected) return;
+      if (typeof document === "undefined" || !container.isConnected) return;
       const el = document.createElement("div");
       el.className = "confetti-piece";
       el.textContent = CONFETTI_EMOJI[Math.floor(Math.random() * CONFETTI_EMOJI.length)];

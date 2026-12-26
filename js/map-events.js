@@ -406,12 +406,18 @@ export function updateEventHud(w, now = Date.now()) {
   el.querySelector("i").textContent = model.icon;
   el.querySelector("b").textContent = model.title;
   // سهم نحو الحدث (اتجاه الشاشة)
-  let arrow = "";
+  const em = el.querySelector("em");
+  let far = false;
   if (w.leader && Number.isFinite(model.x)) {
     const dx = model.x - w.leader.x, dy = model.y - w.leader.y;
-    if (Math.hypot(dx, dy) > 260) arrow = ["➡️", "↘️", "⬇️", "↙️", "⬅️", "↖️", "⬆️", "↗️"][(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8];
+    far = Math.hypot(dx, dy) > 260;
+    // أيقونة سهم واحدة تدور نحو الهدف (الأسهم المائلة كانت تظهر رموزًا زرقاء من نظام الجوال)
+    if (far) em.style.transform = `rotate(${Math.round((Math.atan2(dy, dx) * 180) / Math.PI)}deg)`;
   }
-  el.querySelector("em").textContent = arrow;
+  if (em.dataset.on !== String(far)) {
+    em.dataset.on = String(far);
+    em.textContent = far ? "➡️" : "";
+  }
   el.querySelector("small").textContent = model.line;
   const bar = el.querySelector(".me-bar");
   bar.style.display = model.pct >= 0 ? "" : "none";

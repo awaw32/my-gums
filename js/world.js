@@ -1012,6 +1012,14 @@ export class WorldMap {
     }
   }
 
+  /** ⛲ مركز واحة الأمان فيه بركة مرسومة: البداية بجانبها على العشب لا فوق الماء */
+  _stepOutOfFortPool() {
+    if (this._activeMode || this.mode === "battle_royale" || this.safeZone?.shape !== "diamond") return;
+    const cx = this.safeZone.x + this.safeZone.w / 2, cy = this.safeZone.y + this.safeZone.h / 2;
+    const dx = this.leader.x - cx, dy = this.leader.y - cy;
+    if ((dx / 90) ** 2 + (dy / 50) ** 2 < 1) this.leader.y = cy - 60; // شمالها: جنوبها يختفي خلف السور الأمامي
+  }
+
   start() {
     if (this.running) return;
     this.running = true;
@@ -1024,6 +1032,7 @@ export class WorldMap {
       this.leader.y = window._loadedPosition.y;
       delete window._loadedPosition;
     }
+    this._stepOutOfFortPool();
 
     const canvas = document.getElementById("gameCanvas");
     if (!canvas) return;

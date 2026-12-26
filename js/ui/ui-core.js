@@ -1217,7 +1217,7 @@ export class GameUI {
           ? '<div class="quest-claimed-badge">✅ تم الاستلام</div>'
           : q.done
             ? `<button class="action-btn quest-claim-btn dq-claim" data-dq="${q.id}" ${claiming ? 'disabled' : ''}>${claiming ? 'جاري الاستلام...' : 'استلم الجائزة 🎁'}</button>`
-            : `<button class="action-btn quest-claim-btn dq-go" data-go="${q.go}">اذهب ➜</button>`;
+            : `<button class="action-btn quest-claim-btn dq-go" data-go="${q.go}">اذهب ←</button>`;
         html += `
           <div class="quest-card${q.done ? ' quest-completed' : ''}">
             <div class="quest-header">
@@ -1321,7 +1321,7 @@ export class GameUI {
             <div class="quest-reward">🏆 <span dir="ltr">${rewardLine(quest.reward)}</span></div>
             ${claimed ? '<div class="quest-claimed-badge">✅ تم الاستلام</div>' : completed
               ? `<button class="action-btn quest-claim-btn" data-quest-id="${quest.id}">استلم المكافأة 🎁</button>`
-              : '<button class="action-btn quest-claim-btn dq-go" data-go="alliance">ساهم في الخزينة ➜</button>'}
+              : '<button class="action-btn quest-claim-btn dq-go" data-go="alliance">ساهم في الخزينة ←</button>'}
           </div>
         `;
       }

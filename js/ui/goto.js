@@ -23,7 +23,7 @@ export const DESTINATIONS = {
 
 const OVERLAYS = [
   "mode-end-overlay", "res-source-overlay", "weapons-library-overlay", "army-yard-overlay",
-  "kb-overlay", "shop-overlay", "invest-overlay", "loadout-overlay",
+  "kb-overlay", "shop-overlay", "invest-overlay", "loadout-overlay", "market-overlay",
 ];
 
 export function closeOverlays() {

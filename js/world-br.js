@@ -502,8 +502,7 @@ export function injectBRMethods(WorldMap) {
       }
       const by = msg.by === "zone" ? "العاصفة" : msg.by === "bandit" ? "قطاع الطرق" : msg.by === "left" ? "الانسحاب" : msg.by;
       const text = `💀 ${msg.playerId} خرج بواسطة ${by}`;
-      this.killFeed.push({ text, time: 3 });
-      note(text);
+      this.killFeed.push({ text, time: 3 }); // شريط القتلى أعلى الشاشة وحده (كان الخبر يظهر مرتين)
     } else if (msg.type === "br_player_extracted") {
       if (msg.playerId !== me) note(`🚁 ${msg.playerId} أخلى وخرج من المباراة`);
     } else if (msg.type === "br_match_result") {

@@ -5,6 +5,8 @@
 //    friends · playerSearch · playerCard · myPid · friendBadge
 // ═══════════════════════════════════════════════════════════════════
 
+import { removeWarLobby } from "./dom-utils.js";
+
 const FRIEND_ERRORS = {
   invalid_target: "لاعب غير صحيح",
   not_found: "لم نجد هذا اللاعب",
@@ -215,7 +217,7 @@ export function injectSocialMethods(WorldMap) {
         if (!mode) break;
         notify(this, `🚀 ${msg.by === this.username ? "يبدأ فريقك" : `${msg.by} بدأ`}: ${mode.label}`);
         document.getElementById("party-overlay")?.remove();
-        document.getElementById("war-lobby")?.remove();
+        removeWarLobby();
         if (!this._activeMode && this._ui?._enterModeDirect) setTimeout(() => this._ui._enterModeDirect(msg.mode), 900);
         break;
       }
