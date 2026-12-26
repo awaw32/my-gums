@@ -3,7 +3,7 @@ import S from "../server/logic/weaponUlt.js";
 import * as C from "../js/combat/weapon-ult.js";
 import monsterCombat from "../server/logic/monsterCombat.js";
 import { createWorldHandler } from "../server/network/worldHandler.js";
-import { ULT_ART, ultArtStage } from "../js/combat/weapon-ult-fx.js";
+import { ULT_ART, ultArtStage, ultArtKeys } from "../js/combat/weapon-ult-fx.js";
 import { existsSync } from "node:fs";
 
 const mon = (id, x, y, extra = {}) => ({ id, x, y, hp: 1000, maxHp: 1000, radius: 12, alive: true, ...extra });
@@ -236,10 +236,17 @@ describe("💥 الضربة القاضية: العميل", () => {
 });
 
 describe("🎨 لوحات الضربة القاضية", () => {
+  it("هالة الماكس تُطلب عند 5 نجوم فقط، والسهام للقوس الطويل", () => {
+    expect(ultArtKeys("w1", 4)).toEqual(["ult-w1"]);
+    expect(ultArtKeys("w1", 5)).toEqual(["ult-w1", "ult-w1-max"]);
+    expect(ultArtKeys("w2", 2)).toEqual(["ult-w2", "ult-arrows"]);
+    expect(ultArtKeys("w9", 5)).toEqual([]);
+  });
+
   it("لكل سلاح لوحة، وذروتها تبدأ قبل أول نبضة ضرر بقليل", () => {
     expect(Object.keys(ULT_ART)).toEqual(Object.keys(C.ULTS));
     for (const [id, art] of Object.entries(ULT_ART)) {
-      expect(existsSync(`assets/images/map/fx/ult-${id}.webp`), id).toBe(true);
+      for (const k of ultArtKeys(id, 5)) expect(existsSync(`assets/images/map/fx/${k}.webp`), k).toBe(true);
       const first = C.ULTS[id].pulses[0][0];
       expect(art.at[1]).toBeLessThanOrEqual(first);
       expect(first - art.at[1]).toBeLessThan(0.2);

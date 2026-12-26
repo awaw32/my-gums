@@ -52,7 +52,7 @@ const VOLLEYS = [0.45, 0.8, 1.15, 1.5]; // = نبضات w2
 function buildProps(id, R, low, rng, tier) {
   if (id === "w2") {
     // توزيع حلزوني يملأ الدائرة كلها بالتساوي، على أربع رشقات مع نبضات الضرر
-    const n = Math.round([18, 34, 52, 64][tier - 1] * (low ? 0.5 : 1));
+    const n = Math.round([18, 32, 46, 42][tier - 1] * (low ? 0.5 : 1));
     const out = Array.from({ length: n }, (_, i) => {
       const a = i * 2.39996 + rng() * 0.5, r = Math.sqrt((i + 0.6) / n) * R * 0.98;
       const volley = i % VOLLEYS.length;
@@ -118,22 +118,33 @@ const INNER = { w1: true, w2: true, w4: true, w5: true };
 const GOLD = "255,204,60";
 const ART_BLEND = 0.14; // تلاشي الإطار السابق تحت الجديد
 
-/** يطلب لوحة ضربة السلاح مرة واحدة (نحو 300 ك.ب، فلا تُحمَّل إلا لسلاح يُستعمل) */
-export function ensureUltArt(w, id) {
-  if (!ULT_ART[id] || !w?.images?.set || typeof Image === "undefined") return;
+/** أسلحة لها هالة ماكس خاصة من صاحب المشروع (ult-<سلاح>-max.webp) وسرعة دورانها */
+export const MAX_SPIN = { w1: 5, w2: 0.5, w3: 0.2, w4: 5 };
+
+/** لوحات ضربة السلاح عند نجومه: المراحل، والسهام للقوس، وهالة الماكس عند 5 نجوم */
+export function ultArtKeys(id, stars) {
+  if (!ULT_ART[id]) return [];
+  return ["ult-" + id, ...(id === "w2" ? ["ult-arrows"] : []), ...(stars >= 5 && MAX_SPIN[id] ? [`ult-${id}-max`] : [])];
+}
+
+/** يطلب كل لوحة مرة واحدة (نحو 200 ك.ب، فلا تُحمَّل إلا لسلاح يُستعمل) */
+export function ensureUltArt(w, id, stars) {
+  if (!w?.images?.set || typeof Image === "undefined") return;
   const req = w._ultArtRequested || (w._ultArtRequested = new Set());
-  if (req.has(id)) return;
-  req.add(id);
-  const img = new Image();
-  img.onload = () => w.images.set("map:fx-ult-" + id, img);
-  img.onerror = () => {};
-  img.src = `assets/images/map/fx/ult-${id}.webp?v=${globalThis.window?._buildId || "1"}`;
+  for (const key of ultArtKeys(id, stars)) {
+    if (req.has(key)) continue;
+    req.add(key);
+    const img = new Image();
+    img.onload = () => w.images.set("map:fx-" + key, img);
+    img.onerror = () => {};
+    img.src = `assets/images/map/fx/${key}.webp?v=${globalThis.window?._buildId || "1"}`;
+  }
 }
 
 export function startUltFx(w, { ult, x, y, ent = null, mine = false, rng = Math.random }) {
   const look = LOOKS[ult.weaponId];
   if (!look) return null;
-  ensureUltArt(w, ult.weaponId);
+  ensureUltArt(w, ult.weaponId, ult.stars);
   const low = !!currentPerf().low;
   const tier = Math.max(1, Math.min(4, ult.stars - 1));
   const f = {
@@ -213,7 +224,7 @@ export function ultArtStage(id, t) {
 }
 
 /** هالة صاحب المشروع مسطّحة على الأرض: تنفتح، تنبض مع كل ضربة، ثم تتسع وتخفت */
-function drawArt(ctx, f, img) {
+function drawArt(ctx, f, img, maxImg) {
   const { t, look, R } = f;
   const { at, spin } = ULT_ART[f.id];
   const { i, age } = ultArtStage(f.id, t);
@@ -236,6 +247,7 @@ function drawArt(ctx, f, img) {
   const one = (k, alpha) => {
     if (alpha <= 0) return;
     const n = t - at[k], rot = n * spin[k], sc = size[k](n);
+    if (maxImg && (k === 1 || k === 2)) return; // هالة الماكس تحل محل الذروة والانتشار
     if (tier === 1) return layer(LIGHT_CELL[k], alpha * 0.85, rot, sc); // خفيفة: بلا إطار الذروة
     // ماكس: ذروة ثانية بين فراغات الأولى فتتضاعف السيوف والرماح والألسنة
     if (tier === 4 && k === 1 && !f.low) layer(1, alpha * 0.9, -rot * 0.6 + Math.PI / 8, sc * 1.1);
@@ -250,6 +262,13 @@ function drawArt(ctx, f, img) {
   const out = clamp01((look.dur - t) / 0.35);
   if (i && mix < 1) one(i - 1, 1 - mix);
   one(i, (i ? 0.35 + 0.65 * mix : clamp01(t / 0.12)) * out);
+  const m = t - at[1];
+  if (maxImg && m > 0) {
+    const S = R * 2.5 * size[1](m) * (1 + 0.05 * beat + 0.08 * clamp01((t - at[2]) / 0.5));
+    ctx.globalAlpha = clamp01(m / 0.12) * clamp01((look.dur - t) / 0.4);
+    ctx.rotate(m * MAX_SPIN[f.id]);
+    ctx.drawImage(maxImg, -S / 2, -S / 2, S, S);
+  }
   ctx.restore();
 }
 
@@ -330,79 +349,24 @@ function orbitWeapons(ctx, f, front, { n, r, rot, size, alpha, tangent = false }
 
 // ───────────────────────────── 🌍 الأرض ─────────────────────────────
 
-const ARROW_W = 26, ARROW_H = 78;
-// لكل مرحلة سهمها: خشب، فولاذ، جليد، ذهب
-const ARROWS = [
-  { shaft: ["#7a5230", "#b98a56"], head: ["#7d8794", "#dfe6ee"], fin: ["#5b8fb8", "#d9eefc"], wrap: "#3b2615", halo: "111,195,255", glow: 0.25 },
-  { shaft: ["#3f4c66", "#8ea6c9"], head: ["#5f7ea6", "#f4fbff"], fin: ["#1f7fd0", "#a9e0ff"], wrap: "#d8a63c", halo: "90,190,255", glow: 0.5 },
-  { shaft: ["#1d7fc4", "#c9f3ff"], head: ["#2aa5ea", "#ffffff"], fin: ["#1590e0", "#e4fbff"], wrap: "#ffffff", halo: "70,200,255", glow: 0.55 },
-  { shaft: ["#a86a0c", "#ffe48a"], head: ["#d8920f", "#fffbe0"], fin: ["#1a8be6", "#dff6ff"], wrap: "#fff3b8", halo: "255,205,80", glow: 0.55 },
-];
-const arrowCache = [];
+const ARROW_W = 32, ARROW_H = 78;
+const ARROW_GLOW = ["111,195,255", "90,190,255", "70,200,255", "255,205,80"];
+const trailCache = [];
 
-/** صورة سهم المرحلة وذيله الضوئي، تُرسم مرة واحدة ثم تُنسخ (النصل أسفل، الريش أعلى) */
-function arrowSprite(tier) {
-  if (arrowCache[tier]) return arrowCache[tier];
-  if (typeof document === "undefined") return null;
-  const S = 4, c = ARROWS[tier - 1];
-  const make = (w, h) => {
-    const el = document.createElement("canvas");
-    el.width = w * S; el.height = h * S;
-    const g = el.getContext("2d");
-    g.scale(S, S);
-    g.translate(w / 2, 0);
-    return [el, g];
-  };
-  const [arrow, g] = make(ARROW_W, ARROW_H);
-  const side = (pair, x0, x1) => { const l = g.createLinearGradient(x0, 0, x1, 0); l.addColorStop(0, pair[1]); l.addColorStop(1, pair[0]); return l; };
-  // هالة ناعمة بطول السهم
-  g.save();
-  g.scale(1, ARROW_H / ARROW_W);
-  const halo = g.createRadialGradient(0, ARROW_W / 2, 0, 0, ARROW_W / 2, ARROW_W / 2);
-  halo.addColorStop(0, `rgba(${c.halo},${c.glow})`);
-  halo.addColorStop(1, `rgba(${c.halo},0)`);
-  g.fillStyle = halo;
-  g.fillRect(-ARROW_W / 2, 0, ARROW_W, ARROW_W);
-  g.restore();
-  g.lineJoin = "round";
-  g.strokeStyle = "rgba(24,14,8,0.85)";
-  // الساق
-  g.lineWidth = 1.4;
-  g.fillStyle = side(c.shaft, -1.6, 1.6);
-  g.beginPath(); g.rect(-1.6, 5, 3.2, 54); g.stroke(); g.fill();
-  // الريش: جناحان مسننان من الخلف
-  for (const d of [-1, 1]) {
-    g.fillStyle = side(c.fin, d * 8, 0);
-    g.beginPath();
-    g.moveTo(d * 1.4, 26);
-    g.quadraticCurveTo(d * 8.5, 21, d * 8.5, 13);
-    g.lineTo(d * 6.6, 13.5); g.lineTo(d * 8.8, 8.5); g.lineTo(d * 6.8, 8.5); g.lineTo(d * 8.4, 2);
-    g.quadraticCurveTo(d * 3, 3, d * 1.4, 8);
-    g.closePath(); g.stroke(); g.fill();
-    g.save();
-    g.strokeStyle = "rgba(255,255,255,0.55)"; g.lineWidth = 0.6;
-    g.beginPath();
-    for (const y of [11, 15.5, 20]) { g.moveTo(d * 1.8, y + 3); g.lineTo(d * 7, y - 2.5); }
-    g.stroke();
-    g.restore();
+/** الذيل الضوئي للسهم الساقط، يُرسم مرة لكل مرحلة ثم يُنسخ */
+function arrowTrail(tier) {
+  if (trailCache[tier] || typeof document === "undefined") return trailCache[tier];
+  const el = document.createElement("canvas");
+  el.width = 52; el.height = 240;
+  const g = el.getContext("2d");
+  const l = g.createLinearGradient(0, 240, 0, 0);
+  l.addColorStop(0, `rgba(${ARROW_GLOW[tier - 1]},0.85)`);
+  l.addColorStop(1, `rgba(${ARROW_GLOW[tier - 1]},0)`);
+  for (const [wd, fill] of [[14, l], [4, "rgba(255,255,255,0.5)"]]) {
+    g.fillStyle = fill;
+    g.beginPath(); g.moveTo(26 - wd, 240); g.lineTo(26, 0); g.lineTo(26 + wd, 240); g.closePath(); g.fill();
   }
-  // الرباط
-  g.fillStyle = c.wrap;
-  g.fillRect(-2.1, 26, 4.2, 1.8); g.fillRect(-2.1, 29, 4.2, 1); g.fillRect(-2.4, 55.5, 4.8, 3.4);
-  // النصل: ورقة بحافتين فاتحة وداكنة
-  g.beginPath(); g.moveTo(0, 77); g.lineTo(6.4, 62.5); g.lineTo(2.2, 58.5); g.lineTo(-2.2, 58.5); g.lineTo(-6.4, 62.5); g.closePath(); g.stroke();
-  g.fillStyle = c.head[1]; g.beginPath(); g.moveTo(0, 77); g.lineTo(-6.4, 62.5); g.lineTo(-2.2, 58.5); g.lineTo(0, 58.5); g.closePath(); g.fill();
-  g.fillStyle = c.head[0]; g.beginPath(); g.moveTo(0, 77); g.lineTo(6.4, 62.5); g.lineTo(2.2, 58.5); g.lineTo(0, 58.5); g.closePath(); g.fill();
-
-  const [trail, k] = make(ARROW_W, 60);
-  const l = k.createLinearGradient(0, 60, 0, 0);
-  l.addColorStop(0, `rgba(${c.halo},0.85)`);
-  l.addColorStop(1, `rgba(${c.halo},0)`);
-  for (const [wd, fill] of [[4.5, l], [1.6, "rgba(255,255,255,0.5)"]]) {
-    k.fillStyle = fill;
-    k.beginPath(); k.moveTo(-wd, 60); k.lineTo(0, 0); k.lineTo(wd, 60); k.closePath(); k.fill();
-  }
-  return (arrowCache[tier] = { arrow, trail });
+  return (trailCache[tier] = el);
 }
 
 function drawGround(w, ctx, f, art) {
@@ -476,8 +440,8 @@ function drawGround(w, ctx, f, art) {
 
 const DRAW = {
   /** سيف بدوي: سيوف تدور وخلفها أهلة ذهبية */
-  w1(w, ctx, f, front, art) {
-    if (art && f.tier < 3) return; // السيوف والأهلة مرسومة في اللوحة
+  w1(w, ctx, f, front, art, maxArt) {
+    if (maxArt || (art && f.tier < 3)) return; // السيوف والأهلة مرسومة في اللوحة
     const { t, R, look } = f;
     const k = easeOut(clamp01(t / look.hit)) * clamp01((look.dur - t) / 0.35);
     const rot = -1.2 + t * 11;
@@ -503,8 +467,10 @@ const DRAW = {
     const orb = clamp01(t / 0.25) * clamp01((0.75 - t) / 0.3);
     orbitWeapons(ctx, f, front, { n: 5, r: 52, rot: t * 3, size: 40, alpha: orb });
     const FALL = 0.24, H = 380;
-    const spr = arrowSprite(f.tier);
-    if (!spr) return;
+    // لوحة السهام: أربعة سهام (خشب، فولاذ، جليد، ذهب)، النصل أسفل والريش أعلى
+    const sheet = sheetImg(w, "ult-arrows"), trail = arrowTrail(f.tier);
+    if (!sheet || !trail) return;
+    const sw = sheet.naturalWidth / 4, sh = sheet.naturalHeight, sx = sw * (f.tier - 1);
     for (const a of f.props) {
       if ((a.y >= 0) !== front) continue;
       const p = (t - a.at + FALL) / FALL;
@@ -525,12 +491,12 @@ const DRAW = {
       // يرتجف لحظة الانغراس ثم يسكن
       ctx.rotate(Math.atan(a.tilt) + (since > 0 ? Math.sin(since * 60) * 0.1 * Math.exp(-since * 9) : 0));
       if (left > 0) {
-        ctx.drawImage(spr.trail, -wd * 0.5, -h * 2.9, wd, h * 2.4);
-        ctx.drawImage(spr.arrow, -wd / 2, -h, wd, h);
+        ctx.drawImage(trail, -wd * 0.5, -h * 2.9, wd, h * 2.4);
+        ctx.drawImage(sheet, sx, 0, sw, sh, -wd / 2, -h, wd, h);
       } else {
         // النصل مدفون: يُرسم الجزء الظاهر فوق الأرض فقط
         const vis = 0.8;
-        ctx.drawImage(spr.arrow, 0, 0, spr.arrow.width, spr.arrow.height * vis, -wd / 2, -h * vis, wd, h * vis);
+        ctx.drawImage(sheet, sx, 0, sw, sh * vis, -wd / 2, -h * vis, wd, h * vis);
       }
       ctx.restore();
       if (since > 0) {
@@ -550,10 +516,10 @@ const DRAW = {
   },
 
   /** رمح: ثلاث حلقات رماح تخرج من الأرض */
-  w3(w, ctx, f, front, art) {
+  w3(w, ctx, f, front, art, maxArt) {
     const { t, look } = f;
     orbitWeapons(ctx, f, front, { n: 6, r: 48 + t * 40, rot: t * 2, size: 44, alpha: clamp01(t / 0.2) * clamp01((0.45 - t) / 0.12) });
-    if (art && f.tier < 3) return; // الرماح مرسومة في اللوحة
+    if (maxArt || (art && f.tier < 3)) return; // الرماح مرسومة في اللوحة
     for (const s of f.props) {
       if ((s.y >= 0) !== front) continue;
       const up = clamp01((t - s.at) / 0.16);
@@ -586,9 +552,9 @@ const DRAW = {
   },
 
   /** سيف دمشقي: هلالان عملاقان متعاكسان ثم شظايا بلورية */
-  w4(w, ctx, f, front, art) {
+  w4(w, ctx, f, front, art, maxArt) {
     const { t, R, look } = f;
-    orbitWeapons(ctx, f, front, { n: f.tier >= 3 ? 4 : 2, r: 40 + f.tier * 7, rot: -t * 9, size: 62 + f.tier * 7, alpha: clamp01(t / 0.15) * clamp01((look.dur - t) / 0.4), tangent: true });
+    if (!maxArt) orbitWeapons(ctx, f, front, { n: f.tier >= 3 ? 4 : 2, r: 40 + f.tier * 7, rot: -t * 9, size: 62 + f.tier * 7, alpha: clamp01(t / 0.15) * clamp01((look.dur - t) / 0.4), tangent: true });
     if (!front || art) return;
     ctx.save();
     ctx.translate(0, -10);
@@ -735,7 +701,7 @@ function drawPillars(ctx, f, front) {
     const y = Math.sin(an) * R * 1.12 * SQ + 6;
     if ((y >= 0) !== front) continue;
     const x = Math.cos(an) * R * 1.12, h = (120 + 26 * Math.sin(t * 6 + i * 1.7)) * rise;
-    beam(x, y, 26, h, GOLD, 0.5);
+    beam(x, y, 18, h, GOLD, 0.28);
     beam(x, y, 8, h * 0.8, "255,250,220", 0.6);
   }
 }
@@ -743,12 +709,13 @@ function drawPillars(ctx, f, front) {
 function drawBody(w, ctx, f, front, art) {
   ctx.save();
   ctx.translate(f.x, f.y);
-  if (art && !front) drawArt(ctx, f, art);
+  const maxArt = f.tier === 4 ? sheetImg(w, `ult-${f.id}-max`) : null;
+  if (art && !front) drawArt(ctx, f, art, maxArt);
   if (f.tier === 4) {
-    if (!front) drawGoldStar(ctx, f);
+    if (!front && !maxArt) drawGoldStar(ctx, f);
     drawPillars(ctx, f, front);
   }
-  DRAW[f.id](w, ctx, f, front, art);
+  DRAW[f.id](w, ctx, f, front, art, maxArt);
   // ومضة لحظة الضربة
   const flash = (f.t - f.look.hit) / 0.16;
   if (front && flash > 0 && flash < 1) {

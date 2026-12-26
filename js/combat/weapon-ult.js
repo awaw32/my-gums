@@ -293,7 +293,7 @@ export function updateUltButton(w, dt = BTN_EVERY) {
   }
   btn._ultWorld = w;
   const stars = equippedStars(w);
-  if (stars >= base.unlock) ensureUltArt(w, id); // جاهزة قبل أول ضغطة
+  if (stars >= base.unlock) ensureUltArt(w, id, stars); // جاهزة قبل أول ضغطة
   const art = `${id}:${stars}`;
   if (btn.dataset.art !== art) {
     btn.dataset.art = art;
