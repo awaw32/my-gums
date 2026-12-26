@@ -172,3 +172,12 @@ export function clearSave() {
   if (_saveTimer) clearTimeout(_saveTimer);
   localStorage.removeItem(SAVE_KEY);
 }
+
+/**
+ * هل أخذ اللاعب رصيده الترحيبي من قبل؟ الخادم يحفظ isNewPlayer=false بعد أول دخول،
+ * فمن أعاد فتح اللعبة قبل أول نقطة خبرة لا يأخذ الرصيد مرة ثانية.
+ */
+export function isReturningPlayer(economy, loadedIsNewPlayer) {
+  return loadedIsNewPlayer === false || economy.level > 1 || economy.xp > 0 ||
+    Object.keys(economy.buildings || {}).length > 0;
+}

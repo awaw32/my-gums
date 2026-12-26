@@ -18,7 +18,7 @@ import { captureInviteFromUrl, pendingInvite, clearInvite } from "./share.js";
 import { celebrate } from "./celebrations.js";
 import { AssetManager } from "./asset-manager.js";
 import { AudioManager } from "./audio.js";
-import { saveGame, loadGame, persistGameSession } from "./save.js";
+import { saveGame, loadGame, persistGameSession, isReturningPlayer } from "./save.js";
 import { QuestManager } from "./quests.js";
 import { OasisManager } from "./oasis-manager.js";
 import { UpgradeTree } from "./upgrade-tree.js";
@@ -463,8 +463,7 @@ async function init() {
   // ثم تحميل من قاعدة البيانات (الرسمية) — يلغي بيانات localStorage
   await loadFromDatabase(economy, army, village, PLAYER_USERNAME);
 
-  const hasSavedData = economy.level > 1 || economy.xp > 0 ||
-    (economy.buildings && Object.keys(economy.buildings).length > 0);
+  const hasSavedData = isReturningPlayer(economy, window._loadedIsNewPlayer);
   window._isNewPlayer = window._loadedIsNewPlayer !== false;
 
   const oasisManager = new OasisManager(economy);
