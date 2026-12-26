@@ -24,9 +24,9 @@ export const ROWS = 50;
 export const ROW_GAP = 0.34;
 export const MAX_LEVEL = 25;
 export const MAX_RANK = 10;
-const RANK_HP = 0.03; // زيادة صلابة العدو مع كل شدة
-/** ومع كل ثلاث شدات ينضم هجّان إلى الملك من البداية، فتنمو قوتك مع الصعوبة */
-export const rankRiders = (rank) => Math.floor((Number(rank) || 0) / 3);
+const RANK_HP = 0.04; // زيادة صلابة العدو مع كل شدة
+/** ومع كل خمس شدات ينضم هجّان إلى الملك من البداية (مع كل ثلاث كانت الشدة العالية أسهل من الأولى) */
+export const rankRiders = (rank) => Math.floor((Number(rank) || 0) / 5);
 export const MAX_DRAWN_RIDERS = 14;
 
 const COL_W = (MID_HALF * 2 - 0.25) / COLS;
@@ -43,6 +43,9 @@ const BLOCK_GAP = 4.6;
 const BOSS_SLAM_EVERY = 2.6;
 
 export const colX = (c) => (c - (COLS - 1) / 2) * COL_W;
+
+/** تخفيف المحاولة التالية بعد كل خسارة، حتى النصف */
+export const easeAfter = (losses) => Math.min(0.5, Math.max(0, Number(losses) || 0) * 0.15);
 
 /** أرقام المستوى (1..25 = خمس قرى × خمسة مبانٍ). تُضبط هنا وحدها. */
 export function levelConfig(level) {

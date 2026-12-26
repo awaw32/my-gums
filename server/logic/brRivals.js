@@ -51,6 +51,42 @@ const TRUCE_MS = 12 * 1000;
 const HEAL_PER_S = 0.02;
 const ROCK_GAP = 18;
 
+// ── صلابة الآليين وضررهم (قِيست بـ node scripts/br-sim.mjs) ──
+/** ضربات بطل عادية يتحملها الآلي: تزيد من أول مستوى حتى المستوى FULL_LEVEL */
+const HITS = [15, 19];
+/** ضرر ضربته. صحة البطل هنا 120 ثابتة لكل المستويات، فلا يكبر الضرر مع المستوى كثيرًا */
+const DAMAGE = [12, 18];
+const FULL_LEVEL = 25;
+/** من بقي من الآليين يشتد: ضربته تكبر من الثانية 45 حتى تتضاعف، فلا يكفي الوقوف والانتظار */
+const LATE = { from: 45, full: 105, mult: 2 };
+/** ضرر قاطع الطريق في المعركة الملكية: 7% من صحة البطل الثابتة */
+const BANDIT_DAMAGE = 8;
+/**
+ * كم تزيد قدرة السلاح (js/combat/weapon-abilities.js) ضربته في المتوسط. رمح وسيف دمشقي
+ * وفأس قدرتها تعمل مع كل ضربة، فكان صاحبها يُسقط الآلي بضربتين.
+ */
+const ABILITY_MULT = { w1: 1.22, w2: 1.14, w3: 3, w4: 5.5, w5: 1.29, w6: 6 };
+/** أقل من 1: السلاح الأقوى يُسقط الآلي أسرع، لكن ليس بضربتين */
+const STRIKE_SHARE = 0.7;
+
+/** مضاعف صحة الآلي أمام سلاح اللاعب. stats = computePlayerStats */
+function strikeFactor(weaponId, stats) {
+  const crit = 1 + Math.min(1, Math.max(0, Number(stats?.critChance) || 0)) * Math.max(0, (Number(stats?.critMultiplier) || 1) - 1);
+  const ability = Object.prototype.hasOwnProperty.call(ABILITY_MULT, weaponId) ? ABILITY_MULT[weaponId] : 1;
+  return Math.pow(ability * crit, STRIKE_SHARE);
+}
+
+/** ضرر الآلي الآن حسب عمر المباراة */
+function rivalHit(m, ageMs) {
+  const k = Math.min(1, Math.max(0, (ageMs / 1000 - LATE.from) / (LATE.full - LATE.from)));
+  return Math.max(1, Math.round(m.damage * (1 + (LATE.mult - 1) * k)));
+}
+
+/** قيمة بين طرفي المدى حسب مستوى اللاعب */
+function byLevel([lo, hi], level) {
+  return lo + (hi - lo) * Math.min(1, Math.max(0, (level - 1) / (FULL_LEVEL - 1)));
+}
+
 // المنطقة كما يحسبها العميل (js/world-br.js): نصف قطرها 45% من الخريطة، تضيق 80 كل 30ث حتى 100
 const ZONE = { start: 0.45, shrink: 80, everyMs: 30 * 1000, min: 100 };
 
@@ -85,19 +121,19 @@ function pointInZone(zone, rand, share = 0.8) {
 }
 
 /**
- * يجهّز الآلي. صحته ضربات من أقوى لاعب في المباراة (hitDmg)، ومهارته عشوائية:
+ * يجهّز الآلي. صحته ضربات من أقوى لاعب في المباراة (hitDmg = ضرره × strikeFactor)، ومهارته عشوائية:
  * بعضهم سهل وبعضهم ندّ.
  */
 function makeRival(base, name, { level, hitDmg, zone, humans = [], rand = Math.random }) {
   const skill = 0.75 + rand() * 0.5;
   let at = pointInZone(zone, rand);
   for (let i = 0; i < 12 && humans.some((p) => Math.hypot(p.x - at.x, p.y - at.y) < 380); i++) at = pointInZone(zone, rand);
-  const hp = Math.round(Math.max(120 + level * 6, hitDmg * 14) * skill);
+  const hp = Math.round(Math.max(120 + level * 6, hitDmg * byLevel(HITS, level)) * skill);
   return Object.assign(base, {
     name, tag: "rival", enemyId: "br_rival", radius: 16, color: "#8a5a2b",
     hero: HERO_IDS[Math.floor(rand() * HERO_IDS.length)],
     weapon: RIVAL_WEAPONS[Math.floor(rand() * RIVAL_WEAPONS.length)],
-    hp, maxHp: hp, damage: Math.round((6 + level * 2) * skill),
+    hp, maxHp: hp, damage: Math.round(byLevel(DAMAGE, level) * skill),
     rewardMoney: 25, rewardGold: 8,
     x: at.x, y: at.y, spawnX: at.x, spawnY: at.y, _skill: skill, _side: rand() * Math.PI * 2,
   });
@@ -130,9 +166,10 @@ function pickFoe(m, players, rivals, age, t) {
   for (const p of players) {
     if (p.hiddenFrom?.(m)) continue;
     const d = Math.hypot(p.x - m.x, p.y - m.y);
-    if (p.name === hitBy && d < LOSE_SIGHT) return { human: p, x: p.x, y: p.y, key: p.name };
-    if (age < START_GRACE_MS) continue;
     const others = rivals.filter((r) => r !== m && r.alive && r._target === p.name).length;
+    // ضربة واسعة تصيب عدة آليين لا تجمعهم كلهم على ضاربهم: الحد نفسه يسري
+    if (p.name === hitBy && d < LOSE_SIGHT && others < MAX_ON_HUMAN) return { human: p, x: p.x, y: p.y, key: p.name };
+    if (age < START_GRACE_MS) continue;
     if (others >= (age < ONE_ON_ONE_MS ? 1 : MAX_ON_HUMAN)) continue;
     consider({ human: p, x: p.x, y: p.y, key: p.name }, d, m._target === p.name ? LOSE_SIGHT : SIGHT);
   }
@@ -169,7 +206,7 @@ function stepRival(m, { players, rivals, zone, age, dt, t, rand = Math.random })
     walk(m, foe.x + Math.cos(m._side) * STAND, foe.y + Math.sin(m._side) * STAND, CHASE, dt, 4);
     if (Math.hypot(foe.x - m.x, foe.y - m.y) > REACH || m._atkCd > 0) return out;
     m._atkCd = HIT_EVERY_S;
-    if (foe.human) { out.ev = { id: m.id, tg: [foe.key], dmg: Math.max(1, m.damage) }; return out; }
+    if (foe.human) { out.ev = { id: m.id, tg: [foe.key], dmg: rivalHit(m, age) }; return out; }
     const r = foe.rival;
     const dmg = Math.max(1, Math.round(r.maxHp * DUEL_HIT * m._skill * (0.7 + rand() * 0.6)));
     out.ev = { id: m.id, tg: [r.id], dmg };
@@ -191,6 +228,6 @@ function stepRival(m, { players, rivals, zone, age, dt, t, rand = Math.random })
 }
 
 module.exports = {
-  BR_FILL, RIVAL_NAMES, RIVAL_WEAPONS, START_GRACE_MS, MAX_ON_HUMAN,
+  BR_FILL, RIVAL_NAMES, RIVAL_WEAPONS, START_GRACE_MS, MAX_ON_HUMAN, BANDIT_DAMAGE, HITS, DAMAGE, ABILITY_MULT, LATE, strikeFactor, rivalHit,
   minLeft, zoneAt, rivalNames, makeRival, stepRival,
 };

@@ -9,7 +9,7 @@ import { currentPerf } from "../perf-mode.js";
 import { STORY_VILLAGES } from "../story.js";
 import { ARMY_NAMES } from "./cast.js";
 import { claimRound, gateRunReady, gateRunState, hasPendingWin, rewardText } from "./progress.js";
-import { GATE_Z, ROWS, createSim, levelForBuilding, rankRiders } from "./sim.js";
+import { GATE_Z, ROWS, createSim, easeAfter, levelForBuilding, rankRiders } from "./sim.js";
 
 const TUTORIAL_KEY = "dk_gate_run_seen";
 const STEP = 1 / 60;
@@ -150,7 +150,7 @@ export async function openGateRun(o) {
   function newRound() {
     view?.dispose();
     view = null;
-    sim = createSim({ level: o.level, startRiders: o.startRiders, rank: o.rank, ease: Math.min(0.4, losses * 0.12) });
+    sim = createSim({ level: o.level, startRiders: o.startRiders, rank: o.rank, ease: easeAfter(losses) });
     // سياق الرسم القديم أُفرج عنه، فلكل جولة لوحة جديدة
     const cv = document.createElement("canvas");
     cv.className = "gr-canvas gr-view";
