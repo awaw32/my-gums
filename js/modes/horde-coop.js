@@ -13,9 +13,13 @@
 
 import { showModeBanner } from "../ui/mode-hud.js";
 import { healSquad } from "../vitals.js";
+import { openPowerPick, choosePower, PICK_DELAY_S } from "../ui/power-pick.js";
+import { defaultPick } from "./run-powers.js";
 import { releaseModeMonsters } from "../monster-sync.js";
 
 export const COOP_REVIVE_HP_RATIO = 0.5;
+/** يُختار لمن تأخر قبل بداية الموجة بهذه الثواني */
+const PICK_MARGIN_S = 0.6;
 
 /** يُستدعى من init(): يطلب الانضمام لغرفة الحزب إن كان اللاعب في حزب */
 export function requestCoopJoin(mode) {
@@ -64,6 +68,9 @@ export function onCoopState(mode, state) {
       const nextIsBoss = (state.wave + 1) % 5 === 0;
       const heal = healSquad(w, 0.1); // 🩹 كالحشد الفردي: 10% من الدم بين الموجات
       showModeBanner(`✅ الفريق أنهى الموجة ${state.wave}`, nextIsBoss ? "👹 الزعيم قادم!" : heal ? `+${heal} ❤️ استراحة قصيرة` : "استراحة قصيرة", nextIsBoss ? "red" : "green", 2000);
+      // 🎴 كلٌّ يختار قوته، والموجة تبدأ حين يختار الجميع أو تنتهي المهلة
+      mode._coopRestTotal = mode._waveDelayTimer;
+      mode._coopPickIn = PICK_DELAY_S;
     }
   } else {
     mode._waveDelayTimer = 0;
@@ -77,6 +84,8 @@ export function onCoopState(mode, state) {
 }
 
 function startCoopWave(mode, state) {
+  mode._coopPickIn = 0;
+  if (mode.powers?.offer) choosePower(mode, defaultPick(mode.powers)); // بدأت الموجة قبل اختياره
   const w = mode.world;
   mode._wave = state.wave;
   mode._waveKills = 0;
@@ -101,6 +110,13 @@ export function tickCoop(mode, dt) {
   // 👹 زعيم الفريق وحش مشترك من الخادم (صحته تصل مع المواضع)
   mode._boss = w.monsters.find((m) => m._hordeBoss && m.alive) || null;
   if (mode._waveDelayTimer > 0) mode._waveDelayTimer = Math.max(0, mode._waveDelayTimer - dt);
+  if (mode._coopPickIn > 0 && (mode._coopPickIn -= dt) <= 0) {
+    openPowerPick(mode, {
+      title: `الفريق أنهى الموجة ${mode._coop.wave}`,
+      seconds: mode._waveDelayTimer - PICK_MARGIN_S,
+      onDone: () => w._sendWS?.({ type: "coop_power_pick" }),
+    });
+  }
   // الساقط يبقى بنقطة صحة واحدة متفرجًا حتى الموجة التالية
   if (mode._coopDown && w.leader.hp < 1) w.leader.hp = 1;
 }
@@ -132,8 +148,11 @@ export function coopHud(mode) {
   let objective;
   let progress;
   if (s.phase === "rest") {
-    objective = `🌊 موجة الفريق التالية بعد ${Math.ceil(mode._waveDelayTimer)}ث`;
-    progress = 1 - mode._waveDelayTimer / 4;
+    const waiting = s.members.filter((m) => !m.picked).length;
+    objective = mode.powers?.offer || mode._coopPickIn > 0 ? "✨ اختر قوتك"
+      : waiting && mode._waveDelayTimer > 2 ? `✨ ننتظر اختيار ${waiting} من الفريق`
+        : `🌊 موجة الفريق التالية بعد ${Math.ceil(mode._waveDelayTimer)}ث`;
+    progress = 1 - mode._waveDelayTimer / (mode._coopRestTotal || 4);
   } else if (mode._coopDown) {
     objective = "💀 ساقط — تعود في الموجة التالية";
     progress = s.quota ? s.waveKills / s.quota : 0;

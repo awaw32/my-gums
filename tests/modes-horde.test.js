@@ -70,11 +70,11 @@ describe("HordeMode", () => {
     }
   });
 
-  it("should increase monster difficulty after wave 5", () => {
+  it("should increase monster difficulty with every wave", () => {
     mode.init();
-    mode._wave = 6;
-    const monster = mode._spawnHordeMonster(99);
-    expect(monster.hp).toBeGreaterThan(40);
+    const hpAt = (wave) => { mode._wave = wave; return mode._spawnHordeMonster(99).hp; };
+    expect(hpAt(1)).toBeLessThan(hpAt(6));
+    expect(hpAt(12)).toBeGreaterThan(40);
   });
 
   it("should track wave progression", () => {

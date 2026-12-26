@@ -117,6 +117,7 @@ const EMOJI_ICON = {
   '⚡': ICONS + 'lightning.webp',
   '💥': ICONS + 'explosion.webp',
   '🌪': ICONS + 'sandstorm.webp',
+  '🧞': ICONS + 'jinn.webp',
   '💚': ICONS + 'heal_heart.webp',
   '❤': ICONS + 'heart.webp',
   '💔': ICONS + 'broken_heart.webp',

@@ -88,6 +88,7 @@ export function showModeEndScreen(world, opts) {
       </div>`
     : "";
   const stats = (opts.stats || []).map((s) => `<span class="me-stat"><small>${esc(s.label)}</small><b>${esc(s.value)}</b></span>`).join("");
+  const powers = (opts.powers || []).map((p) => `<span class="mh-power${p.epic ? " epic" : ""}" title="${esc(p.name)}"><img src="${esc(p.icon)}" alt="${esc(p.name)}">${p.epic ? "" : `<b>${"★".repeat(p.rank)}</b>`}</span>`).join("");
   const boost = won ? "" : `
     <div class="me-sec">💪 قوِّ نفسك للمرة القادمة</div>
     <div class="me-boost">${["weapons", "army", "knowledge"].map((d) => `
@@ -102,6 +103,7 @@ export function showModeEndScreen(world, opts) {
       ${opts.sub ? `<div class="me-sub">${esc(opts.sub)}</div>` : ""}
       ${killer}
       ${stats ? `<div class="me-stats">${stats}</div>` : ""}
+      ${powers ? `<div class="me-sec">✨ قوى جولتك</div><div class="me-powers">${powers}</div>` : ""}
       ${rewards.length ? `<div class="me-sec">${won ? "🎁 الغنائم" : "✅ احتفظت بـ"}</div><div class="me-tiles">${rewards.map((r) => tile(r)).join("")}</div>` : ""}
       ${lost.length ? `<div class="me-sec lost">💀 خسرت</div><div class="me-tiles">${lost.map((r) => tile(r, "lost")).join("")}</div>` : ""}
       ${!rewards.length && !lost.length ? `<div class="me-empty">${won ? "" : "لم تحمل شيئًا هذه المرة"}</div>` : ""}

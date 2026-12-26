@@ -1,10 +1,13 @@
 import { showWipeScreen } from "./ui/context-menu.js";
+import { genieRescue } from "./modes/run-power-effects.js";
+import { refreshPowerBadges } from "./ui/power-pick.js";
 import { interceptTeamDeath } from "./team-revive.js";
 
 export function injectWipeHudMethods(WorldMap) {
   WorldMap.prototype.checkWipe = function () {
     if (this.mode === "battle_royale") return;
     if (this.leader.hp <= 0 && this._pvpDefeatShown) return;
+    if (this.leader.hp <= 0 && genieRescue(this)) { refreshPowerBadges(this._activeMode); return; } // 🧞
     // 💚 مع فريقك في الخريطة: الموت يصبح «سقوطًا» ينتظر إنعاش حليف (js/team-revive.js)
     if (this.leader.hp <= 0 && interceptTeamDeath(this)) return;
     // ثم قواعد النمط نفسه (الحشد التعاوني: متفرج حتى الموجة التالية)

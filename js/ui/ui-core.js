@@ -1,4 +1,6 @@
 import { drawMinesOnMiniMap } from "../map-mines.js";
+import { drawThiefOnMiniMap } from "../map-thief.js";
+import { drawTreasureOnMiniMap } from "../map-treasure.js";
 import { formatNumber, formatCompact } from "../economy.js";
 import { applyPerf, normalizePerfMode } from "../perf-mode.js";
 import { getLang, setLang } from "../i18n.js";
@@ -2357,6 +2359,7 @@ export class GameUI {
     }
 
     drawMinesOnMiniMap(w, ctx, scaleX, scaleY); // ⛏️
+    drawTreasureOnMiniMap(w, ctx, scaleX, scaleY); // 🗺️
 
     // 👹 الوحوش الأحياء
     if (w.monsters) {
@@ -2366,6 +2369,8 @@ export class GameUI {
         ctx.fillRect(m.x * scaleX - 1.5, m.y * scaleY - 1.5, 3, 3);
       }
     }
+
+    drawThiefOnMiniMap(w, ctx, scaleX, scaleY); // 🏃
 
     // 🐫 القافلة — نفس منطق حساب مركز حراس القافلة الأحياء المستخدم على
     // الخريطة الرئيسية (_drawEntitiesSorted)، لكن هنا كانت غائبة تماماً عن

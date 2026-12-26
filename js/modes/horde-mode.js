@@ -2,6 +2,8 @@ import { showModeEndScreen, RES_IMG } from "../ui/mode-end-screen.js";
 import { updateModeHud, showModeBanner, formatClock, drawPointer } from "../ui/mode-hud.js";
 import { requestCoopJoin, isCoop, onCoopState, tickCoop, onCoopKill, interceptCoopDeath, coopHud } from "./horde-coop.js";
 import { healSquad } from "../vitals.js";
+import { createRunPowers, powerGoldMult, waveStrength } from "./run-powers.js";
+import { openPowerPick, tickPowerPick, closePowerPick, powerSummary, PICK_DELAY_S } from "../ui/power-pick.js";
 
 /** 🔥 الكومبو: كل قتلة خلال هذه المدة من السابقة ترفع العدّاد، وكل درجة تزيد نقاط القتلة 5% */
 const COMBO_WINDOW = 2.5;
@@ -61,6 +63,8 @@ export class HordeMode {
     this._comboTimer = 0;
     this._bestCombo = 0;
     this._boss = null;
+    this.powers = createRunPowers(); // 🎴 قوى هذه الجولة
+    this._pickTitle = null;
 
     w.leader.x = w.W / 2;
     w.leader.y = w.H / 2;
@@ -106,13 +110,9 @@ export class HordeMode {
     monster.rewardMoney = 5 + this._wave * 2;
     monster.rewardGold = 2 + this._wave;
     monster.radius = Math.max(8, monster.radius * 0.85);
-    // وحوش الموجات المتأخرة أقوى
-    if (this._wave > 5) {
-      const waveMult = 1 + (this._wave - 5) * 0.05;
-      monster.hp = Math.floor(monster.hp * waveMult);
-      monster.maxHp = monster.hp;
-      monster.damage = Math.floor(monster.damage * waveMult);
-    }
+    const strength = waveStrength(this._wave || 1);
+    monster.hp = monster.maxHp = Math.max(1, Math.floor(monster.hp * strength));
+    monster.damage = Math.max(1, Math.round(monster.damage * strength));
     return monster;
   }
 
@@ -130,6 +130,7 @@ export class HordeMode {
     if (isCoop(this)) {
       this._monstersAlive = 0;
       for (const m of w.monsters) if (m.alive) this._monstersAlive++;
+      tickPowerPick(this, dt);
       tickCoop(this, dt);
       return;
     }
@@ -143,7 +144,13 @@ export class HordeMode {
 
     // تأخير بين الموجات (وقت للراحة وجمع الغنائم)
     if (this._waveDelayTimer > 0) {
+      if (tickPowerPick(this, dt)) return; // الموجة تنتظر اختيارك
       this._waveDelayTimer -= dt;
+      if (this._pickTitle && this._waveDelayTimer <= this._waveDelayDuration - PICK_DELAY_S) {
+        const title = this._pickTitle;
+        this._pickTitle = null;
+        openPowerPick(this, { title });
+      }
       if (this._waveDelayTimer <= 0) {
         this._nextWave();
       }
@@ -158,6 +165,7 @@ export class HordeMode {
       const heal = healSquad(w, 0.1);
       const nextIsBoss = (this._wave + 1) % BOSS_EVERY === 0;
       showModeBanner(`✅ الموجة ${this._wave} انتهت`, nextIsBoss ? "👹 استعد… الزعيم قادم!" : `+${heal} ❤️ استراحة قصيرة`, nextIsBoss ? "red" : "green", 2200);
+      this._pickTitle = `انتهت الموجة ${this._wave} · استعدت ${heal} من دمك`;
       return;
     }
 
@@ -209,7 +217,7 @@ export class HordeMode {
   _spawnBoss(id) {
     const boss = this._spawnHordeMonster(id);
     const tier = this._wave / BOSS_EVERY; // 1..4
-    boss.hp = Math.floor(boss.hp * (6 + tier * 2));
+    boss.hp = Math.floor(boss.hp * (4 + tier * 3));
     boss.maxHp = boss.hp;
     boss.damage = Math.floor(boss.damage * (1.4 + tier * 0.15));
     boss.radius = Math.round(boss.radius * 1.8);
@@ -259,8 +267,9 @@ export class HordeMode {
 
   /** 🪙 ذهب التقطته: يُضاف لمكافأة النهاية فوزًا أو خسارة */
   carryLoot(gold) {
-    this._lootGold = (this._lootGold || 0) + gold;
-    return `🪙 +${gold}`;
+    const got = Math.round(gold * powerGoldMult(this.world));
+    this._lootGold = (this._lootGold || 0) + got;
+    return `🪙 +${got}`;
   }
 
   pouchLabel() { return `🪙 ${this._lootGold || 0}`; }
@@ -269,6 +278,7 @@ export class HordeMode {
     if (this._hordeOver) return;
     this._hordeOver = true;
     this._hordeActive = false;
+    closePowerPick(this);
     const w = this.world;
     const prevBest = this.progress?.get("horde")?.bestWave || 0;
     this._recordRun();
@@ -317,6 +327,7 @@ export class HordeMode {
           { label: "الصمود", value: formatClock(this._survivalTime) },
           { label: "أعلى كومبو", value: `×${this._bestCombo}` },
         ],
+        powers: powerSummary(this),
         // الحشد يكافئ الصمود نفسه: ما جمعته يصلك فوزًا أو خسارة
         rewards: [
           { img: RES_IMG.gold, icon: "🪙", n: bonus, label: "ذهب", rarity: "gold" },
@@ -401,6 +412,9 @@ export class HordeMode {
     if (this._hordeOver) {
       objective = "انتهت الجولة";
       progress = this._wave / this._maxWave;
+    } else if (this.powers?.offer) {
+      objective = "✨ اختر قوتك";
+      progress = 1;
     } else if (this._waveDelayTimer > 0) {
       const nextIsBoss = (this._wave + 1) % BOSS_EVERY === 0;
       objective = `${nextIsBoss ? "👹 الزعيم" : "🌊 الموجة التالية"} بعد ${Math.ceil(this._waveDelayTimer)}ث`;
@@ -433,6 +447,7 @@ export class HordeMode {
   exit() {
     const w = this.world;
     if (this._coop) w._sendWS?.({ type: "coop_horde_leave" });
+    closePowerPick(this);
     this._coop = null;
     w._coopMates = null;
     w.mode = "campaign";

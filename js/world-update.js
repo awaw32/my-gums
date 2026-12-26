@@ -14,6 +14,7 @@ import { updateAmbience, drawAmbienceWorld, drawAmbienceScreen } from "./world-a
 import { updateScenery, drawSceneryGround, drawSceneryFx, drawSceneryScreen } from "./map-scenery.js";
 import { updateFootprints, drawFootprints } from "./map-footprints.js";
 import { drawMinesGround } from "./map-mines.js";
+import { drawTreasureGround } from "./map-treasure.js";
 import { drawStorm } from "./world-storm.js";
 import { queueMonsterDamage, sendMonsterKilled, updateMapEvents } from "./map-events.js";
 import { tickTeamRevive, drawTeamRevive } from "./team-revive.js";
@@ -132,7 +133,7 @@ export function injectUpdateMethods(WorldMap) {
     // 🏜️ العطش والحرارة — يستنزفان طالما اللاعب خارج الواحة (على الخريطة).
     // هذه الدالة لا تُستدعى إطلاقاً إلا أثناء تشغيل الخريطة (this.running)، لذا
     // لا حاجة لشرط إضافي هنا.
-    if (this.economy) {
+    if (this.economy && !this._activeMode?.powers?.offer) { // لا عطش والبطاقات مفتوحة
       this.economy.drainThirst(THIRST_DRAIN_PER_SEC * dt);
       const heatRate = this.economy.thirst <= 0 ? HEAT_GAIN_DEHYDRATED_PER_SEC : HEAT_GAIN_BASE_PER_SEC;
       this.economy.gainHeat(heatRate * dt);
@@ -264,6 +265,7 @@ export function injectUpdateMethods(WorldMap) {
 
     drawSceneryGround(this, ctx); // 🏝️ بركة الواحة، ختم الحلبة، مخلوقات الأرض
     drawFootprints(this, ctx); // 👣
+    drawTreasureGround(this, ctx); // 🗺️ علامة الكنز
     drawMinesGround(this, ctx); // ⛏️ دائرة كل منجم
     this.drawSandParticles(ctx);
     // 🛡️ الواحة الآمنة تحت الكيانات وفوق الأرضية — كانت الدالة مكتوبة وغير مستدعاة

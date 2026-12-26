@@ -33,6 +33,7 @@ function publicMonster(m) {
     ...(m.isCaravanGuard ? { isCaravanGuard: true, caravanId: m.caravanId } : {}),
     ...(m.isRaider ? { isRaider: true, caravanId: m.caravanId } : {}),
     ...(m.isMapBoss ? { isMapBoss: true } : {}),
+    ...(m.isThief ? { isThief: true } : {}),
     x: r1(m.x), y: r1(m.y),
     spawnX: r1(m.spawnX ?? m.x), spawnY: r1(m.spawnY ?? m.y),
     alive: !!m.alive,

@@ -77,11 +77,14 @@
 | دخول الأنماط | `js/ui/ui-gameplay.js` · `js/world-modes.js` | `enterAdventure` · `enterHorde` · `enterExtraction` · `enterCave` · `_enterModeDirect` |
 | الحشد / الحشد التعاوني | `js/modes/horde-mode.js` · `js/modes/horde-coop.js` · `server/logic/coopHorde.js` | `coop_` |
 | غارة الذهب | `js/modes/extraction-mode.js` · `js/modes/raid-client.js` · `server/logic/raidPvp.js` | `raid_` |
+| اختر قوة من ثلاث (الحشد والكهف) | القوى وأرقامها `js/modes/run-powers.js` · الأثر `js/modes/run-power-effects.js` · الشاشة `js/ui/power-pick.js` و`css/style-25-run-powers.css` · القياس `scripts/pve-sim.mjs` | `RUN_POWERS` · `openPowerPick` · `coop_power_pick` |
 | الكهف وبوابة الخروج | `js/modes/cave-mode.js` · `js/modes/cave-exit-gate.js` | |
 | المعركة الملكية | `js/world-br.js` · `server/logic/brMatch.js` · الخصوم الآليون `server/logic/brRivals.js` | `br_` |
 | واجهة النمط داخل الخريطة | `js/ui/mode-hud.js` · `js/ui/mode-end-screen.js` | |
 | وحوش العالم المفتوح / الأنماط | `server/logic/monsterSync.js` · `server/logic/modeMonsters.js` · `js/monster-sync.js` | `mon_pos` |
 | أحداث الخريطة (زعيم، قافلة، صناديق) | `js/map-events.js` · `server/logic/mapBoss.js` · `server/logic/mapChests.js` · `server/logic/caravan-manager.js` | `map_chest` · `caravan` |
+| لص الذهب الهارب | `server/logic/mapThief.js` · `js/map-thief.js` | `map_thief` · `thief_drop` · `thief_reward` · `isThief` |
+| خريطة الكنز (القطع والحفر) | `server/logic/mapTreasure.js` · `js/map-treasure.js` | `treasure_state` · `treasure_dig` · `treasure_reward` |
 | مناجم الخريطة المتنافس عليها | `server/logic/mapMines.js` · `js/map-mines.js` | `map_mines` · `mine_note` · `mine_got` · `MINES` |
 | الاختباء في الشجيرات (تطابق عميل/خادم) | `js/map-cover.js` ↔ `server/logic/mapCover.js` · `server/network/worldHandler.js` | `MAP_COVERS` · `cover_state` · `cover_rustle` |
 | ضربة الكمين وزئير الزعيم وحد الاختباء | `server/logic/mapCover.js` · `js/map-scenery.js` · `js/map-events.js` | `strike` · `bossRoar` · `ambushStrike` · `HIDE_MAX_MS` |
@@ -95,11 +98,10 @@
 | شكل البطل حسب السلاح والحركة | `js/combat/hero-weapon-look.js` · `js/combat/hero-rig.js` · `js/combat/rig-anim.js` | `weaponLook` |
 | رسم الأسلحة (SVG) وتأثير الضرب | `js/combat/weapon-art.js` · `js/combat/weapon-hit-fx.js` | `weaponArtSVG` |
 | الضربة القاضية لكل سلاح (شحن، زر، هالة، تطابق عميل/خادم) | `js/combat/weapon-ult.js` ↔ `server/logic/weaponUlt.js` · الرسم `js/combat/weapon-ult-fx.js` · `css/style-23-weapon-ult.css` | `ULTS` · `castWeaponUlt` · `createUltCaster` · `weapon_ult` |
-<<<<<<< HEAD
+| الضربة القاضية على اللاعبين (النصيب، الحماية، من تصيبه) | `server/logic/ultPvp.js` · `server/network/worldHandler.js` | `ULT_PVP_SHARE` · `ultFoes` · `woundMult` · `weapon_ult_hurt` |
+| تثبيت الأسلحة وإبطاؤها على وحوش الخادم | `server/logic/weaponControl.js` ↔ `js/combat/weapon-abilities.js` | `ABILITY_CONTROL` · `queueMonsterControl` |
 | غنائم القتل: السقوط والالتقاط وما جمعته | `js/combat/kill-loot.js` · `js/combat/loot-fx.js` · `js/world-interaction.js` · `js/ui/loot-pouch.js` · `css/style-24-loot.css` | `dropKillLoot` · `dropCredited` · `carryLoot` · `collectDrop` |
-=======
 | توحيد الشكل (السوق، المتجر، القوائم، شاشة الدخول) | `css/style-24-consistency.css` (يُحمَّل آخرًا) · `removeWarLobby` في `js/dom-utils.js` | |
->>>>>>> origin/main
 | ترقية الأسلحة (الخادم) | `server/logic/weaponUpgrade.js` · `js/army.js` | `UPGRADE_COSTS` |
 
 ## الاقتصاد والتقدم

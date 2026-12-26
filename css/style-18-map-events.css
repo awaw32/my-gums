@@ -56,6 +56,9 @@ body.dk-war-mode #dk-map-event { display: none; }
 .dk-loot-card span i { font-style: normal; direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
 .dk-loot-card small { display: block; font-size: 12px; margin-top: 3px; color: #f0d6a0; }
 
+/* الإشعار ينزل تحت بطاقة الغنيمة ما دامت ظاهرة: كان يغطيها */
+body:has(.dk-loot-card.show) .notification-container { bottom: calc(var(--safe-b, 0px) + 84px) !important; }
+
 /* 🧱 واجهة الخريطة لا تظهر خارجها (الأراضي وباقي الشاشات): الصنف يضعه WorldMap.start */
 body:not(.dk-on-map) #dk-map-event,
 body:not(.dk-on-map) .dk-loot-card,
