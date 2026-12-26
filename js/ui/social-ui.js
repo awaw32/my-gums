@@ -13,7 +13,7 @@ import { formatNumber, formatCompact } from "../economy.js";
 import { avatarMarkup, esc, openPlayerProfile } from "./player-profile.js";
 import { formatPid, PARTY_MODES } from "../world-social.js";
 import { voiceLobbyHtml, paintVoiceLive, peerMuteBtn, togglePeerMute } from "./voice-ui.js";
-import { openDm } from "./dm-chat.js";
+import { openDm, toggleBlock } from "./dm-chat.js";
 import { WEAPON_LOOKS } from "../combat/hero-weapon-look.js";
 import { teamLobbyHtml, openPartiesHtml, animateLobbyHeroes, friendPresence, lobbyState } from "./team-lobby.js";
 import { isTeammate, startRevive } from "../team-revive.js";
@@ -172,6 +172,12 @@ function friendsPanelHtml(world, st) {
 
       ${teamHtml(world, st, connected)}
 
+      ${data.blocked?.length ? `
+      <section class="so-box so-blocked">
+        <div class="so-head"><span class="so-title">المحظورون</span><span class="so-count">${data.blocked.length}</span></div>
+        <div class="so-list">${data.blocked.map((n) => `<div class="so-row"><b class="so-row-main" data-no-tr>${esc(n)}</b><span class="so-acts"><button type="button" class="so-btn" data-act="unblock" data-name="${esc(n)}">إلغاء الحظر</button></span></div>`).join("")}</div>
+      </section>` : ""}
+
       ${pid ? inviteBoxHtml() : ""}
     </div>`;
 }
@@ -241,6 +247,7 @@ export function teamButton(card) {
     case "full": return off(`🔒 فريقه مكتمل${n}`, t.reason);
     case "playing": return off("🎮 يلعب الآن", t.reason);
     case "offline": return off("💤 غير متصل", t.reason);
+    case "blocked": return off("🚫 لا دعوة بينكما", t.reason);
     case "my_full": return off(`🔒 فريقك مكتمل${n}`, t.reason);
     case "invited": return off("⏳ بانتظار رده", t.reason);
     default: return btn("invite", "👥 ادعُ لفريقك");
@@ -406,6 +413,7 @@ function bindFriendsPanel(el, world, st) {
         confirmUnfriend(world, name);
         break;
       case "dm": openDm(world, name); break;
+      case "unblock": world?.friendAction?.("friend_unblock", name); b.disabled = true; break;
       case "dm-list": openDm(world); break;
       case "voice-pmute": togglePeerMute(world, name); break;
       case "invite": world?.inviteToParty?.(name); b.disabled = true; b.textContent = "✅ أُرسلت"; break;
@@ -542,6 +550,7 @@ export function openPlayerCard(world, target) {
       case "voice-pmute": togglePeerMute(world, name); paint(); break;
       case "invite": world.inviteToParty?.(name); b.disabled = true; b.textContent = "✅ أُرسلت الدعوة"; break;
       case "askjoin": world.askToJoinParty?.(name); b.disabled = true; b.textContent = "✅ أُرسل الطلب"; break;
+      case "block": toggleBlock(world, name); break;
       case "chat": closePlayerCard(world); uiOf(world)?.openWhisper?.(name); break;
     }
   });
@@ -603,6 +612,7 @@ function playerCardHtml(world, target, card, acts = cardActions(world, target)) 
         ${inMyParty ? `<span class="so-tag so-btn-big">👥 في فريقك</span>${peerMuteBtn(window._voiceChat, p.username, { cls: "so-btn so-btn-big", label: true })}` : teamButton(card)}
         <button type="button" class="so-btn so-btn-big" data-act="chat">💬 راسله</button>
         <button type="button" class="so-btn so-btn-big" data-act="profile">👤 الملف</button>
+        ${card && card.relation !== "self" ? `<button type="button" class="so-btn so-btn-ghost so-btn-big" data-act="block">${card.blocked ? "إلغاء الحظر" : "🚫 حظر"}</button>` : ""}
       </div>
       ${acts.note || (!acts.modeOwned && block) ? `<div class="so-card-note">${esc(acts.note || block)}</div>` : ""}
       ${teamNote(card, inMyParty)}

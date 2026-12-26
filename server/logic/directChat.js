@@ -19,6 +19,8 @@ const MAX_TOTAL = 120;
 const REASONS = {
   self: "لا يمكنك مراسلة نفسك",
   not_found: "لا يوجد لاعب بهذا الاسم",
+  you_blocked: "حظرت هذا اللاعب. ألغِ الحظر لتراسله",
+  not_accepting: "هذا اللاعب لا يستقبل رسائلك",
   offline: "اللاعب غير متصل الآن. أضفه صديقًا لتصله رسائلك وهو خارج اللعبة",
 };
 
@@ -39,13 +41,15 @@ function push(pData, entry) {
   pData.dms = list;
 }
 
-function createDirectChat({ memStore, markDirty = () => {}, isFriend = () => false, isOnline = () => false, now = () => Date.now() }) {
+function createDirectChat({ memStore, markDirty = () => {}, isFriend = () => false, isOnline = () => false, isBlocked = () => false, now = () => Date.now() }) {
   const save = (name, pData) => { memStore.set(name, pData); markDirty(name); };
 
   /** @returns {{ok:true, to:string, t:number, online:boolean} | {ok:false, reason:string}} */
   function send(from, to, text) {
     if (!to || !memStore.has(to)) return { ok: false, reason: REASONS.not_found };
     if (to === from) return { ok: false, reason: REASONS.self };
+    if (isBlocked(from, to)) return { ok: false, reason: REASONS.you_blocked };
+    if (isBlocked(to, from)) return { ok: false, reason: REASONS.not_accepting };
     const online = !!isOnline(to);
     if (!online && !isFriend(to, from)) return { ok: false, reason: REASONS.offline };
     const t = now();
@@ -62,6 +66,7 @@ function createDirectChat({ memStore, markDirty = () => {}, isFriend = () => fal
     const pData = memStore.get(me);
     const by = new Map();
     for (const x of pData ? listOf(pData) : []) {
+      if (isBlocked(me, x.w)) continue; // تعود المحادثة عند إلغاء الحظر
       const c = by.get(x.w) || { with: x.w, unread: 0 };
       c.last = x.m; c.mine = !!x.o; c.t = x.t;
       if (x.n) c.unread++;

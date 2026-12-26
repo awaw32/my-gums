@@ -585,6 +585,14 @@ export class GameUI {
     }
   }
 
+  /** 🚫 يحذف رسائل لاعب حُظر من الشات المعروض */
+  dropChatOf(name) {
+    this._chatMessageCache = (this._chatMessageCache || []).filter((m) => unescChat(m.username) !== name);
+    this._filterChatMessages();
+    this._onChatUpdate?.();
+    try { window.dispatchEvent(new CustomEvent("dk-chat")); } catch { /* بيئة بلا window */ }
+  }
+
   _filterChatMessages() {
     if (!this._chatMessages) return;
     const channel = this._chatChannel || "general";

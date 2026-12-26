@@ -67,9 +67,10 @@ function createAllianceManager(deps) {
     return c;
   }
 
-  function broadcastToMembers(alliance, message) {
+  function broadcastToMembers(alliance, message, skip = () => false) {
     const msg = JSON.stringify(message);
     for (const m of alliance.members) {
+      if (skip(m.username)) continue;
       const c = getOnlineClient(m.username);
       if (c) c.ws.send(msg);
     }
