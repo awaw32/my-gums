@@ -3,7 +3,7 @@ const { createGateRun, ROUNDS, MAX_RANK, MIN_RUN_MS } = require("../server/logic
 const { upgradeCost, VILLAGES } = require("../server/logic/villageServer");
 const { DAY_MS } = require("../server/logic/retention/common");
 const fs = require("fs");
-import { LANE_X, MAX_RANK as CLIENT_MAX_RANK, createSim } from "../js/gate-run/sim.js";
+import { LANE_X, MAX_RANK as CLIENT_MAX_RANK, createSim, easeAfter } from "../js/gate-run/sim.js";
 
 function setup(p = {}) {
   let t = 20000 * DAY_MS + 1000;
@@ -91,7 +91,7 @@ describe("التحدي اليومي لطريق البوابات (الخادم)",
     const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     let fastest = Infinity;
     for (const guns of [4, 6, 8, 12]) for (const breaks of [0, 1, 2, 3]) {
-      const s = createSim({ level: 1, ease: 0.4, startRiders: 4, rand });
+      const s = createSim({ level: 1, ease: easeAfter(9), startRiders: 4, rand });
       while (s.status === "play" && s.time < 90) {
         s.step(1 / 30, s.blocksBroken < breaks && s.riders >= guns ? LANE_X : s.riders < guns ? -LANE_X : 0);
         s.events.length = 0;

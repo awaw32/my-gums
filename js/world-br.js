@@ -106,6 +106,8 @@ export function injectBRMethods(WorldMap) {
       this.leader.y = sp.y;
       this.leader.hp = 120;
       this.leader.maxHp = 120;
+      // جيش كامل مع كل مباراة: من دخل من الخريطة المفتوحة كان يبدأ بمن بقي من جنوده
+      this.initArmyUnits?.(8);
     }
     this._sendWS({
       type: "br_match_start",

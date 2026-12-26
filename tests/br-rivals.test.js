@@ -148,3 +148,61 @@ describe("🤖 الخصوم الآليون في المعركة الملكية", 
     expect(g.m.rivals.has(r.name)).toBe(false);
   });
 });
+
+describe("⚖️ صعوبة الآليين حسب مستوى اللاعب", () => {
+  const { computePlayerStats } = require("../server/logic/formulas.js");
+  const rival = (level, hitDmg) => rv.makeRival({}, "🤖 x", { level, hitDmg, zone: rv.zoneAt(0), rand: () => 0.5 });
+
+  it("لا آلي يُسقط بطلًا (120 صحة) بضربتين مهما علا المستوى، ومعه قاطع الطريق", () => {
+    for (const level of [1, 20, 60, 100]) {
+      const strongest = rival(level, 500).damage * 1.25 * rv.LATE.mult;
+      expect(strongest * 2, `مستوى ${level}`).toBeLessThan(120);
+    }
+    expect(rival(60, 500).damage).toBeGreaterThan(rival(1, 500).damage);
+    const g = match({ level: 60 });
+    g.run(100);
+    for (const b of g.inst().monsters.filter((x) => x.tag !== "rival")) expect(b.damage).toBe(rv.BANDIT_DAMAGE);
+  });
+
+  it("السلاح القوي يُسقط الآلي أسرع، لكن ليس بضربتين", () => {
+    const strikes = (w, stars, level) => {
+      const stats = computePlayerStats({ level, army_power: 20000, equippedWeapon: w, weapons: [{ id: w, level: stars }] });
+      const factor = rv.strikeFactor(w, stats);
+      const perStrike = Math.pow(factor, 1 / 0.7); // متوسط الضربة الفعلي (قدرة السلاح والحرجة)
+      return rival(level, factor).hp && (rv.HITS[1] * factor) / perStrike;
+    };
+    expect(strikes("w6", 5, 60)).toBeGreaterThan(5);
+    expect(strikes("w6", 5, 60)).toBeLessThan(strikes("w1", 5, 60));
+    expect(rv.strikeFactor("", null)).toBe(1);
+    expect(rv.strikeFactor("constructor", {})).toBe(1);
+  });
+
+  it("أثر قدرات الأسلحة مطابق لتعريفها في الجوال", async () => {
+    const { WEAPON_ABILITIES } = await import("../js/combat/weapon-abilities.js");
+    for (const [id, mult] of Object.entries(rv.ABILITY_MULT)) {
+      const a = WEAPON_ABILITIES[id].active, p = WEAPON_ABILITIES[id].passive;
+      // قدرة بلا chance تعمل مع كل ضربة، والدائرة (radius) تضرب الهدف نفسه مرة ثانية
+      const active = (a.chance ?? 1) * a.multiplier * (a.radius ? 2 : 1);
+      const passive = p.type === "crit_boost" ? 1 + p.chance * p.bonusCritDamage : 1;
+      expect(Math.abs(mult / ((1 + active) * passive) - 1), id).toBeLessThan(0.08);
+    }
+  });
+
+  it("ضربة الآلي تشتد في آخر المباراة", () => {
+    const m = { damage: 10 };
+    expect(rv.rivalHit(m, 30_000)).toBe(10);
+    expect(rv.rivalHit(m, 75_000)).toBe(15);
+    expect(rv.rivalHit(m, 300_000)).toBe(20);
+  });
+
+  it("من أصاب عدة آليين بضربة واسعة لا يجتمعون كلهم عليه", () => {
+    const g = match({ seed: 4 });
+    g.run(1000);
+    const rivals = g.inst().monsters.filter((x) => x.tag === "rival");
+    rivals.forEach((r, i) => { r.x = g.me.x + 60 + i * 5; r.y = g.me.y; });
+    for (const r of rivals) g.mm.hit(g.me, r.id, 1);
+    let most = 0;
+    g.run(5000, () => { most = Math.max(most, rivals.filter((x) => x.alive && x._target === "me").length); });
+    expect(most).toBe(rv.MAX_ON_HUMAN);
+  });
+});

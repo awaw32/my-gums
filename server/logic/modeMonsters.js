@@ -76,7 +76,7 @@ function brBanditTarget(members) {
  * @param {object} deps
  * @param {Map} deps.worldClients
  * @param {(c) => string|null} deps.keyOf مفتاح نسخة اللاعب (أو null إن كانت وحوشه خاصة به)
- * @param {(username) => {level:number, dmg:number}} deps.statsOf إحصاءات الخادم الموثوقة
+ * @param {(username) => {level:number, dmg:number, strike?:number}} deps.statsOf إحصاءات الخادم الموثوقة (strike = أثر السلاح على خصوم المعركة الملكية)
  * @param {{take:(u:string, d:number)=>number}} deps.ledger دلو الضرر المشترك مع العالم المفتوح
  * @param {(key) => object|null} [deps.hordeRoom] غرفة الحشد التعاوني لمفتاح horde:<حزب>
  * @param {(key) => object|null} [deps.brMatch] مباراة br:<معرّف> (server/logic/brMatch.js) لخصومها الآليين
@@ -89,15 +89,16 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
   const memberKey = new Map();
 
   function membersInfo(inst) {
-    let level = 1, sum = 0, n = 0, dmg = 1;
+    let level = 1, sum = 0, n = 0, dmg = 1, strikeDmg = 1;
     for (const name of inst.members) {
       const s = statsOf(name) || {};
       const lv = Math.max(1, Number(s.level) || 1);
       sum += lv; n++;
       dmg = Math.max(dmg, Number(s.dmg) || 1);
+      strikeDmg = Math.max(strikeDmg, (Number(s.dmg) || 1) * (Number(s.strike) || 1));
     }
     if (n) level = Math.max(1, Math.round(sum / n));
-    return { level, dmg, n };
+    return { level, dmg, strikeDmg, n };
   }
 
   function clampPos(inst, v, max) {
@@ -242,7 +243,7 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
     // أرقام قطاع الطرق القديمة في js/world-br.js (القائد في المعركة صحته 120 ثابتة)
     const m = baseMonster(inst, enemy, level, x, y);
     m.hp = m.maxHp = 40 + level * 3;
-    m.damage = 10 + level * 2;
+    m.damage = rv.BANDIT_DAMAGE;
     m.rewardMoney = 15;
     m.rewardGold = 5;
     m.radius = 14;
@@ -261,9 +262,9 @@ function createModeMonsters({ worldClients, keyOf, statsOf, ledger, hordeRoom = 
     const have = new Set(inst.monsters.filter((m) => m.tag === "rival").map((m) => m.name));
     for (const name of match.rivals) {
       if (have.has(name)) continue;
-      const { level, dmg } = membersInfo(inst);
+      const { level, strikeDmg } = membersInfo(inst);
       const base = baseMonster(inst, ENEMY_TYPES.bandit, level, 0, 0);
-      inst.monsters.push(rv.makeRival(base, name, { level, hitDmg: dmg, zone: rv.zoneAt(t - match.startedAt, inst.W), humans: memberPositions(inst), rand }));
+      inst.monsters.push(rv.makeRival(base, name, { level, hitDmg: strikeDmg, zone: rv.zoneAt(t - match.startedAt, inst.W), humans: memberPositions(inst), rand }));
     }
   }
 

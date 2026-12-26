@@ -107,7 +107,7 @@ const monsterSync = require("../logic/monsterSync");
 const monsterCombat = require("../logic/monsterCombat");
 const { createModeMonsters } = require("../logic/modeMonsters");
 const { createUltCaster } = require("../logic/weaponUlt");
-const { BR_FILL, rivalNames } = require("../logic/brRivals");
+const { BR_FILL, rivalNames, strikeFactor } = require("../logic/brRivals");
 const monsterMaterials = require("../logic/monsterMaterials");
 const { computePlayerStats } = require("../logic/formulas");
 
@@ -335,9 +335,13 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
     keyOf: modeMonsterKey,
     statsOf: (name) => {
       const p = memStore.get(name) || getDefaultPlayer(name);
-      let dmg = 1;
-      try { dmg = computePlayerStats(p).totalDamage || 1; } catch { /* بيانات ناقصة */ }
-      return { level: p?.level || 1, dmg };
+      let dmg = 1, strike = 1;
+      try {
+        const stats = computePlayerStats(p);
+        dmg = stats.totalDamage || 1;
+        strike = strikeFactor(p?.equippedWeapon, stats);
+      } catch { /* بيانات ناقصة */ }
+      return { level: p?.level || 1, dmg, strike };
     },
     ledger: damageLedger,
     hordeRoom: (key) => coopHorde.rooms.get(String(key).slice("horde:".length)) || null,
@@ -1953,7 +1957,10 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         partyMatch.cancel(username);
       } else if (msg.type === "br_match_start" && username) {
         const brClient = worldClients.get(username);
-        if (!brClient || !brClient.br_alive) return;
+        if (!brClient) return;
+        // من سقط في مباراة سابقة يبدأ جديدة حيًا: إن بدأها دون مغادرة الخريطة كان طلبه
+        // يُرفض (br_alive من سقوطه) فيدخل مباراة بلا خصوم ولا مكافأة
+        brClient.br_alive = true;
         markOnboarding(username, "mode");
         if (Number.isFinite(msg.x_position) && Number.isFinite(msg.y_position)) {
           const { clampPosition } = require("../validation/movement");

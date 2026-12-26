@@ -100,6 +100,19 @@ describe("👑 ساحة المعركة الملكية على الجوال", () =
 describe("👑 المعركة الملكية عبر worldHandler الحقيقي", () => {
   afterEach(() => vi.useRealTimers());
 
+  it("من سقط في مباراة يبدأ التي بعدها من جديد", () => {
+    const env = makeEnv();
+    const a = env.connect("bri");
+    env.connect("brj");
+    a.send({ type: "br_match_start", mapSize: 100, matchDuration: 600 });
+    a.send({ type: "update", mode: "battle_royale", x_position: 1200, y_position: 1200, br_hp: 0, br_alive: false });
+    a.send({ type: "br_player_eliminated", playerId: "bri", by: "zone" });
+    a.received.length = 0;
+    a.send({ type: "br_match_start", mapSize: 100, matchDuration: 600 });
+    expect(a.received.find((m) => m.type === "br_match_start")?.alive).toBeGreaterThanOrEqual(1);
+    expect(env.worldClients.get("bri").br_alive).toBe(true);
+  });
+
   it("لا يستطيع لاعبٌ إعلان سقوط غيره ولا إعلان نهاية المباراة للجميع", () => {
     const env = makeEnv();
     const a = env.connect("bra");
