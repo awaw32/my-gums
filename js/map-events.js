@@ -68,6 +68,13 @@ export function queueMonsterDamage(w, m, dmg) {
   q.set(m.id, (q.get(m.id) || 0) + dmg);
 }
 
+/** 💫 قدرة السلاح ثبّتت الوحش أو أبطأته: يُرفق نوعها بضرره (1 سلبية، 2 نشطة) والخادم يطبقها */
+export function queueMonsterControl(w, m, kind) {
+  if (!isServerMonster(w, m)) return;
+  const q = w._ctlQueue || (w._ctlQueue = new Map());
+  q.set(m.id, Math.max(q.get(m.id) || 0, kind));
+}
+
 /** يرسل الدفعة (force: الآن، مثلًا قبل monster_killed) */
 export function flushMonsterDamage(w, force = false, now = Date.now()) {
   const q = w._dmgQueue;
@@ -77,10 +84,12 @@ export function flushMonsterDamage(w, force = false, now = Date.now()) {
   const h = [];
   for (const [id, d] of q) {
     const v = Math.round(d);
-    if (v > 0) h.push([id, v]);
+    const ctl = w._ctlQueue?.get(id);
+    if (v > 0) h.push(ctl ? [id, v, ctl] : [id, v]);
     if (h.length >= MAX_ROWS) break;
   }
   q.clear();
+  w._ctlQueue?.clear();
   if (!h.length) return null;
   const msg = { type: dmgType(w), h };
   w._sendWS?.(msg);
