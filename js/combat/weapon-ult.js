@@ -14,6 +14,7 @@
  */
 
 import { heroPveDamage } from "../damage.js";
+import { powerChargeMult } from "../modes/run-powers.js";
 import { isServerMonster } from "../map-events.js";
 import { kickAttack, kickHit } from "./entity-motion.js";
 import { spawnWeaponHit } from "./weapon-hit-fx.js";
@@ -103,7 +104,7 @@ export function currentUlt(w) {
 export function gainUltCharge(w, amount) {
   if (!w || !(amount > 0) || !currentUlt(w)) return;
   const before = w._ultCharge || 0;
-  w._ultCharge = Math.min(CHARGE_FULL, before + amount);
+  w._ultCharge = Math.min(CHARGE_FULL, before + amount * powerChargeMult(w));
   if (before < CHARGE_FULL && w._ultCharge >= CHARGE_FULL) {
     globalThis.window?._audio?.playCombat?.("gem", { vol: 0.8 });
     haptic(20);

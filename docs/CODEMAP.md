@@ -77,6 +77,7 @@
 | دخول الأنماط | `js/ui/ui-gameplay.js` · `js/world-modes.js` | `enterAdventure` · `enterHorde` · `enterExtraction` · `enterCave` · `_enterModeDirect` |
 | الحشد / الحشد التعاوني | `js/modes/horde-mode.js` · `js/modes/horde-coop.js` · `server/logic/coopHorde.js` | `coop_` |
 | غارة الذهب | `js/modes/extraction-mode.js` · `js/modes/raid-client.js` · `server/logic/raidPvp.js` | `raid_` |
+| اختر قوة من ثلاث (الحشد والكهف) | القوى وأرقامها `js/modes/run-powers.js` · الأثر `js/modes/run-power-effects.js` · الشاشة `js/ui/power-pick.js` و`css/style-25-run-powers.css` · القياس `scripts/pve-sim.mjs` | `RUN_POWERS` · `openPowerPick` · `coop_power_pick` |
 | الكهف وبوابة الخروج | `js/modes/cave-mode.js` · `js/modes/cave-exit-gate.js` | |
 | المعركة الملكية | `js/world-br.js` · `server/logic/brMatch.js` · الخصوم الآليون `server/logic/brRivals.js` | `br_` |
 | واجهة النمط داخل الخريطة | `js/ui/mode-hud.js` · `js/ui/mode-end-screen.js` | |
@@ -95,11 +96,8 @@
 | شكل البطل حسب السلاح والحركة | `js/combat/hero-weapon-look.js` · `js/combat/hero-rig.js` · `js/combat/rig-anim.js` | `weaponLook` |
 | رسم الأسلحة (SVG) وتأثير الضرب | `js/combat/weapon-art.js` · `js/combat/weapon-hit-fx.js` | `weaponArtSVG` |
 | الضربة القاضية لكل سلاح (شحن، زر، هالة، تطابق عميل/خادم) | `js/combat/weapon-ult.js` ↔ `server/logic/weaponUlt.js` · الرسم `js/combat/weapon-ult-fx.js` · `css/style-23-weapon-ult.css` | `ULTS` · `castWeaponUlt` · `createUltCaster` · `weapon_ult` |
-<<<<<<< HEAD
 | غنائم القتل: السقوط والالتقاط وما جمعته | `js/combat/kill-loot.js` · `js/combat/loot-fx.js` · `js/world-interaction.js` · `js/ui/loot-pouch.js` · `css/style-24-loot.css` | `dropKillLoot` · `dropCredited` · `carryLoot` · `collectDrop` |
-=======
 | توحيد الشكل (السوق، المتجر، القوائم، شاشة الدخول) | `css/style-24-consistency.css` (يُحمَّل آخرًا) · `removeWarLobby` في `js/dom-utils.js` | |
->>>>>>> origin/main
 | ترقية الأسلحة (الخادم) | `server/logic/weaponUpgrade.js` · `js/army.js` | `UPGRADE_COSTS` |
 
 ## الاقتصاد والتقدم

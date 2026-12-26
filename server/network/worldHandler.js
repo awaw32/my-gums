@@ -125,7 +125,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   const damageLedger = monsterCombat.createDamageLedger({
     getCap: (name) => {
       const p = memStore.get(name) || getDefaultPlayer(name);
-      try { return monsterCombat.dpsCapFromStats(computePlayerStats(p), p.level); } catch { return 200; }
+      try { return monsterCombat.dpsCapFromStats(computePlayerStats(p), p.level) * coopHorde.powerHeadroom(name); } catch { return 200; }
     },
   });
   const ledgerPrune = setInterval(() => damageLedger.prune(), 60000);
@@ -2159,6 +2159,8 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         }
       } else if (msg.type === "coop_horde_down" && username) {
         coopHorde.markDown(username);
+      } else if (msg.type === "coop_power_pick" && username) {
+        coopHorde.powerPicked(username); // 🎴 القوى نفسها على الجوال؛ الخادم يعدّ الاختيارات فقط
       } else if (msg.type === "coop_horde_leave" && username) {
         coopLeave(username);
       } else if (msg.type === "pve_kills" && username && modeKills) {

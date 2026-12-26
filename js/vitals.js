@@ -9,6 +9,7 @@
  * syncVitals تُستدعى كل إطار: أي ترقية تصل للبطل وجنوده فورًا بنسبة دمهم الحالية.
  */
 import { computePlayerMaxHp } from "./combat-engine.js";
+import { powerHpMult, powerArmyHpMult, powerDodge } from "./modes/run-powers.js";
 
 export const BR_HERO_HP = 120;
 /** نصيب كل ترقية من صحة الجندي (نسبة من صحة دوره الأساسية) */
@@ -49,7 +50,7 @@ export function heroBaseMaxHp(w) {
 export function heroMaxHp(w) {
   if (isRoyale(w)) return BR_HERO_HP;
   if (w?._activeMode && typeof w._modeLeaderMaxHp === "function") {
-    return w._modeLeaderMaxHp(w._activeModeName, w._activeMode.progress);
+    return Math.round(w._modeLeaderMaxHp(w._activeModeName, w._activeMode.progress) * powerHpMult(w));
   }
   return heroBaseMaxHp(w);
 }
@@ -68,7 +69,7 @@ export function soldierScaleOf(w) {
     unitLevel: w?.army?.unitLevel || 1,
     trainingLevel: w?.army?.trainingLevel || 1,
     barracks: Number(w?.economy?.buildings?.troopBarracks) || 0,
-  });
+  }) * powerArmyHpMult(w);
 }
 
 /** يغيّر السقف ويُبقي نسبة الدم كما هي (ترقية جريح لا تشفيه ولا تُضعفه) */
@@ -152,7 +153,7 @@ export function healSquad(w, ratio) {
  * بين صحة المستوى وحده وصحته الفعلية: كل ترقية تزيد عدد الضربات التي يتحملها.
  */
 export function hitBasis(w) {
-  const actual = w?.leader?.maxHp || 120;
+  const actual = (w?.leader?.maxHp || 120) / powerHpMult(w); // قوة «قلب الجمل» لا تكبّر ضربات الوحوش
   const bare = computePlayerMaxHp({ playerLevel: w?.economy?.level || 1 });
   const floor = w?._activeMode || w?._modeInitializing ? Math.max(240, bare * 2) : bare;
   return actual > floor ? Math.sqrt(floor * actual) : actual;
@@ -172,7 +173,7 @@ export function defenseCut(def) {
 
 /** 🏜️ بحث «التفادي»: فرصة ألا تصيب ضربة الوحش البطل (حتى 50%، لا في المعركة الملكية) */
 export function heroDodges(w, rand = Math.random) {
-  const pct = isRoyale(w) ? 0 : Math.min(50, Math.max(0, Number(w?.economy?.researchDodge) || 0));
+  const pct = isRoyale(w) ? 0 : Math.min(50, Math.max(0, (Number(w?.economy?.researchDodge) || 0) + powerDodge(w)));
   return pct > 0 && rand() * 100 < pct;
 }
 

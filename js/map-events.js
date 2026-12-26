@@ -5,6 +5,8 @@
  *  - 🎁 صناديق الكنز: من الخادم للجميع (map_chests)، والفتح بطلب map_chest_open.
  *  - 👹 زعيم الخريطة الجماعي (map_boss) و🐫 مرافقة/غزو القافلة (caravan_state).
  */
+import { onHeroHit } from "./modes/run-power-effects.js";
+import { waveStrength } from "./modes/run-powers.js";
 import { kickAttack, kickHit } from "./combat/entity-motion.js";
 import { spawnWeaponHit } from "./combat/weapon-hit-fx.js";
 import { combatSound } from "./combat/combat-audio.js";
@@ -108,6 +110,7 @@ function hitOwn(w, m, tgt, dmg) {
   } else if (tgt === w.leader) {
     w._lastHitBy = { name: m.name || "وحش", isPlayer: false };
     w.damageHero?.(dmg);
+    onHeroHit(w, m);
   } else {
     damageSoldier(w, tgt, dmg);
   }
@@ -121,8 +124,10 @@ function modeHit(w, m, dmg) {
   if (!w._activeMode) return dmg;
   const maxHp = hitBasis(w);
   const boss = !!(m.isBoss || m._hordeBoss);
-  const lo = Math.ceil(maxHp * (boss ? 0.12 : 0.04));
-  const hi = Math.ceil(maxHp * (boss ? 0.2 : 0.08));
+  // الحشد: أول الموجات أخف ثم تشتد، كالحشد الفردي
+  const k = w._activeMode.modeName === "horde" ? waveStrength(w._activeMode._wave) : 1;
+  const lo = Math.ceil(maxHp * (boss ? 0.12 : 0.04) * k);
+  const hi = Math.ceil(maxHp * (boss ? 0.2 : 0.08) * k);
   return Math.max(lo, Math.min(hi, dmg));
 }
 

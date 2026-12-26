@@ -132,7 +132,7 @@ export function injectUpdateMethods(WorldMap) {
     // 🏜️ العطش والحرارة — يستنزفان طالما اللاعب خارج الواحة (على الخريطة).
     // هذه الدالة لا تُستدعى إطلاقاً إلا أثناء تشغيل الخريطة (this.running)، لذا
     // لا حاجة لشرط إضافي هنا.
-    if (this.economy) {
+    if (this.economy && !this._activeMode?.powers?.offer) { // لا عطش والبطاقات مفتوحة
       this.economy.drainThirst(THIRST_DRAIN_PER_SEC * dt);
       const heatRate = this.economy.thirst <= 0 ? HEAT_GAIN_DEHYDRATED_PER_SEC : HEAT_GAIN_BASE_PER_SEC;
       this.economy.gainHeat(heatRate * dt);

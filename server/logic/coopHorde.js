@@ -22,7 +22,12 @@
 const COOP_MODE = "horde";
 const COOP_MAX_WAVE = 20;
 const COOP_BOSS_EVERY = 5;
-const COOP_REST_MS = 4000;
+/** الاستراحة: مهلة اختيار قوة من ثلاث (js/modes/run-powers.js)، وتقصر حين يختار الجميع */
+const COOP_REST_MS = 12000;
+const COOP_REST_PICKED_MS = 1500;
+/** كل قوة اختارها العضو ترفع سقف ضرره المقبول، حتى هذا الحد */
+const POWER_HEADROOM_PER_PICK = 0.12;
+const POWER_HEADROOM_MAX = 2.5;
 const COOP_MAX_MEMBERS = 6;
 const COOP_MAX_KILLS_PER_SEC = 4;
 const COOP_KILL_BURST = 10;
@@ -33,6 +38,12 @@ const COOP_BOSS_DPS_FLOOR = 400;
 function waveQuota(wave, members) {
   const perPlayer = Math.min(8 + Math.floor(wave * 1.5), 60);
   return Math.ceil(perPlayer * members * 0.8);
+}
+
+/** قوة وحوش الموجة — مطابقة لـ js/modes/run-powers.js */
+function waveStrength(wave) {
+  const n = Math.max(1, wave || 1) - 1;
+  return 0.4 + n * 0.035 + n * n * 0.0055;
 }
 
 function isBossWave(wave) {
@@ -92,7 +103,7 @@ function createCoopHorde({ now = () => Date.now() } = {}) {
       boss: room.boss ? { hp: Math.max(0, Math.round(room.boss.hp)), maxHp: room.boss.maxHp } : null,
       won: !!room.won,
       members: Array.from(room.members.values()).map((m) => ({
-        username: m.username, kills: m.kills, down: !!m.down,
+        username: m.username, kills: m.kills, down: !!m.down, picked: !!m.picked,
       })),
     };
   }
@@ -110,7 +121,7 @@ function createCoopHorde({ now = () => Date.now() } = {}) {
     }
     if (room.members.size >= COOP_MAX_MEMBERS) return null;
     room.members.set(c.username, {
-      username: c.username, kills: 0, waveKills: 0, down: false,
+      username: c.username, kills: 0, waveKills: 0, down: false, picks: 0, picked: false,
       power: Number(c.army_power) || 0, bossWindow: [],
     });
     if (room.wave === 0) startWave(room, 1, t);
@@ -124,7 +135,7 @@ function createCoopHorde({ now = () => Date.now() } = {}) {
       if (!room.members.delete(username)) continue;
       room.dirty = true;
       if (room.members.size === 0) rooms.delete(code);
-      else checkWipe(room);
+      else { checkWipe(room); shortenRest(room); }
       return room;
     }
     return null;
@@ -145,6 +156,7 @@ function createCoopHorde({ now = () => Date.now() } = {}) {
     } else {
       room.phase = "rest";
       room.restUntil = t + COOP_REST_MS;
+      for (const m of room.members.values()) m.picked = false;
     }
     room.dirty = true;
   }
@@ -223,6 +235,32 @@ function createCoopHorde({ now = () => Date.now() } = {}) {
     return { ok: true };
   }
 
+  /** الكل اختار: لا ننتظر بقية المهلة */
+  function shortenRest(room) {
+    if (room.phase !== "rest" || !Array.from(room.members.values()).every((m) => m.picked)) return;
+    room.restUntil = Math.min(room.restUntil, now() + COOP_REST_PICKED_MS);
+    room.dirty = true;
+  }
+
+  /** 🎴 العضو اختار قوته في هذه الاستراحة (مرة واحدة لكل موجة) */
+  function powerPicked(username) {
+    const room = roomOf(username);
+    if (!room || room.phase !== "rest") return false;
+    const m = memberOf(room, username);
+    if (m.picked) return false;
+    m.picked = true;
+    m.picks++;
+    room.dirty = true;
+    shortenRest(room);
+    return true;
+  }
+
+  /** مضاعف سقف الضرر لمن اختار قوى في جولة الفريق (الخادم يعدّ الاختيارات بنفسه) */
+  function powerHeadroom(username) {
+    const m = roomOf(username)?.members.get(username);
+    return Math.min(POWER_HEADROOM_MAX, 1 + (m?.picks || 0) * POWER_HEADROOM_PER_PICK);
+  }
+
   function markDown(username) {
     const room = roomOf(username);
     if (!room || room.phase === "over") return null;
@@ -249,10 +287,10 @@ function createCoopHorde({ now = () => Date.now() } = {}) {
     return changed;
   }
 
-  return { rooms, join, leave, roomOf, reportKills, hitBoss, creditKill, markDown, tick, publicState, shareFor };
+  return { rooms, join, leave, roomOf, reportKills, hitBoss, creditKill, powerPicked, powerHeadroom, markDown, tick, publicState, shareFor };
 }
 
 module.exports = {
-  COOP_MODE, COOP_MAX_WAVE, COOP_BOSS_EVERY, COOP_REST_MS, COOP_MAX_MEMBERS,
-  waveQuota, isBossWave, bossHp, bossDpsCap, createCoopHorde,
+  COOP_MODE, COOP_MAX_WAVE, COOP_BOSS_EVERY, COOP_REST_MS, COOP_REST_PICKED_MS, COOP_MAX_MEMBERS,
+  waveQuota, waveStrength, isBossWave, bossHp, bossDpsCap, createCoopHorde,
 };

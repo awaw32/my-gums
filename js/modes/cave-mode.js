@@ -5,6 +5,8 @@ import { updateModeHud, showModeBanner, drawPointer, renderLootBar } from "../ui
 import { RelicBag } from "./relic-loot.js";
 import { drawCaveExitGate, EXIT_RADIUS } from "./cave-exit-gate.js";
 import { healSquad, hitBasis } from "../vitals.js";
+import { createRunPowers, powerGoldMult, depthStrength } from "./run-powers.js";
+import { openPowerPick, tickPowerPick, closePowerPick, powerSummary } from "../ui/power-pick.js";
 
 const MAX_DEPTH = 10;
 
@@ -59,6 +61,7 @@ export class CaveMode {
     this._currentRoom = "entrance";
     this._relics = new RelicBag(4);
     this._lootGold = 0;
+    this.powers = createRunPowers(); // 🎴 قوى هذه الرحلة
 
     w.leader.x = w.W / 2;
     w.leader.y = w.H - 200;
@@ -114,9 +117,8 @@ export class CaveMode {
     }
   }
 
-  /** كل طابق أصلب من سابقه 5% */
   _depthToughness() {
-    return 1 + (this._caveDepth - 1) * 0.05;
+    return depthStrength(this._caveDepth);
   }
 
   _spawnCaveMonsters() {
@@ -305,13 +307,13 @@ export class CaveMode {
     this._exitHintCooldown = (this._exitHintCooldown || 0) - dt;
 
     // فحص timer للانتقال للعمق التالي
+    if (tickPowerPick(this, dt)) return; // النزول ينتظر اختيارك
     if (this._goDeeperTimer > 0) {
       this._goDeeperTimer -= dt;
       if (this._goDeeperTimer <= 0 && this._caveActive && this._caveDepth < 10) {
         const alive = w.monsters.filter(m => m.alive !== false).length;
-        if (alive === 0) {
-          this._goDeeper();
-        }
+        // 🎴 قوة من ثلاث، ثم النزول
+        if (alive === 0 && !openPowerPick(this, { title: `طهّرت الطابق ${this._caveDepth}`, onDone: () => this._goDeeper() })) this._goDeeper();
         this._goDeeperTimer = 0;
       }
     }
@@ -376,14 +378,16 @@ export class CaveMode {
 
   /** 🪙 ذهب التقطته: لا يُحسب إلا عند الخروج من البوابة */
   carryLoot(gold) {
-    this._lootGold = (this._lootGold || 0) + gold;
-    return `🪙 +${gold}`;
+    const got = Math.round(gold * powerGoldMult(this.world));
+    this._lootGold = (this._lootGold || 0) + got;
+    return `🪙 +${got}`;
   }
 
   pouchLabel() { return `🪙 ${this._lootGold || 0}`; }
 
   _exitCave() {
     if (!this._caveActive) return;
+    closePowerPick(this);
     const w = this.world;
     const prevBest = this.progress?.get("cave")?.bestDepth || 0;
     this._recordRun();
@@ -416,6 +420,7 @@ export class CaveMode {
         mode: "cave",
         title: this._caveVictoryAchieved ? "هزمت حارس الكهف الأخير · المكافأة ×2" : "خرجت من الكهف بغنائمك",
         sub: newRecord ? "🎉 رقم قياسي جديد!" : `أعمق طابق لك: ${Math.max(prevBest, this._caveDepth)}`,
+        powers: powerSummary(this),
         stats: [
           { label: "أقصى عمق", value: this._caveDepth },
           { label: "القتلى", value: this._caveMonstersKilled },
@@ -436,6 +441,7 @@ export class CaveMode {
   onWipe() {
     const w = this.world;
     if (!this._caveActive) return true;
+    closePowerPick(this);
     // 💀 الموت في الكهف ينهي الجولة: تضيع الآثار والجوهرات المحمولة (لم تخرج بها)
     const relicValue = this._relics?.value || 0;
     const lostRelics = this._relics?.loseAll() || 0;
@@ -451,6 +457,7 @@ export class CaveMode {
       title: `سقطت في الطابق ${this._caveDepth}`,
       sub: `أعمق طابق لك: ${Math.max(prevBest, this._caveDepth)} · الغنائم لا تُحسب إلا عند البوابة`,
       killer: { name: hit?.name || "ظلام الكهف", icon: hit?.icon, isPlayer: !!hit?.isPlayer },
+      powers: powerSummary(this),
       stats: [
         { label: "أقصى عمق", value: this._caveDepth },
         { label: "القتلى", value: this._caveMonstersKilled },
@@ -559,6 +566,7 @@ export class CaveMode {
     let objective;
     if (!this._caveActive) objective = "انتهت الرحلة";
     else if (this._caveVictoryAchieved) objective = "🏆 اخرج من البوابة 🚪 لمكافأة مضاعفة";
+    else if (this.powers?.offer) objective = "✨ اختر قوتك";
     else if (this._goDeeperTimer > 0) objective = "⬇️ النزول للطابق التالي…";
     else if (alive > 0) objective = `${finalFloor ? "🐉 اهزم الحارس" : "طهّر الطابق"}: ${alive} متبقٍ${canLeave ? " · أو اخرج 🚪" : ""}`;
     else objective = finalFloor ? "اخرج من البوابة 🚪" : "⬇️ انزل أعمق";
@@ -612,6 +620,7 @@ export class CaveMode {
     w.drops = [];
     w.treasureChests = [];
     if (this._caveActive) this._recordRun();
+    closePowerPick(this);
     this._caveActive = false;
   }
 

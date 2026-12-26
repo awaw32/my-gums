@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
+import { choosePower } from "../js/ui/power-pick.js";
 import { WorldMap } from "../js/world.js";
 import { GameEconomy } from "../js/economy.js";
 import { GameArmy } from "../js/army.js";
@@ -219,6 +220,8 @@ describe("🔦 الكهف", () => {
     w.leader.hp = 60;
     for (const m of [...w.monsters]) { m.ability = null; w.damageMonster(m, 1e9); }
     for (let i = 0; i < 40; i++) w._activeMode.update(0.05);
+    expect(w._activeMode._caveDepth).toBe(1); // ينتظر اختيار قوة من ثلاث
+    choosePower(w._activeMode, 0);
     expect(w._activeMode._caveDepth).toBe(2);
     expect(w.leader.hp).toBe(heroMaxHp(w));
   });
