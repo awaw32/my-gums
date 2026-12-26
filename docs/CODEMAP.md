@@ -82,6 +82,7 @@
 | واجهة النمط داخل الخريطة | `js/ui/mode-hud.js` · `js/ui/mode-end-screen.js` | |
 | وحوش العالم المفتوح / الأنماط | `server/logic/monsterSync.js` · `server/logic/modeMonsters.js` · `js/monster-sync.js` | `mon_pos` |
 | أحداث الخريطة (زعيم، قافلة، صناديق) | `js/map-events.js` · `server/logic/mapBoss.js` · `server/logic/mapChests.js` · `server/logic/caravan-manager.js` | `map_chest` · `caravan` |
+| مناجم الخريطة المتنافس عليها | `server/logic/mapMines.js` · `js/map-mines.js` | `map_mines` · `mine_note` · `mine_got` · `MINES` |
 | الاختباء في الشجيرات (تطابق عميل/خادم) | `js/map-cover.js` ↔ `server/logic/mapCover.js` · `server/network/worldHandler.js` | `MAP_COVERS` · `cover_state` · `cover_rustle` |
 | ضربة الكمين وزئير الزعيم وحد الاختباء | `server/logic/mapCover.js` · `js/map-scenery.js` · `js/map-events.js` | `strike` · `bossRoar` · `ambushStrike` · `HIDE_MAX_MS` |
 | الليل والنهار والعاصفة الرملية (ساعة موحّدة، تطابق عميل/خادم) | `js/world-clock.js` ↔ `server/logic/worldClock.js` · `js/world-ambience.js` · `js/world-storm.js` · `server/logic/combatLoop.js` | `world_clock` · `sandstorm_` · `stormAt` |

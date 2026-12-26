@@ -12,6 +12,7 @@ import { stepMotion, getPose, applyPose } from "./combat/entity-motion.js";
 import { spawnSheetFx } from "./combat/weapon-hit-fx.js";
 import { combatSound } from "./combat/combat-audio.js";
 import { drawDropCoins } from "./combat/loot-fx.js";
+import { addMinesToSorter } from "./map-mines.js";
 
 const nowMs = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 const DEATH_ANIM_MS = 650;
@@ -171,6 +172,8 @@ export function injectEntitiesMethods(WorldMap) {
       if (!this._isEntityVisible(d.x, d.y)) continue;
       ds.add(d.x, d.y, (c) => this._drawDropEntity(c, d));
     }
+
+    addMinesToSorter(this, ds); // ⛏️
 
     // 🎁 إضافة صناديق الكنز
     for (const c of this.treasureChests) {

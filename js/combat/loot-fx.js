@@ -21,6 +21,8 @@ const ICONS = {
   desertGem: "assets/images/resources/desertgem_32.png",
   scrolls: "assets/images/resources/scrolls_32.png",
   hammers: "assets/images/resources/hammers_32.png",
+  salt: "assets/images/resources/salt_32.png",
+  copper: "assets/images/resources/copper_32.png",
 };
 const COLORS = { cash: "#7bd389", gold: "#ffd700", artifacts: "#d9a066", desertGem: "#c77dff", scrolls: "#e8d5a3", hammers: "#9aa5b1" };
 const _img = {};

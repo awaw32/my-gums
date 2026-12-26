@@ -117,7 +117,7 @@ const MONSTER_HIT_RANGE = 260;
 const MONSTER_SPAWN_GRACE_MS = 800;
 const MONSTER_DMG_MAX_ROWS = 16;
 
-function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null, allianceHelp = null, modeKills = null, mapBoss = null, mapChests = null, partyCountdownMs = 3000, brFill = BR_FILL }) {
+function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSystem, memStore, getDefaultPlayer, markDirty, computeArmyYardUpgradeCost, computeArmyYardStats, computeKnowledgeUpgradeCost, computeKnowledgeBonuses, claimReward, applyWeaponUpgrade, computeWeaponDamageWithUpgrades, applyBuildingUpgrade, BUILDING_DEFS, warManager, allianceManager, caravanManager, broadcastBus, auctionManager, deathManager, cosmeticsShop, analytics, seasonPassManager, marketManager, dailyLoginManager, battleRoyaleRewards, pveModeRewards, achievementRewards, retention, playerIds = null, friends = null, mailbox = null, arena = null, rally = null, allianceHelp = null, modeKills = null, mapBoss = null, mapChests = null, mapMines = null, partyCountdownMs = 3000, brFill = BR_FILL }) {
   /** المستوى من الحفظ الموثوق لا من رسالة العميل */
   const pvpLevel = (cl) => Number(memStore.get(cl.username)?.level ?? cl.level) || 1;
 
@@ -950,6 +950,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         // 🗺️ أحداث الخريطة المشتركة: الصناديق، زعيم الخريطة، القافلة
         if (ws.readyState === 1) {
           if (mapChests) ws.send(JSON.stringify(mapChests.listMessage()));
+          if (mapMines) ws.send(JSON.stringify(mapMines.publicState()));
           if (mapBoss) ws.send(JSON.stringify(mapBoss.publicState()));
           if (caravanManager?.publicState) ws.send(JSON.stringify(caravanManager.publicState()));
         }
@@ -1076,6 +1077,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
               }
             }
           }
+          c.onMap = msg.on_map === 1; // ⛏️ خريطته مفتوحة الآن (لا في القرية)
           // ❤️ صحة القائد للعرض فقط (شريط الصحة عند الآخرين): لا يستعملها الخادم في
           // أي حسم. كانت تُقرأ عند الدخول فقط فيبقى شريطه عند الآخرين ثابتًا طوال الجلسة.
           if (msg.maxHp !== undefined) c.maxHp = displayInt(msg.maxHp, c.maxHp || 120, 1, 10_000_000);
@@ -1333,6 +1335,7 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
         const loserClient = won ? tc : c;
         // ⏳ يبدأ عدّاد الحماية بعد الحسم مباشرة (نفس مدة العميل: 30ث)
         loserClient.protectedUntil = Date.now() + 30_000;
+        loserClient.minesLost = true; // ⛏️ طُرد من المنجم (server/logic/mapMines.js)
         // 💰 الخسارة لا تتجاوز ما يملكه الخاسر فعلاً، والربح لا يتجاوز الخسارة: كان
         // الفائز يربح حتى من خصم مفلس (طباعة نقود من العدم، ومزرعة حسابات وهمية).
         const loserCashNow = Math.max(0, memStore.get(won ? targetName : username)?.cash || 0);
@@ -2611,4 +2614,4 @@ function createWorldHandler({ worldMonsters, worldDrops, worldClients, combatSys
   };
 }
 
-module.exports = { createWorldHandler, playerColor, normalizeMode, isRespawnPoint };
+module.exports = { createWorldHandler, newbieShieldReason, playerColor, normalizeMode, isRespawnPoint };
