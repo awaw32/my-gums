@@ -154,7 +154,7 @@ body:has(.story-overlay) .notification-container { display: none !important; }
 
 /* 12) المعرفة: زر إغلاق ذهبي دائري مثل باقي النوافذ، وعنوان مقروء */
 .promo-sub-page .promo-back-btn {
-  width: 40px; height: 40px; border-radius: 50% !important; padding: 0 !important; font-size: 1rem !important;
+  width: 40px; height: 40px; border-radius: 50% !important; padding: 0 !important; font-size: 1rem !important; justify-content: center;
   background: linear-gradient(180deg, #ffe9a8, #e9b949 60%, #c88f22) !important; color: #3a2312 !important;
   border: 2px solid #fff1c2 !important; box-shadow: 0 2px 0 #7a4f12 !important;
 }
@@ -274,3 +274,8 @@ body:has(.story-overlay) .notification-container { display: none !important; }
 .rt-v-holder:has(.rt-v-free) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
 .rt-v-free { display: inline-block; padding: 1px 8px; border-radius: 999px; background: rgba(142, 59, 18, 0.1); color: #8e3b12; font-size: 0.74rem; }
 .rt-v-need { color: #6b4a22; font-weight: 700; font-size: 0.68rem; }
+
+/* 🌳 شجرة المعرفة: رسومات اللعبة بدل رموز الجوال، بحجم الدائرة لا بحجم السطر */
+.rt .ui-emoji-icon, .rt-card .ui-emoji-icon { width: 1.35em !important; height: 1.35em !important; }
+.rt-ic { display: grid; place-items: center; }
+.rt-ic .ui-emoji-icon, .rt-root-orb .ui-emoji-icon { width: 40px !important; height: 40px !important; }

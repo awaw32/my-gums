@@ -19,6 +19,7 @@
 
 import { weaponArtSVG, weaponTier } from "./weapon-art.js";
 import { weaponSwingPose, WEAPON_ICONS } from "./weapon-visuals.js";
+import { drawEmojiArt } from "../ui/emoji-canvas.js";
 
 /**
  * grip: موضع اليد (بنسبة نصف قطر البطل، في إطار الوجه للأمام) وزاوية دوران صورة
@@ -178,10 +179,7 @@ export function drawSpeakingRing(ctx, x, y, radius, time = 0) {
   ctx.ellipse(0, radius * 0.55, radius * (1.25 + 0.12 * pulse), radius * (0.5 + 0.05 * pulse), 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.shadowBlur = 0;
-  ctx.font = "11px sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("🎙️", -radius * 1.35, -radius * 0.9);
+  drawEmojiArt(ctx, "🎙", -radius * 1.35, -radius * 0.9, 17);
   ctx.restore();
 }
 

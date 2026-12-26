@@ -7,7 +7,7 @@ import {
   ARMY_TIERS, armyGeometry, cactusGeometry, cargoGeometry, chestGeometry, foeGeometry, kingGeometry, palmGeometry,
   pillarGeometry, riderGeometry, rockGeometry, tentGeometry, wallGeometry,
 } from "./models.js";
-import { castFor } from "./cast.js";
+import { BOSS_FRAMES, bossArtSrc, bossFrame, castFor } from "./cast.js";
 import { COLS, GATE_Z, LANE_X, MAX_DRAWN_RIDERS, MID_HALF, ROWS, ROW_GAP, SIDE_HALF, riderOffset, colX } from "./sim.js";
 
 /** لكل قرية جوّها. ground/road من خامات خريطة اللعبة (assets/images/map/ground) */
@@ -331,6 +331,23 @@ export function createScene(canvas, sim, { theme = 0, low = false, buildingImg =
   boss.setMatrixAt(0, new THREE.Matrix4());
   boss.scale.setScalar(bossScale);
   let bossFlash = 0, bossSlam = 0, bossDown = 0;
+  // رسمة الحارس من الخريطة تحل محل المجسم متى وصلت، وإن تعذّر تحميلها يبقى المجسم
+  let bossArt = null, bossPrevZ = sim.boss.z, bossMoveT = 0;
+  const bossSrc = bossArtSrc(cast.boss);
+  if (bossSrc) {
+    loader.load(bossSrc, (t) => {
+      const im = t.image;
+      if (disposed || !im?.width) { t.dispose(); return; }
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.repeat.set(1 / BOSS_FRAMES, 1);
+      const ratio = im.width / BOSS_FRAMES / im.height;
+      const w = Math.min(5.8, 4.9 * ratio), h = w / ratio;
+      const geo = new THREE.PlaneGeometry(w, h).rotateY(Math.PI).translate(0, h / 2, 0);
+      bossArt = addMesh(geo, new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, fog: false }), 0, 0, sim.boss.z);
+      bossArt.userData.shadow = addMesh(blobGeo, blobMat, 0, 0.022, sim.boss.z);
+      bossArt.userData.shadow.scale.set(w * 0.36, 1, 0.8);
+    });
+  }
 
   // ─── المبنى الذي ستفتحه، في آخر الطريق ───
   let goalTex = null;
@@ -532,6 +549,18 @@ export function createScene(canvas, sim, { theme = 0, low = false, buildingImg =
       boss.position.y = Math.sin(bossDown * Math.PI) * 0.7;
       boss.position.z += bossDown * 1.5;
     }
+    if (!bossArt) return;
+    if (Math.abs(sim.boss.z - bossPrevZ) > 1e-4) bossMoveT = 0.15;
+    else bossMoveT = Math.max(0, bossMoveT - dt);
+    bossPrevZ = sim.boss.z;
+    const frame = bossFrame({ wind, slam: bossSlam, down: bossDown > 0, moving: bossMoveT > 0, time });
+    bossArt.material.map.offset.x = frame / BOSS_FRAMES;
+    bossArt.material.color.setScalar(1 + bossFlash * 0.35);
+    bossArt.position.copy(boss.position);
+    // يميل للخلف ليقابل الكاميرا المرتفعة، ويتنفس وهو واقف
+    bossArt.rotation.set(0.42 + (bossDown > 0 ? bossDown * bossDown * 1.05 : -bossSlam * 0.12), 0, boss.rotation.z * 0.5);
+    bossArt.scale.setScalar(1 + Math.sin(time * 2.6) * 0.012);
+    bossArt.userData.shadow.position.z = boss.position.z;
   }
 
   function drawBits(dt) {
@@ -578,7 +607,9 @@ export function createScene(canvas, sim, { theme = 0, low = false, buildingImg =
       // عند الفوز تتقدم الكاميرا في الطريق حتى يظهر المبنى
       if (sim.status === "won") reveal = Math.min(1, reveal + dt * 0.75);
       const go = reveal * reveal * (3 - 2 * reveal);
-      boss.visible = reveal < 0.4; // الكاميرا تمر من مكانه
+      // الكاميرا تمر من مكانه
+      boss.visible = !bossArt && reveal < 0.4;
+      if (bossArt) bossArt.visible = bossArt.userData.shadow.visible = reveal < 0.4;
       camera.position.set((-camX + (Math.random() - 0.5) * k) * (1 - go), 13 + (Math.random() - 0.5) * k - go * 3, -10.9 + go * 28.8);
       camera.lookAt(-camX * 0.86 * (1 - go), go * 1.5, 9 + go * 28.6);
       renderer.render(scene, camera);

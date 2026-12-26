@@ -1,4 +1,5 @@
 import { drawSandstormWall } from "./map-scenery.js";
+import { drawEmojiArt } from "./ui/emoji-canvas.js";
 
 /** نسبة الدم التي يستعيدها من يُسقط خصمًا */
 export const KILL_HEAL = 0.35;
@@ -416,10 +417,9 @@ export function injectBRMethods(WorldMap) {
       ctx.stroke();
       ctx.setLineDash([]);
       // أيقونة المروحية
-      ctx.font = "24px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("🚁", ez.x, ez.y - 26);
+      drawEmojiArt(ctx, "🚁", ez.x, ez.y - 26, 44);
       // نص نقطة الأمان
       ctx.font = "bold 13px Cairo, sans-serif";
       ctx.fillStyle = "#4cd964";

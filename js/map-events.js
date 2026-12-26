@@ -4,7 +4,6 @@
  *    الوحش المشتركة بعد قصّه بحدود اللاعب. هجمات الوحوش تصل من الخادم (mon_atk).
  *  - 🎁 صناديق الكنز: من الخادم للجميع (map_chests)، والفتح بطلب map_chest_open.
  *  - 👹 زعيم الخريطة الجماعي (map_boss) و🐫 مرافقة/غزو القافلة (caravan_state).
- * الرسومات هنا بديلة مؤقتة (أيقونات وأشكال) يسهل استبدالها بصور لاحقًا.
  */
 import { kickAttack, kickHit } from "./combat/entity-motion.js";
 import { spawnWeaponHit } from "./combat/weapon-hit-fx.js";
@@ -12,6 +11,7 @@ import { combatSound } from "./combat/combat-audio.js";
 import { chestBurst } from "./combat/loot-fx.js";
 import { roleDodges } from "./army.js";
 import { pushRoar } from "./map-scenery.js";
+import { drawEmojiArt } from "./ui/emoji-canvas.js";
 
 /** فاصل إرسال الضرر المجمّع */
 export const DMG_FLUSH_MS = 120;
@@ -571,10 +571,7 @@ export function drawMapEventsWorld(w, ctx, t = performance.now()) {
     ctx.ellipse(b.x, b.y, 130, 75, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.font = "bold 30px Cairo, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#ffdddd";
-    ctx.fillText("👹", b.x, b.y - 10);
+    drawEmojiArt(ctx, "👹", b.x, b.y - 10, 56);
     ctx.restore();
   }
   for (const r of w._roarRings || []) drawRoar(ctx, r);

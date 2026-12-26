@@ -12,6 +12,7 @@
  */
 
 import { relicImgSrc } from "../modes/relic-loot.js";
+import { drawEmojiArt } from "./emoji-canvas.js";
 
 const THEMES = {
   extraction: { icon: "🪙", name: "الاستخراج", cls: "mh-extraction" },
@@ -189,10 +190,9 @@ export function drawPointer(ctx, cam, from, to, { icon = "📍", color = "#4cd96
   ctx.fill();
   ctx.restore();
   ctx.globalAlpha = 1;
-  ctx.font = "18px sans-serif";
+  drawEmojiArt(ctx, icon.replace("\uFE0F", ""), 0, 0, 22);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(icon, 0, 0);
   ctx.font = "bold 10px Cairo, sans-serif";
   ctx.direction = "ltr";
   ctx.fillStyle = "#fff";

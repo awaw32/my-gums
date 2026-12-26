@@ -5,6 +5,8 @@ import { currentPerf } from "./perf-mode.js";
 import { heroLookFor, heroSheet } from "./combat/hero-rig.js";
 import { drawAnimatedHero, rigShadow } from "./combat/rig-anim.js";
 import { monsterThreat, drawThreatBadge } from "./combat/monster-threat.js";
+import { drawEmojiArt } from "./ui/emoji-canvas.js";
+import { nightLabel } from "./night-labels.js";
 import { spriteFactory, SpriteFactory } from "./sprite-factory.js";
 import { stepMotion, getPose, applyPose } from "./combat/entity-motion.js";
 import { spawnSheetFx } from "./combat/weapon-hit-fx.js";
@@ -137,7 +139,8 @@ export function injectEntitiesMethods(WorldMap) {
       this._caravanPrevCenter = { x: cx, y: cy };
       if (this._isEntityVisible(cx, cy, 80)) {
         ds.add(cx, cy, (c) => this._drawCaravanGroundRing(c, cx, cy, dirX, dirY));
-        ds.add(cx, cy - 30, (c) => this._drawCaravanIcon(c, cx, cy - 30));
+        if (Math.abs(dirX) > 0.02) this._caravanFlip = dirX > 0; // رسمة الجمل تنظر يسارًا
+        ds.add(cx, cy, (c) => this._drawCaravanIcon(c, cx, cy - 30));
       }
     } else {
       this._caravanPrevCenter = null;
@@ -250,7 +253,8 @@ export function injectEntitiesMethods(WorldMap) {
     if (m._noLabel) return;
     ctx.save();
     ctx.translate(m.x, m.y);
-    drawThreatBadge(ctx, this._monsterThreatFor?.(m), -m.radius - 28);
+    const threat = this._monsterThreatFor?.(m);
+    nightLabel(this, ctx, (c) => drawThreatBadge(c, threat, -m.radius - 28));
     ctx.restore();
   };
 
@@ -314,16 +318,19 @@ export function injectEntitiesMethods(WorldMap) {
 
     // الاسم وشارة الخطر لا يتراكبان: وحشان متلاصقان يُكتب اسم أحدهما فقط
     if (this._claimLabelSpot(m.x, m.y)) {
-      ctx.fillStyle = "#fff";
-      ctx.font = "bold 11px Cairo, sans-serif";
-      ctx.textAlign = "center";
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = "rgba(40,20,8,0.75)";
-      ctx.strokeText(m.name, 0, -42);
-      ctx.fillText(m.name, 0, -42);
+      const threat = this._monsterThreatFor?.(m);
+      nightLabel(this, ctx, (c) => {
+        c.fillStyle = "#fff";
+        c.font = "bold 11px Cairo, sans-serif";
+        c.textAlign = "center";
+        c.lineWidth = 3;
+        c.strokeStyle = "rgba(40,20,8,0.75)";
+        c.strokeText(m.name, 0, -42);
+        c.fillText(m.name, 0, -42);
 
-      // 💀 قوة الوحش ولون خطره مقارنةً بك
-      drawThreatBadge(ctx, this._monsterThreatFor?.(m), -56);
+        // 💀 قوة الوحش ولون خطره مقارنةً بك
+        drawThreatBadge(c, threat, -56);
+      });
     }
 
     ctx.restore();
@@ -380,16 +387,16 @@ export function injectEntitiesMethods(WorldMap) {
     ctx.arc(0, bob, 28, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.font = "26px serif";
+    drawEmojiArt(ctx, "🐫", 0, 6 + bob * 0.4, 56, { flip: !!this._caravanFlip });
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("🐫", 0, bob);
     ctx.fillStyle = "#FFD700";
     ctx.strokeStyle = "rgba(0,0,0,0.6)";
     ctx.lineWidth = 2.5;
     ctx.font = "bold 10px Cairo, sans-serif";
-    ctx.strokeText("قافلة ذهب", 0, -22 + bob);
-    ctx.fillText("قافلة ذهب", 0, -22 + bob);
+    // فوق شريط صحة القافلة (map-events.js) كي لا يغطي أحدهما الآخر
+    ctx.strokeText("قافلة ذهب", 0, -42);
+    ctx.fillText("قافلة ذهب", 0, -42);
     ctx.restore();
   };
 
@@ -429,13 +436,18 @@ export function injectEntitiesMethods(WorldMap) {
     ctx.save();
     ctx.translate(crate.x, crate.y - 20);
     const bob = Math.sin(Date.now() * 0.003) * 3;
-    ctx.font = "22px serif";
+    drawEmojiArt(ctx, "😱", 0, bob, 38); // حقيبة مفتوحة يتناثر منها الذهب
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("💰", 0, bob);
+    ctx.font = "bold 11px Cairo, sans-serif";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(40,20,8,0.8)";
     ctx.fillStyle = "#FFD700";
-    ctx.font = "bold 10px Cairo, sans-serif";
-    ctx.fillText(`${crate.goldLost} 🪙`, 0, -20 + bob);
+    const lost = String(crate.goldLost ?? "");
+    const lw = ctx.measureText(lost).width;
+    ctx.strokeText(lost, -7, -25 + bob);
+    ctx.fillText(lost, -7, -25 + bob);
+    drawEmojiArt(ctx, "🪙", lw / 2 + 2, -26 + bob, 14);
     ctx.restore();
   };
 
@@ -447,13 +459,15 @@ export function injectEntitiesMethods(WorldMap) {
     ctx.translate(marker.x, marker.y - 30);
     const pulse = 1 + Math.sin(Date.now() * 0.008) * 0.15;
     ctx.scale(pulse, pulse);
-    ctx.font = "26px serif";
+    drawEmojiArt(ctx, "🆘", 0, 0, 40);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("🆘", 0, 0);
-    ctx.fillStyle = "#ff4444";
-    ctx.font = "bold 10px Cairo, sans-serif";
-    ctx.fillText(`نجدة: ${marker.playerName || ""}`, 0, -22);
+    ctx.font = "bold 11px Cairo, sans-serif";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(40,10,5,0.85)";
+    ctx.fillStyle = "#ff8a7a";
+    ctx.strokeText(`نجدة: ${marker.playerName || ""}`, 0, -28);
+    ctx.fillText(`نجدة: ${marker.playerName || ""}`, 0, -28);
     ctx.restore();
   };
 
@@ -611,16 +625,20 @@ export function injectEntitiesMethods(WorldMap) {
       ctx.stroke();
     }
     // الأبطال صاروا بنفس الصور للحليف والخصم: لون الاسم يميّز الحليف خارج الغارة
-    ctx.fillStyle = !inRaid ? (isAllyLeader ? "#9fd8ff" : "#fff") : ally ? "#7dffa0" : "#ff8a80";
-    ctx.font = "bold 11px Cairo, sans-serif";
-    ctx.textAlign = "center";
-    ctx.strokeStyle = "rgba(0,0,0,0.7)";
-    ctx.lineWidth = 3;
+    const nameColor = !inRaid ? (isAllyLeader ? "#9fd8ff" : "#fff") : ally ? "#7dffa0" : "#ff8a80";
     // أيقونة فئة السلاح قبل الاسم: تعرف من بعيد من الرامي ومن المحطّم
     const wIcon = WEAPON_ICONS[weaponId] ? WEAPON_ICONS[weaponId] + " " : "";
     const label = !inRaid ? wIcon + p.username : `${p.downed ? "💀" : ally ? "🤝" : "⚔️"} ${wIcon}${p.username}`;
-    if (inRaid) ctx.strokeText(label, 0, -p.radius - 10);
-    if (!p._noLabel) ctx.fillText(label, 0, -p.radius - 10);
+    const showName = !p._noLabel;
+    nightLabel(this, ctx, (c) => {
+      c.fillStyle = nameColor;
+      c.font = "bold 11px Cairo, sans-serif";
+      c.textAlign = "center";
+      c.strokeStyle = "rgba(0,0,0,0.7)";
+      c.lineWidth = 3;
+      if (inRaid) c.strokeText(label, 0, -p.radius - 10);
+      if (showName) c.fillText(label, 0, -p.radius - 10);
+    });
     ctx.restore();
 
     // HP bar
