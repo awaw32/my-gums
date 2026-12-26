@@ -92,6 +92,9 @@ describe("طريق البوابات: التوازن", () => {
 
   it("أعلى شدة يومية تُربح في كل قرية بجيش يساوي حارسها", () => {
     for (const level of [1, 5, 10, 15, 20, MAX_LEVEL]) {
+      // الشدة العالية ليست أسهل من الأولى رغم هجّانة البداية الزائدة
+      const time = (rank) => play({ level, rank, startRiders: 1 + rankRiders(rank) }, casual()).time;
+      expect(time(MAX_RANK)).toBeGreaterThanOrEqual(time(0));
       expect(createSim({ level, rank: 5 }).enemyTotal).toBeGreaterThan(createSim({ level }).enemyTotal);
       expect(play({ level, rank: MAX_RANK, startRiders: 1 + rankRiders(MAX_RANK) }, casual()).status, `level ${level}`).toBe("won");
     }

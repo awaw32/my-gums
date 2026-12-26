@@ -1208,6 +1208,8 @@ export class WorldMap {
   }
 
   isInSafeZone(x, y) {
+    // 👑 الواحة ليست على ساحة المعركة الملكية: كان مربعها يمنع القتال حيث تنتهي المنطقة
+    if (this.mode === "battle_royale") return false;
     return pointInSafeZone(this.safeZone, x, y);
   }
 
