@@ -87,6 +87,20 @@
     // يفحص الإصدار كل 15 ثانية — يعيد تحميل الصفحة إذا تغير
     (function() {
       const KEY = 'game_build';
+      // عامل الخدمة الجديد أولًا، وإلا أعطت إعادة التحميل صور النسخة السابقة
+      async function refreshWorker() {
+        try {
+          const reg = await navigator.serviceWorker?.getRegistration();
+          if (!reg) return;
+          await reg.update();
+          const w = reg.installing || reg.waiting;
+          if (!w) return;
+          await new Promise((done) => {
+            setTimeout(done, 5000);
+            w.addEventListener('statechange', () => { if (w.state === 'activated') done(); });
+          });
+        } catch(e) { /* نعيد التحميل في كل الأحوال */ }
+      }
       async function check() {
         try {
           const r = await fetch('/version', { cache: 'no-cache' });
@@ -95,6 +109,7 @@
           const old = localStorage.getItem(KEY);
           if (old && d.buildId && d.buildId !== old) {
             localStorage.setItem(KEY, d.buildId);
+            await refreshWorker();
             window.location.reload();
           } else if (d.buildId) {
             localStorage.setItem(KEY, d.buildId);

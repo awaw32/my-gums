@@ -3,6 +3,7 @@
 const fs = require("fs/promises");
 const path = require("path");
 const zlib = require("zlib");
+const crypto = require("crypto");
 const { STATIC_EXTS, BUILD_DIR } = require("../config");
 const { inviteCode, invitePreview } = require("./sharePreview");
 const rootDir = path.resolve(__dirname, "../../", BUILD_DIR);
@@ -36,12 +37,17 @@ function cachePolicy(ext, url = "") {
   return "public, max-age=86400, must-revalidate";
 }
 
-async function computeETag(filePath) {
+// بصمة المحتوى لا وقت الملف: كل نشر ينسخ الملفات من جديد فيتغير وقتها، وكان
+// الجوال سينزّل كل الصور ثانيةً مع أنها لم تتغير
+const ETAGS = new Map();
+async function computeETag(filePath, content) {
   try {
-    const stat = await fs.stat(filePath);
-    const mtime = stat.mtimeMs;
-    const size = stat.size;
-    return `"${size.toString(16)}-${mtime.toString(16)}"`;
+    const { mtimeMs, size } = await fs.stat(filePath);
+    const hit = ETAGS.get(filePath);
+    if (hit && hit.mtimeMs === mtimeMs && hit.size === size) return hit.tag;
+    const tag = `"${size.toString(16)}-${crypto.createHash("sha1").update(content).digest("hex").slice(0, 16)}"`;
+    ETAGS.set(filePath, { mtimeMs, size, tag });
+    return tag;
   } catch { return null; }
 }
 
@@ -83,7 +89,7 @@ async function serveStatic(rawUrl, req, res) {
     if (!content) return false;
 
   }
-  let etagBase = await computeETag(filePath);
+  let etagBase = await computeETag(filePath, content);
   // رابط الدعوة: عنوان ووصف خاصان في المعاينة، وبصمة مختلفة عن الصفحة العادية
   const invite = isRoot || url === "/index.html" ? inviteCode(rawUrl) : null;
   if (invite) {
@@ -123,4 +129,4 @@ async function serveStatic(rawUrl, req, res) {
   return true;
 }
 
-module.exports = { serveStatic, cachePolicy };
+module.exports = { serveStatic, cachePolicy, computeETag };

@@ -329,9 +329,10 @@ export function drawSafeFort(ctx, z, inside, t = Date.now(), part = "back") {
 // ── 🪨 صخور ومعالم بصور صاحب المشروع ───────────────────────────────
 
 const ROCK_BY_SIZE = [
-  [95, ["mesa", "cliff"]],
-  [70, ["boulder", "rock-arch", "cliff"]],
-  [0, ["rock-cluster", "boulder", "stones"]],
+  // كتل قائمة فقط: الحصى المسطح (stones) والجرف المقطوع الحافة (cliff) لا يصلحان عائقًا
+  [95, ["mesa", "rocks"]],
+  [70, ["boulder", "rock-arch", "rocks"]],
+  [0, ["rock-cluster", "boulder", "rocks"]],
 ];
 
 /** صورة العائق وعرضها على الخريطة (يستخدمها الرسم واختبار التراكب) */
@@ -341,22 +342,52 @@ export function obstacleArt(rock, i) {
   return { key: "prop-" + opts[i % opts.length], w: rock.r * 2.5 };
 }
 
+/** 🌑 ظل تلامس ناعم الحواف تحت قاعدة العائق، لا يخرج أسفل صورته */
+function contactShadow(ctx, rock) {
+  const rx = rock.r * 1.2, ry = rock.r * 0.3;
+  ctx.save();
+  ctx.translate(rock.x, rock.y + rock.r * 0.32);
+  ctx.scale(1, ry / rx);
+  const g = ctx.createRadialGradient(0, 0, rx * 0.35, 0, 0, rx);
+  g.addColorStop(0, "rgba(60,35,10,0.26)");
+  g.addColorStop(1, "rgba(60,35,10,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(-rx, -rx, rx * 2, rx * 2);
+  ctx.restore();
+}
+
+/**
+ * 🕯️ نسخة الصخرة الرملية في الكهف بلون صخر بركاني، حتى لا تبدو صحراء فوق الحمم.
+ * بمزج الألوان لا بـ ctx.filter: سفاري (الآيفون) لا يدعمه فكانت تظهر رملية فاتحة.
+ */
+function caveArt(world, key, img) {
+  const cache = world._caveArt || (world._caveArt = new Map());
+  let c = cache.get(key);
+  if (!c) {
+    c = document.createElement("canvas");
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext("2d");
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = "multiply";
+    g.fillStyle = "#5d6070";
+    g.fillRect(0, 0, c.width, c.height);
+    g.globalCompositeOperation = "destination-in";
+    g.drawImage(img, 0, 0);
+    cache.set(key, c);
+  }
+  return c;
+}
+
 /** يرسم عائقًا (صخرة أو معلمًا) بصورته؛ القاعدة على دائرة التصادم نفسها. false إن لم تُحمّل الصورة */
 export function drawObstacleArt(world, ctx, rock, i) {
   const { key, w } = obstacleArt(rock, i);
   const img = art(world, key);
   if (!img) return false;
   const h = w * (img.height / img.width);
-  // ظل ناعم تحت القاعدة
   ctx.save();
-  ctx.fillStyle = "rgba(60,35,10,0.18)";
-  ctx.beginPath();
-  ctx.ellipse(rock.x, rock.y + rock.r * 0.35, rock.r * 1.05, rock.r * 0.45, 0, 0, Math.PI * 2);
-  ctx.fill();
+  contactShadow(ctx, rock);
   if (!rock.landmark && i % 2) { ctx.translate(rock.x * 2, 0); ctx.scale(-1, 1); }
-  // 🕯️ في الكهف: الصخرة الرملية نفسها تُعتّم إلى صخر بركاني داكن حتى لا تبدو صحراء فوق الحمم
-  if (world._activeModeName === "cave" && "filter" in ctx) ctx.filter = "brightness(0.42) saturate(0.55) contrast(1.15)";
-  ctx.drawImage(img, rock.x - w / 2, rock.y + rock.r * 0.6 - h, w, h);
+  ctx.drawImage(world._activeModeName === "cave" ? caveArt(world, key, img) : img, rock.x - w / 2, rock.y + rock.r * 0.6 - h, w, h);
   ctx.restore();
   return true;
 }
